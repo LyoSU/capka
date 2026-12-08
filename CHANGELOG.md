@@ -10,7 +10,7 @@ All notable changes to Capka are documented here. Format follows
 - Viewers (read-only role) can no longer create, edit or run automations, or add, edit or remove MCP connectors.
 - `POST /api/extensions`, `/api/extensions/install` and `/api/admin/marketplaces/install` are removed (405/404); installs go through the review flow only.
 - The sandbox-controller `/health` response no longer includes `sessions`.
-- Dependencies updated within their existing semver ranges (root and `sandbox-controller`).
+- `sandbox-controller` dependencies updated within their existing semver ranges.
 
 ### Fixed
 - A malformed JSON request body is answered with 400 instead of a logged 500.
