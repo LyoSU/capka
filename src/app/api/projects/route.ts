@@ -10,11 +10,13 @@ export const GET = apiHandler(async () => {
   const { userId } = await requireSession();
   // chatCount and lastChatAt are computed as separate correlated subqueries, NOT a
   // join+group-by — joining chats (one-to-many) alongside any other one-to-many
-  // (skills, connectors) would multiply the counts. Only non-archived chats count.
+  // (skills, connectors) would multiply the counts. Only non-archived chats count;
+  // chatCount is branches only, and the project's main conversation dates the project
+  // only once it holds a message (every live project got an empty one at upgrade).
   // Sorted by recency of activity, falling back to createdAt so a brand-new empty
   // project still shows up top (the sidebar section relies on this ordering).
-  const chatCount = sql<number>`(select count(*)::int from ${chats} where ${chats.projectId} = ${projects.id} and ${chats.archived} = false)`;
-  const lastChatAt = sql<Date | null>`(select max(${chats.updatedAt}) from ${chats} where ${chats.projectId} = ${projects.id} and ${chats.archived} = false)`;
+  const chatCount = sql<number>`(select count(*)::int from ${chats} where ${chats.projectId} = ${projects.id} and ${chats.archived} = false and ${chats.kind} = 'branch')`;
+  const lastChatAt = sql<Date | null>`(select max(${chats.updatedAt}) from ${chats} where ${chats.projectId} = ${projects.id} and ${chats.archived} = false and (${chats.kind} = 'branch' or ${chats.activeLeafId} is not null))`;
   const rows = await db
     .select({
       id: projects.id,

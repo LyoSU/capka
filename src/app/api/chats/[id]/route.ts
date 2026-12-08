@@ -10,6 +10,7 @@ import { workspaceSessionKey } from "@/lib/sandbox/workspace";
 import { listFiles, copyWorkspace } from "@/lib/sandbox/client";
 import { isLiveProject } from "@/lib/projects/live";
 import { deleteChat } from "@/lib/chat/teardown";
+import { assertNotMain } from "@/lib/conversations/main";
 import { THINK_AMOUNTS } from "@/lib/models/thinking";
 import { log } from "@/lib/log";
 
@@ -26,6 +27,9 @@ export const PATCH = apiHandler(async (req, { params }) => {
     pinned: z.boolean().optional(),
     archived: z.boolean().optional(),
   }).parse(body);
+  // A main conversation keeps its name, place and privacy: only settings that are not
+  // organization (thinking depth) may change. Refused before anything is touched.
+  if (["title", "pinned", "archived", "projectId", "visibility"].some((k) => k in body)) assertNotMain(existing);
   const oldProjectId = (existing.projectId as string | null) ?? null;
   // Folders the move could NOT bring along (their name is already taken in the
   // target project). Reported to the caller rather than failing the move.
@@ -170,7 +174,7 @@ export const DELETE = apiHandler(async (_req, { params }) => {
 
   // Through the owning module, not a bare row delete: a chat with no project also
   // owns a sandbox session and folder attachments that no FK reaches.
-  await deleteChat({ id, userId, projectId: (existing.projectId as string | null) ?? null });
+  await deleteChat({ id, userId, projectId: (existing.projectId as string | null) ?? null, kind: existing.kind as string });
   return new Response(null, { status: 204 });
 });
 
@@ -188,6 +192,7 @@ export const GET = apiHandler(async (_req, { params }) => {
   const chat = await requireOwned(chats, id, userId, "Chat");
   return Response.json({
     id,
+    kind: chat.kind as string,
     title: (chat.title as string | null) ?? null,
     pinned: (chat.pinned as boolean | null) ?? false,
     archived: (chat.archived as boolean | null) ?? false,

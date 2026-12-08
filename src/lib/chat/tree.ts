@@ -347,12 +347,14 @@ export async function forkChat(opts: {
   });
 
   const t = await getTranslations("chat");
+  // Forking a main conversation (which has no title) gives an ordinary branch named after it.
+  const sourceTitle = source.kind === "main" ? (await getTranslations("conversation"))("main") : source.title ?? "Chat";
   await db.transaction(async (tx) => {
     await tx.insert(chats).values({
       id: newChatId,
       userId,
       projectId: source.projectId,
-      title: `${source.title ?? "Chat"} ${t("copySuffix")}`,
+      title: `${sourceTitle} ${t("copySuffix")}`,
       model: source.model,
     });
     if (copies.length > 0) {

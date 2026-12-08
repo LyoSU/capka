@@ -140,7 +140,8 @@ run("upgrade from the last release", () => {
     expect(chats.length).toBeGreaterThanOrEqual(7);
     for (const c of chats) {
       const { rows, ui } = await render(c.id);
-      expect(rows.at(-1)?.id, c.id).toBe(c.active_leaf_id);
+      // The upgrade adds an empty main conversation per person and project: no rows, no leaf.
+      expect(rows.at(-1)?.id ?? null, c.id).toBe(c.active_leaf_id);
       expect(ui).toHaveLength(rows.length);
     }
 

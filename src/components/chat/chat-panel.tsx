@@ -17,12 +17,13 @@ function msgText(m: { parts?: { type: string; text?: string }[] }): string {
     .trim();
 }
 
-import { AlertCircle, FolderOpen, RefreshCw, Send, Square } from "lucide-react";
+import { AlertCircle, FolderOpen, RefreshCw } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatMessage } from "@/components/chat/message";
 import { QueuedBubble, QueuedCaption } from "@/components/chat/queued-bubble";
 import { TaskStatus } from "@/components/chat/task-status";
 import { ChatInput } from "@/components/chat/chat-input";
+import { useBranchList } from "@/hooks/use-branch-list";
 import { useFolderSync } from "@/components/chat/use-folder-sync";
 import { deriveContextFill } from "@/lib/chat/context/fill";
 import { useAttachments, DRAFT_FILES_PREFIX } from "@/components/chat/use-attachments";
@@ -70,9 +71,11 @@ interface ChatPanelProps {
    *  read-only breadcrumb linking back to the project hub. */
   projectName?: string;
   isAdmin?: boolean;
-  /** Telegram-sourced chats are read-only on the web — no composer, no edits;
-   *  the user replies from Telegram or forks the chat to continue here. */
-  readOnly?: boolean;
+  /** The main conversation (personal or a project's): nothing to share, move or
+   *  rename, and the project badge leads to the project's hub rather than here. */
+  main?: boolean;
+  /** Beside the transcript, after the files panel: the branches panel of a main. */
+  aside?: React.ReactNode;
   /** Server-known: does this chat already have messages? Lets first paint pick
    *  the message-stream shell over the new-chat greeting while history loads. */
   initialHasHistory?: boolean;
@@ -133,9 +136,10 @@ function dayKey(d: Date, timeZone: string | undefined) {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
 
-export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId, projectName, isAdmin, readOnly, initialHasHistory, initialMessages, userName, shareImportEnabled, title }: ChatPanelProps) {
+export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId, projectName, isAdmin, main, aside, initialHasHistory, initialMessages, userName, shareImportEnabled, title }: ChatPanelProps) {
   const t = useTranslations("chat");
   const tGreeting = useTranslations("chat.greetings");
+  const tConv = useTranslations("conversation");
   const tTime = useTranslations("chat.time");
   const format = useFormatter();
   // next-intl's zone (the user's saved one), not the process's: the transcript is
@@ -232,6 +236,12 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     projectId,
     initialMessages,
   });
+  const { setOpenMain } = useBranchList();
+  useEffect(() => {
+    if (!main) return;
+    setOpenMain({ id: chatId, running: isLoading });
+    return () => setOpenMain(null);
+  }, [main, chatId, isLoading, setOpenMain]);
 
   // Messages typed while a reply was streaming wait here and are dispatched one
   // by one as the chat frees up — held client-side so they can be removed before
@@ -408,14 +418,6 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     },
     [regenerate, model, t, scrollActions],
   );
-
-  // "Continue here": fork a read-only Telegram chat from its latest message into
-  // a fresh, fully-interactive web chat so the user can take the thread over.
-  const handleContinueHere = async () => {
-    const lastId = messages[messages.length - 1]?.id;
-    if (!lastId) return;
-    await handleFork(lastId);
-  };
 
   // The latest assistant reply is the only one that can be regenerated; editing
   // is offered on any user message. While a turn is streaming the actions render
@@ -611,7 +613,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   // conversation yet. Attachments are checked per message rather than here — the
   // turn resolved its files before it started, so there is no step at which a new
   // one could join it, and such a message queues as its own turn instead.
-  const canSteer = isLoading && !awaitingInput && historyLoaded && !readOnly;
+  const canSteer = isLoading && !awaitingInput && historyLoaded;
 
   const handleSubmit = async (opts?: { steer?: boolean }) => {
     const text = input.trim();
@@ -710,7 +712,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   // the picker is the remedy and it lives in the composer footer, so a banner in
   // the composer's place took the remedy away with the thing it stood in for.
   // Held off while a turn is still running so the composer keeps its stop button.
-  const modelGone = !readOnly && !isLoading && modelStatus.settled && !modelStatus.available;
+  const modelGone = !isLoading && modelStatus.settled && !modelStatus.available;
   // Same block, different sentence and different remedy: the model is fine, its
   // connection did not answer. Telling someone their model was removed when the
   // endpoint is merely down sends them to re-pick a model they already have, and
@@ -811,14 +813,13 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   const lastFailed = (lastMsg?.metadata as { taskStatus?: string } | undefined)?.taskStatus === "failed";
 
   // Rides in the same pill shell as the model picker, and renders itself away
-  // when the resolved model has no reasoning levels worth offering. Hidden on a
-  // read-only (Telegram) chat, where nothing is sendable from here anyway.
+  // when the resolved model has no reasoning levels worth offering.
   // The model + thinking pair, built once and placed differently per breakpoint:
   // inside the composer on phones (where these settings sit next to the message
   // they govern, and where nothing else fits), in the header / under the greeting on
   // desktop. `controlsEl` is the phone copy; `md:hidden` / `hidden md:*` on the two
   // hosts decide which one is live, so only one is ever interactive.
-  const thinkingEl = readOnly ? null : (
+  const thinkingEl = (
     <ThinkingPicker
       value={thinkAmount}
       onChange={handleThinkAmount}
@@ -838,7 +839,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   // leaves the row roomy, and the depth slider rides at the foot of the overlay this
   // trigger already opens — rendered `inline`, so there's no popover stacked on top
   // of a full-screen sheet.
-  const compactControlsEl = readOnly ? null : (
+  const compactControlsEl = (
     <div className="inline-flex shrink-0 items-center md:hidden">
       <ModelPicker
         variant="pill"
@@ -866,13 +867,12 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   // decide which is live, so exactly one is ever interactive.
   // Credentials for THIS chat: a dialog opened from the composer's "+" menu. One
   // instance for both densities (a dialog portals out anyway), so its loaded list
-  // survives a viewport resize. `readOnly` drops it: a Telegram chat is answered
-  // from Telegram, so there is no composer here to hang a credential off.
-  const secretsEl = readOnly ? null : (
+  // survives a viewport resize.
+  const secretsEl = (
     <ChatSecrets chatId={chatId} ensureChat={ensureChat} open={secretsOpen} onOpenChange={setSecretsOpen} />
   );
 
-  const controlsEl = readOnly ? null : (
+  const controlsEl = (
     <>
       {compactControlsEl}
       <div className="hidden min-w-0 items-center md:inline-flex">
@@ -883,37 +883,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     </>
   );
 
-  const inputEl = readOnly ? (
-    <div className="mx-auto max-w-3xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6 lg:max-w-4xl">
-      <div className="glass flex flex-col items-center gap-3 rounded-[26px] px-4 py-5 text-center">
-        {isLoading ? (
-          // The bot (started from Telegram) is actively working on this read-only
-          // chat. We can't reply here, but the running task is the same row a web
-          // send would create — so the already-wired stop() cancels it all the same.
-          <>
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span className="spinner-ring h-3.5 w-3.5 animate-spin rounded-full" aria-hidden="true" />
-              {t("panel.telegramBusy")}
-            </p>
-            <Button variant="outline" size="sm" onClick={stop}>
-              <Square className="h-3.5 w-3.5" />
-              {t("panel.stopBot")}
-            </Button>
-          </>
-        ) : (
-          <>
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Send className="h-4 w-4 shrink-0" />
-              {t("panel.telegramReadOnly")}
-            </p>
-            <Button variant="outline" size="sm" onClick={handleContinueHere} disabled={messages.length === 0}>
-              {t("panel.continueHere")}
-            </Button>
-          </>
-        )}
-      </div>
-    </div>
-  ) : (
+  const inputEl = (
     <ChatInput
       value={input}
       onChange={setInput}
@@ -967,8 +937,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
         ) : undefined
       }
       sendBlocked={modelGone}
-      onOpenSecrets={readOnly ? undefined : () => setSecretsOpen(true)}
-      onMoveToProject={showGreeting ? undefined : () => setMoveOpen(true)}
+      onOpenSecrets={() => setSecretsOpen(true)}
+      onMoveToProject={showGreeting || main ? undefined : () => setMoveOpen(true)}
       projectName={projectName}
     />
   );
@@ -1032,7 +1002,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
         // user's own approval or answer — cancelling it throws away the question
         // — and `!historyLoaded` means this client has not loaded the conversation
         // yet, so "now" would post into a chat the user has not seen.
-        onSendNow={isLoading && !awaitingInput && historyLoaded && !readOnly ? () => { void stop(); } : undefined}
+        onSendNow={isLoading && !awaitingInput && historyLoaded ? () => { void stop(); } : undefined}
       />
     </div>
   ) : null;
@@ -1059,8 +1029,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
       // Same two holds as the local queue's "send now": a turn suspended on the
       // user's own approval must not be cancelled out from under the question,
       // and a client whose history has not loaded yet is still mid-open.
-      onSendNow={isLoading && !awaitingInput && historyLoaded && !readOnly ? () => { void stop(); } : undefined}
-      onDrop={readOnly ? undefined : () => {
+      onSendNow={isLoading && !awaitingInput && historyLoaded ? () => { void stop(); } : undefined}
+      onDrop={() => {
         void fetch(`/api/tasks/${serverQueued.id}/cancel`, { method: "POST" })
           .catch(() => {})
           .then(() => refreshQueuedTurn());
@@ -1071,8 +1041,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   return (
     <ChatScrollProvider value={scrollActions}>
     <PreviewProvider>
-    {/* Full-window drop target — disabled for read-only Telegram chats (no composer). */}
-    <FileDropZone onFiles={attachments.add} disabled={readOnly} />
+    {/* Full-window drop target. */}
+    <FileDropZone onFiles={attachments.add} />
     <MoveToProjectDialog
       open={moveOpen}
       onOpenChange={setMoveOpen}
@@ -1118,11 +1088,11 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   until the first reply — and the person types into the wrong one. */}
               {projectId && projectName && (
                 <Link
-                  href={`/projects/${projectId}`}
+                  href={main ? `/projects/${projectId}?tab=overview` : `/projects/${projectId}`}
                   className="animate-claw-greet mt-4 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span className="truncate">{t("panel.newChatInProject", { name: projectName })}</span>
+                  <span className="truncate">{main ? tConv("placeholderProject", { name: projectName }) : t("panel.newChatInProject", { name: projectName })}</span>
                 </Link>
               )}
             </div>
@@ -1253,16 +1223,16 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                       // Steers this client has just sent, drawn on the running
                       // turn's timeline before the snapshot that persists them.
                       pendingSteers={isStreamingMsg ? pendingSteers : undefined}
-                      onRegenerate={i === lastAssistantIndex && !readOnly ? handleRegenerate : undefined}
-                      onEdit={!readOnly ? handleEdit : undefined}
+                      onRegenerate={i === lastAssistantIndex ? handleRegenerate : undefined}
+                      onEdit={handleEdit}
                       onSwitchBranch={switchBranch}
                       onFork={handleFork}
                       actionsDisabled={isLoading}
-                      onSend={readOnly ? undefined : handleSendAsUser}
+                      onSend={handleSendAsUser}
                       onReload={reload}
                       // Same gate as regenerate: continuing is only meaningful for
                       // the newest reply, since anything later has already moved on.
-                      onContinue={i === lastAssistantIndex && !readOnly ? handleSendAsUser : undefined}
+                      onContinue={i === lastAssistantIndex ? handleSendAsUser : undefined}
                       // Already seen as a ghost — let it solidify where it stands
                       // rather than replaying an entrance from opacity 0.
                       enter={!ghostedRef.current.has(message.id)}
@@ -1354,14 +1324,14 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
             <ChatMenuButton
               chatId={chatId}
               initialTitle={title}
-              readOnly={readOnly}
+              main={main}
               start={
                 <>
                   <SidebarTrigger className="pointer-events-auto size-9 shrink-0 rounded-full md:hidden" />
                   {projectId && projectName && (
                     <Hint label={projectName} side="bottom">
                       <Link
-                        href={`/projects/${projectId}`}
+                        href={main ? `/projects/${projectId}?tab=overview` : `/projects/${projectId}`}
                         className="pointer-events-auto hidden max-w-[16rem] shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground sm:inline-flex"
                       >
                         <FolderOpen className="h-3.5 w-3.5 shrink-0" />
@@ -1448,7 +1418,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   composer. Mounted once for the whole transcript; it finds the
                   answers by `data-answer`. Not in a shared, read-only view — there
                   is no composer to fill. */}
-              {!readOnly && <SelectionActions onPrompt={fillFromStarter} />}
+              <SelectionActions onPrompt={fillFromStarter} />
               {importCardEl}
               {inputEl}
             </div>
@@ -1483,8 +1453,9 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
         folderSync={folderSync}
         // A passage quoted out of an open file lands in the composer the same way
         // a passage quoted out of a reply does — same focus hand-off, same send.
-        onPrompt={readOnly ? undefined : fillFromStarter}
+        onPrompt={fillFromStarter}
       />
+      {aside}
     </div>
     </PreviewProvider>
     </ChatScrollProvider>

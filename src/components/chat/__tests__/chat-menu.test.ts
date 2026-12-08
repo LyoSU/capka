@@ -26,9 +26,9 @@ describe("the chat header's title menu", () => {
     expect(menu.match(/key: "rename"/g)).toHaveLength(1);
     expect(menu).not.toMatch(/regenerate-title/);
     expect(menu).toMatch(/<Dialog open=\{renaming\}/);
-    // The in-place field is driven by the sidebar row (double-click / F2), never by a menu item.
+    // The in-place field is driven by the branch row (double-click / F2), never by a menu item.
     expect(menu).toMatch(/if \(inlineRename\) \{/);
-    expect(read("src/components/layout/app-sidebar.tsx")).toMatch(/onDoubleClick=/);
+    expect(read("src/components/branches/branch-list.tsx")).toMatch(/onDoubleClick=/);
   });
 
   it("the suggestion fills the field rather than saving", () => {
@@ -49,10 +49,10 @@ describe("the chat header's title menu", () => {
     expect(menu.split("commitTitle(").length - 1).toBeGreaterThanOrEqual(3);
   });
 
-  it("deleting the chat you are reading navigates away from it", () => {
+  it("deleting the branch you are reading navigates to the branch list", () => {
     const menu = read("src/components/chat/chat-context-menu.tsx");
     const from = menu.indexOf("async function deleteChat");
     expect(from).toBeGreaterThan(-1);
-    expect(menu.slice(from, menu.indexOf("function startRename"))).toMatch(/router\.push\("\/chat"\)/);
+    expect(menu.slice(from, menu.indexOf("function startRename"))).toMatch(/router\.push\("\/branches"\)/);
   });
 });

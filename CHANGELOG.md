@@ -13,6 +13,10 @@ All notable changes to Capka are documented here. Format follows
 - `POST /api/extensions`, `/api/extensions/install` and `/api/admin/marketplaces/install` are removed (405/404); installs go through the review flow only.
 - The sandbox-controller `/health` response no longer includes `sessions`.
 - `sandbox-controller` dependencies updated within their existing semver ranges.
+- Each person and each project now gets one main conversation, created by migration `0083_main_conversation` at boot; existing chats become branches. A main can't be renamed, shared, archived, moved or deleted (409 `main_conversation_locked`).
+- Upgrading to this release: stop the old platform container before starting the new one; an old container on the same database can rename or delete a main conversation.
+- Telegram messages now go to each person's main conversation (shown at `/`), which can also be answered from the web; a linked user's current Telegram chat becomes their main. `/new` returns to it instead of opening a new chat.
+- `/` opens the main conversation; `/branches` lists branches by state; the sidebar no longer lists chats.
 
 ### Fixed
 - A malformed JSON request body is answered with 400 instead of a logged 500.

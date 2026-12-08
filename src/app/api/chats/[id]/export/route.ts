@@ -27,7 +27,7 @@ export const GET = apiHandler(async (req, { params }) => {
   // chat titled `Q4: plan` is unsaveable on Windows, and `CON` unsaveable even
   // with an extension.
   const t = await getTranslations("chat");
-  const title = (chat.title as string | null) || t("untitled");
+  const title = chat.kind === "main" ? (await getTranslations("conversation"))("main") : (chat.title as string | null) || t("untitled");
   const base = safeFilename(title, t("untitled"));
   const disposition = (ext: string) => contentDisposition(`${base}.${ext}`);
 

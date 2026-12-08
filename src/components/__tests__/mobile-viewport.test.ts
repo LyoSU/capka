@@ -42,7 +42,8 @@ describe("mobile viewport", () => {
       // does. Named exactly — matching `<Project` would have counted the modal
       // `<ProjectDialog>` a /projects page renders alongside its (unscrollable)
       // list, which is how this assertion first passed against the bug.
-      return !/overflow-y-auto|overflow-auto/.test(src) && !/<ProjectHub\b|<ChatPanel\b/.test(src);
+      // ChatView renders ChatPanel; BranchList scrolls itself.
+      return !/overflow-y-auto|overflow-auto/.test(src) && !/<ProjectHub\b|<ChatPanel\b|<ChatView\b|<BranchList\b/.test(src);
     });
     expect(unscrollable).toEqual([]);
   });

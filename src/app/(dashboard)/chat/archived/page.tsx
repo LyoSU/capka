@@ -84,7 +84,7 @@ export default function ArchivedChatsPage() {
       <div className="flex-1 overflow-y-auto p-6 [scrollbar-gutter:stable]">
         <div className="mx-auto max-w-2xl">
           <Link
-            href="/chat"
+            href="/branches"
             className="mb-4 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="size-3.5" />
@@ -109,7 +109,7 @@ export default function ArchivedChatsPage() {
             </EmptyState>
           ) : chats.length === 0 ? (
             <EmptyState icon={Archive} title={t("archived.empty")} hint={t("archived.emptyHint")} className="py-16">
-              <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/chat" />}>
+              <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/branches" />}>
                 {t("archived.back")}
               </Button>
             </EmptyState>

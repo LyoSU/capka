@@ -46,21 +46,22 @@ run("resolveActiveChat: the leaf's status", () => {
   });
 
   it("reads the status of the pinned chat's active leaf", async () => {
-    expect(await resolveActiveChat(link(chat("await")), "hi")).toMatchObject({ id: chat("await"), leafStatus: "awaiting_approval" });
-    expect(await resolveActiveChat(link(chat("answer")), "hi")).toMatchObject({ id: chat("answer"), leafStatus: "awaiting_answer" });
-    expect(await resolveActiveChat(link(chat("done")), "hi")).toMatchObject({ id: chat("done"), leafStatus: "completed" });
+    expect(await resolveActiveChat(link(chat("await")))).toMatchObject({ id: chat("await"), leafStatus: "awaiting_approval" });
+    expect(await resolveActiveChat(link(chat("answer")))).toMatchObject({ id: chat("answer"), leafStatus: "awaiting_answer" });
+    expect(await resolveActiveChat(link(chat("done")))).toMatchObject({ id: chat("done"), leafStatus: "completed" });
   });
 
   it("reads null for a chat with no leaf yet", async () => {
-    expect(await resolveActiveChat(link(chat("empty")), "hi")).toMatchObject({ id: chat("empty"), leafStatus: null });
+    expect(await resolveActiveChat(link(chat("empty")))).toMatchObject({ id: chat("empty"), leafStatus: null });
   });
 
-  it("reads null for a chat it creates, through the locking branch too", async () => {
-    const created = await resolveActiveChat(link(null), "first message");
-    expect(created).toMatchObject({ title: "first message", leafStatus: null });
+  it("falls back to the main conversation and pins it", async () => {
+    const [a, b] = await Promise.all([resolveActiveChat(link(null)), resolveActiveChat(link(null))]);
+    expect(a).toMatchObject({ kind: "main", title: null, projectId: null, leafStatus: null });
+    // Two back-to-back messages land on the same row, not two.
+    expect(b.id).toBe(a.id);
     const [pinned] = (await pool.query(`SELECT active_chat_id FROM telegram_links WHERE id = $1`, [LINK])).rows;
-    expect(pinned.active_chat_id).toBe(created.id);
-    // The next message resolves that same chat, not a second one.
-    expect((await resolveActiveChat(link(created.id), "again")).id).toBe(created.id);
+    expect(pinned.active_chat_id).toBe(a.id);
+    expect((await resolveActiveChat(link(a.id))).id).toBe(a.id);
   });
 });

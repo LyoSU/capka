@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default async function SetupPage() {
   const { complete, signedIn, step, setupTokenRequired, bootstrapBlocked } = await getSetupState();
   if (complete) {
-    redirect("/chat");
+    redirect("/");
   }
 
   return (

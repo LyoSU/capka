@@ -5,6 +5,7 @@ import { projects, chats, tasks, automations, attachedFolders, skills, mcpServer
 import { projectUpdateSchema } from "@/lib/projects/schema";
 import { requireLiveProject } from "@/lib/projects/live";
 import { teardownProject } from "@/lib/projects/teardown";
+import { retireProjectMain } from "@/lib/conversations/main";
 import { log } from "@/lib/log";
 
 // A rolled-back tombstone (a task slipped in between the pre-check and the commit).
@@ -16,12 +17,13 @@ export const GET = apiHandler(async (_req, { params }) => {
   const project = await requireLiveProject(id, userId);
 
   // Inventory for the delete dialog + hub overview. Separate scalar subqueries so
-  // no count multiplies another (see the list route). Automations counts only the
-  // enabled ones — those are what "will be paused" on delete.
+  // no count multiplies another (see the list route), with the same branch/main rules
+  // as the list route. Automations counts only the enabled ones — those are what
+  // "will be paused" on delete.
   const [counts] = await db
     .select({
-      chatCount: sql<number>`(select count(*)::int from ${chats} where ${chats.projectId} = ${id} and ${chats.archived} = false)`,
-      lastChatAt: sql<Date | null>`(select max(${chats.updatedAt}) from ${chats} where ${chats.projectId} = ${id} and ${chats.archived} = false)`,
+      chatCount: sql<number>`(select count(*)::int from ${chats} where ${chats.projectId} = ${id} and ${chats.archived} = false and ${chats.kind} = 'branch')`,
+      lastChatAt: sql<Date | null>`(select max(${chats.updatedAt}) from ${chats} where ${chats.projectId} = ${id} and ${chats.archived} = false and (${chats.kind} = 'branch' or ${chats.activeLeafId} is not null))`,
       connectorCount: sql<number>`(select count(*)::int from ${mcpServers} where ${mcpServers.projectId} = ${id})`,
       skillCount: sql<number>`(select count(*)::int from ${skills} where ${skills.projectId} = ${id})`,
       automationCount: sql<number>`(select count(*)::int from ${automations} where ${automations.projectId} = ${id} and ${automations.enabled} = true)`,
@@ -80,7 +82,8 @@ export const DELETE = apiHandler(async (_req, { params }) => {
   }
 
   // Tombstone transaction: pause automations (so none keeps firing without the
-  // project's files/memory/connectors) and set deletedAt — after commit the project
+  // project's files/memory/connectors), demote the project's main conversation to an
+  // ordinary branch (it outlives the project, like every other chat), and set deletedAt — after commit the project
   // vanishes from every query (they all filter deletedAt is null). The active-task
   // check is REPEATED inside the transaction (after the tombstone write): a turn
   // that got enqueued between the pre-check above and here forces a rollback, so we
@@ -90,6 +93,7 @@ export const DELETE = apiHandler(async (_req, { params }) => {
   try {
     await db.transaction(async (tx) => {
       await tx.update(automations).set({ enabled: false, nextRunAt: null, updatedAt: new Date() }).where(eq(automations.projectId, id));
+      await retireProjectMain(id, tx);
       await tx.update(projects).set({ deletedAt: new Date() }).where(and(eq(projects.id, id), eq(projects.userId, userId)));
       const [live] = await tx
         .select({ n: sql<number>`count(*)::int` })

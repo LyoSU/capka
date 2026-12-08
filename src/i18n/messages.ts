@@ -45,6 +45,8 @@ export const BASE_SCOPE = [
  */
 export const DASHBOARD_SCOPE = [
   "chat",
+  "branches",
+  "conversation",
   "projects",
   "steps",
   "commandPalette",
@@ -72,8 +74,9 @@ export const SETTINGS_SCOPE = [
 /** The wizard shows the model picker while the first provider is being added. */
 export const SETUP_SCOPE = ["setup", "chat.model"];
 
-/** A shared chat renders the real message components, for a signed-out reader. */
-export const SHARE_SCOPE = ["chat", "steps"];
+/** A shared chat renders the real message components, for a signed-out reader.
+ *  "conversation" only because the import graph reaches `forkChat` (a fork of a main). */
+export const SHARE_SCOPE = ["chat", "steps", "conversation"];
 
 /** The harnesses under /dev mount chat components directly. */
 export const DEV_SCOPE = ["chat"];

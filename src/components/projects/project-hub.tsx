@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type ChatRow = { id: string; title: string | null; updatedAt: string | null };
-export type HubTab = "overview" | "files" | "chats" | "settings";
+export type HubTab = "conversation" | "overview" | "files" | "chats" | "settings";
 
 /** One panel swapped between four tabs, so one id — every tab's `aria-controls`
  *  points here and the panel names itself after whichever tab is selected. */
@@ -80,6 +80,7 @@ export function ProjectHub({
 }) {
   const t = useTranslations("projects.hub");
   const tp = useTranslations("projects");
+  const tConv = useTranslations("conversation");
   const router = useRouter();
   const locale = useLocale();
   const [project, setProject] = useState<Project>(initial);
@@ -105,9 +106,9 @@ export function ProjectHub({
     (next: HubTab) => {
       setTabState(next);
       // `replace`, not `push`: switching tabs inside one page isn't a place in
-      // history you want the Back button to walk through one by one. Overview is
-      // the bare URL so the default carries no query string.
-      router.replace(`/projects/${project.id}${next === "overview" ? "" : `?tab=${next}`}`, { scroll: false });
+      // history you want the Back button to walk through one by one. The bare URL
+      // is the project's conversation, which the page renders instead of the hub.
+      router.replace(`/projects/${project.id}${next === "conversation" ? "" : `?tab=${next}`}`, { scroll: false });
     },
     [router, project.id],
   );
@@ -144,6 +145,7 @@ export function ProjectHub({
   const newChatHref = `/chat?projectId=${project.id}`;
 
   const tabs: { key: HubTab; label: string }[] = [
+    { key: "conversation", label: tConv("main") },
     { key: "overview", label: t("tabs.overview") },
     { key: "files", label: t("tabs.files") },
     { key: "chats", label: t("tabs.chats") },

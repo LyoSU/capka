@@ -9,7 +9,9 @@ import { idMatch } from "@/lib/models/catalog";
 import { projectNotDeleted } from "@/lib/projects/live";
 import { parseAgentProfile } from "@/lib/agents/profile";
 import { getOrgAgentProfile } from "@/lib/settings";
-import { ProjectHub, type HubTab } from "@/components/projects/project-hub";
+import { ensureMainConversation } from "@/lib/conversations/main";
+import { ProjectHub } from "@/components/projects/project-hub";
+import { ChatView } from "../../chat/[id]/chat-view";
 
 // The project's own name in the tab — the hub is a place, and someone with two
 // projects open needs to tell the windows apart. Same ownership filter as the
@@ -40,8 +42,16 @@ export default async function ProjectHubPage({
 
   const { id } = await params;
   const { tab } = await searchParams;
-  const initialTab: HubTab | undefined =
-    tab === "files" || tab === "chats" || tab === "settings" ? tab : undefined;
+  // A project is a channel: its own main conversation is what the bare URL opens.
+  // The hub (overview, files, branches, settings) is one `?tab=` away.
+  if (tab !== "overview" && tab !== "files" && tab !== "chats" && tab !== "settings") {
+    // Not for a parked account: the layout's redirect does not stop this page rendering.
+    const status = (session.user as Record<string, unknown>).status;
+    if (status === "pending" || status === "suspended") redirect(`/${status}`);
+    const main = await ensureMainConversation(session.user.id, id);
+    if (!main) notFound();
+    return <ChatView chatId={main.id} home />;
+  }
   const [project] = await db
     .select()
     .from(projects)
@@ -81,7 +91,7 @@ export default async function ProjectHubPage({
   return (
     <ProjectHub
       isAdmin={userRow?.role === "admin"}
-      initialTab={initialTab}
+      initialTab={tab}
       orgCeiling={orgCeiling}
       defaultModelName={defaultModelName}
       project={{

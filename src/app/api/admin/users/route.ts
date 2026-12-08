@@ -45,14 +45,16 @@ async function userDetail(userId: string): Promise<Response> {
     // their chat titles would hand an admin the subject of every conversation,
     // which is precisely what /chat/[id] refuses them (it matches on the signed-in
     // user's own id). Governance here is budgets and access, not reading along.
+    // "chats" counts branches; a main conversation counts towards projects and recency
+    // only once it holds a message (every person and project got an empty one at upgrade).
     db
       .select({
-        chats: sql<number>`count(*) filter (where ${chats.archived} is not true)::int`,
+        chats: sql<number>`count(*) filter (where ${chats.archived} is not true and ${chats.kind} = 'branch')::int`,
         projects: sql<number>`count(distinct ${chats.projectId})::int`,
         lastChatAt: sql<string | null>`max(${chats.updatedAt})`,
       })
       .from(chats)
-      .where(eq(chats.userId, userId)),
+      .where(and(eq(chats.userId, userId), sql`(${chats.kind} = 'branch' or ${chats.activeLeafId} is not null)`)),
     // Daily spend AND call count for the sparkline: money alone can't tell a quiet
     // day from a cheap one, and both come from the same rows. Gaps are days with
     // no activity and are filled client-side — grouping only returns days that exist.

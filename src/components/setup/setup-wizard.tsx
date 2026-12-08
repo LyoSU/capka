@@ -245,7 +245,7 @@ export function SetupWizard({
       }
 
       sessionStorage.removeItem("capka_setup_token");
-      router.push("/chat");
+      router.push("/");
     } catch {
       toast.error(t("provider.verifyError"));
     } finally {

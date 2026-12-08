@@ -4,6 +4,7 @@ import { requireWriter, apiHandler } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { chats } from "@/lib/db/schema";
 import { requireOwned } from "@/lib/db/ownership";
+import { assertNotMain } from "@/lib/conversations/main";
 import { loadActivePath, messageText } from "@/lib/chat/tree";
 import { generateChatTitle } from "@/lib/chat/title";
 import { resolveAuxTarget, resolveUserModelInfo } from "@/lib/providers/resolve";
@@ -42,6 +43,8 @@ export const POST = apiHandler(async (req, { params }) => {
   const { userId, role } = await requireWriter();
   const { id } = await params;
   const chat = await requireOwned(chats, id, userId, "Chat");
+  // A main conversation has no title of its own (the UI names it), so none is generated.
+  assertNotMain(chat);
 
   // Its own bucket, not the chat bucket: renaming must not consume the allowance for
   // sending messages, and being rate-limited on one must not silence the other.

@@ -2963,10 +2963,12 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
           // words typed into an answered `ask` (see `run-context.ts`). Sourced from
           // the message ROW because a row survives a continuation; re-deriving it
           // from `modelMessages` is what F1 was and must not come back. Rides
-          // idx_messages_chat_role_created.
+          // idx_messages_chat_role_created. A main conversation is never titled
+          // (the UI names it), so the join finds no opening there and the pass stops.
           const [opening] = await db
             .select({ content: messages.content })
             .from(messages)
+            .innerJoin(chats, and(eq(chats.id, messages.chatId), eq(chats.kind, "branch")))
             .where(and(eq(messages.chatId, chatId), eq(messages.role, "user")))
             .orderBy(asc(messages.createdAt))
             .limit(1);

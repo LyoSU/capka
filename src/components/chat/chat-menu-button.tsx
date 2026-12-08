@@ -14,29 +14,29 @@ import { ChatContextMenu, type ChatItem } from "./chat-context-menu";
  * and `end` are the panel's own pieces (the sidebar handle, the project badge, the
  * files button), slotted in so the header reads as one row in one order.
  *
- * Every menu action already exists on the sidebar's row menu, and this is the
+ * Every menu action already exists on the branch list's row menu, and this is the
  * same component: the panel simply has no row to borrow the record from, so it
  * fetches one. Lazily, on the first open — the overwhelming majority of chats are
  * read and never administered, and a request per chat load would buy nothing.
  * The NAME needs no fetch: the page renders it, and `chat:title` (the event the
- * sidebar swaps its row on) keeps it live when the generated title lands.
+ * branch list swaps its row on) keeps it live when the generated title lands.
  *
- * An edit here changes the row the sidebar is showing, so it says so on the
+ * An edit here changes the row the branch list is showing, so it says so on the
  * window and the list re-reads. A CustomEvent rather than a shared store because
  * the two components have no common owner short of the dashboard layout.
  */
 export function ChatMenuButton({
   chatId,
   initialTitle,
-  readOnly,
+  main,
   start,
   end,
 }: {
   chatId: string;
   initialTitle?: string | null;
-  /** A shared, read-only view: the name is shown, none of the actions are the
-   *  reader's to take. */
-  readOnly?: boolean;
+  /** The main conversation: it is never shared, so there is no Share button, and
+   *  its menu offers only what a main allows (see ChatContextMenu). */
+  main?: boolean;
   start?: ReactNode;
   end?: ReactNode;
 }) {
@@ -56,7 +56,8 @@ export function ChatMenuButton({
       if (!res.ok) return;
       const row = (await res.json()) as ChatItem;
       setChat(row);
-      setTitle(row.title);
+      // A main is called what it is, whatever its row's title says; keep the page's name.
+      if (!main) setTitle(row.title);
       if (want.current === "menu") setMenuOpen(true);
       if (want.current === "share") setShareOpen(true);
       want.current = null;
@@ -64,7 +65,7 @@ export function ChatMenuButton({
       // The button simply doesn't open. Nothing was changed and nothing was lost,
       // so a toast here would be noise about an action the user can just repeat.
     }
-  }, [chatId]);
+  }, [chatId, main]);
 
   // A new chat opens with no name; the row gets its placeholder when the first
   // turn is queued, and the sidebar re-reads on `task:start` to show it. Do the
@@ -101,39 +102,33 @@ export function ChatMenuButton({
     <>
       <div className="flex min-w-0 items-center gap-1">
         {start}
-        {readOnly ? (
-          <span className="min-w-0 truncate px-2 text-sm font-medium">{name}</span>
-        ) : (
-          <button
-            ref={titleRef}
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            aria-label={`${name} — ${t("menu.options")}`}
-            onClick={() => show("menu")}
-            className="pointer-events-auto flex min-w-0 items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-medium text-foreground hover:bg-hover"
-          >
-            <span className="truncate">{name}</span>
-            <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          </button>
-        )}
+        <button
+          ref={titleRef}
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-label={`${name} — ${t("menu.options")}`}
+          onClick={() => show("menu")}
+          className="pointer-events-auto flex min-w-0 items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-medium text-foreground hover:bg-hover"
+        >
+          <span className="truncate">{name}</span>
+          <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        </button>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {end}
-        {!readOnly && (
-          <>
-            <Hint label={t("menu.share")}>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="pointer-events-auto hidden h-8 w-8 shrink-0 sm:inline-flex"
-                aria-label={t("menu.share")}
-                onClick={() => show("share")}
-              >
-                <Share2 className="h-4 w-4" />
-              </Button>
-            </Hint>
-          </>
+        {!main && (
+          <Hint label={t("menu.share")}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="pointer-events-auto hidden h-8 w-8 shrink-0 sm:inline-flex"
+              aria-label={t("menu.share")}
+              onClick={() => show("share")}
+            >
+              <Share2 className="h-4 w-4" />
+            </Button>
+          </Hint>
         )}
       </div>
       {chat && (

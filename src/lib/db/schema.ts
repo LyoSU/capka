@@ -151,9 +151,8 @@ export const chats = pgTable("chats", {
   // each provider's legal wire value is derived per model at run time. Null =
   // never set, which reads as "balanced" (the historical hardcoded behaviour).
   thinkAmount: text("think_amount"),
-  // Where the conversation originates. "web" chats are fully interactive; a
-  // "telegram" chat is owned by the bot channel and is read-only in the web UI
-  // (you reply from Telegram, or fork it into a fresh web chat to take over).
+  // Where the conversation originated ("web" or "telegram"). Informational: every
+  // chat can be answered from the web.
   source: text("source").default("web"),
   pinned: boolean("pinned").default(false),
   archived: boolean("archived").default(false),
@@ -177,6 +176,12 @@ export const chats = pgTable("chats", {
   // Null = never opened, so any assistant reply counts as unread. Set by
   // POST /api/chats/[id]/read on open and when a watched reply finishes.
   lastReadAt: timestamp("last_read_at"),
+  // "main" = the one standing conversation of a person (project_id null) or of a
+  // project; "branch" = every other chat (a separate piece of work with its own
+  // transcript). At most one main per scope — the two partial unique indexes below.
+  // A main is never archived, shared, deleted, renamed or moved: ck_chats_main_shape
+  // holds what a row can express, src/lib/conversations/main.ts the rest.
+  kind: text("kind").notNull().default("branch"), // "main" | "branch"
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
@@ -185,6 +190,11 @@ export const chats = pgTable("chats", {
   // Default sidebar query: owner + archive bucket, ordered by pinned/activity/id.
   // The id tail also supports deterministic keyset pagination without a sort.
   index("idx_chats_sidebar").on(table.userId, table.archived, table.pinned, table.updatedAt, table.id),
+  check("ck_chats_kind", sql`${table.kind} in ('main','branch')`),
+  check("ck_chats_main_shape", sql`${table.kind} <> 'main' OR (coalesce(${table.archived}, false) = false AND ${table.visibility} = 'private')`),
+  // Two partial indexes rather than one NULLS NOT DISTINCT: external Postgres < 15 exists.
+  uniqueIndex("uq_chats_main_personal").on(table.userId).where(sql`kind = 'main' AND project_id IS NULL`),
+  uniqueIndex("uq_chats_main_project").on(table.projectId).where(sql`kind = 'main' AND project_id IS NOT NULL`),
 ]);
 
 /**

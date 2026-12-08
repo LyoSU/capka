@@ -57,7 +57,7 @@ export const GET = apiHandler(async (req: Request) => {
   const archived = searchParams.get("archived");
   const pinned = searchParams.get("pinned");
   const projectId = searchParams.get("projectId");
-  // The sidebar's "needs you" group asks for the whole set in one go: the list
+  // The "needs you" bucket (sidebar dot, branch list) asks for the whole set in one go: the list
   // is paginated, so a chat that stopped for a person can sit pages down and
   // would simply never be seen. Unpaginated and capped instead.
   const attentionOnly = searchParams.get("attention") === "true";
@@ -101,7 +101,11 @@ export const GET = apiHandler(async (req: Request) => {
       else ${lastMessage.attentionKind}
     end`;
 
+  // Branches only: a main conversation is never listed (it lives at / or its project) —
+  // except in the "needs you" bucket, so a main stopped on the person is signalled
+  // while it is not open. `kind` tells the client which rows those are.
   const conditions: SQL[] = [eq(chats.userId, userId)];
+  if (!attentionOnly) conditions.push(eq(chats.kind, "branch"));
 
   if (search) conditions.push(ilike(chats.title, `%${search}%`));
   if (archived === "true") conditions.push(eq(chats.archived, true));
@@ -129,6 +133,7 @@ export const GET = apiHandler(async (req: Request) => {
   const rows = await db
     .select({
       id: chats.id,
+      kind: chats.kind,
       title: chats.title,
       pinned: chats.pinned,
       archived: chats.archived,

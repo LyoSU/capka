@@ -4,12 +4,14 @@ import { projects, attachedFolders, mcpServers } from "@/lib/db/schema";
 import { deleteServer } from "@/lib/mcp/service";
 import { destroySession } from "@/lib/sandbox/client";
 import { retireProjectSpace } from "@/lib/vault/spaces";
+import { retireProjectMain } from "@/lib/conversations/main";
 import { log } from "@/lib/log";
 
 /** Finish deleting a tombstoned project: tear down its sandbox + workspace, detach
  *  its folders, then physically remove the row (FK cascades drop its skills,
- *  connectors, policies and memory; chats/automations were already reset/paused in
- *  the delete transaction). Idempotent — every step tolerates being run again after
+ *  connectors, policies and memory; its chats fall back to project-less via SET NULL;
+ *  automations were already paused and its main conversation demoted in the delete
+ *  transaction). Idempotent — every step tolerates being run again after
  *  a partial failure, so the worker retry can safely re-drive it. A project's
  *  workspace session key IS the project id (workspaceSessionKey). */
 export async function teardownProject(project: { id: string; userId: string }): Promise<void> {
@@ -30,6 +32,10 @@ export async function teardownProject(project: { id: string; userId: string }): 
   // below, which would drop the rows and leave their cached tool schemas behind.
   const servers = await db.select({ id: mcpServers.id }).from(mcpServers).where(eq(mcpServers.projectId, project.id));
   for (const s of servers) await deleteServer(s.id);
+  // Again, right before the delete: a main created by a request that read the project
+  // as live just before the tombstone committed would otherwise be SET NULL into a
+  // second personal main, which the unique index refuses — failing this delete forever.
+  await retireProjectMain(project.id);
   // Physical delete — FK cascades (skills, connectors, policies, memory) and the
   // set-null on chats/automations fire here. Guarded on deletedAt so a project that
   // was somehow un-tombstoned in the meantime isn't destroyed.

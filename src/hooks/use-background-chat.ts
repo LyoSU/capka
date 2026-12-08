@@ -64,7 +64,6 @@ export const REFUSALS: Record<string, string> = {
   CHAT_PROJECT_MISMATCH: "chatProjectMismatch",
   PROJECT_DELETING: "projectDeleting",
   PROJECT_NOT_FOUND: "projectNotFound",
-  TELEGRAM_CHAT: "telegramChat",
   STALE_CONVERSATION: "staleConversation",
   MODEL_UNAVAILABLE: "modelUnavailable",
   // requireRole's: an expired session, and an account that may not send (pending,
@@ -194,7 +193,7 @@ export function useBackgroundChat({
   // path, for the UI only: the server takes no history from us (parent linkage and
   // the model's context both come from the DB), but before history loads
   // `msgRef.current` is still empty, so an optimistic send would draw its bubble on
-  // a blank transcript and read an existing chat as brand new (`isFirstMessage`).
+  // a blank transcript and read an existing chat as brand new.
   // A persisted send queue draining on mount is the trigger.
   const [historyLoaded, setHistoryLoaded] = useState(false);
 
@@ -828,12 +827,6 @@ export function useBackgroundChat({
 
       const displayText = text.trim() || (files.length > 0 ? t("processFiles") : "");
 
-      // A chat that still has no messages is being created by this very send —
-      // it isn't in the sidebar yet (the row only lands once the DB row exists).
-      // Tell the sidebar NOW so it can drop the row in optimistically, before the
-      // POST round-trips, instead of popping in ~400ms later via the SSE refresh.
-      const isFirstMessage = msgRef.current.length === 0;
-
       // Optimistically add the user message. Carry the attachment refs in
       // metadata so the bubble shows thumbnails immediately — before history
       // reloads — matching what the server persists.
@@ -851,13 +844,6 @@ export function useBackgroundChat({
       setMessages(currentMessages);
       setStatus("running");
       startWaiting();
-      if (isFirstMessage && typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("chat:created", {
-            detail: { id: chatId, title: displayText.trim().split("\n", 1)[0].slice(0, 100), projectId: projectId ?? null },
-          }),
-        );
-      }
       // Preserve this message across any reload until it's durably persisted —
       // a prior turn finishing mid-POST would otherwise reload it away.
       pendingRef.current = [...pendingRef.current, userMsg];

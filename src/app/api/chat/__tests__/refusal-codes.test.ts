@@ -86,11 +86,6 @@ describe("POST /api/chat — refusals carry a code the composer can translate", 
     expect(await refused(await send({ chatId: "c-new", projectId: "p-x", userMessage: "hi" }))).toEqual({ status: 404, code: "PROJECT_NOT_FOUND" });
   });
 
-  it("a Telegram chat written to from the web", async () => {
-    rows.chats = [{ id: "c1", userId, source: "telegram" }];
-    expect(await refused(await send({ chatId: "c1", userMessage: "hi" }))).toEqual({ status: 403, code: "TELEGRAM_CHAT" });
-  });
-
   it("a send anchored to a message this chat no longer has", async () => {
     rows.chats = [{ id: "c1", userId, activeLeafId: "m9" }];
     expect(await refused(await send({ chatId: "c1", userMessage: "hi", parentId: "gone" }))).toEqual({ status: 409, code: "STALE_CONVERSATION" });

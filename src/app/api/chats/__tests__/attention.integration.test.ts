@@ -153,4 +153,16 @@ run("GET /api/chats attention", () => {
     const archived = await list("?attention=true&archived=true");
     expect(archived.map((r) => r.id)).toEqual(["att-archived"]);
   });
+
+  it("lists branches only; a main appears only in the bucket, marked by kind", async () => {
+    const { pool } = await import("@/lib/db");
+    await pool.query(`INSERT INTO chats (id, user_id, kind) VALUES ('att-main', $1, 'main')`, [U]);
+    await chat("att-branch", { minutesAgo: 1 });
+    expect((await list()).map((r) => r.id)).toEqual(["att-branch"]);
+    expect(await list("?attention=true")).toEqual([]);
+    await message("att-main-m", "att-main", "assistant", "awaiting_approval", 5);
+    const bucket = (await list("?attention=true")) as (Row & { kind: string })[];
+    expect(bucket.map((r) => [r.id, r.kind, r.attention?.kind])).toEqual([["att-main", "main", "approval"]]);
+    expect((await list()).map((r) => r.id)).toEqual(["att-branch"]);
+  });
 });

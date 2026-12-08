@@ -88,8 +88,9 @@ import { TOPIC_SECTIONS, type TopicSection } from "./memory-sections";
  */
 
 export type FactSource =
-  | { kind: "chat"; chatId: string; chatTitle: string | null; at: string }
-  | { kind: "chats"; count: number; latest: { chatId: string; chatTitle: string | null; at: string } }
+  // `main`: the person's or the project's main conversation, which has no title.
+  | { kind: "chat"; chatId: string; chatTitle: string | null; main?: true; at: string }
+  | { kind: "chats"; count: number; latest: { chatId: string; chatTitle: string | null; main?: true; at: string } }
   | { kind: "legacy" }
   | { kind: "unknown" };
 
@@ -344,10 +345,10 @@ export const FACT_LIMIT = 200;
  *  chat by construction today, and the filter is what keeps that true rather than
  *  assumed if a future writer ever attaches someone else's message id. */
 function sourceOf(
-  rows: { chatId: string | null; chatTitle: string | null; at: Date | null }[],
+  rows: { chatId: string | null; chatTitle: string | null; chatKind: string | null; at: Date | null }[],
   origin: unknown,
 ): FactSource {
-  const named = rows.filter((r): r is { chatId: string; chatTitle: string | null; at: Date } => !!r.chatId && !!r.at);
+  const named = rows.filter((r): r is { chatId: string; chatTitle: string | null; chatKind: string | null; at: Date } => !!r.chatId && !!r.at);
   if (!named.length) {
     // TWO origin kinds, and both are live data rather than one being history.
     // `legacy_memory_doc` is what the ledger stamped on a legacy PROVENANCE and what the
@@ -361,7 +362,12 @@ function sourceOf(
       : { kind: "unknown" };
   }
   named.sort((a, b) => b.at.getTime() - a.at.getTime());
-  const latest = { chatId: named[0].chatId, chatTitle: named[0].chatTitle, at: named[0].at.toISOString() };
+  const latest = {
+    chatId: named[0].chatId,
+    chatTitle: named[0].chatTitle,
+    ...(named[0].chatKind === "main" ? { main: true as const } : {}),
+    at: named[0].at.toISOString(),
+  };
   const distinct = new Set(named.map((r) => r.chatId)).size;
   return distinct === 1 ? { kind: "chat", ...latest } : { kind: "chats", count: distinct, latest };
 }
@@ -509,7 +515,7 @@ async function hydrateFacts(spaceId: string, userId: string, heads: HeadRow[]): 
   if (!heads.length) return out;
   const factIds = heads.map((f) => f.id);
   const evidenceRows = await db
-    .select({ claimId: claimEvidence.claimId, chatId: chats.id, chatTitle: chats.title, at: messages.createdAt })
+    .select({ claimId: claimEvidence.claimId, chatId: chats.id, chatTitle: chats.title, chatKind: chats.kind, at: messages.createdAt })
     .from(claimEvidence)
     .leftJoin(messages, eq(messages.id, claimEvidence.messageId))
     .leftJoin(chats, and(eq(chats.id, messages.chatId), eq(chats.userId, userId)))
@@ -789,6 +795,7 @@ async function archiveOf(spaceId: string, userId: string): Promise<ArchivedView[
       conflictsWith: memoryCandidates.conflictsWith,
       chatId: chats.id,
       chatTitle: chats.title,
+      chatKind: chats.kind,
       at: messages.createdAt,
     })
     .from(memoryCandidates)
@@ -841,7 +848,7 @@ async function archiveOf(spaceId: string, userId: string): Promise<ArchivedView[
       statement: { text: r.statement, sensitive: r.sensitive },
       createdAt: (r.createdAt ?? new Date(0)).toISOString(),
       state: r.policyState === "conflict" ? "conflict" : "pending",
-      source: sourceOf([{ chatId: r.chatId, chatTitle: r.chatTitle, at: r.at }], null),
+      source: sourceOf([{ chatId: r.chatId, chatTitle: r.chatTitle, chatKind: r.chatKind, at: r.at }], null),
       conflictsWith: other
         ? { statement: { text: other.statement, sensitive: other.sensitive }, at: other.recordedAt.toISOString() }
         : null,

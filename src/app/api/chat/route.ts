@@ -57,7 +57,6 @@ export const POST = apiHandler(async (req: Request) => {
             thinkAmount: chats.thinkAmount,
             projectId: chats.projectId,
             projectDeletedAt: projects.deletedAt,
-            source: chats.source,
             activeLeafId: chats.activeLeafId,
           })
           .from(chats)
@@ -97,13 +96,6 @@ export const POST = apiHandler(async (req: Request) => {
     return Response.json({ error: "Project not found", code: "PROJECT_NOT_FOUND" }, { status: 404 });
   }
   const effectiveProjectId = existingChat ? persistedProjectId : project?.id;
-
-  // Telegram chats are owned by the bot channel and read-only on the web — you
-  // reply from Telegram, or fork the chat to take it over on the web. Block the
-  // write server-side too (defense in depth beyond the disabled composer).
-  if (existingChat?.source === "telegram") {
-    return Response.json({ error: "This is a Telegram chat — reply from Telegram.", code: "TELEGRAM_CHAT" }, { status: 403 });
-  }
 
   // The chat's own model is the source of truth so the choice sticks across
   // reloads/turns; an explicit per-request model (user just switched) wins and

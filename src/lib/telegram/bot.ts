@@ -1,7 +1,7 @@
 import { Bot, InlineKeyboard, type Context } from "grammy";
 import type { PoolClient } from "pg";
 import { nanoid } from "nanoid";
-import { eq, and, ne, desc, isNotNull, getTableColumns, sql } from "drizzle-orm";
+import { eq, and, ne, desc, getTableColumns, sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
 import { telegramLinks, linkCodes, chats, messages, users, accounts, tasks } from "@/lib/db/schema";
 import { getSetting, setSetting } from "@/lib/settings";
@@ -19,6 +19,7 @@ import { uploadFile } from "@/lib/sandbox/client";
 import { modelChoices } from "@/lib/telegram/model-menu";
 import { createBurstCollector } from "@/lib/telegram/burst";
 import { provisionTelegramUser } from "@/lib/auth";
+import { ensureMainConversation } from "@/lib/conversations/main";
 import type { FileRef } from "@/lib/constants";
 import type { TaskPayload } from "@/lib/tasks/runner";
 
@@ -68,7 +69,7 @@ const FILE_INGEST_MS = ORPHAN_HOLD_AGE_MS / 6;
 // the user's client language).
 const BOT_COMMANDS = [
   { command: "start", description: "Show the welcome message" },
-  { command: "new", description: "Start a new chat" },
+  { command: "new", description: "Back to your main conversation" },
   { command: "model", description: "Switch the model for this chat" },
 ];
 
@@ -90,10 +91,7 @@ type Button = { label: string; url: string };
  *  (or proxy origin) is always reflected. The bot polls outside any request, so
  *  there are no headers — getPublicUrl falls back to PUBLIC_URL / localhost. */
 const openAppButton = (): Button => ({ label: "openApp", url: getPublicUrl() });
-const openChatButton = (chatId?: string): Button => ({
-  label: "openInBrowser",
-  url: chatId ? `${getPublicUrl()}/chat/${chatId}` : `${getPublicUrl()}/chat`,
-});
+const openChatButton = (): Button => ({ label: "openInBrowser", url: getPublicUrl() });
 
 /**
  * Send a localized reply as a Bot API 10.1 Rich Message (the same Markdown
@@ -260,11 +258,10 @@ async function ingest(ctx: Context, text: string, files: TgFile[]): Promise<void
     return;
   }
 
-  // Route into the link's pinned Telegram chat — NOT "whatever the user last
-  // touched on the web", which would mix Telegram replies into web/project
-  // chats and lose project context.
-  const title = (text || files[0]?.fileName || "Telegram Chat").slice(0, 100);
-  const chat = await resolveActiveChat(link, title);
+  // Route into the link's pinned chat — the person's main conversation — NOT
+  // "whatever the user last touched on the web", which would mix Telegram replies
+  // into branches and project chats and lose their context.
+  const chat = await resolveActiveChat(link);
   const sessionKey = workspaceSessionKey({ id: chat.id, projectId: chat.projectId ?? null });
 
   // Same shared-key budget gate as the web path — a user must not sidestep their
@@ -317,10 +314,10 @@ async function ingest(ctx: Context, text: string, files: TgFile[]): Promise<void
   // Save user message — chained onto the chat's current leaf so the conversation
   // tree stays linear and the web view shows full history.
   const tgUserId = nanoid();
-  // Name the chat from its first real message — like the web does. The chat may
-  // have been created generically (/new, or a file-only first turn), so update
-  // the title while it's still the placeholder rather than only at creation.
-  const needsTitle = (!chat.title || chat.title === "Telegram Chat") && Boolean(text.trim());
+  // A chat pinned before main conversations existed may still carry the old
+  // placeholder title: name it from its first real message, like the web does.
+  // A main conversation has no title by design and is never named.
+  const needsTitle = chat.kind === "branch" && (!chat.title || chat.title === "Telegram Chat") && Boolean(text.trim());
   const save = async (exec: QueueTx) => {
     await exec.insert(messages).values({
       id: tgUserId,
@@ -460,19 +457,17 @@ async function buildBot(): Promise<Bot | null> {
     await linkAccount(ctx, code);
   });
 
+  // Re-pins the link to the main conversation — only a link pinned to an older
+  // chat before main conversations existed moves; for everyone else it stays put.
   bot.command("new", async (ctx) => {
     // Anything still buffered was typed INTO the current chat, so send it there
-    // before re-pinning — otherwise it would surface in the fresh chat, out of
-    // the context it was written in.
+    // before re-pinning — otherwise it would surface in the main conversation,
+    // out of the context it was written in.
     await bursts.drain(ctx.chat.id, ctx.from!.id);
     const link = await ensureUser(ctx);
     if (!link) return;
-    const id = nanoid();
-    await db
-      .insert(chats)
-      .values({ id, userId: link.userId, title: "Telegram Chat", source: "telegram", model: await lastUsedModel(link.userId) });
-    await db.update(telegramLinks).set({ activeChatId: id }).where(eq(telegramLinks.id, link.id));
-    await reply(ctx, "newChat", { button: openChatButton(id) });
+    await resolveActiveChat({ ...link, activeChatId: null });
+    await reply(ctx, "backToMain", { button: openChatButton() });
   });
 
   // Pick the model for the active Telegram chat from a short, capability-tagged
@@ -509,7 +504,7 @@ async function buildBot(): Promise<Bot | null> {
       await reply(ctx, "modelStale");
       return;
     }
-    const chat = await resolveActiveChat(link, "Telegram Chat");
+    const chat = await resolveActiveChat(link);
     await db.update(chats).set({ model: choice.ref, updatedAt: new Date() }).where(eq(chats.id, chat.id));
     await ctx.editMessageReplyMarkup().catch(() => {});
     await reply(ctx, "modelSet", { values: { model: choice.label } });
@@ -690,20 +685,6 @@ async function buildBot(): Promise<Bot | null> {
   return bot;
 }
 
-/** The model the user most recently used in any chat — what a NEW Telegram chat
- *  inherits, so a voice note isn't silently handed to an audio-incapable default
- *  model. Null when the user has never pinned a model (then the default config's
- *  model applies, exactly as before). */
-async function lastUsedModel(userId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ model: chats.model })
-    .from(chats)
-    .where(and(eq(chats.userId, userId), isNotNull(chats.model)))
-    .orderBy(desc(chats.updatedAt))
-    .limit(1);
-  return row?.model ?? null;
-}
-
 // A chat row, plus the status of its leaf in the same statement: a message chained
 // onto a leaf still waiting on a card settles that card.
 const chatWithLeaf = {
@@ -713,45 +694,18 @@ const chatWithLeaf = {
 };
 
 /**
- * Resolve the chat Telegram messages belong to: the link's pinned active chat
- * if it still exists, otherwise a fresh dedicated chat that we then pin.
+ * Resolve the chat Telegram messages belong to: the link's pinned chat if it still
+ * exists, otherwise the person's main conversation, which is then pinned. No lock:
+ * `ensureMainConversation` is race-safe, so two back-to-back messages pin the same row.
  */
-export async function resolveActiveChat(
-  link: { id: string; userId: string; activeChatId: string | null },
-  firstMessage: string,
-) {
-  if (link.activeChatId) {
-    const [c] = await db
-      .select(chatWithLeaf)
-      .from(chats)
-      .where(and(eq(chats.id, link.activeChatId), eq(chats.userId, link.userId)))
-      .limit(1);
-    if (c) return c;
-  }
-  // Telegram can deliver two messages back-to-back; without serialization both
-  // would see a null activeChatId and each create a chat, leaving one orphaned
-  // ("why did it reply in a new chat?"). Lock the link row so the second message
-  // blocks until the first commits, then re-checks and reuses the pinned chat.
-  return db.transaction(async (tx) => {
-    const [locked] = await tx
-      .select({ activeChatId: telegramLinks.activeChatId })
-      .from(telegramLinks)
-      .where(eq(telegramLinks.id, link.id))
-      .for("update");
-    if (locked?.activeChatId) {
-      const [existing] = await tx
-        .select(chatWithLeaf)
-        .from(chats)
-        .where(and(eq(chats.id, locked.activeChatId), eq(chats.userId, link.userId)))
-        .limit(1);
-      if (existing) return existing;
-    }
-    const id = nanoid();
-    await tx.insert(chats).values({ id, userId: link.userId, title: firstMessage || "Telegram Chat", source: "telegram", model: await lastUsedModel(link.userId) });
-    await tx.update(telegramLinks).set({ activeChatId: id }).where(eq(telegramLinks.id, link.id));
-    const [created] = await tx.select(chatWithLeaf).from(chats).where(eq(chats.id, id)).limit(1);
-    return created;
-  });
+export async function resolveActiveChat(link: { id: string; userId: string; activeChatId: string | null }) {
+  const load = async (id: string) =>
+    (await db.select(chatWithLeaf).from(chats).where(and(eq(chats.id, id), eq(chats.userId, link.userId))).limit(1))[0];
+  const pinned = link.activeChatId ? await load(link.activeChatId) : undefined;
+  if (pinned) return pinned;
+  const main = await ensureMainConversation(link.userId, null);
+  await db.update(telegramLinks).set({ activeChatId: main!.id }).where(eq(telegramLinks.id, link.id));
+  return (await load(main!.id))!;
 }
 
 /**

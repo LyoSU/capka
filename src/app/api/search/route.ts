@@ -39,6 +39,8 @@ type MessageHitRow = {
   message_id: string;
   chat_id: string;
   chat_title: string | null;
+  chat_kind: string;
+  project_name: string | null;
   role: string;
   created_at: Date;
   snippet: string;
@@ -75,7 +77,8 @@ export const GET = apiHandler(async (req: Request) => {
     })
     .from(chats)
     .leftJoin(projects, and(eq(chats.projectId, projects.id), projectNotDeleted))
-    .where(and(scope, ilike(chats.title, like)))
+    // A main is named by the UI, not its row (a promoted Telegram chat keeps its old title).
+    .where(and(scope, eq(chats.kind, "branch"), ilike(chats.title, like)))
     .orderBy(desc(chats.updatedAt), desc(chats.id))
     .limit(CHAT_LIMIT);
 
@@ -215,7 +218,8 @@ export const GET = apiHandler(async (req: Request) => {
              row_number() over (partition by chat_id order by lane, rank desc, id) as rn
       from visible
     )
-    select r.id as message_id, m.chat_id, chats.title as chat_title, m.role, m.created_at,
+    select r.id as message_id, m.chat_id, chats.title as chat_title, chats.kind as chat_kind,
+           p.name as project_name, m.role, m.created_at,
            -- One line, never a paragraph: the palette row is a single line, so a
            -- snippet carrying newlines would either grow the row or get clipped
            -- by the browser mid-thought instead of by us.
@@ -235,6 +239,7 @@ export const GET = apiHandler(async (req: Request) => {
     from ranked r
     join messages m on m.id = r.id
     join chats on chats.id = m.chat_id
+    left join projects p on p.id = chats.project_id
     cross join tsq
     cross join lateral (select strpos(lower(m.content), lower(${q})) as p) sp
     where r.rn <= ${PER_CHAT_LIMIT}
@@ -248,6 +253,8 @@ export const GET = apiHandler(async (req: Request) => {
       messageId: r.message_id,
       chatId: r.chat_id,
       chatTitle: r.chat_title,
+      chatKind: r.chat_kind,
+      projectName: r.project_name,
       role: r.role,
       createdAt: r.created_at,
       snippet: r.snippet,

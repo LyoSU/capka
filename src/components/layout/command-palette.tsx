@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { nanoid } from "nanoid";
 import {
+  MessageCircle,
   MessageSquare,
   MessageSquarePlus,
+  Rows2,
   Settings,
   PanelLeft,
   Moon,
@@ -71,6 +73,8 @@ type MessageHit = {
   messageId: string;
   chatId: string;
   chatTitle: string | null;
+  chatKind: string;
+  projectName: string | null;
   role: string;
   createdAt: string;
   snippet: string;
@@ -156,7 +160,7 @@ export function CommandPalette() {
     };
   }, [router]);
 
-  // Empty field: recent chats, straight from the list the sidebar shows. Typed
+  // Empty field: recent branches (GET /api/chats lists branches, never a main). Typed
   // field: /api/search, which answers with title matches AND matches inside the
   // messages themselves — so what a person half-remembers saying is enough to
   // find the chat again, not only what the chat happens to be called.
@@ -288,7 +292,7 @@ export function CommandPalette() {
                 onSelect={() => run(() => router.push(`/chat/${c.id}`))}
               >
                 <MessageSquare />
-                <span className="truncate">{c.title || tRoot("nav.newChat")}</span>
+                <span className="truncate">{c.title || tRoot("nav.newBranch")}</span>
                 {/* What tells two same-titled chats apart: the project it lives in,
                     or failing that the day it was last touched — the same slot the
                     settings rows use for their page name. */}
@@ -319,7 +323,7 @@ export function CommandPalette() {
                 {h.role === "user" ? <User className="mt-0.5" /> : <Bot className="mt-0.5" />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs text-muted-foreground">
-                    {h.chatTitle || tRoot("nav.newChat")}
+                    {h.chatKind === "main" ? h.projectName ?? tRoot("conversation.main") : h.chatTitle || tRoot("nav.newBranch")}
                   </span>
                   <span className="block truncate">{highlightSnippet(h.snippet)}</span>
                 </span>
@@ -338,6 +342,14 @@ export function CommandPalette() {
         </CommandGroup>
 
         <CommandGroup heading={t("groups.navigation")}>
+          <CommandItem onSelect={() => run(() => router.push("/"))}>
+            <MessageCircle />
+            {tRoot("nav.conversation")}
+          </CommandItem>
+          <CommandItem onSelect={() => run(() => router.push("/branches"))}>
+            <Rows2 />
+            {tRoot("nav.branches")}
+          </CommandItem>
           <CommandItem onSelect={() => run(() => router.push("/projects"))}>
             <FolderKanban />
             {t("projects")}

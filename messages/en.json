@@ -43,7 +43,7 @@
       "invalid_key": "The assistant isn't connected right now. Your administrator needs to check the connection.",
       "rate_limited": "The assistant is busy right now. Please try again in a few moments.",
       "model_unavailable": "The selected AI model isn't available right now. Try a different model, or ask your administrator.",
-      "context_too_long": "This conversation got too long for the model. Start a new chat or shorten your message and try again.",
+      "context_too_long": "This conversation got too long for the model. Start a new branch or shorten your message and try again.",
       "content_blocked": "The AI provider wouldn't answer this one for content-safety reasons. Try rephrasing it, or switch to a different model.",
       "network": "Couldn't reach the AI service. Please try again in a moment.",
       "timed_out": "This task took too long and was stopped. Please try again, or break it into smaller steps.",
@@ -55,9 +55,10 @@
       "no_reply_partial": "The assistant did the steps above but stopped without writing a reply. What it did is kept — ask it to continue.",
       "interrupted": "The task was interrupted before it finished. Please try again.",
       "interrupted_partial": "This task was interrupted part-way. What's above is kept — ask it to continue.",
-      "project_deleted": "This chat's project was deleted, so this step didn't run. Once the deletion finishes you can keep going here without the project's files, or start a new chat.",
+      "project_deleted": "This conversation's project was deleted, so this step didn't run. Once the deletion finishes you can keep going here without the project's files, or start a new branch.",
       "unknown": "Something went wrong while generating a response. Please try again. If it keeps happening, let your administrator know."
-    }
+    },
+    "mainConversationLocked": "The main conversation always stays put: it can't be archived, deleted, renamed or shared."
   },
   "providerStatus": {
     "outOfCredits": "The AI account is out of credit — top it up to restore the assistant for everyone",
@@ -77,38 +78,27 @@
     "updateFailed": "Couldn't change the language"
   },
   "nav": {
-    "newChat": "New chat",
+    "conversation": "Conversation",
+    "branches": "Branches",
+    "branchesNeedYou": "{count, plural, one {# waiting for you} other {# waiting for you}}",
+    "newBranch": "New branch",
     "resizeSidebar": "Resize the sidebar",
     "expandSidebar": "Expand sidebar",
     "unreadReply": "Unread reply",
-    "working": "Generating…",
-    "needsAttention": "Needs you",
     "attention": {
       "approval": "Waiting for your confirmation since {when}",
       "ask": "Waiting for your answer since {when}",
       "failed": "The reply failed at {when}"
     },
-    "pinned": "Pinned",
-    "telegram": "Telegram",
-    "showMore": "Show {count} more",
-    "showLess": "Show less",
     "archived": "Archived",
-    "projects": "Projects",
     "settings": "Settings",
-    "startNewChat": "Start a new chat to get going",
-    "groups": {
-      "today": "Today",
-      "yesterday": "Yesterday",
-      "thisWeek": "This week",
-      "older": "Older"
-    },
     "signOut": "Sign out",
     "search": "Search",
     "theme": "Theme",
     "account": "Account",
     "toggleSidebar": "Show or hide the sidebar",
     "sidebarTitle": "Navigation",
-    "sidebarDescription": "Your chats, projects and settings"
+    "sidebarDescription": "Your conversation, branches, projects and settings"
   },
   "steps": {
     "createdFileGeneric": "Created a file",
@@ -171,8 +161,8 @@
     "lookingForTool": "Looking for a suitable tool…"
   },
   "chat": {
-    "untitled": "New chat",
-    "searchChats": "Search chats…",
+    "untitled": "New branch",
+    "searchChats": "Search branches…",
     "fileType": {
       "image": "Image",
       "file": "File"
@@ -251,12 +241,8 @@
       "newMessage": "New message",
       "conversation": "Conversation",
       "retry": "Retry",
-      "navigation": "Chat navigation",
-      "telegramReadOnly": "This is a Telegram chat. Reply there",
-      "newChatInProject": "New chat in the project “{name}”",
-      "telegramBusy": "The bot is working on this chat…",
-      "stopBot": "Stop",
-      "continueHere": "Continue in a web chat",
+      "navigation": "Conversation navigation",
+      "newChatInProject": "New branch in the project “{name}”",
       "importedFrom": "Imported from {service}",
       "cancelQueued": "Cancel this message",
       "editQueued": "Edit this message",
@@ -274,15 +260,15 @@
       "contextFull": "Conversation is {pct}% full",
       "contextTokens": "{used} / {total} tokens",
       "modelGoneBody": "This model isn't available anymore. Pick another one below to keep chatting.",
-      "modelGoneNew": "New chat",
+      "modelGoneNew": "New branch",
       "connectionDownBody": "This model's connection isn't responding right now — try again, or pick another model",
       "connectionDownRetry": "Try again",
       "contextHint": "When it fills up, I'll summarize the earlier part so we can keep going."
     },
     "secrets": {
       "label": "Saved secrets",
-      "title": "Secrets for this chat",
-      "hint": "The assistant can use these but never sees them. The value never appears in the chat.",
+      "title": "Secrets for this conversation",
+      "hint": "The assistant can use these but never sees them. The value never appears in the conversation.",
       "namePlaceholder": "Name, for example Stripe key",
       "valuePlaceholder": "Paste the value",
       "save": "Save",
@@ -290,8 +276,8 @@
       "nameInvalid": "Use a name that starts with a letter, like Stripe key.",
       "saveFailed": "Could not save it. Please try again.",
       "valueTooShort": "Use a value of at least {min} characters. Shorter ones cannot be hidden from the assistant.",
-      "tooMany": "This chat already holds {max} secrets. Remove one before adding another.",
-      "tooManyInProject": "This project already holds {max} secrets across its chats. Remove one to add another.",
+      "tooMany": "This conversation already holds {max} secrets. Remove one before adding another.",
+      "tooManyInProject": "This project already holds {max} secrets across its conversations. Remove one to add another.",
       "removeFailed": "Could not remove it. Please try again."
     },
     "menu": {
@@ -305,17 +291,17 @@
       "archive": "Archive",
       "unarchive": "Unarchive",
       "export": "Export",
-      "deleteTitle": "Delete chat",
+      "deleteTitle": "Delete branch",
       "deleteDescription": "This will permanently delete “{title}” and all its messages.",
-      "options": "Chat actions",
+      "options": "Branch actions",
       "share": "Share",
       "moveToProject": "Move to project",
       "updateFailed": "Couldn't save that change",
-      "deleteFailed": "Couldn't delete the chat"
+      "deleteFailed": "Couldn't delete the branch"
     },
     "share": {
-      "title": "Share chat",
-      "description": "Choose who can view this chat via the link",
+      "title": "Share branch",
+      "description": "Choose who can view this branch via the link",
       "private": "Private",
       "privateHint": "Only you",
       "link": "Anyone with the link",
@@ -329,9 +315,9 @@
       "readOnly": "Read-only",
       "clone": "Make a copy",
       "cloning": "Copying…",
-      "cloneFailed": "Could not copy the chat",
+      "cloneFailed": "Could not copy the conversation",
       "signInToClone": "Sign in to make a copy",
-      "gateTitle": "This chat is for signed-in users only",
+      "gateTitle": "This conversation is for signed-in users only",
       "gateDescription": "Sign in to your account to view this conversation",
       "signIn": "Sign in",
       "noMessages": "Nothing in this conversation yet",
@@ -440,7 +426,7 @@
       "add": "Add",
       "menu": {
         "capabilities": "Capabilities",
-        "secrets": "Secrets for this chat",
+        "secrets": "Secrets for this conversation",
         "skills": "Skills",
         "connectors": "Connectors",
         "plugins": "Plugins"
@@ -480,7 +466,7 @@
       "import": "Import",
       "dismiss": "Just send the link",
       "reading": "Reading the {service} conversation…",
-      "creating": "Creating the chat…",
+      "creating": "Creating the branch…",
       "untitled": "{service} conversation",
       "summary": "{service} · {count, plural, one {# message} other {# messages}}",
       "droppedNote": "Attachments and images won't be imported",
@@ -511,9 +497,9 @@
       "answered": "Answered",
       "skipped": "Skipped",
       "expired": "That question is no longer active — your answer wasn't saved.",
-      "busy": "This chat is still finishing another message — please answer again in a moment.",
+      "busy": "This conversation is still finishing another message — please answer again in a moment.",
       "stopped": "Saved, but the assistant couldn't continue.",
-      "gone": "This question is no longer current — the chat has moved on.",
+      "gone": "This question is no longer current — the conversation has moved on.",
       "yes": "Yes",
       "no": "No"
     },
@@ -551,8 +537,8 @@
       "statusSyncing": "Syncing…",
       "root": "Workspace",
       "sharedTitle": "Shared files",
-      "sharedHint": "Available in every chat",
-      "backToFiles": "Back to chat files",
+      "sharedHint": "Available in every conversation",
+      "backToFiles": "Back to conversation files",
       "resize": "Resize the files panel",
       "breadcrumb": "Folder path",
       "emptyTitle": "No files here yet",
@@ -572,7 +558,7 @@
       "close": "Close",
       "openInNewTab": "Open in a new tab",
       "loadError": "Couldn't open this file",
-      "gone": "This file is no longer in the chat's workspace",
+      "gone": "This file is no longer in the conversation's workspace",
       "temporary": "This file is temporarily unavailable, try again in a moment",
       "tooLarge": "File too large to preview",
       "rendered": "Preview",
@@ -684,7 +670,7 @@
       "durationSec": "{s}s",
       "requests": "Model requests",
       "purposeTurn": "Reply",
-      "purposeTitle": "Chat title",
+      "purposeTitle": "Branch title",
       "purposeMemory": "Remembering",
       "purposeCompaction": "Conversation summary",
       "purposeCount": "{label} ×{n}",
@@ -725,7 +711,7 @@
       "stepCount": "{count, plural, one {# action} other {# actions}}",
       "memoryCount": "{count, plural, one {# item in memory} other {# items in memory}}",
       "inMemory": "in memory",
-      "fork": "Fork into a new chat",
+      "fork": "Continue in a separate branch",
       "actions": "Message actions",
       "viaTelegram": "Sent via Telegram",
       "prevVersion": "Previous version",
@@ -748,20 +734,20 @@
       "undoFailed": "Could not undo that. Please try again.",
       "undoMoved": "That file changed after this notice appeared, so it was left as it is. Open Memory to see it."
     },
-    "forkFailed": "Could not fork the chat",
+    "forkFailed": "Could not create a separate branch",
     "archived": {
-      "title": "Archived chats",
-      "back": "Back to chats",
-      "empty": "No archived chats",
-      "restore": "Restore chat",
+      "title": "Archived branches",
+      "back": "Back to branches",
+      "empty": "No archived branches",
+      "restore": "Restore branch",
       "delete": "Delete permanently",
-      "confirmTitle": "Delete chat permanently?",
-      "confirmDescription": "This action cannot be undone. The chat and all its messages will be permanently deleted.",
-      "emptyHint": "Chats you move out of the sidebar end up here.",
+      "confirmTitle": "Delete branch permanently?",
+      "confirmDescription": "This action cannot be undone. The branch and all its messages will be permanently deleted.",
+      "emptyHint": "Branches you archive end up here.",
       "loadError": "Couldn't load the archive",
       "loadErrorHint": "Check your connection and try again.",
-      "restoreFailed": "Couldn't restore the chat",
-      "deleteFailed": "Couldn't delete the chat"
+      "restoreFailed": "Couldn't restore the branch",
+      "deleteFailed": "Couldn't delete the branch"
     },
     "hook": {
       "loadFailed": "Failed to load messages",
@@ -776,11 +762,10 @@
       "nothingToSend": "There's nothing to send yet. Type a message first.",
       "messageIdInUse": "This message couldn't be sent. Reload the page and try again.",
       "offline": "No connection. Check your internet and try again.",
-      "chatNotFound": "This chat couldn't be found. It may have been deleted.",
-      "chatProjectMismatch": "This chat has changed since the page loaded. Reload the page and try again.",
-      "projectDeleting": "This chat's project is being deleted, so it can't take new messages.",
+      "chatNotFound": "This conversation couldn't be found. It may have been deleted.",
+      "chatProjectMismatch": "This conversation has changed since the page loaded. Reload the page and try again.",
+      "projectDeleting": "This conversation's project is being deleted, so it can't take new messages.",
       "projectNotFound": "This project couldn't be found. It may have been deleted.",
-      "telegramChat": "This chat continues in Telegram. Reply there instead.",
       "staleConversation": "This conversation has changed since the page loaded. Reload the page to continue.",
       "modelUnavailable": "This model isn't available right now. Choose another one, or contact your admin if none of them work.",
       "modelUnavailableAdmin": "This model isn't available right now. Choose another one, or check its provider in Settings → Providers.",
@@ -815,14 +800,14 @@
       "decline": "Don't allow",
       "running": "Running…",
       "declined": "Not allowed",
-      "notDecided": "Not decided — the chat moved on",
+      "notDecided": "Not decided — the conversation moved on",
       "notRun": "Didn't run — the assistant couldn't continue.",
       "notRunStopped": "Didn't run — the reply was stopped first.",
       "notRunUnavailable": "Didn't run — this tool wasn't available at the time.",
       "notRunRuleChanged": "Didn't run — this no longer needs your permission, so the request was dropped.",
       "stopped": "Your choice was saved, but the assistant couldn't continue.",
-      "busy": "This chat is still finishing another message — try again in a moment.",
-      "gone": "This request is no longer current — the chat has moved on."
+      "busy": "This conversation is still finishing another message — try again in a moment.",
+      "gone": "This request is no longer current — the conversation has moved on."
     },
     "manage": {
       "settingTitle": "Setting updated",
@@ -925,9 +910,37 @@
       "minimal-3": "Which document shall we open?"
     }
   },
+  "branches": {
+    "title": "Branches",
+    "groups": {
+      "needsYou": "Waiting for you",
+      "working": "Working on it",
+      "done": "Done"
+    },
+    "status": {
+      "needsYou": "Waiting for your answer",
+      "working": "Working on it",
+      "done": "Done"
+    },
+    "empty": {
+      "title": "No branches yet",
+      "body": "Everything Capka works on for you appears here.",
+      "cta": "New branch"
+    },
+    "projectEmpty": "This project’s branches will appear here.",
+    "showMore": "Show more",
+    "pinned": "Pinned",
+    "search": "Search branches…",
+    "all": "All branches",
+    "back": "Back to branches"
+  },
+  "conversation": {
+    "main": "Main conversation",
+    "placeholderProject": "Write in {name}"
+  },
   "projects": {
     "title": "Projects",
-    "subtitle": "Organize your chats with custom instructions and models.",
+    "subtitle": "Each project has its own conversation, branches, instructions and model.",
     "new": "New project",
     "create": "Create project",
     "empty": "No projects yet",
@@ -939,7 +952,7 @@
     "createError": "Could not create project. Please try again.",
     "updateError": "Could not update project. Please try again.",
     "nameRequired": "Name is required",
-    "createDesc": "Create a new project to organize your chats",
+    "createDesc": "Create a new project to organize your branches",
     "form": {
       "name": "Name",
       "namePlaceholder": "My project",
@@ -949,7 +962,7 @@
       "systemPromptPlaceholder": "Custom instructions for this project…",
       "defaultModel": "Default model",
       "useGlobalDefault": "Use global default",
-      "defaultModelHint": "Overrides the global default for chats in this project.",
+      "defaultModelHint": "Overrides the global default for conversations in this project.",
       "internet": "Internet access",
       "internetHint": "Let the assistant download files and reach the internet while working on this project.",
       "agent": {
@@ -971,43 +984,43 @@
           "sandbox": "Files and code",
           "connectors": "Connectors and web data",
           "skills": "Skills",
-          "manage": "Managing settings from chat",
+          "manage": "Managing settings from a conversation",
           "memory": "Long-term memory"
         },
         "persona": "Instructions replace the built-in persona",
         "sessionContext": "Pass your name, the date, and your language",
-        "hintOrg": "The instance-wide ceiling. A project can ask for less, never more — and this also covers chats that belong to no project.",
-        "advancedNoteOrg": "Switching a capability off here removes it from every chat, whatever an individual project is set to.",
+        "hintOrg": "The instance-wide ceiling. A project can ask for less, never more — and this also covers conversations that belong to no project.",
+        "advancedNoteOrg": "Switching a capability off here removes it from every conversation, whatever an individual project is set to.",
         "cappedByAdmin": "Some capabilities are limited instance-wide by an administrator and can't be enabled here.",
-        "rawEmptyOrg": "Chats with no instructions of their own will get no instructions at all.",
+        "rawEmptyOrg": "Conversations with no instructions of their own will get no instructions at all.",
         "background": {
           "title": "Background work after a reply",
-          "autoTitle": "Name chats automatically",
-          "autoTitleHint": "One request at the start of a new chat. Off leaves the opening message's first line as the name.",
+          "autoTitle": "Name branches automatically",
+          "autoTitleHint": "One request at the start of a new branch. Off leaves the opening message's first line as the name.",
           "factExtraction": "Remember from every turn",
           "factExtractionHint": "A request after every reply. Off means the agent saves only what it decides to save itself.",
           "compaction": "Summarize long conversations",
-          "compactionHint": "One extra request when a chat gets close to the model's limit; earlier messages are condensed automatically. Off drops the oldest turns instead of summarizing them."
+          "compactionHint": "One extra request when a conversation gets close to the model's limit; earlier messages are condensed automatically. Off drops the oldest turns instead of summarizing them."
         }
       },
       "systemPromptHint": "How the assistant should work in this project: tone, what to always include, what to avoid."
     },
-    "chatCount": "{n, plural, one {# chat} other {# chats}}",
-    "lastChat": "Last chat: {date}",
+    "chatCount": "{n, plural, one {# branch} other {# branches}}",
+    "lastChat": "Last branch: {date}",
     "hub": {
       "tabsLabel": "Project sections",
       "tabs": {
         "overview": "Overview",
         "files": "Files",
-        "chats": "Chats"
+        "chats": "Branches"
       },
-      "newChat": "New chat",
+      "newChat": "New branch",
       "settings": "Settings",
-      "recentChats": "Recent chats",
-      "allChats": "All chats",
+      "recentChats": "Recent branches",
+      "allChats": "All branches",
       "untitledChat": "Untitled",
-      "noChats": "This project has no chats yet.",
-      "emptyExplainer": "Every chat in this project works with the same files, memory and instructions.",
+      "noChats": "This project has no branches yet.",
+      "emptyExplainer": "This project's conversation and branches work with the same files, memory and instructions.",
       "workspace": "Workspace",
       "openFiles": "Open files",
       "fileCount": "{n, plural, one {# file} other {# files}}",
@@ -1024,10 +1037,10 @@
       "howItWorks": "How the assistant works here",
       "unsaved": "You have unsaved changes",
       "dangerTitle": "Delete project",
-      "dangerHint": "Workspace files will be deleted. Chats will be kept.",
+      "dangerHint": "Workspace files will be deleted. Branches will be kept.",
       "delete": "Delete project",
       "menuOptions": "Project options",
-      "empty": "No chats here yet"
+      "empty": "No branches here yet"
     },
     "delete": {
       "title": "Delete “{name}”?",
@@ -1035,14 +1048,14 @@
       "memory": "Project memory will be deleted.",
       "connectors": "{n, plural, one {# connector} other {# connectors}} will be deleted.",
       "skills": "{n, plural, one {# skill} other {# skills}} will be deleted.",
-      "chats": "{n, plural, one {# chat will stay} other {# chats will stay}} without a project.",
+      "chats": "{n, plural, one {# branch will stay} other {# branches will stay}} without a project.",
       "automations": "{n, plural, one {# automation} other {# automations}} will be paused.",
       "files": "Workspace files will be deleted.",
       "downloadFirst": "Download the files first",
       "confirm": "Delete",
       "deleted": "Project deleted",
       "error": "Could not delete project. Please try again.",
-      "blockedTask": "A chat in this project is still working. Wait for the reply to finish.",
+      "blockedTask": "A conversation in this project is still working. Wait for the reply to finish.",
       "blockedSync": "A folder in this project is still syncing. Try again in a moment."
     },
     "move": {
@@ -1051,18 +1064,18 @@
       "removeFromProject": "Remove from project",
       "noProjects": "No projects yet.",
       "toNone": "The conversation will get a fresh, empty workspace.",
-      "fromNone": "This chat's files will be copied into “{name}”'s workspace.",
+      "fromNone": "This branch's files will be copied into “{name}”'s workspace.",
       "betweenProjects": "The conversation will move to “{to}” and work with its files and context. “{from}”'s shared files stay in “{from}”.",
-      "blockedTask": "This chat is still working. Wait for the reply to finish.",
-      "error": "Could not move the chat.",
-      "moved": "Chat moved",
-      "foldersLeftBehind": "Chat moved. {count, plural, one {The folder {folders} stayed behind: the project already has a folder with that name. Attach it again from the “+” menu if you need it here.} other {These folders stayed behind: {folders}. The project already has folders with those names. Attach them again from the “+” menu if you need them here.}}",
+      "blockedTask": "This branch is still working. Wait for the reply to finish.",
+      "error": "Could not move the branch.",
+      "moved": "Branch moved",
+      "foldersLeftBehind": "Branch moved. {count, plural, one {The folder {folders} stayed behind: the project already has a folder with that name. Attach it again from the “+” menu if you need it here.} other {These folders stayed behind: {folders}. The project already has folders with those names. Attach them again from the “+” menu if you need them here.}}",
       "moveButton": "Move"
     },
-    "emptyHint": "Create one to keep the chats and files of a topic together.",
+    "emptyHint": "Create one to keep the branches and files of a topic together.",
     "loadError": "Couldn't load your projects",
     "loadErrorHint": "Check your connection and try again.",
-    "noChatsYet": "No chats yet"
+    "noChatsYet": "No branches yet"
   },
   "settings": {
     "title": "Settings",
@@ -1114,7 +1127,7 @@
       "actionFailed": "Something went wrong. Please try again.",
       "remove": "Remove",
       "removeTitle": "Remove {name}?",
-      "removeWarn": "This permanently deletes their account, chats, and files. This can't be undone.",
+      "removeWarn": "This permanently deletes their account, conversations, and files. This can't be undone.",
       "rejectTitle": "Reject {name}?",
       "rejectWarn": "Their request is declined and the account is deleted. They can sign up again, but nothing is kept. This can't be undone.",
       "cancel": "Cancel",
@@ -1183,13 +1196,13 @@
       "hTierChanged": "Changed spend tier",
       "suspend": "Suspend access",
       "suspendTitle": "Suspend {name}?",
-      "suspendWarn": "They'll be signed out everywhere and can't use the app until you reactivate them. Their chats and files are kept.",
+      "suspendWarn": "They'll be signed out everywhere and can't use the app until you reactivate them. Their conversations and files are kept.",
       "suspended": "Access suspended",
       "reactivate": "Reactivate access",
       "reactivated": "Access reactivated",
       "defaultTierNamed": "Instance default — currently {name}",
       "openUsage": "See this person's usage",
-      "workloadLabel": "Chats and projects",
+      "workloadLabel": "Branches and projects",
       "workloadValue": "{chats} · {projects}",
       "tierIsDefault": "{name} — the default",
       "callsN": "{count, plural, one {# request} other {# requests}}"
@@ -1224,18 +1237,19 @@
       "saveFailed": "Failed to save memory",
       "loadError": "Could not load memory. Please refresh the page.",
       "enabled": "Remember things about me",
-      "enabledHint": "Off, the assistant starts every chat fresh. What it has already saved is kept.",
+      "enabledHint": "Off, the assistant starts every conversation fresh. What it has already saved is kept.",
       "enabledLocked": "Memory is turned off for everyone right now.",
       "memoryMovedNotice": "This project's memory is shown with everything else on the Memory settings page.",
       "factsTitle": "What the assistant remembers",
       "emptyTitle": "Nothing saved yet",
       "empty": "Tell the assistant something worth remembering.",
       "showingSome": "Showing {shown} of {total, plural, one {# fact} other {# facts}}.",
-      "fromChat": "from the chat \"{chat}\", {date}",
+      "fromChat": "from the conversation \"{chat}\", {date}",
       "fromChats": "from {count} conversations, most recently \"{chat}\", {date}",
       "fromLegacy": "carried over from your earlier notes",
       "fromUnknown": "the conversation is no longer available",
       "untitledChat": "untitled",
+      "mainConversation": "Main conversation",
       "showHistory": "What this replaced",
       "deleteFact": "Delete",
       "factDeleted": "The assistant will stop using that fact.",
@@ -1243,10 +1257,10 @@
       "deleteFailed": "Could not delete the fact. Please try again.",
       "reviewConflict": "This disagrees with something already remembered.",
       "resetTitle": "Forget everything",
-      "resetHint": "Clears your own memory and every project's, including the earlier suggestions. Chats and files are not touched, and the assistant starts saving again from your next chat.",
+      "resetHint": "Clears your own memory and every project's, including the earlier suggestions. Conversations and files are not touched, and the assistant starts saving again from your next conversation.",
       "reset": "Forget everything",
       "resetConfirm": "Forget everything the assistant remembers?",
-      "resetConfirmBody": "The assistant will forget {facts, plural, =0 {the earlier suggestions} one {# saved fact and the earlier suggestions} other {# saved facts and the earlier suggestions}}, in your own memory and in every project. Your chats and files stay. This can't be undone.",
+      "resetConfirmBody": "The assistant will forget {facts, plural, =0 {the earlier suggestions} one {# saved fact and the earlier suggestions} other {# saved facts and the earlier suggestions}}, in your own memory and in every project. Your conversations and files stay. This can't be undone.",
       "resetDone": "Memory cleared",
       "resetFailed": "Could not clear the memory. Please try again.",
       "confirm": "Keep",
@@ -1469,11 +1483,11 @@
       "disabled": "disabled",
       "default": "default",
       "noModel": "no model set",
-      "defaultModelHint": "New chats open with this model. Drag another connection to the top to change it.",
+      "defaultModelHint": "New conversations open with this model. Drag another connection to the top to change it.",
       "reorderError": "Couldn't save the order",
       "changeIcon": "Change icon",
       "auxModel": "Model for background work",
-      "auxModelHint": "Used to name chats and pull facts into memory. A cheaper model here does not affect the quality of replies.",
+      "auxModelHint": "Used to name branches and pull facts into memory. A cheaper model here does not affect the quality of replies.",
       "auxModelSame": "Same as the conversation",
       "auxModelSaveFailed": "Could not save the background-work model"
     },
@@ -1516,7 +1530,7 @@
       "byModel": "By model",
       "byUser": "By member",
       "byProject": "By project",
-      "byProjectHint": "By the chat's current project.",
+      "byProjectHint": "By the conversation's current project.",
       "byConnection": "By connection",
       "byConnectionHint": "Which provider connection the spend went through.",
       "noProject": "No project",
@@ -1705,18 +1719,18 @@
         "installed": "Installed",
         "browse": "Browse"
       },
-      "chatHint": "You can also add and manage extensions by asking the assistant in chat.",
+      "chatHint": "You can also add and manage extensions by asking the assistant in a conversation.",
       "orphaned": "Plugin removed",
       "orphanedHint": "The plugin that installed this is gone, so nothing can use it. Delete it to tidy up.",
       "orphanedDeleteWarn": "Delete “{name}”? Nothing will bring it back — the plugin that installed it is already gone."
     },
     "automations": {
       "title": "Automations",
-      "subtitle": "Scheduled agent runs that fire on their own, without a chat open.",
-      "chatHint": "Ask the assistant in chat to set one up, e.g. “Every Monday at 9am, prepare the weekly summary.”",
+      "subtitle": "Scheduled agent runs that fire on their own, without a conversation open.",
+      "chatHint": "Ask the assistant to set one up, e.g. “Every Monday at 9am, prepare the weekly summary.”",
       "loadError": "Couldn't load automations",
       "emptyTitle": "No automations yet",
-      "emptyHint": "An automation runs a saved instruction on a schedule or at a set time. Ask the assistant in chat to create one.",
+      "emptyHint": "An automation runs a saved instruction on a schedule or at a set time. Ask the assistant in a conversation to create one.",
       "status": {
         "active": "Active",
         "paused": "Paused",
@@ -1778,7 +1792,7 @@
       "tzNote": "Times are in {tz}",
       "tzChange": "Change",
       "tzUseMine": "Use my zone: {tz}",
-      "customScheduleHint": "This schedule was set up in chat. Pick a simple frequency below to replace it.",
+      "customScheduleHint": "This schedule was set up in a conversation. Pick a simple frequency below to replace it.",
       "save": "Save",
       "saved": "Changes saved",
       "saveFailed": "Could not save the changes",
@@ -1794,18 +1808,18 @@
       "createHint": "A scheduled task the assistant runs on its own.",
       "created": "Automation created",
       "onWebhook": "Runs when something calls its web address",
-      "openThread": "Open the ongoing chat",
+      "openThread": "Open the ongoing branch",
       "dailyLimitSkipped": "{skipped} skipped today — daily limit {max}",
       "notifyModeLabel": "Notify",
       "notifyMode": {
         "always": "Always",
         "whenNeeded": "Only when there is something to report",
-        "alwaysHint": "Every run sends its reply and marks the chat unread.",
-        "whenNeededHint": "A run that found nothing new ends silently. Works best with one ongoing chat, so the agent remembers the previous check."
+        "alwaysHint": "Every run sends its reply and marks the branch unread.",
+        "whenNeededHint": "A run that found nothing new ends silently. Works best with one ongoing branch, so the agent remembers the previous check."
       },
       "quietToday": "Quiet today: {n}",
       "deliverTelegramLabel": "Also send to Telegram",
-      "deliverTelegramHint": "Off means results stay in the chat here.",
+      "deliverTelegramHint": "Off means results stay in the branch here.",
       "runWhen": {
         "label": "Only run when…",
         "placeholder": "e.g. only when the event is a failed payment over 100 EUR",
@@ -1820,8 +1834,8 @@
       },
       "threadModeLabel": "Where runs go",
       "threadMode": {
-        "fresh": "A new chat each run",
-        "single": "One ongoing chat",
+        "fresh": "A new branch each run",
+        "single": "One ongoing branch",
         "freshHint": "Every run starts a fresh conversation.",
         "singleHint": "Every run is added to the same conversation, so the assistant can refer back to earlier runs."
       },
@@ -2102,7 +2116,7 @@
       "folder_everyone": "Everyone",
       "networkNote": "Private and internal addresses stay blocked either way.",
       "folders": "Folders",
-      "foldersDesc": "Real folders the assistant may read, beyond each chat's own workspace.",
+      "foldersDesc": "Real folders the assistant may read, beyond each conversation's own workspace.",
       "sandboxOffNote": "Folder access lives in the sandbox, which is currently off for this instance.",
       "sandboxOffLink": "Turn it on in Settings → Agent"
     },
@@ -2240,13 +2254,13 @@
       "saveFailed": "Could not save",
       "instructions": {
         "title": "Instructions for everyone",
-        "desc": "Added to the start of every chat, before anything a project adds.",
+        "desc": "Added to the start of every conversation, before anything a project adds.",
         "placeholder": "For example: we are Acme. Reply briefly, in plain language, and use metric units.",
         "note": "Good for house rules: tone, your company name, what to avoid. Leave empty and the assistant behaves normally."
       },
       "abilities": {
         "title": "What the assistant can do",
-        "desc": "Turning something off here turns it off in every chat, whatever a project asks for.",
+        "desc": "Turning something off here turns it off in every conversation, whatever a project asks for.",
         "sandbox": "Work with files and code",
         "sandboxHint": "Open documents, run code, convert files."
       },
@@ -2260,7 +2274,7 @@
       },
       "confirmOff": {
         "title": "Turn this off for everyone?",
-        "body": "Every chat loses it right away, including chats other people are in the middle of. You can turn it back on here at any time.",
+        "body": "Every conversation loses it right away, including ones other people are in the middle of. You can turn it back on here at any time.",
         "confirm": "Turn off"
       }
     },
@@ -2319,7 +2333,7 @@
     },
     "brand": {
       "wordmark": "Capka",
-      "sub": "Connect a provider once. Then everyone can open a chat and get to work — in a browser or Telegram.",
+      "sub": "Connect a provider once. Then everyone can just write to Capka and get to work — in a browser or Telegram.",
       "footnote": "Setup takes about a minute"
     },
     "steps": {
@@ -2386,24 +2400,24 @@
     "search": "Type a command or search…",
     "noResults": "No results found",
     "title": "Quick search",
-    "description": "Search chats and settings, or run a command",
+    "description": "Search branches and settings, or run a command",
     "groups": {
-      "chat": "Chat",
+      "chat": "Create",
       "navigation": "Navigation",
       "preferences": "Preferences",
       "shortcuts": "Keyboard shortcuts",
       "settings": "Find a setting",
-      "chats": "Chats",
-      "recentChats": "Recent chats",
+      "chats": "Branches",
+      "recentChats": "Recent branches",
       "messages": "Messages"
     },
     "hints": {
       "navigate": "navigate",
       "open": "open",
       "close": "close",
-      "newChatWith": "new chat with this text"
+      "newChatWith": "new branch with this text"
     },
-    "newChat": "New chat",
+    "newChat": "New branch",
     "projects": "Projects",
     "settings": "Settings",
     "memory": "Memory",
@@ -2412,8 +2426,8 @@
     "toggleSidebar": "Toggle sidebar",
     "toggleTheme": "Toggle theme",
     "commandPalette": "Command palette",
-    "searchChats": "Search chats and messages",
-    "noSearchHits": "No chats or messages match your search."
+    "searchChats": "Search branches and messages",
+    "noSearchHits": "No branches or messages match your search."
   },
   "auth": {
     "emailLabel": "Email",
@@ -2468,7 +2482,7 @@
     "suspended": {
       "title": "Your access is suspended",
       "description": "An administrator has paused your access to this workspace",
-      "hint": "Your chats and files are kept. Contact your administrator to have your access restored — you'll be able to sign in again as soon as they do.",
+      "hint": "Your conversations and files are kept. Contact your administrator to have your access restored — you'll be able to sign in again as soon as they do.",
       "recheck": "Check again",
       "signOut": "Sign out",
       "stillWaiting": "Access hasn't been restored yet."
@@ -2476,15 +2490,15 @@
     "emailPlaceholder": "you@example.com"
   },
   "telegram": {
-    "start": "👋 **Welcome to Capka!**\n\nI'm your AI assistant right here in Telegram — I answer questions and work with text, photos and files.\n\nJust send me a message and I'll get going. /new starts a fresh chat.\n\nAlready have a Capka account? Open Capka and connect Telegram in Settings.",
-    "startLinked": "👋 **Welcome back!** Your account is already connected.\n\nJust message me and I'll get going. You can send text, photos and files, and /new opens a fresh chat.",
+    "start": "👋 **Welcome to Capka!**\n\nI'm your AI assistant right here in Telegram — I answer questions and work with text, photos and files.\n\nJust send me a message and I'll get going. This is the same conversation you'll find on Capka's home page.\n\nAlready have a Capka account? Open Capka and connect Telegram in Settings.",
+    "startLinked": "👋 **Welcome back!** Your account is already connected.\n\nJust message me and I'll get going. You can send text, photos and files — it's the same conversation as on Capka's home page.",
     "openApp": "🦀 Open Capka",
     "openInBrowser": "💬 Open in browser",
     "tooManyAttempts": "⏳ Too many attempts. Please wait a minute and try again.",
     "linkUsage": "Send the code right after the command: `/link CODE`\n\nYou'll find your connection code in Capka's settings.",
     "invalidCode": "🤔 That code is invalid or has expired. Generate a new one in Capka and try again.",
     "linked": "✅ **Account linked!**\n\nJust message me and I'll get going. You can send text, photos and files.",
-    "newChat": "🆕 **New chat**\n\nYour previous conversation is saved. Go ahead — we're starting fresh.",
+    "backToMain": "↩️ **You're in your main conversation**\n\nThe same one as on Capka's home page. Go ahead — I'm listening.",
     "notLinked": "To let me reply, connect your account first.\n\nOpen Capka and sign in with Telegram — it takes a few seconds and links automatically.",
     "tooFast": "⏳ Hold on a moment — you're sending messages too fast.",
     "budgetReached": "💳 Spending limit reached. Please contact your admin to raise it.",
@@ -2493,7 +2507,7 @@
     "startError": "⚠️ Couldn't start the assistant. Please try again in a moment.",
     "queuedBehind": "Got it — I'll answer this after the current reply. Tap Stop on the reply to get to it sooner.",
     "queuedDrop": "Don't send",
-    "queuedDropped": "Dropped — I won't reply to that one. Your message is still in the chat.",
+    "queuedDropped": "Dropped — I won't reply to that one. Your message is still in the conversation.",
     "queuedGone": "That one has already started — use Stop on the reply.",
     "statusThinking": "thinking…",
     "noText": "(the assistant returned no text)",
@@ -2514,8 +2528,8 @@
       "image": "images",
       "pdf": "PDF"
     },
-    "modelPrompt": "🧠 Pick a model for this chat:",
-    "modelSet": "✅ Now using *{model}* in this chat.",
+    "modelPrompt": "🧠 Pick a model for this conversation:",
+    "modelSet": "✅ Now using *{model}* in this conversation.",
     "modelEmpty": "No models available yet. Add a provider in Capka settings.",
     "modelStale": "That list is out of date — send /model again.",
     "approveTool": "Allow this action? {tool}",
@@ -2527,7 +2541,7 @@
     "confirmApplied": "✓ Done.",
     "confirmCancelled": "Cancelled.",
     "confirmExpired": "This confirmation expired — just ask again.",
-    "confirmBusy": "This chat is still finishing another message — tap again in a moment.",
+    "confirmBusy": "I'm still finishing the previous reply — tap again in a moment.",
     "confirmStopped": "Your choice was saved, but the assistant couldn't continue.",
     "confirmDetails": "Details",
     "automationPaused": "I paused the automation \"{title}\": three runs in a row failed. Check the last run and re-enable it when ready."

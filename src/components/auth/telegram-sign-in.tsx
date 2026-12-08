@@ -24,7 +24,7 @@ function TelegramGlyph({ className }: { className?: string }) {
  * COOP/popup pitfalls. Renders nothing until we know it's enabled, so a
  * half-configured instance never shows a dead button.
  */
-export function TelegramSignIn({ enabled, callbackURL = "/chat" }: { enabled: boolean | null; callbackURL?: string }) {
+export function TelegramSignIn({ enabled, callbackURL = "/" }: { enabled: boolean | null; callbackURL?: string }) {
   const t = useTranslations("auth");
   const [loading, setLoading] = useState(false);
 

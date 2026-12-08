@@ -12,6 +12,9 @@ vi.mock("@/lib/vault/spaces", () => ({ retireProjectSpace }));
 vi.mock("@/lib/log", () => ({ log: { info: () => {}, error: () => {} } }));
 const { deleteServer } = vi.hoisted(() => ({ deleteServer: vi.fn() }));
 vi.mock("@/lib/mcp/service", () => ({ deleteServer }));
+// The SET NULL collision it prevents is asserted in conversations/__tests__/main.integration.
+const { retireProjectMain } = vi.hoisted(() => ({ retireProjectMain: vi.fn() }));
+vi.mock("@/lib/conversations/main", () => ({ retireProjectMain }));
 
 const h = vi.hoisted(() => {
   let selectRows: Record<string, unknown>[] = [];
@@ -34,6 +37,7 @@ beforeEach(() => {
   destroySession.mockReset().mockImplementation(async () => { calls.push("destroySession"); });
   retireProjectSpace.mockReset().mockImplementation(async () => { calls.push("retireProjectSpace"); });
   h.setSelectRows([]);
+  retireProjectMain.mockReset().mockImplementation(async () => { calls.push("retireProjectMain"); });
   deleteServer.mockReset().mockImplementation(async () => { calls.push("deleteServer"); return "updated"; });
 });
 
@@ -48,6 +52,10 @@ describe("teardownProject", () => {
     // for us, so a missing call would silently leave the memory behind.
     expect(retireProjectSpace).toHaveBeenCalledWith("p1");
     expect(calls.indexOf("retireProjectSpace")).toBeLessThan(calls.lastIndexOf("delete:t"));
+    // The project's main conversation is demoted before SET NULL could make it a
+    // second personal main.
+    expect(retireProjectMain).toHaveBeenCalledWith("p1");
+    expect(calls.indexOf("retireProjectMain")).toBeLessThan(calls.lastIndexOf("delete:t"));
   });
 
   // The FK cascade would drop the connector rows without deleteServer, leaving

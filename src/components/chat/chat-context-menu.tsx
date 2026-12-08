@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   Pin,
@@ -46,7 +46,14 @@ export type ChatItem = {
   projectId?: string | null;
   visibility?: string | null;
   shareToken?: string | null;
+  kind?: string | null;
 };
+
+/** What a main conversation answers to anything that would rename, share, pin, archive,
+ *  move or delete it. The menu hides those for a main; this covers a stale one. */
+const LOCKED = "main_conversation_locked";
+const failureCode = async (res: Response) =>
+  ((await res.json().catch(() => null)) as { code?: string } | null)?.code ?? String(res.status);
 
 type Visibility = "private" | "link" | "users";
 
@@ -89,8 +96,15 @@ export function ChatContextMenu({
   onOpenChange?: (open: boolean) => void;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const t = useTranslations("chat");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
+  const tConv = useTranslations("conversation");
+  const failed = (e: unknown, fallback: string) =>
+    toast.error(e instanceof Error && e.message === LOCKED ? te("mainConversationLocked") : fallback);
+  const main = chat.kind === "main";
+  const name = main ? tConv("main") : chat.title || t("untitled");
   const [internalOpen, setInternalOpen] = useState(false);
   const menuOpen = open ?? internalOpen;
   const setMenuOpen = onOpenChange ?? setInternalOpen;
@@ -124,10 +138,10 @@ export function ChatContextMenu({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error(String(res.status));
+      if (!res.ok) throw new Error(await failureCode(res));
       onUpdate();
-    } catch {
-      toast.error(t("menu.updateFailed"));
+    } catch (e) {
+      failed(e, t("menu.updateFailed"));
     }
   }
 
@@ -172,14 +186,14 @@ export function ChatContextMenu({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ visibility: next }),
       });
-      if (!res.ok) throw new Error("visibility update failed");
+      if (!res.ok) throw new Error(await failureCode(res));
       const data = (await res.json()) as { visibility?: Visibility; shareToken?: string | null };
       if (data.visibility) setVisibility(data.visibility);
       if (data.shareToken) setShareToken(data.shareToken);
       onUpdate();
-    } catch {
+    } catch (e) {
       setVisibility(previous);
-      toast.error(t("share.updateFailed"));
+      failed(e, t("share.updateFailed"));
     } finally {
       setSavingVisibility(false);
     }
@@ -201,14 +215,15 @@ export function ChatContextMenu({
   async function deleteChat() {
     try {
       const res = await fetch(`/api/chats/${chat.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(String(res.status));
-    } catch {
-      toast.error(t("menu.deleteFailed"));
+      if (!res.ok) throw new Error(await failureCode(res));
+    } catch (e) {
+      failed(e, t("menu.deleteFailed"));
       return;
     }
     setDeleteOpen(false);
     onUpdate();
-    router.push("/chat");
+    // Leave only the page of the chat that is gone, not a main whose side panel it sat in.
+    if (pathname === `/chat/${chat.id}`) router.push("/branches");
   }
 
   function startRename() {
@@ -265,8 +280,9 @@ export function ChatContextMenu({
 
   // Grouped the way a person thinks about a chat, not the way the API is laid out:
   // what it is called and who sees it; where it sits in the list; where else it
-  // can go; and, on its own, the one thing that cannot be undone.
-  const items: ActionItem[] = [
+  // can go; and, on its own, the one thing that cannot be undone. A main keeps only
+  // what it allows: everything else is refused for it (see LOCKED).
+  const all: ActionItem[] = [
     { key: "share", group: "name", icon: <Share2 />, label: t("menu.share"), onSelect: () => setShareOpen(true) },
     { key: "rename", group: "name", icon: <Pencil />, label: t("menu.rename"), onSelect: startRename },
     {
@@ -306,6 +322,7 @@ export function ChatContextMenu({
       onSelect: () => setDeleteOpen(true),
     },
   ];
+  const items = main ? all.filter((i) => i.key === "export") : all;
 
   return (
     <>
@@ -313,7 +330,7 @@ export function ChatContextMenu({
       <ActionMenu
         open={menuOpen}
         onOpenChange={setMenuOpen}
-        title={chat.title || t("untitled")}
+        title={name}
         ariaLabel={t("menu.options")}
         items={items}
         contentProps={{ side: "right", align: "start", sideOffset: 8, className: "w-auto", ...contentProps }}
@@ -400,7 +417,7 @@ export function ChatContextMenu({
           <DialogHeader>
             <DialogTitle>{t("menu.deleteTitle")}</DialogTitle>
             <DialogDescription>
-              {t("menu.deleteDescription", { title: chat.title || t("untitled") })}
+              {t("menu.deleteDescription", { title: name })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

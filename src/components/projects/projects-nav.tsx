@@ -18,6 +18,7 @@ import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useLongPress } from "@/hooks/use-long-press";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
+import { branchState, useBranchList } from "@/hooks/use-branch-list";
 import { ProjectDialog, type Project } from "@/components/projects/project-dialog";
 
 // The sidebar's "Projects" section: a flat list of the few most-recently-active
@@ -41,8 +42,9 @@ const MAX_SHOWN = 5;
  * detached); a shorter confirmation in the sidebar would be the easier of two paths
  * to the same irreversible act.
  */
-function ProjectRow({ project, active }: { project: Project; active: boolean }) {
+function ProjectRow({ project, active, needsYou }: { project: Project; active: boolean; needsYou: boolean }) {
   const t = useTranslations("projects.hub");
+  const tb = useTranslations("branches");
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -103,7 +105,11 @@ function ProjectRow({ project, active }: { project: Project; active: boolean }) 
         />
         <SidebarMenuButton render={<Link href={`/projects/${project.id}`} />} data-active={active || undefined}>
           <FolderOpen className="shrink-0 text-muted-foreground" />
-          <span className="truncate">{project.name}</span>
+          <span className="min-w-0 flex-1 truncate">{project.name}</span>
+          {/* The project's main conversation stopped for the person. */}
+          {needsYou && (
+            <span role="img" aria-label={tb("status.needsYou")} className="size-2 shrink-0 rounded-full bg-state-need group-data-active/menu-button:bg-primary-foreground" />
+          )}
         </SidebarMenuButton>
         <button
           type="button"
@@ -157,6 +163,7 @@ export function ProjectsNav() {
 
   const activeId = pathname.startsWith("/projects/") ? pathname.split("/")[2] : null;
   const shown = projects.slice(0, MAX_SHOWN);
+  const { mains } = useBranchList();
 
   return (
     <SidebarGroup>
@@ -173,7 +180,12 @@ export function ProjectsNav() {
       <SidebarGroupContent>
         <SidebarMenu className="gap-1">
           {shown.map((p) => (
-            <ProjectRow key={p.id} project={p} active={activeId === p.id} />
+            <ProjectRow
+              key={p.id}
+              project={p}
+              active={activeId === p.id}
+              needsYou={mains.some((m) => m.projectId === p.id && branchState(m) === "needs_you")}
+            />
           ))}
           <SidebarMenuItem>
             <SidebarMenuButton onClick={() => setDialogOpen(true)} className="text-muted-foreground">

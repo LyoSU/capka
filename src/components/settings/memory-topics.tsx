@@ -46,9 +46,9 @@ export function formatSource(
   const day = (iso: string) => formatDay(iso, locale);
   switch (source.kind) {
     case "chat":
-      return t("fromChat", { chat: source.chatTitle ?? t("untitledChat"), date: day(source.at) });
+      return t("fromChat", { chat: source.main ? t("mainConversation") : source.chatTitle ?? t("untitledChat"), date: day(source.at) });
     case "chats":
-      return t("fromChats", { count: source.count, chat: source.latest.chatTitle ?? t("untitledChat"), date: day(source.latest.at) });
+      return t("fromChats", { count: source.count, chat: source.latest.main ? t("mainConversation") : source.latest.chatTitle ?? t("untitledChat"), date: day(source.latest.at) });
     case "legacy":
       // The truthful thing to say about a fact carried across from the old notes: it
       // predates provenance, so naming a conversation would be an invention.

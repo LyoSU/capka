@@ -64,7 +64,7 @@ export default function LoginPage() {
       return;
     }
 
-    router.push("/chat");
+    router.push("/");
   }
 
   // Held until the status call settles. Rendering early meant the Telegram
