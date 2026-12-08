@@ -68,6 +68,15 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-state-work: var(--state-work);
+  --color-state-work-surface: var(--state-work-surface);
+  --color-state-need: var(--state-need);
+  --color-state-need-surface: var(--state-need-surface);
+  --color-state-done: var(--state-done);
+  --color-state-done-surface: var(--state-done-surface);
+  --color-state-err: var(--state-err);
+  --color-bubble: var(--bubble);
+  --color-bubble-foreground: var(--bubble-foreground);
   /* Elevation ladder. Deliberately NOT named `card`/`popover`/etc: in Tailwind v4
      a `shadow-*` utility resolves against BOTH `--shadow-*` (a box-shadow value)
      and `--color-*` (a shadow colour), and `--color-card`/`--color-popover`
@@ -234,15 +243,16 @@
      the padding back off the element — the reading line the whole state machine is
      measured against. There is no second copy of this number anywhere. */
   --reading-line: 4rem;
-  /* Near-white, not grey. At 0.967 the page read as a grey sheet with white
-     cards fighting it; the products this is measured against (ChatGPT, Grok,
-     Claude) all work on a white or warm-white canvas and keep grey for the
-     navigation. Still a hair off pure white so the white field and card sit
-     visibly above it. */
-  --background: oklch(0.985 0.003 106);
-  --foreground: oklch(0.205 0.006 92);
-  --card: oklch(0.996 0.002 68);
-  --card-foreground: oklch(0.205 0.006 92);
+  /* A cool, lightly tinted canvas with pure-white paper on top of it. The page
+     is where navigation floats (glass, see `.glass` below); content — a document,
+     a card, a bubble — always sits on an opaque `--card`. That split is the whole
+     material model: glass is for controls and navigation, never for something a
+     person has to read. White paper is 1.09:1 above the page, so a card is
+     carried by its shadow ring as much as by its fill. Ink on the page: 16.5:1. */
+  --background: #F3F5F8;
+  --foreground: #16161A;
+  --card: #FFFFFF;
+  --card-foreground: #16161A;
   /* The same value as `--card`, as it was before this palette landed. The
      reference separates them (surface #fcfbfa < raised #ffffff) and gets away
      with it because it never puts a field inside a popover; we do, constantly —
@@ -252,31 +262,24 @@
      white for the field, which then sits strictly above ALL FOUR host surfaces.
      A popover is separated from a card by its shadow (`--elev-overlay` vs
      `--elev-panel`), which is the rung that actually reads. */
-  --popover: oklch(0.996 0.002 68);
-  --popover-foreground: oklch(0.205 0.006 92);
-  --primary: oklch(0.236 0.008 85);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.945 0.004 91);
-  --secondary-foreground: oklch(0.236 0.008 85);
-  --muted: oklch(0.945 0.004 91);
-  /* Graphite's own mid-ink (#696763), measured at 5.12:1 on the page and
-     4.65:1 on `--field` — the worst surface a caption ever lands on — so it
-     clears WCAG AA in both places. Lighter than the 0.46 this sat at, which
-     was a COOL grey (hue 285) borrowed from a palette that no longer exists
-     here; the extra lightness is affordable because the hue now matches the
-     paper instead of fighting it. */
-  --muted-foreground: oklch(0.514 0.007 85);
-  /* Graphite spends NO hue on identity: `active` is carried by ink, weight and
-     position, and colour is reserved for the three things that mean something —
-     error, warning, success. So a link is ink (#302e27), one step off
-     `--foreground` rather than a different hue.
+  --popover: #FFFFFF;
+  --popover-foreground: #16161A;
+  --primary: #16161A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #E8EBF0;
+  --secondary-foreground: #16161A;
+  --muted: #E8EBF0;
+  /* 6.75:1 on the page, 7.38:1 on paper, 6.17:1 on `--muted` (measured). */
+  --muted-foreground: #55555E;
+  /* A link is ink, one step off `--foreground`, not a hue: blue is spent on
+     state (work in progress) and on focus, and a third meaning would dilute both.
      That makes the underline load-bearing, not decoration: with link and body
      text this close, colour alone cannot distinguish them, and WCAG 1.4.1 wants
      a non-colour cue. Every `text-link` in the app is therefore permanently
      underlined — never `hover:underline`. */
-  --link: oklch(0.301 0.013 94);
-  --accent: oklch(0.945 0.004 91);
-  --accent-foreground: oklch(0.236 0.008 85);
+  --link: #26262C;
+  --accent: #E8EBF0;
+  --accent-foreground: #16161A;
   --destructive: oklch(0.577 0.245 27.33);
   --destructive-foreground: oklch(0.985 0 0);
   /* Calm, role-aware notice surfaces. The saturated `--destructive` above is a
@@ -284,15 +287,15 @@
      soft tinted surface + legible warm text, so an error reads as honest, not
      as a fire alarm — and the body stays `--foreground`, never all-red. Warmed
      toward the palette's hue rather than a pure primary red. */
-  --destructive-surface: oklch(0.951 0.025 27);
+  --destructive-surface: #F8EAEA;
   --destructive-border: oklch(0.74 0.13 27);
-  --destructive-text: oklch(0.540 0.185 27);
-  --warning-surface: oklch(0.949 0.037 73);
+  --destructive-text: #B8322A;
+  --warning-surface: #FFEED4;
   --warning-border: oklch(0.74 0.13 73);
-  --warning-text: oklch(0.535 0.115 71);
-  --success: oklch(0.506 0.130 152);
-  --success-foreground: oklch(0.985 0 0);
-  --border: oklch(0.872 0.006 95);
+  --warning-text: #9A4E00;
+  --success: #17733F;
+  --success-foreground: #FFFFFF;
+  --border: oklch(0.872 0.006 260);
   /* Darker than `--border`, on purpose. A field's edge is the only thing telling
      you where it starts once the inset shadow is gone, and at `--border` (1.28:1
      against the page, measured) it was a suggestion rather than an edge.
@@ -319,7 +322,7 @@
   /* A second, more assertive hairline. `--border` is the quiet divider inside a
      surface; this is the one that has to hold the *outer* edge of a control
      against the page, where the softer value reads as an unfinished button. */
-  --border-strong: oklch(0.79 0.006 85);
+  --border-strong: oklch(0.79 0.008 260);
   /* Surfaces for fields and hover states, as tokens rather than each component
      inventing its own `hover:bg-muted/50`. `--hover` is the quiet rest-to-hover
      step, `--hover-strong` the pressed / currently-open step above it.
@@ -344,21 +347,15 @@
      surface step is now at least a quarter-stop of lightness: hover 1.15:1,
      active/open 1.30:1. Fewer levels, bigger gaps — the way the products people
      compare this to are built (three greys, not eight). */
-  --hover: oklch(0.94 0.004 88);
-  --hover-strong: oklch(0.905 0.006 92);
-  /* The ONE hue the palette spends. Graphite stays achromatic for identity and
-     hierarchy; this cool ink-blue is reserved for the two signals nothing else
-     can carry: the focus ring and the unread dot. Not the send button — that is
-     ink, as in ChatGPT and Codex; a lone saturated disc on an achromatic page
-     read as a foreign object. Never a background wash, never a heading, never
-     decoration — the moment it appears
-     in a second role it stops meaning anything. Cool against the warm paper on
-     purpose: the temperature contrast is what makes it read as intentional
-     rather than as a leftover default. 0.47 L: 5.3:1 on the page, 5.8:1 under
-     white text, so it passes AA in both roles it plays. */
-  --brand: oklch(0.47 0.12 262);
-  --brand-foreground: oklch(0.985 0 0);
-  --brand-soft: oklch(0.94 0.025 262);
+  --hover: oklch(0.925 0.006 260);
+  --hover-strong: oklch(0.89 0.008 260);
+  /* The accent. It carries focus, the unread dot, and — as `--state-work` —
+     "the agent is working on this". Not the send button: that is ink. Never a
+     background wash, never a heading, never decoration. 5.27:1 on the page,
+     5.76:1 on paper and under white text, so it passes AA in every role. */
+  --brand: #2459E6;
+  --brand-foreground: #FFFFFF;
+  --brand-soft: #E3EAFD;
   /* A focus indicator is the one piece of non-text contrast WCAG grants no
      exemption for — a keyboard user has nothing else telling them where they
      are. It is the accent: a ring that shares a grey with the field edge is a
@@ -369,19 +366,41 @@
      app spends a whole stop of grey on structure. At the old page value (0.967)
      the same depth read as a dark slab; against near-white it reads as ChatGPT's
      grey rail beside a white sheet. */
-  --sidebar: oklch(0.955 0.003 85);
-  --sidebar-foreground: oklch(0.205 0.006 92);
-  --sidebar-primary: oklch(0.236 0.008 85);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.872 0.006 95);
-  --sidebar-accent: oklch(0.905 0.006 92);
-  --sidebar-accent-foreground: oklch(0.236 0.008 85);
+  --sidebar: #E9ECF1;
+  --sidebar-foreground: #16161A;
+  --sidebar-primary: #16161A;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-border: oklch(0.872 0.006 260);
+  --sidebar-accent: #DADEE6;
+  --sidebar-accent-foreground: #16161A;
   --sidebar-ring: var(--brand);
   --chart-1: oklch(0.646 0.222 41.12);
   --chart-2: oklch(0.6 0.118 184.71);
   --chart-3: oklch(0.398 0.07 227.39);
   --chart-4: oklch(0.828 0.189 84.43);
   --chart-5: oklch(0.769 0.188 70.08);
+  /* ── State, as colour ────────────────────────────────────────────────────
+     The four things a branch (a piece of work the agent runs on its own) can be,
+     and the only places the palette spends hue besides the focus ring. Each has
+     an ink and a soft surface; the ink is AA on its own surface, on paper and on
+     the page (measured: work 5.76/5.27, need 5.32 on its surface, done 5.90/5.40,
+     err 5.95). A state is never colour alone — every use pairs it with a glyph
+     of a different silhouette (ring / dot / check / exclamation). */
+  --state-work: #2459E6;
+  --state-work-surface: color-mix(in srgb, #2459E6 11%, transparent);
+  --state-need: #9A4E00;
+  --state-need-surface: color-mix(in srgb, #FFAA28 20%, transparent);
+  --state-done: #17733F;
+  --state-done-surface: color-mix(in srgb, #1E9655 14%, transparent);
+  --state-err: #B8322A;
+  /* The person's own bubble: the one filled shape in the transcript. */
+  --bubble: #D3E4FF;
+  --bubble-foreground: #0E1B33;
+  /* Glass: the material of navigation and controls that float above content.
+     Fill, the lit top edge, and the shadow that lifts it. See `.glass`. */
+  --glass: rgb(255 255 255 / 0.78);
+  --glass-edge: linear-gradient(180deg, #fff, rgb(255 255 255 / 0.5));
+  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 12px 32px rgb(20 24 40 / 0.09), 0 1px 2px rgb(20 24 40 / 0.06);
   --radius: 12px;
 
   /* --- Elevation ---------------------------------------------------------
@@ -392,26 +411,26 @@
      (grouped content) < raised (a floating pane) < overlay (menus, dialogs).
      Every rung goes UP. There is no sunken one — see the note below the ladder.
 
-     Shadow colour is a warm near-black on the palette's own hue (85), not pure
-     black: a neutral shadow over warm paper greys reads faintly blue-grey. */
+     Shadow colour is a cool near-black on the palette's own hue (260), not pure
+     black, so a shadow reads as the page's own grey getting deeper. */
   --elev-hairline: 0 0 0 1px var(--border);
-  --elev-btn: 0 0 0 1px var(--border-strong), 0 1px 2px oklch(0.24 0.008 85 / 0.05);
-  --elev-panel: 0 0 0 1px var(--border), 0 1px 2px oklch(0.24 0.008 85 / 0.04),
-    0 2px 6px oklch(0.24 0.008 85 / 0.03);
+  --elev-btn: 0 0 0 1px var(--border-strong), 0 1px 2px oklch(0.24 0.012 260 / 0.05);
+  --elev-panel: 0 0 0 1px var(--border), 0 1px 2px oklch(0.24 0.012 260 / 0.04),
+    0 2px 6px oklch(0.24 0.012 260 / 0.03);
   /* The composer's rung. One tight contact layer plus a wide soft one, so the
      one surface the user types into visibly floats off the page instead of
      sitting on it as a slightly whiter rectangle. */
   /* Its edge is `--border-strong`, not `--border`: a white composer on a
      near-white page is 1.03:1 by fill, so the edge is what has to find it. */
-  --elev-raised: 0 0 0 1px var(--border-strong), 0 1px 2px oklch(0.24 0.008 85 / 0.05),
-    0 8px 24px oklch(0.24 0.008 85 / 0.08);
+  --elev-raised: 0 0 0 1px var(--border-strong), 0 1px 2px oklch(0.24 0.012 260 / 0.05),
+    0 8px 24px oklch(0.24 0.012 260 / 0.08);
   /* Two shadow layers, and the stronger edge. An overlay is the only rung that
      covers OTHER CONTENT, so unlike a card it needs a near "contact" shadow: a
      single wide 28px blur has no dark edge close to the box, and over a busy
      surface (a menu opened across the chat list) it reads as a smudge instead of a
      lifted panel. The tight layer says "off the page", the wide one keeps it soft. */
-  --elev-overlay: 0 0 0 1px var(--border-strong), 0 2px 6px oklch(0.24 0.008 85 / 0.06),
-    0 12px 32px oklch(0.24 0.008 85 / 0.10);
+  --elev-overlay: 0 0 0 1px var(--border-strong), 0 2px 6px oklch(0.24 0.012 260 / 0.06),
+    0 12px 32px oklch(0.24 0.012 260 / 0.10);
   /* There is no downward rung. A field used to carry an inset shadow, and it was
      a third statement of something the 1px border and the focus ring already
      said — while its sunken look meant "editable", which then leaked onto
@@ -423,43 +442,41 @@
 
 .dark {
   color-scheme: dark;
-  /* Warm graphite, not black — and now literally the reference palette's own
-     graphite ramp. Surfaces sit at a charcoal grey (L≈0.21–0.30) on the same warm
-     hue as the light theme; chroma stays near-zero so it's a warm grey, not a
-     tint. Lightness steps UP as a surface comes forward (raised = lighter):
-     sidebar (recessed) < background < card < popover. */
-  --background: oklch(0.213 0.004 107);
-  --foreground: oklch(0.955 0.003 85);
-  --card: oklch(0.256 0.004 85);
-  --card-foreground: oklch(0.955 0.003 85);
-  --popover: oklch(0.293 0.004 85);
-  --popover-foreground: oklch(0.955 0.003 85);
-  --primary: oklch(0.955 0.003 85);
-  --primary-foreground: oklch(0.174 0.003 68);
-  --secondary: oklch(0.301 0.006 92);
-  --secondary-foreground: oklch(0.955 0.003 85);
-  --muted: oklch(0.301 0.006 92);
-  /* Graphite's own dark mid-ink (#a4a29e): 6.91:1 on the page and 6.16:1 on the
-     card — clears WCAG AA on every dark surface a caption lands on. */
-  --muted-foreground: oklch(0.713 0.006 85);
-  /* Graphite's dark ink, for the same reason as the light theme: no accent hue
-     exists, so a link is ink and the permanent underline is what marks it. */
-  --link: oklch(0.930 0.007 97);
-  --accent: oklch(0.301 0.006 92);
-  --accent-foreground: oklch(0.955 0.003 85);
+  /* Near-black with a cool cast, the same hue as the light theme. Lightness
+     steps UP as a surface comes forward (raised = lighter):
+     background < sidebar < card < popover. */
+  --background: #07080B;
+  --foreground: #F4F4F6;
+  --card: #14161C;
+  --card-foreground: #F4F4F6;
+  --popover: #1B1E26;
+  --popover-foreground: #F4F4F6;
+  --primary: #F4F4F6;
+  --primary-foreground: #07080B;
+  --secondary: #1E2129;
+  --secondary-foreground: #F4F4F6;
+  --muted: #1E2129;
+  /* 9.74:1 on the page, 8.79:1 on the card, 8.10:1 on a popover (measured) —
+     clears WCAG AA on every dark surface a caption lands on. */
+  --muted-foreground: #B4B4BE;
+  /* Ink, for the same reason as the light theme: the permanent underline is
+     what marks a link. */
+  --link: #E6E6EA;
+  --accent: #1E2129;
+  --accent-foreground: #F4F4F6;
   --destructive: oklch(0.577 0.245 27.33);
-  --destructive-foreground: oklch(0.955 0.003 85);
+  --destructive-foreground: #F4F4F6;
   /* Dark notice surfaces: a warm dark red/amber that lifts clearly off the
      graphite bg (L 0.22) and card (L 0.255), with light, low-chroma text so the
      message is legible instead of a harsh saturated glow. */
-  --destructive-surface: oklch(0.300 0.043 27);
+  --destructive-surface: #3A292C;
   --destructive-border: oklch(0.46 0.08 27);
-  --destructive-text: oklch(0.761 0.140 27);
-  --warning-surface: oklch(0.300 0.035 80);
+  --destructive-text: #FF8A80;
+  --warning-surface: #3E311E;
   --warning-border: oklch(0.47 0.08 80);
-  --warning-text: oklch(0.800 0.115 80);
-  --success: oklch(0.776 0.125 152);
-  --success-foreground: oklch(0.174 0.003 68);
+  --warning-text: #FFC266;
+  --success: #6FDC9E;
+  --success-foreground: #07080B;
   /* White-alpha borders nudged up: on a lighter bg the old 0.08/0.10 nearly
      vanished, so hairlines now read at the same strength they did on black. */
   --border: oklch(1 0 0 / 0.13);
@@ -484,18 +501,30 @@
   --field: oklch(1 0 0 / 0.11);
   --hover: oklch(1 0 0 / 0.07);
   --hover-strong: oklch(1 0 0 / 0.14);
-  --brand: oklch(0.78 0.09 262);
-  --brand-foreground: oklch(0.174 0.003 68);
-  --brand-soft: oklch(0.31 0.05 262);
+  --brand: #8FB0FF;
+  --brand-foreground: #07080B;
+  --brand-soft: #1B2A52;
   --ring: var(--brand);
-  --sidebar: oklch(0.186 0.004 107);
-  --sidebar-foreground: oklch(0.955 0.003 85);
-  --sidebar-primary: oklch(0.955 0.003 85);
-  --sidebar-primary-foreground: oklch(0.174 0.003 68);
+  --sidebar: #0D0F14;
+  --sidebar-foreground: #F4F4F6;
+  --sidebar-primary: #F4F4F6;
+  --sidebar-primary-foreground: #07080B;
   --sidebar-border: oklch(1 0 0 / 0.11);
-  --sidebar-accent: oklch(0.36 0.005 92);
-  --sidebar-accent-foreground: oklch(0.955 0.003 85);
+  --sidebar-accent: #262A34;
+  --sidebar-accent-foreground: #F4F4F6;
   --sidebar-ring: var(--brand);
+  --state-work: #8FB0FF;
+  --state-work-surface: color-mix(in srgb, #6E96FF 18%, transparent);
+  --state-need: #FFC266;
+  --state-need-surface: color-mix(in srgb, #FFAA28 18%, transparent);
+  --state-done: #6FDC9E;
+  --state-done-surface: color-mix(in srgb, #3CC878 16%, transparent);
+  --state-err: #FF8A80;
+  --bubble: #27468F;
+  --bubble-foreground: #FFFFFF;
+  --glass: rgb(24 26 33 / 0.72);
+  --glass-edge: linear-gradient(180deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05) 45%, rgb(255 255 255 / 0.02));
+  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.12) inset, 0 18px 50px rgb(0 0 0 / 0.6);
   --chart-1: oklch(0.488 0.243 264.05);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -875,6 +904,47 @@
    Tailwind `transition-*`/`duration-*` utility, so a component could never tune
    it locally. Inside the layer it behaves like any other utility. */
 @layer utilities {
+  /* Glass — for navigation and controls that float over content, and nothing a
+     person has to read. Two backgrounds on one box: the fill clipped to the
+     padding box, and a lit gradient showing through the 1px transparent border.
+     Never glass on glass: a control inside a glass bar is a plain fill. */
+  .glass {
+    background: linear-gradient(var(--glass), var(--glass)) padding-box, var(--glass-edge) border-box;
+    border: 1px solid transparent;
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+            backdrop-filter: blur(28px) saturate(180%);
+  }
+  /* Scroll edge — content passing under a floating bar dissolves into the page
+     instead of meeting a hard line. A sibling placed BEHIND the bar, pinned to
+     the same edge. `--edge` is the surface it fades into: the page by default,
+     `--card` when the scroller is a sheet of paper. */
+  .edge-fade-b {
+    --edge: var(--background);
+    pointer-events: none;
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 8.25rem;
+    background: linear-gradient(to top, var(--edge) 0, color-mix(in srgb, var(--edge) 86%, transparent) 34%, color-mix(in srgb, var(--edge) 40%, transparent) 68%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+    -webkit-mask-image: linear-gradient(to top, #000 30%, transparent);
+            mask-image: linear-gradient(to top, #000 30%, transparent);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass {
+      background: var(--card);
+      border-color: var(--border);
+      -webkit-backdrop-filter: none;
+              backdrop-filter: none;
+    }
+    .edge-fade-b {
+      background: linear-gradient(to top, var(--edge) 55%, transparent);
+      -webkit-backdrop-filter: none;
+              backdrop-filter: none;
+    }
+  }
   .transition-micro {
     transition-property: color, background-color, border-color, box-shadow, transform, opacity;
     transition-duration: 140ms;

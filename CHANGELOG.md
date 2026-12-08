@@ -7,6 +7,7 @@ All notable changes to Capka are documented here. Format follows
 ## [Unreleased]
 
 ### Changed
+- New colour palette in both themes: cool page, white paper, blue accent; adds state colours and a glass material for floating navigation. No action needed.
 - Viewers (read-only role) can no longer create, edit or run automations, or add, edit or remove MCP connectors.
 - `POST /api/extensions`, `/api/extensions/install` and `/api/admin/marketplaces/install` are removed (405/404); installs go through the review flow only.
 - The sandbox-controller `/health` response no longer includes `sessions`.
