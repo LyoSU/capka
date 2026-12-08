@@ -1,4 +1,4 @@
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, gte, lt } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import { mcpOauthClients, mcpOauthTokens, mcpOauthStates } from "@/lib/db/schema";
@@ -57,6 +57,15 @@ export async function deleteUserTokens(userId: string, serverId: string): Promis
     .where(and(eq(mcpOauthTokens.userId, userId), eq(mcpOauthTokens.serverId, serverId)));
 }
 
+/** Forget every OAuth artifact tied to a server: its DCR client, every user's tokens
+ *  and in-flight sign-ins. For when its URL changes — the old host's client id and
+ *  bearer tokens must never be sent to the new one. */
+export async function deleteServerOAuth(serverId: string): Promise<void> {
+  await db.delete(mcpOauthTokens).where(eq(mcpOauthTokens.serverId, serverId));
+  await db.delete(mcpOauthStates).where(eq(mcpOauthStates.serverId, serverId));
+  await db.delete(mcpOauthClients).where(eq(mcpOauthClients.serverId, serverId));
+}
+
 // ── In-flight state (PKCE verifier), single-use + TTL ────────────────────────
 
 export async function insertState(state: string, userId: string, serverId: string, codeVerifier: string): Promise<void> {
@@ -67,12 +76,14 @@ export async function insertState(state: string, userId: string, serverId: strin
 /** Consume a state: return its payload if valid + fresh, then delete it. Also
  *  sweeps expired rows. Returns null for unknown/expired/used states. */
 export async function consumeState(state: string): Promise<{ userId: string; serverId: string; codeVerifier: string } | null> {
-  await db.delete(mcpOauthStates).where(lt(mcpOauthStates.createdAt, new Date(Date.now() - OAUTH_STATE_TTL_MS)));
-  const row = await db.select().from(mcpOauthStates).where(eq(mcpOauthStates.state, state)).limit(1);
-  if (!row[0]) return null;
-  await db.delete(mcpOauthStates).where(eq(mcpOauthStates.state, state));
-  if (Date.now() - (row[0].createdAt?.getTime() ?? 0) > OAUTH_STATE_TTL_MS) return null;
+  const cutoff = new Date(Date.now() - OAUTH_STATE_TTL_MS);
+  await db.delete(mcpOauthStates).where(lt(mcpOauthStates.createdAt, cutoff));
+  // One statement claims the row, so two concurrent callbacks cannot both consume it.
+  const [row] = await db.delete(mcpOauthStates)
+    .where(and(eq(mcpOauthStates.state, state), gte(mcpOauthStates.createdAt, cutoff)))
+    .returning();
+  if (!row) return null;
   let codeVerifier: string;
-  try { codeVerifier = decrypt(row[0].codeVerifier, await getMasterKey()); } catch { return null; }
-  return { userId: row[0].userId, serverId: row[0].serverId, codeVerifier };
+  try { codeVerifier = decrypt(row.codeVerifier, await getMasterKey()); } catch { return null; }
+  return { userId: row.userId, serverId: row.serverId, codeVerifier };
 }

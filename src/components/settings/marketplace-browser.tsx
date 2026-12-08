@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Loader2, Plus, Trash2, RefreshCw, Download, Check, Search, Store } from "lucide-react";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { PluginIcon } from "@/components/plugin-icon";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { PluginInstallDialog } from "@/components/settings/plugin-install-dialog";
 import MembersInstallToggle from "@/components/settings/members-install-toggle";
 import GithubTokenField from "@/components/settings/github-token-field";
@@ -45,6 +46,7 @@ export function MarketplaceBrowser() {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [pendingRemove, setPendingRemove] = useState<Marketplace | null>(null);
 
   const loadMarkets = useCallback(async () => {
     try {
@@ -62,13 +64,23 @@ export function MarketplaceBrowser() {
     loadMarkets();
   }, [loadMarkets]);
 
+  // Only the latest request may write: clicking A then B must never show A's
+  // plugins under B (Install would then post B's id with A's plugin name).
+  const catalogReq = useRef<AbortController | null>(null);
   const loadCatalog = useCallback(async (id: string) => {
+    catalogReq.current?.abort();
+    const req = (catalogReq.current = new AbortController());
     setCatalogLoading(true);
     try {
-      const res = await fetch(`/api/admin/marketplaces/catalog?id=${encodeURIComponent(id)}`);
-      if (res.ok) setCatalog((await res.json()).items ?? []);
+      const res = await fetch(`/api/admin/marketplaces/catalog?id=${encodeURIComponent(id)}`, { signal: req.signal });
+      if (res.ok) {
+        const items = (await res.json()).items ?? [];
+        if (!req.signal.aborted) setCatalog(items);
+      }
+    } catch (err) {
+      if (!req.signal.aborted) throw err;
     } finally {
-      setCatalogLoading(false);
+      if (catalogReq.current === req) setCatalogLoading(false);
     }
   }, []);
   useEffect(() => {
@@ -202,7 +214,7 @@ export function MarketplaceBrowser() {
                 selected === m.id ? "bg-hover-strong font-medium" : "text-muted-foreground"
               }`}
             >
-              <button onClick={() => setSelected(m.id)} className="flex items-center gap-1.5">
+              <button onClick={() => setSelected(m.id)} aria-pressed={selected === m.id} className="flex items-center gap-1.5">
                 {m.name} <span className="text-xs text-muted-foreground">({m.pluginCount})</span>
               </button>
               <Hint label={t("refresh")}>
@@ -211,7 +223,7 @@ export function MarketplaceBrowser() {
                 </button>
               </Hint>
               <Hint label={t("remove")}>
-                <button onClick={() => removeMarket(m.id)} className="text-muted-foreground hover:text-destructive">
+                <button onClick={() => setPendingRemove(m)} className="text-muted-foreground hover:text-destructive">
                   <Trash2 className="size-3" />
                 </button>
               </Hint>
@@ -243,7 +255,7 @@ export function MarketplaceBrowser() {
             {items.map((c) => (
               <div key={c.name} className="flex items-start justify-between gap-4 py-4">
                 <div className="flex flex-1 items-start gap-3">
-                  <PluginIcon name={c.name} homepage={c.homepage} size={40} />
+                  <PluginIcon name={c.name} size={40} />
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium">{c.name}</span>
@@ -297,6 +309,15 @@ export function MarketplaceBrowser() {
       {!catalogLoading && selected && catalog.length > 0 && sections.length === 0 && (
         <p className="py-6 text-center text-sm text-muted-foreground">{t("noMatches", { query })}</p>
       )}
+
+      <ConfirmDialog
+        open={pendingRemove !== null}
+        onOpenChange={(open) => { if (!open) setPendingRemove(null); }}
+        onConfirm={() => { if (pendingRemove) removeMarket(pendingRemove.id); }}
+        title={t("removeTitle", { name: pendingRemove?.name ?? "" })}
+        description={t("removeConfirm")}
+        confirmLabel={t("remove")}
+      />
 
       {/* The consent screen. `system` scope: this is the admin catalog, and an org-wide install
           is what it has always done — the server re-checks that the asker is an admin. */}

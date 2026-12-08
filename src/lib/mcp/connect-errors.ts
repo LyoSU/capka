@@ -9,7 +9,12 @@
  * Keying on the bare server id would let one user's sign-in failure back off the
  * connector for — and leak its error detail to — every other user.
  */
-const errors = new Map<string, { detail: string; at: number; auth?: boolean }>();
+type ConnectError = { detail: string; at: number; auth?: boolean };
+// On `globalThis`, like tool-cache.ts: the worker (loaded via instrumentation) writes
+// here and route handlers read/clear, and Next.js evaluates this module once per
+// bundle — a module-level Map would give each side its own copy.
+const g = globalThis as unknown as { __mcpConnectErrors?: Map<string, ConnectError> };
+const errors = (g.__mcpConnectErrors ??= new Map<string, ConnectError>());
 const TTL_MS = 10 * 60_000;
 
 function key(userId: string, id: string): string {
@@ -34,6 +39,12 @@ export function recordConnectError(userId: string, id: string | undefined, detai
 
 export function clearConnectError(userId: string, id: string | undefined): void {
   if (id) errors.delete(key(userId, id));
+}
+
+/** Drop every user's entry for a server — its endpoint changed, so no recorded
+ *  failure (or backoff) describes it any more. */
+export function clearConnectErrorsForServer(id: string): void {
+  for (const k of errors.keys()) if (k.endsWith(`:${id}`)) errors.delete(k);
 }
 
 export function getConnectError(userId: string, id: string): string | null {

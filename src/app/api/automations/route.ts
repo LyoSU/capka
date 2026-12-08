@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { apiHandler, requireActive } from "@/lib/auth";
+import { apiHandler, requireActive, requireWriter } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { automations, tasks, telegramLinks } from "@/lib/db/schema";
 import { automationCollection } from "@/lib/manage/controls/automations";
@@ -10,7 +10,7 @@ import { inIds } from "@/lib/db/in-ids";
 
 export const GET = apiHandler(async (req: Request) => {
   // Automations spend the shared key unattended, so a pending/rejected account may
-  // not even list them — requireActive, matching the MCP/skill mutation routes.
+  // not even list them — requireActive. A viewer may list their own.
   const { userId } = await requireActive();
   const rows = await db.select().from(automations).where(eq(automations.userId, userId));
   // Whether the owner has Telegram connected at all. The editor needs it to decide
@@ -84,7 +84,8 @@ export const GET = apiHandler(async (req: Request) => {
  * chat to inherit a model from, so its runs resolve the account default.
  */
 export const POST = apiHandler(async (req: Request) => {
-  const { userId, role } = await requireActive();
+  // Creating unattended spend is a write — a viewer may not (requireWriter).
+  const { userId, role } = await requireWriter();
   const body = await req.json().catch(() => null);
   const parsed = automationCollection.addSchema!.safeParse(body);
   if (!parsed.success) {
@@ -102,9 +103,13 @@ export const POST = apiHandler(async (req: Request) => {
     await audit({ actorId: userId, action: "automation.add", targetType: "automation", targetKey: itemTitle });
     return Response.json({ ok: true });
   } catch (e) {
-    // validateAdd/parseTriggerArgs throw sentences written for a person ("This
-    // schedule runs more often than…"), so pass them through instead of
-    // replacing them with a generic failure.
-    return Response.json({ error: e instanceof Error ? e.message : "Could not create" }, { status: 400 });
+    // validateAdd/parseTriggerArgs (and cron-parser under them) throw plain Errors
+    // worded for a person ("This schedule runs more often than…"), so pass those
+    // through. Driver/query errors are Error SUBCLASSES and their text is not for
+    // the client: rethrow, so apiHandler logs them and answers a generic 500.
+    if (e instanceof Error && e.constructor === Error) {
+      return Response.json({ error: e.message }, { status: 400 });
+    }
+    throw e;
   }
 });

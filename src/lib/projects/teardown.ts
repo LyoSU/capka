@@ -1,6 +1,7 @@
 import { and, eq, lt, isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { projects, attachedFolders } from "@/lib/db/schema";
+import { projects, attachedFolders, mcpServers } from "@/lib/db/schema";
+import { deleteServer } from "@/lib/mcp/service";
 import { destroySession } from "@/lib/sandbox/client";
 import { retireProjectSpace } from "@/lib/vault/spaces";
 import { log } from "@/lib/log";
@@ -25,6 +26,10 @@ export async function teardownProject(project: { id: string; userId: string }): 
   // to the project (ref_id is polymorphic), so this is an explicit step, and it
   // is a no-op on a re-drive.
   await retireProjectSpace(project.id);
+  // Its connectors go through their owning service rather than the FK cascade
+  // below, which would drop the rows and leave their cached tool schemas behind.
+  const servers = await db.select({ id: mcpServers.id }).from(mcpServers).where(eq(mcpServers.projectId, project.id));
+  for (const s of servers) await deleteServer(s.id);
   // Physical delete — FK cascades (skills, connectors, policies, memory) and the
   // set-null on chats/automations fire here. Guarded on deletedAt so a project that
   // was somehow un-tombstoned in the meantime isn't destroyed.

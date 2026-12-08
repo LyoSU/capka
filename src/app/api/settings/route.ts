@@ -1,5 +1,6 @@
 import { requireAdmin, apiHandler } from "@/lib/auth";
 import { getSetting, setSetting } from "@/lib/settings";
+import { audit } from "@/lib/governance/audit";
 
 import { READABLE_KEYS, WRITABLE_KEYS, BLOCKED_KEYS } from "./keys";
 
@@ -18,7 +19,7 @@ export const GET = apiHandler(async (req: Request) => {
 });
 
 export const PUT = apiHandler(async (req: Request) => {
-  await requireAdmin();
+  const { userId: adminId } = await requireAdmin();
   const { key, value, encrypted } = await req.json();
   if (!key || value === undefined) {
     return Response.json({ error: "Missing key or value" }, { status: 400 });
@@ -40,6 +41,11 @@ export const PUT = apiHandler(async (req: Request) => {
   }
 
   const ENCRYPT_KEYS = ["telegram_bot_token"];
-  await setSetting(key, value, ENCRYPT_KEYS.includes(key) || (encrypted ?? false));
+  const secret = ENCRYPT_KEYS.includes(key) || (encrypted ?? false);
+  await setSetting(key, value, secret);
+  // Same trail as the manage-tool path: several of these keys (sandbox_network,
+  // host_folder_access, agent_autonomy, …) widen what the agent can reach. A
+  // secret's value never goes into the log, only the fact it changed.
+  await audit({ actorId: adminId, action: "settings.update", targetType: "settings", targetKey: key, detail: secret ? { changed: true } : { value } });
   return Response.json({ ok: true });
 });

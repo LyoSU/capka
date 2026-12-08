@@ -43,10 +43,6 @@ import { db } from "@/lib/db";
 import { messages } from "@/lib/db/schema";
 import { log } from "@/lib/log";
 
-/** What an undeclared tool's output is. Exported so the sites that consult it, and the
- *  test that pins them, name the same constant instead of restating `true`. */
-export const UNTRUSTED_BY_DEFAULT = true;
-
 export type TaintReason = "tool_result" | "provider_tool" | "native_attachment" | "replayed_row";
 
 export type TurnTaint = {

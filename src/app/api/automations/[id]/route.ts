@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { apiHandler, requireActive } from "@/lib/auth";
+import { apiHandler, requireActive, requireWriter } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { automations, automationWebhookDeliveries } from "@/lib/db/schema";
 import { getSetting } from "@/lib/settings";
@@ -39,8 +39,10 @@ const patchBody = z
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: "Nothing to update." });
 
 export const PATCH = apiHandler(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
-  // Editing changes what runs unattended on the shared key — active accounts only.
-  const { userId } = await requireActive();
+  // Editing changes what runs unattended on the shared key — writers only (a
+  // viewer re-enabling one would resume spend). DELETE below stays on
+  // requireActive: removing one's own automation only ever stops spend.
+  const { userId } = await requireWriter();
   const { id } = await params;
   const parsed = patchBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

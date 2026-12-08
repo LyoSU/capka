@@ -46,27 +46,6 @@ export const PATCH = apiHandler(async (req: Request) => {
   return Response.json({ ok: true });
 });
 
-/**
- * GONE ON PURPOSE.
- *
- * This route moved the pin on a reviewed COMMIT, which is not the same thing as having been
- * reviewed: a full SHA proves the target did not drift, and proves nothing about whether a
- * human saw what the plugin would reach. While it existed it was a complete bypass of the
- * consent gate — the barrier could be skipped by choosing the older endpoint, and the UI's
- * own fallback did exactly that whenever the derived review had not loaded.
- *
- * Upgrades go through `GET`/`POST /api/extensions/review`, which is the single server-side
- * writer. Kept as an explicit refusal rather than deleted so an old client gets an answer
- * that says where to go, instead of a 405 it will retry.
- */
-export const POST = apiHandler(async () => {
-  await requireWriter();
-  return Response.json(
-    { error: "Upgrades now go through the install review. Use POST /api/extensions/review with the reviewHash it returns." },
-    { status: 410 },
-  );
-});
-
 export const DELETE = apiHandler(async (req: Request) => {
   const { userId, role } = await requireWriter();
   const installId = new URL(req.url).searchParams.get("installId");

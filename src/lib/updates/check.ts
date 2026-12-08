@@ -87,8 +87,3 @@ export async function getUpdateStatus(): Promise<UpdateStatus> {
     checkedAt,
   };
 }
-
-/** Test seam: drop the in-memory release cache. */
-export function __resetUpdateCache() {
-  cache = null;
-}

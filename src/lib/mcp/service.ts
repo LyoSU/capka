@@ -11,6 +11,8 @@ import { mutedIds } from "@/lib/muted-resources";
 import { keepManageable, keepRuntimeVisible } from "@/lib/marketplace/runtime-view";
 import { FencedWriteError, MANUAL, acquireFence, fencePredicate, outcomeOf, type MutationAuthority, type WriteOutcome } from "@/lib/marketplace/fence";
 import { clearCachedTools } from "./tool-cache";
+import { clearConnectErrorsForServer } from "./connect-errors";
+import { deleteServerOAuth } from "./oauth/store";
 import { inferRemoteTransport, type McpAuthKind, type McpScope, type McpSecrets, type McpServerConfig, type McpServerInfo } from "./types";
 
 const SCOPE_RANK: Record<McpScope, number> = { system: 0, user: 1, project: 2 };
@@ -148,8 +150,8 @@ export interface UpsertServerInput {
  *  plugin updates its own row. Crucially `source` is part of the key: a plugin
  *  (`catalog:<id>`) must NOT match, and thus overwrite, a same-named MANUAL row.
  *  `name` must already be slugified. */
-async function existingServerId(input: { id?: string; scope: McpScope; userId: string | null; projectId: string | null; name: string; source?: string }): Promise<string | undefined> {
-  const rows = await db.select({ id: mcpServers.id }).from(mcpServers).where(
+async function existingServer(input: { id?: string; scope: McpScope; userId: string | null; projectId: string | null; name: string; source?: string }): Promise<{ id: string; url: string | null } | undefined> {
+  const rows = await db.select({ id: mcpServers.id, url: mcpServers.url }).from(mcpServers).where(
     input.id
       ? eq(mcpServers.id, input.id)
       : and(
@@ -160,7 +162,7 @@ async function existingServerId(input: { id?: string; scope: McpScope; userId: s
           eq(mcpServers.source, input.source ?? "manual"),
         ),
   ).limit(1);
-  return rows[0]?.id;
+  return rows[0];
 }
 
 export async function upsertServer(input: UpsertServerInput): Promise<string> {
@@ -173,7 +175,8 @@ export async function upsertServer(input: UpsertServerInput): Promise<string> {
     throw new ValidationError(e instanceof Error ? e.message : "That URL can't be used.");
   }
   const key = await getMasterKey();
-  const matchedId = await existingServerId({ id: input.id, scope: input.scope, userId: input.userId, projectId: input.projectId, name, source: input.source });
+  const matched = await existingServer({ id: input.id, scope: input.scope, userId: input.userId, projectId: input.projectId, name, source: input.source });
+  const matchedId = matched?.id;
   const id = matchedId ?? nanoid();
   const values = {
     id, scope: input.scope, userId: input.userId, projectId: input.projectId,
@@ -185,6 +188,12 @@ export async function upsertServer(input: UpsertServerInput): Promise<string> {
   };
   await writeServerRow(matchedId, id, values, input.source, input.authority ?? MANUAL);
   clearCachedTools(id);
+  // A new endpoint is a different server: the old host's DCR client and every user's
+  // tokens for it must not be sent there, and its recorded failures no longer apply.
+  if (matched && matched.url !== input.url) {
+    await deleteServerOAuth(id);
+    clearConnectErrorsForServer(id);
+  }
   return id;
 }
 
@@ -250,7 +259,7 @@ export async function upsertStdioServer(input: UpsertStdioInput): Promise<string
   if (!NAME_RE.test(name)) throw new ValidationError("Use letters or numbers in the connector name.");
   if (!input.command.trim()) throw new ValidationError("A command is required for a local connector.");
   const key = await getMasterKey();
-  const matchedId = await existingServerId({ id: input.id, scope: input.scope, userId: input.userId, projectId: input.projectId, name, source: input.source });
+  const matchedId = (await existingServer({ id: input.id, scope: input.scope, userId: input.userId, projectId: input.projectId, name, source: input.source }))?.id;
   const id = matchedId ?? nanoid();
   const values = {
     id, scope: input.scope, userId: input.userId, projectId: input.projectId,

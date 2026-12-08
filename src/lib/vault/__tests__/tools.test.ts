@@ -20,23 +20,12 @@ const {
   verifyDirectProvenance: vi.fn(),
 }));
 vi.mock("../spaces", () => ({ getOrCreateSpace }));
-// `findCurrentHead` is replaced; the rest of the module is REAL, because `modelTextOf`
-// (deliberately not stubbed, below) reaches back into it for the clamping every
-// model-facing reader applies. Stubbing the whole module made that a runtime error the
-// first time this suite exercised the withheld path.
+// `findCurrentHead` is replaced; the rest of the module is REAL.
 vi.mock("../claims", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../claims")>()),
   findCurrentHead,
 }));
-// `modelTextOf` is NOT stubbed. It is the decision about whether a statement may be
-// shown to the model at all, and a per-file stub of it would let these tests agree with
-// a rule the shipped code no longer holds — which is exactly how the search filter came
-// to be missing its quarantine half for a whole plan.
-vi.mock("../model-view", async (importOriginal) => ({
-  listMemoryToolRows,
-  countWithheld,
-  modelTextOf: (await importOriginal<typeof import("../model-view")>()).modelTextOf,
-}));
+vi.mock("../model-view", () => ({ listMemoryToolRows, countWithheld }));
 // `spaceForScope` is NOT stubbed either: it exists to give this module and extraction
 // ONE answer to "where does an unqualified fact go", which a per-file stub would undo.
 vi.mock("../candidates", async (importOriginal) => ({
@@ -61,8 +50,7 @@ const PROJECT_SPACE = "space-project";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const opts = (toolCallId: string) => ({ toolCallId, messages: [] }) as any;
 
-/** A head as `findCurrentHead` returns it — carrying `promptAccess`, because that is what
- *  `modelTextOf` reads to decide whether the words may be repeated.
+/** A head as `findCurrentHead` returns it — carrying `promptAccess`.
  *
  *  `promptAccess` is DERIVED here rather than defaulted, and it has to be: the column is
  *  GENERATED in Postgres, so a fixture that let a caller set `sensitive: true` while
@@ -220,8 +208,8 @@ describe("makeVaultMemoryTools — the factory", () => {
  *
  * What is deliberately NOT kept is the LOST-CAS reply's channel behaviour that lived on
  * `memory_update` (`mismatch`, four cases): the function was that tool's and went with it.
- * `modelTextOf` — the decision those cases were really about — keeps its own coverage in
- * `model-view.integration.test.ts`, on the mint rather than on one caller of it.
+ * The channel decision those cases were really about is covered on the mints in
+ * `model-view.integration.test.ts`.
  *
  * `memory_forget`'s suite is now `memory-forget.integration.test.ts`: the tool stopped being a
  * refusal with no inputs and became a bounded DELETE, so the interesting assertion is which

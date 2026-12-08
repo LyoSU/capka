@@ -111,7 +111,7 @@ describe("the chat page's first paint", () => {
   it("is the same answer GET /api/chat gives, from the same loader", async () => {
     const viaRoute = await get("chatId=c1");
     // What the page passes: the chat row it already read, scoped to this user.
-    const viaPage = JSON.parse(JSON.stringify(await loadTranscript("c1", "u", "a2")));
+    const viaPage = JSON.parse(JSON.stringify(await loadTranscript("c1", "u", false, "a2")));
 
     expect(viaPage).toEqual(viaRoute);
     expect(readTurnWrites).toHaveBeenLastCalledWith(["u1", "a1", "u2", "a2"], "u");

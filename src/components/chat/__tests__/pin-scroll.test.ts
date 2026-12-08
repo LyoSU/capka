@@ -15,6 +15,10 @@ const PANEL = "src/components/chat/chat-panel.tsx";
 const TRANSCRIPT = [
   PANEL,
   "src/components/chat/message.tsx",
+  // Split out of message.tsx; still rendered inside the transcript.
+  "src/components/chat/tool-details.tsx",
+  "src/components/chat/message-details.tsx",
+  "src/components/chat/queued-bubble.tsx",
   "src/components/chat/chat-nav.tsx",
   // Opening an editor changes the transcript's height and sits inside it, which
   // is exactly the shape of the four writers this guard was put up against.

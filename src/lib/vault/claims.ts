@@ -38,8 +38,7 @@ export type ClaimHead = {
   reviewStatus: string;
   sensitive: boolean;
   /** The channel that may ever show this row to a model — GENERATED, so it is read here
-   *  and written nowhere. `modelTextOf` is its only reader: the lost-CAS reply has to make
-   *  the same decision as the mints, off a head the caller already had in hand. */
+   *  and written nowhere. */
   promptAccess: PromptAccess;
   /** The STORED trust tier, beside the channel it generates, and the two are not
    *  interchangeable — which is why this is on the head rather than being re-derived from

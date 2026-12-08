@@ -5,15 +5,17 @@ import { tiers, users } from "@/lib/db/schema";
 import { getProviderKeyMode, getSetting, setSetting, type ProviderKeyMode } from "@/lib/settings";
 import { getDefaultTier } from "@/lib/billing/limits";
 import { audit } from "@/lib/governance/audit";
+import { ValidationError } from "@/lib/errors";
 
 const MODES: ProviderKeyMode[] = ["shared_plus_own", "shared_only", "own_only"];
 
 // Normalize a money field from the client: "" / null → null (unlimited),
-// otherwise a non-negative number as a string for the numeric column.
+// otherwise a non-negative number as a string for the numeric column. Anything
+// else is refused, not read as "unlimited": "1,5" or "-5" must not lift a cap.
 function parseCap(v: unknown): string | null {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
-  if (!Number.isFinite(n) || n < 0) return null;
+  if (!Number.isFinite(n) || n < 0) throw new ValidationError("A limit must be a number of zero or more.");
   return String(n);
 }
 
@@ -58,20 +60,19 @@ export const PUT = apiHandler(async (req: Request) => {
   }
 
   if (action === "setLimits") {
-    const tier = await getDefaultTier();
-    const [updated] = await db
-      .update(tiers)
-      .set({
-        limit5h: parseCap(body.limit5h),
-        limitWeek: parseCap(body.limitWeek),
-        limitMonth: parseCap(body.limitMonth),
-      })
-      .where(eq(tiers.id, tier.id))
-      .returning();
+    // Every field parsed before anything is written, so a bad one cannot leave the
+    // save half-applied.
+    const caps = { limit5h: parseCap(body.limit5h), limitWeek: parseCap(body.limitWeek), limitMonth: parseCap(body.limitMonth) };
     // Instance monthly budget (the org's whole shared-key bill) is a KV setting,
     // not a tier field — the analytics page reads it for the overrun trigger and
     // the "% of budget" line. "" clears it (unset). Saved with the same button.
     const budget = parseCap(body.budgetMonthly);
+    const tier = await getDefaultTier();
+    const [updated] = await db
+      .update(tiers)
+      .set(caps)
+      .where(eq(tiers.id, tier.id))
+      .returning();
     await setSetting("usage_monthly_budget_usd", budget ?? "");
     await audit({ actorId: adminId, action: "billing.update", targetType: "billing", targetKey: "limits", detail: { field: "limits", limit5h: updated?.limit5h, limitWeek: updated?.limitWeek, limitMonth: updated?.limitMonth, budgetMonthly: budget } });
     return Response.json({ ok: true, defaultTier: updated, monthlyBudget: budget });

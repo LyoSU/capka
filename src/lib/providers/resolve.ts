@@ -98,13 +98,14 @@ export async function resolveProviderConfig(userId: string) {
 /**
  * Load a single config by id — own first, then (when sharing is on) an admin's,
  * so a shared-key user's ref that names the admin's config still resolves.
- * Returns null when the id names no reachable config.
+ * Returns null when the id names no reachable config — including one switched
+ * off, so a pinned ref cannot keep spending on a connection an admin disabled.
  */
 export async function resolveConfigById(userId: string, configId: string) {
   const [own] = await db
     .select()
     .from(providerConfigs)
-    .where(and(eq(providerConfigs.id, configId), eq(providerConfigs.userId, userId)))
+    .where(and(eq(providerConfigs.id, configId), eq(providerConfigs.userId, userId), eq(providerConfigs.isActive, true)))
     .limit(1);
   if (own) return { ...own, isShared: false };
 
@@ -115,7 +116,7 @@ export async function resolveConfigById(userId: string, configId: string) {
     .from(providerConfigs)
     .innerJoin(users, eq(providerConfigs.userId, users.id))
     // A user can only resolve a model ref to an admin key that's actually shared.
-    .where(and(eq(providerConfigs.id, configId), eq(users.role, "admin"), eq(providerConfigs.shared, true)))
+    .where(and(eq(providerConfigs.id, configId), eq(users.role, "admin"), eq(providerConfigs.isActive, true), eq(providerConfigs.shared, true)))
     .limit(1);
   return shared ? { ...shared.config, isShared: true } : null;
 }
@@ -200,7 +201,7 @@ export async function resolveUserModelInfo(userId: string, requestModel?: string
         // legacy `provider:modelId` value (configId is a known provider name)
         // still falls through to the default-config path below.
         throw new ValidationError(
-          "This chat's model is no longer available — its connection was removed. Please choose another model.",
+          "This chat's model is no longer available — its connection was removed or turned off. Please choose another model.",
         );
       }
     }

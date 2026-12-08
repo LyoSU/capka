@@ -10,6 +10,7 @@ import { pluginInstalls } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { guardRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { membersCanInstallPlugins } from "@/lib/settings";
+import { ValidationError } from "@/lib/errors";
 
 /**
  * The install review and its accept (docs/plugin-install-review-spec.md §7, §9).
@@ -96,10 +97,10 @@ async function memberInstallGate(
  *  re-dereference at apply time and defeat the whole review. */
 async function resolveTarget(gh: { owner: string; repo: string; ref: string }, requested: string | null): Promise<string> {
   if (requested) {
-    if (!FULL_SHA.test(requested)) throw new Error("targetSha must be a full 40-character commit SHA");
+    if (!FULL_SHA.test(requested)) throw new ValidationError("targetSha must be a full 40-character commit SHA");
     const resolved = await resolveCommit(gh.owner, gh.repo, requested, await ghFetch());
     if (resolved.sha !== requested) {
-      throw new Error(`${requested} no longer resolves to itself (got ${resolved.sha}); re-review before applying`);
+      throw new ValidationError(`${requested} no longer resolves to itself (got ${resolved.sha}); re-review before applying`);
     }
     return requested;
   }

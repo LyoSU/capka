@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classifyLLMError, isTransientError } from "../friendly";
+import { classifyLLMError, isContextOverflowError, isTransientError } from "../friendly";
 
 /**
  * Real reseller/gateway error strings seen in production beta logs. Non-technical
@@ -37,6 +37,29 @@ describe("classifyLLMError — reseller/gateway patterns", () => {
   it("treats a saturated upstream group as rate limiting (genuinely transient)", () => {
     expect(classifyLLMError("Current group upstream load is saturated, please try again later").category).toBe("rate_limited");
     expect(isTransientError("Current group upstream load is saturated, please try again later")).toBe(true);
+  });
+
+  it("an overflow quoting 429/402 as token counts stays an overflow, with or without a status", () => {
+    const text = "This model's maximum context length is 128000 tokens. However, your messages resulted in 130,429 tokens (402 in the functions).";
+    expect(classifyLLMError(new Error(text)).category).toBe("context_too_long");
+    expect(classifyLLMError(Object.assign(new Error(text), { statusCode: 400 })).category).toBe("context_too_long");
+    expect(isContextOverflowError(Object.assign(new Error(text), { statusCode: 400 }))).toBe(true);
+  });
+
+  it("reads the structured status before a number in the text", () => {
+    expect(classifyLLMError(Object.assign(new Error("nothing to go on"), { statusCode: 402 })).category).toBe("out_of_credits");
+    expect(classifyLLMError(Object.assign(new Error("nothing to go on"), { statusCode: 403 })).category).toBe("invalid_key");
+    expect(classifyLLMError(Object.assign(new Error("nothing to go on"), { status: 429 })).category).toBe("rate_limited");
+    // A 400 quoting "429" is not a rate limit; the text digit counts only with no status.
+    expect(classifyLLMError(Object.assign(new Error("bad field: 429"), { statusCode: 400 })).category).toBe("unknown");
+    expect(classifyLLMError("Error 429").category).toBe("rate_limited");
+    expect(classifyLLMError("HTTP 402").category).toBe("out_of_credits");
+  });
+
+  it("a provider's own wording outranks a status shared by several buckets", () => {
+    // OpenAI's insufficient_quota arrives as a 429.
+    const quota = Object.assign(new Error("You exceeded your current quota, please check your plan and billing details."), { statusCode: 429 });
+    expect(classifyLLMError(quota).category).toBe("out_of_credits");
   });
 
   it("still surfaces the raw provider text as the admin/owner detail", () => {

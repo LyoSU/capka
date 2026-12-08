@@ -370,6 +370,30 @@ describe("TelegramSink streaming", () => {
     expect(api.sendRichMessageDraft).not.toHaveBeenCalled();
   });
 
+  it("dispose without finish (a turn that lost its lease) stops the keepalive and frees the draft", async () => {
+    const sink = makeDeliverySink({ platform: "telegram", telegramChatId: 23, locale: "en" }, "task-lost");
+    sink.push("partial", "", { kind: "thinking" });
+    await vi.advanceTimersByTimeAsync(900);
+    const draftId = api.sendRichMessageDraft.mock.calls[0][1];
+    expect(taskForDraft(23, draftId)).toBe("task-lost");
+
+    sink.dispose?.();
+    api.sendRichMessageDraft.mockClear();
+    sink.push("late", "", undefined);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(api.sendRichMessageDraft).not.toHaveBeenCalled();
+    expect(taskForDraft(23, draftId)).toBeUndefined();
+  });
+
+  it("dispose after finish changes nothing", async () => {
+    const sink = makeDeliverySink({ platform: "telegram", telegramChatId: 24, locale: "en" });
+    await sink.finish({ status: "completed", text: "once", toolCount: 0, elapsedMs: 100 });
+    sink.dispose?.();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(api.sendRichMessage).toHaveBeenCalledTimes(1);
+    expect(api.sendRichMessageDraft).not.toHaveBeenCalled();
+  });
+
   it("finish is idempotent — a second call delivers nothing", async () => {
     const sink = makeDeliverySink({ platform: "telegram", telegramChatId: 22, locale: "en" });
     await sink.finish({ status: "completed", text: "only once", toolCount: 0, elapsedMs: 100 });

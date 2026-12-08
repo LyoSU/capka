@@ -8,7 +8,7 @@ import { loadActivePath, messageText } from "@/lib/chat/tree";
 import { generateChatTitle } from "@/lib/chat/title";
 import { resolveAuxTarget, resolveUserModelInfo } from "@/lib/providers/resolve";
 import { reserveBudget, releaseHold } from "@/lib/billing/limits";
-import { BudgetExceededError } from "@/lib/errors";
+import { BudgetExceededError, isAppError } from "@/lib/errors";
 import { take } from "@/lib/rate-limit";
 import { recordUsage } from "@/lib/usage";
 import { publishTaskEvent } from "@/lib/tasks/events";
@@ -39,7 +39,7 @@ import type { TokenUsage } from "@/lib/pricing";
  * item. Same helpers, deliberately, so there is one answer to "am I over the limit".
  */
 export const POST = apiHandler(async (req, { params }) => {
-  const { userId } = await requireWriter();
+  const { userId, role } = await requireWriter();
   const { id } = await params;
   const chat = await requireOwned(chats, id, userId, "Chat");
 
@@ -71,7 +71,15 @@ export const POST = apiHandler(async (req, { params }) => {
 
   // The admin's background-work model when one is set and sits on the same key
   // pool, else this chat's own — the same rule the automatic title pass follows.
-  const turn = await resolveUserModelInfo(userId, (chat.model as string | null) ?? undefined);
+  // Its refusals are worded for whoever set the connection up — mapped to the same
+  // user-safe code /api/chat answers with.
+  const turn = await resolveUserModelInfo(userId, (chat.model as string | null) ?? undefined).catch((e: unknown) => {
+    if (isAppError(e) && e.code === "VALIDATION_ERROR") return null;
+    throw e;
+  });
+  if (!turn) {
+    return Response.json({ error: "This model isn't available right now.", code: "MODEL_UNAVAILABLE", admin: role === "admin" }, { status: 400 });
+  }
   const target = await resolveAuxTarget(userId, {
     model: turn.model, provider: turn.provider, modelId: turn.modelId,
     configId: turn.configId, isShared: turn.isShared,

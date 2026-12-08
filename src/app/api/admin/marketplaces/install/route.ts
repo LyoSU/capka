@@ -2,24 +2,10 @@ import { apiHandler, requireAdmin } from "@/lib/auth";
 import { uninstallPlugin } from "@/lib/marketplace/install";
 import { findInstall } from "@/lib/marketplace/service";
 import { audit } from "@/lib/governance/audit";
-/**
- * GONE ON PURPOSE — see /api/extensions/review.
- *
- * An admin install skipped the consent gate entirely: it wrote connectors, skills and
- * executable bundled files with no review and no hash. Being an admin is authorization to
- * install, not evidence of having read what the plugin reaches.
- */
-export const POST = apiHandler(async () => {
-  await requireAdmin();
-  return Response.json(
-    { error: "Installs now go through the install review. Use GET /api/extensions/review, then POST it back with the reviewHash." },
-    { status: 410 },
-  );
-});
 
-// NOTE: no PATCH/upgrade here on purpose. Upgrades must go through the review flow
-// (GET /api/extensions/preview → POST /api/extensions with the reviewed toSha), so
-// the pin can't be moved to an unreviewed commit. Removed the blind "pull latest".
+// NOTE: no POST/PATCH here on purpose. Installs and upgrades go through the review
+// flow (GET then POST /api/extensions/review with its reviewHash), so the pin can't
+// be moved to an unreviewed commit.
 
 export const DELETE = apiHandler(async (req: Request) => {
   const { userId } = await requireAdmin();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { X, RotateCw, Loader2 } from "lucide-react";
 import { BinaryFileThumb, FileThumb, usePreview, type PreviewFile } from "./file-preview";
@@ -35,18 +35,6 @@ export function AttachmentTray({
   const tp = useTranslations("chat.preview");
   const { open } = usePreview();
 
-  // Thumbnails for locally-staged images (uploading / error), so a photo is
-  // obviously a photo before it lands in the sandbox. Ready chips draw from the
-  // sandbox instead, so they need no object-URL.
-  const previews = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const af of files) {
-      if (af.file && af.file.type.startsWith("image/")) m.set(af.id, URL.createObjectURL(af.file));
-    }
-    return m;
-  }, [files]);
-  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
-
   // Ready files open in Quick Look and page among each other with ←/→.
   const ready: PreviewFile[] = files.flatMap((af) =>
     af.status === "ready" && af.ref ? [{ path: af.ref.name, name: af.ref.name, chatId }] : [],
@@ -77,7 +65,7 @@ export function AttachmentTray({
                 )}
               >
                 <span className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
-                  <ChipThumb af={af} file={pf} preview={previews.get(af.id)} />
+                  <ChipThumb af={af} file={pf} />
                   {af.status === "uploading" && (
                     <span aria-hidden className="absolute inset-0 grid place-items-center bg-background/60">
                       <Loader2 className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none" />
@@ -162,11 +150,26 @@ export function AttachmentTray({
 
 /** The chip's picture: a photo as itself, a document's first page when the
  *  sandbox can draw it, otherwise the typed sheet. */
-function ChipThumb({ af, file, preview }: { af: AttachedFile; file?: PreviewFile; preview?: string }) {
+/** One object-URL per File, made and revoked in an effect rather than during
+ *  render: a discarded render would leak it, and StrictMode's re-run would revoke
+ *  it while the <img> still shows it. Set on the node directly, so there is no
+ *  state round-trip. */
+function LocalImage({ file }: { file: File }) {
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    if (ref.current) ref.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img ref={ref} alt="" className="h-full w-full object-cover" />;
+}
+
+function ChipThumb({ af, file }: { af: AttachedFile; file?: PreviewFile }) {
   const [page, setPage] = useState<"loading" | "ok" | "none">("loading");
-  if (preview)
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={preview} alt="" className="h-full w-full object-cover" />;
+  // A locally-staged image draws from the File itself, so a photo is obviously a
+  // photo before it lands in the sandbox.
+  if (af.file?.type.startsWith("image/")) return <LocalImage file={af.file} />;
   if (file && previewKind(file.name) === "image") return <FileThumb file={file} className="h-full w-full" />;
   const sheet = <BinaryFileThumb name={af.name} className="h-full w-full" />;
   if (!file || !thumbnailable(file.name) || page === "none") return sheet;

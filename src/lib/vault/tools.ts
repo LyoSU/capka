@@ -95,9 +95,8 @@ const ABSENCE_NOTE = "No lexical match is not evidence of absence - try other wo
  * WHAT WENT WITH THE TWO RETIRED TOOLS, recorded because each was a decision and a reader
  * who finds them missing should not have to reconstruct why.
  *
- *   `mismatch` — the lost-CAS reply. It composed a sentence around `modelTextOf`, and
- *     `memory_update` was its only caller; the new writers report a REVISION and never the
- *     text, so the one channel decision it made now lives only in the mint.
+ *   `mismatch` — the lost-CAS reply. `memory_update` was its only caller; the new writers
+ *     report a REVISION and never the text, so the channel decision lives only in the mints.
  *   `parseValueJson` — `memory_propose`'s. `factWrite` has its own, because a broken value is
  *     a RESULT there rather than a string returned from a tool body.
  *   `CANNOT_DECIDE` / `PROPOSE_SAID` — the sentences of a memory that could only propose.

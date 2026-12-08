@@ -490,6 +490,8 @@ export function apiHandler<T extends (...args: any[]) => Promise<Response>>(hand
         return Response.json({ error: e.issues[0]?.message || "Invalid request" }, { status: 400 });
       }
       if (isAppError(e)) return (e as AppError).toResponse();
+      // A malformed body from `await req.json()` is the client's mistake, not ours.
+      if (e instanceof SyntaxError) return Response.json({ error: "Invalid JSON" }, { status: 400 });
       const req = args[0] as Request;
       console.error(`[api] ${req.method} ${new URL(req.url).pathname}:`, e);
       return Response.json({ error: "Internal server error" }, { status: 500 });

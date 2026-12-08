@@ -22,6 +22,12 @@ describe("deriveContextFill", () => {
     expect(deriveContextFill([reply(100, 100), checkpoint()])).toBeNull();
   });
 
+  it("stays hidden while the next turn streams after the checkpoint (no usage yet)", () => {
+    // The user sent again; the reply is still streaming without usage. Walking back
+    // must stop at the checkpoint, not reach the pre-compaction reply's ~100%.
+    expect(deriveContextFill([reply(98, 100), checkpoint(), user(), { metadata: {} }])).toBeNull();
+  });
+
   it("resumes once a fresh turn lands after the checkpoint", () => {
     expect(deriveContextFill([reply(100, 100), checkpoint(), user(), reply(40, 100)])).toEqual({
       used: 40,

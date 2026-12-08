@@ -312,6 +312,7 @@ export function AddProviderDialog({
               <label className="text-sm">{t("model")}</label>
               <ModelPicker
                 variant="field"
+                isAdmin={isAdmin}
                 value={defaultModel}
                 onChange={setDefaultModel}
                 {...(editing && !apiKey && baseUrl === (editing.baseUrl ?? "") && workspaceId === (editing.workspaceId ?? "")

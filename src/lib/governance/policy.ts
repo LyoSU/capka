@@ -8,7 +8,7 @@ import type { CapabilityType, Effect, PolicyInfo, PolicyMatcher, PolicyScope } f
 // The pure matcher lives in matcher.ts (no db imports, client-importable). It is
 // re-exported here so existing server-side imports keep resolving from ./policy.
 import { buildMatcher } from "./matcher";
-export { buildMatcher, explainPolicy } from "./matcher";
+export { buildMatcher } from "./matcher";
 
 /** Whether a capability is OFFERED to the agent at all (the unmatched default is
  *  "allow", see buildMatcher). "deny" removes it entirely; "allow" and "ask" both

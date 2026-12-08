@@ -97,6 +97,9 @@ export async function loadMcpTools(opts: {
   // (slow, for stdio) connection and the background warm + a lazy tool call never
   // dial twice. The connection is held for the whole run and torn down in close().
   const connections = new Map<string, Promise<ConnectedMcp>>();
+  // Set by close(): a lazy connect started by a tool call can resolve after the
+  // teardown loop ran, and would then hold its connection open forever.
+  let closed = false;
   const connect = (c: McpServerConfig): Promise<ConnectedMcp> => {
     const k = cacheKey(c);
     let p = connections.get(k);
@@ -119,14 +122,19 @@ export async function loadMcpTools(opts: {
           ? await resolvePluginRoot(opts.sessionKey, c)
           : c;
         const conn = await connectMcpServer(cfg, { blockPrivate, authProvider, sessionKey: opts.sessionKey, elicitContext: opts.elicitContext });
-        connected.push(conn);
         setCachedTools(k, conn.tools); // refresh the schema cache for next turn
         clearConnectError(opts.userId, c.id);
+        if (closed) {
+          await disconnectMcp(conn).catch(() => {});
+          throw new Error("The run ended before this connector finished connecting.");
+        }
+        connected.push(conn);
         return conn;
       }).catch((e) => {
-        // Let a later consumer in the same run retry, and surface WHY in the UI.
+        // Let a later consumer in the same run retry, and surface WHY in the UI —
+        // unless the run was torn down, which says nothing about the server.
         connections.delete(k);
-        recordConnectError(opts.userId, c.id, e instanceof Error ? e.message : String(e));
+        if (!closed) recordConnectError(opts.userId, c.id, e instanceof Error ? e.message : String(e));
         throw e;
       });
       connections.set(k, p);
@@ -218,6 +226,7 @@ export async function loadMcpTools(opts: {
     tools,
     warming,
     close: async () => {
+      closed = true;
       await heldWarming;
       await Promise.allSettled(connected.map(disconnectMcp));
     },

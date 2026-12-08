@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import type { useFolderSync } from "@/components/chat/use-folder-sync";
+import { rel } from "@/components/chat/folder-chips";
 import { targetQuery } from "@/lib/workspace-target";
 import { FOLDER_MAX_FILES, FOLDER_MAX_TOTAL_MB } from "@/lib/folder-bridge/filter";
 import { formatSize } from "@/lib/constants";
@@ -253,13 +254,4 @@ export function CapabilityLinks({ onNavigate }: { onNavigate?: () => void }) {
       <ChevronRight className="size-3.5 text-muted-foreground/60" />
     </Link>
   ));
-}
-
-/** "3 min ago"-style relative time for the sync footer, localized. */
-function rel(ts: number, locale: string, t: ReturnType<typeof useTranslations>): string {
-  const secs = Math.max(0, Math.round((Date.now() - ts) / 1000));
-  if (secs < 45) return t("justNow");
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-  const mins = Math.round(secs / 60);
-  return mins < 60 ? rtf.format(-mins, "minute") : rtf.format(-Math.round(mins / 60), "hour");
 }

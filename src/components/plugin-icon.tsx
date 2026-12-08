@@ -1,5 +1,3 @@
-"use client";
-
 /**
  * App-Store-style square avatar for a plugin or skill: a monogram on a calm tint
  * derived from the name, so every item reads as a distinct "app".
@@ -7,15 +5,13 @@
  * Deliberately NOT a remote favicon: the old version fetched
  * google.com/s2/favicons, which leaked every configured plugin/connector hostname
  * to Google on render and broke icons in offline/air-gapped deployments — both at
- * odds with a self-hosted, privacy-positioned product. `homepage` is accepted for
- * call-site compatibility but no longer triggers any network request.
+ * odds with a self-hosted, privacy-positioned product.
  */
 export function PluginIcon({
   name,
   size = 40,
 }: {
   name: string;
-  homepage?: string | null;
   size?: number;
 }) {
   const px = `${size}px`;

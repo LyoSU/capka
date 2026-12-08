@@ -8,7 +8,6 @@ import { claimNextTask, reconcileZombies, auxInFlight, INTERRUPTED_MESSAGE, INTE
 import { drainInFlight } from "@/lib/tasks/drain";
 import { reconcileStaleApplies } from "@/lib/marketplace/operation";
 import { insertPluginAudit } from "@/lib/marketplace/audit";
-import { releaseHold } from "@/lib/billing/limits";
 import { runAgentTask } from "@/lib/tasks/runner";
 import { publishTaskEvent } from "@/lib/tasks/events";
 import { withTurnSpan, endActiveTurnSpans, shutdownTelemetry } from "@/lib/telemetry";
@@ -181,16 +180,16 @@ async function tick(): Promise<void> {
 async function reconcile(): Promise<void> {
   try {
     const dead = await reconcileZombies();
+    // Their budget holds were already released by reconcileZombies' swept_holds.
     for (const t of dead) {
-      // A hard crash skipped the runner's finally, so its budget hold is still
-      // pending — release it here so a dead turn never inflates the budget.
-      await releaseHold(t.id);
+      // Per task: these rows are failed now and never come back, so one failed
+      // publish must not cost the rest of the batch their notice.
       await publishTaskEvent(t.user_id, {
         type: "task:finish", taskId: t.id, chatId: t.chat_id, status: "failed",
         // Same split the reaper just wrote into the row: a crash that landed on a
         // turn with files already written must not tell the user to start over.
         error: t.partial ? INTERRUPTED_PARTIAL_MESSAGE : INTERRUPTED_MESSAGE,
-      });
+      }).catch((e) => log.warn("zombie task:finish publish failed", { taskId: t.id, err: String(e) }));
     }
     if (dead.length) log.info("reconciled zombie tasks", { count: dead.length, taskIds: dead.map((t) => t.id) });
   } catch (e) {

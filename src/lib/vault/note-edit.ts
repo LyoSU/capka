@@ -67,13 +67,6 @@ export type EditResult =
     }
   | EditRefusal;
 
-/** How many lines a body has, and therefore the top of `insert_line`'s legal range. An
- *  EMPTY body has zero lines rather than one: `"".split("\n")` is `[""]`, and reporting a
- *  line the file does not have would put a legal `insert_line` outside the file. */
-export function lineCountOf(body: string): number {
-  return body === "" ? 0 : body.split("\n").length;
-}
-
 /** The 1-based line a character offset sits on. */
 const lineAt = (body: string, offset: number): number => body.slice(0, offset).split("\n").length;
 

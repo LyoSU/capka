@@ -5,9 +5,6 @@ import { nanoid } from "nanoid";
  * unit-testable. The DB-touching clone lives in tree.ts next to forkChat.
  */
 
-/** The three sharing states stored in `chats.visibility`. */
-export type Visibility = "private" | "link" | "users";
-
 /** Whether `visibility` exposes the chat to anyone beyond its owner. */
 export const SHARED_VISIBILITIES = ["link", "users"] as const;
 

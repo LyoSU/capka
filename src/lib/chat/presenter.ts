@@ -65,7 +65,7 @@ export function toUIMessages(rows: {
   /** Position among siblings (0-based) — drives the "‹ i/N ›" version switcher. */
   siblingIndex?: number;
   siblingCount?: number;
-}[], memoryWrites: Record<string, TurnWrite[]> = {}) {
+}[], memoryWrites: Record<string, TurnWrite[]> = {}, { isAdmin = false }: { isAdmin?: boolean } = {}) {
   return rows.map((m, i) => {
     const meta = m.metadata as MessageMeta | null;
     // Regenerate re-answers the user message a reply hangs off — the chat route
@@ -219,7 +219,10 @@ export function toUIMessages(rows: {
         // message after a reload (not the generic fallback). message.tsx reads
         // these to pick a localized, role-aware error.
         error: meta?.error,
-        errorDetail: meta?.errorDetail,
+        // The raw provider text (base URLs, account/quota wording, key fragments) is
+        // the admin's — or the user's own when the failing key was theirs. Gated here,
+        // not only in the component: this payload is served as-is.
+        errorDetail: isAdmin || meta?.errorOwned ? meta?.errorDetail : undefined,
         errorCategory: meta?.errorCategory,
         errorOwned: meta?.errorOwned,
         parentId: m.parentId ?? null,

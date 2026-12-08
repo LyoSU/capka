@@ -8,6 +8,8 @@ import { parseGitHubUrl } from "./source";
 import { ghFetch, ghRaw, parseMarketplace } from "./fetch";
 import { discoverSkills } from "./discover";
 import { readStoredManifest } from "./manifest-store";
+import { uninstallPlugin } from "./install";
+import { FencedWriteError } from "./fence";
 import type { CatalogItem } from "./types";
 import { inIds } from "@/lib/db/in-ids";
 
@@ -90,7 +92,24 @@ export async function refreshMarketplace(id: string): Promise<void> {
   await db.update(pluginMarketplaces).set({ name, owner, catalog: items, refreshedAt: new Date() }).where(eq(pluginMarketplaces.id, id));
 }
 
+/** Uninstall every plugin from this marketplace through its owner, then drop the row.
+ *  The FK cascade alone would delete the install rows but orphan the skills and
+ *  connectors they routed (linked only by a `catalog:<id>` tag) and their cached tool
+ *  schemas. Refused while any of its installs is mid-apply. */
 export async function deleteMarketplace(id: string): Promise<void> {
+  const installs = await db.select({ id: pluginInstalls.id, manifest: pluginInstalls.manifest })
+    .from(pluginInstalls).where(eq(pluginInstalls.marketplaceId, id));
+  const busy = new ValidationError("A plugin from this marketplace is being installed or updated right now. Try again in a moment.");
+  // Checked up front so the common case refuses before anything is removed; the
+  // fence below still catches an apply that starts in between.
+  if (installs.some((i) => readStoredManifest(i.manifest).applyState?.status === "applying")) throw busy;
+  for (const i of installs) {
+    try {
+      await uninstallPlugin(i.id);
+    } catch (e) {
+      throw e instanceof FencedWriteError ? busy : e;
+    }
+  }
   await db.delete(pluginMarketplaces).where(eq(pluginMarketplaces.id, id));
 }
 
@@ -118,10 +137,6 @@ export async function getCatalog(marketplaceId: string, userId?: string): Promis
   ));
   const installed = new Set(installs.map((i) => i.name));
   return ((row.catalog ?? []) as CatalogItem[]).map((c) => ({ ...c, installed: installed.has(c.name) }));
-}
-
-export async function listInstalls() {
-  return db.select().from(pluginInstalls);
 }
 
 /** Display metadata for a set of install ids (for attributing routed skills to
@@ -248,17 +263,6 @@ export async function setPluginEnabled(installId: string, enabled: boolean): Pro
   const now = new Date();
   await db.update(skills).set({ enabled, updatedAt: now }).where(eq(skills.source, tag));
   await db.update(mcpServers).set({ enabled, updatedAt: now }).where(eq(mcpServers.source, tag));
-}
-
-/** Whether this plugin is already installed org-wide (system). Used to stop a
- *  member from creating a redundant personal copy of something everyone has. */
-export async function hasSystemInstall(marketplaceId: string, pluginName: string): Promise<boolean> {
-  const r = await db.select({ id: pluginInstalls.id }).from(pluginInstalls).where(and(
-    eq(pluginInstalls.marketplaceId, marketplaceId),
-    eq(pluginInstalls.pluginName, pluginName),
-    eq(pluginInstalls.scope, "system"),
-  )).limit(1);
-  return !!r[0];
 }
 
 /**

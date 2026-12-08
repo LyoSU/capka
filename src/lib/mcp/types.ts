@@ -1,4 +1,3 @@
-import type { SecretDescriptor } from "@/lib/skills/types";
 
 export type McpScope = "system" | "user" | "project";
 export type McpTransport = "http" | "sse" | "stdio";
@@ -64,6 +63,3 @@ export interface McpServerInfo {
    *  management listing; absent everywhere the question does not arise. */
   orphaned?: boolean;
 }
-
-/** Forward-compat seam: connectors declare required secrets for the catalog. */
-export type { SecretDescriptor };

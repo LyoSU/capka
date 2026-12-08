@@ -6,9 +6,10 @@ import { chats, messages } from "@/lib/db/schema";
 import { requireOwned } from "@/lib/db/ownership";
 import { safeFilename, contentDisposition } from "@/lib/download-filename";
 import { messageText } from "@/lib/chat/tree";
+import type { MessageMeta } from "@/lib/chat/contracts";
 
 export const GET = apiHandler(async (req, { params }) => {
-  const { userId } = await requireActive();
+  const { userId, role } = await requireActive();
   const { id } = await params;
 
   const chat = await requireOwned(chats, id, userId, "Chat");
@@ -50,7 +51,17 @@ export const GET = apiHandler(async (req, { params }) => {
 
   return Response.json({
     chat: { id: chat.id, title: chat.title, model: chat.model, createdAt: chat.createdAt, updatedAt: chat.updatedAt },
-    messages: rows.map((m) => ({ id: m.id, role: m.role, content: messageText(m), platform: m.platform, metadata: m.metadata, createdAt: m.createdAt })),
+    messages: rows.map((m) => {
+      // The user's own data in full (tool calls included), minus what is the
+      // operator's: provider routing, and the raw provider error unless the failing
+      // key was the user's own.
+      const meta = m.metadata as MessageMeta | null;
+      if (!meta || role === "admin") return { id: m.id, role: m.role, content: messageText(m), platform: m.platform, metadata: meta, createdAt: m.createdAt };
+      const own = { ...meta };
+      for (const k of ["upstreamProvider", "generationId", "configId", "aux"] as const) delete own[k];
+      if (!meta.errorOwned) delete own.errorDetail;
+      return { id: m.id, role: m.role, content: messageText(m), platform: m.platform, metadata: own, createdAt: m.createdAt };
+    }),
   }, {
     headers: { "Content-Disposition": disposition("json") },
   });

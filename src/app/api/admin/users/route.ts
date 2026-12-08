@@ -1,7 +1,8 @@
-import { eq, and, gte, sql, desc } from "drizzle-orm";
+import { eq, and, gte, sql, desc, or, inArray } from "drizzle-orm";
 import { requireAdmin, apiHandler, type Role } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { sessions, users, usage, tiers, chats, messages, capabilityPolicies, telegramLinks, linkCodes } from "@/lib/db/schema";
+import { sessions, users, usage, tiers, chats, messages, capabilityPolicies, telegramLinks, linkCodes, mcpServers, projects } from "@/lib/db/schema";
+import { clearCachedTools } from "@/lib/mcp/tool-cache";
 import { audit } from "@/lib/governance/audit";
 import { getLimitStatus } from "@/lib/billing/limits";
 import { purgeUserSpaces } from "@/lib/vault/spaces";
@@ -238,6 +239,14 @@ export const DELETE = apiHandler(async (req: Request) => {
   // the knowledge any more. If something still does (an anomaly), the RESTRICT
   // aborts the whole transaction — the user is NOT deleted, the admin sees an
   // error and retries. Atomic by construction, so no separate retry is needed.
+  // The cascade also drops their connectors (personal, and their projects'), which
+  // skips deleteServer and so its schema-cache cleanup. Not deleted through it
+  // up front: that would land outside the transaction and survive an abort. Ids
+  // are read here and their cache entries cleared once the delete has committed.
+  const servers = await db.select({ id: mcpServers.id }).from(mcpServers).where(or(
+    eq(mcpServers.userId, userId),
+    inArray(mcpServers.projectId, db.select({ id: projects.id }).from(projects).where(eq(projects.userId, userId))),
+  ));
   const deleted = await db.transaction(async (tx) => {
     const [row] = await tx.delete(users).where(eq(users.id, userId)).returning({ id: users.id, name: users.name, email: users.email });
     if (!row) return null;
@@ -245,6 +254,7 @@ export const DELETE = apiHandler(async (req: Request) => {
     return row;
   });
   if (!deleted) return Response.json({ error: "User not found" }, { status: 404 });
+  for (const s of servers) clearCachedTools(s.id);
   await audit({ actorId: adminId, action: "user.remove", targetType: "user", targetKey: userId, detail: { name: deleted.name ?? deleted.email } });
   return Response.json({ ok: true });
 });

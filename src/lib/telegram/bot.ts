@@ -201,14 +201,26 @@ function flushAlbum(groupId: string): void {
 // Burst grouping (see burst.ts for the windows and why they're these values):
 // consecutive messages from one SENDER become ONE turn, so the agent answers the
 // whole request instead of its first fragment.
-const bursts = createBurstCollector<Context, TgFile>(async (_chatId, batch) => {
-  try {
-    await ingest(batch.ctx, batch.text, batch.files);
-  } catch (e) {
-    // No grammY middleware frame around a timer-driven flush, so bot.catch
-    // can't see this one.
-    log.error("telegram burst ingest failed", { err: String(e) });
-  }
+//
+// Flushes for one Telegram chat run one after another: `ingest` reads the chat's
+// active leaf, spends seconds on model/budget/file work, then inserts under it, so
+// two overlapping flushes would fork the tree and drop a turn off the visible path.
+// Bounded by the chats with a flush in flight: an entry deletes itself once it is
+// the tail and has settled.
+const flushTails = new Map<number, Promise<void>>();
+const bursts = createBurstCollector<Context, TgFile>((chatId, batch) => {
+  const run = (flushTails.get(chatId) ?? Promise.resolve()).then(async () => {
+    try {
+      await ingest(batch.ctx, batch.text, batch.files);
+    } catch (e) {
+      // No grammY middleware frame around a timer-driven flush, so bot.catch
+      // can't see this one. Caught here so a failure never poisons the chain.
+      log.error("telegram burst ingest failed", { err: String(e) });
+    }
+  });
+  flushTails.set(chatId, run);
+  void run.finally(() => { if (flushTails.get(chatId) === run) flushTails.delete(chatId); });
+  return run;
 });
 
 /** Buffer one piece of the sender's burst. Keyed by chat AND sender: an already
@@ -816,9 +828,9 @@ function releasePollerLock(): void {
     s.leaderTimer = null;
   }
   if (s.leaderClient) {
-    // Releasing the connection drops the session and its advisory lock, letting
-    // a standby instance take over the poll.
-    s.leaderClient.release();
+    // Destroy the connection rather than return it to the pool: the advisory lock
+    // is held by the SESSION, so only ending it lets a standby take over the poll.
+    s.leaderClient.release(true);
     s.leaderClient = null;
   }
 }
@@ -828,6 +840,22 @@ export async function startBot(): Promise<void> {
   if (s.polling || s.leaderTimer) return; // already polling, or already campaigning
   const bot = await getBot();
   if (!bot) return;
+
+  // Stand by and keep campaigning so we take over when the current leader dies.
+  const campaign = () => {
+    s.leaderTimer = setInterval(() => {
+      void (async () => {
+        if (s.polling) return;
+        if (await tryAcquirePollerLock()) {
+          if (s.leaderTimer) {
+            clearInterval(s.leaderTimer);
+            s.leaderTimer = null;
+          }
+          await beginPolling();
+        }
+      })();
+    }, LEADER_RETRY_MS);
+  };
 
   const beginPolling = async () => {
     if (s.polling) return;
@@ -846,6 +874,17 @@ export async function startBot(): Promise<void> {
         // backfills installs whose token was saved before this field existed.
         void setSetting("telegram_bot_username", info.username, false);
       },
+    }).catch((e: unknown) => {
+      // grammY rejects on a revoked token (401), another poller (409) or a failed
+      // getMe. Left unhandled, this instance would keep the lock with nothing
+      // polling. Hand the lock back and re-campaign on the LEADER_RETRY_MS cadence —
+      // not at once, or a permanently bad token would spin. Skipped when a stop or
+      // relinquish already took this bot down.
+      if (s.bot !== bot || !s.polling) return;
+      log.error("telegram polling failed — releasing poll leadership", { error: e instanceof Error ? e.message : String(e) });
+      s.polling = false;
+      releasePollerLock();
+      campaign();
     });
   };
 
@@ -856,18 +895,7 @@ export async function startBot(): Promise<void> {
     return;
   }
   log.info("telegram poller standing by — another instance holds the poll lock");
-  s.leaderTimer = setInterval(() => {
-    void (async () => {
-      if (s.polling) return;
-      if (await tryAcquirePollerLock()) {
-        if (s.leaderTimer) {
-          clearInterval(s.leaderTimer);
-          s.leaderTimer = null;
-        }
-        await beginPolling();
-      }
-    })();
-  }, LEADER_RETRY_MS);
+  campaign();
 }
 
 /** Stop polling and drop the singleton (so a new token takes effect). */

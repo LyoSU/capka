@@ -1409,15 +1409,6 @@ export async function noteEdit(a: {
   });
 }
 
-export type MemoryLinkStatus =
-  | "linked"
-  | "already_linked"
-  | "revision_mismatch"
-  | "refused_weaker_class"
-  | "refused_untrusted_turn"
-  | "retired"
-  | "bad_handle";
-
 export type MemoryLinkResult =
   | { status: "linked"; edgeHandle: string; revision: number; said: string }
   | { status: "already_linked"; edgeHandle: string; revision: number; said: string }
@@ -1643,13 +1634,15 @@ export async function memoryFile(a: {
   return db.transaction(async (tx): Promise<MemoryFileResult> => {
     if (!(await spaceAcceptsWrites(spaceId, tx))) return { status: "retired", said: FILE_SAID.retired };
 
-    const revision =
+    // The HEAD's id is what gets filed: a claim handle may name a row this turn has since
+    // superseded, and filing that row would attach the topic to dead text.
+    const head =
       item.kind === "m"
-        ? (await findCurrentHead(item.nodeId, [spaceId], tx))?.revision
-        : (await noteHead(item.nodeId, [spaceId], tx))?.revision;
-    if (revision === undefined) return { status: "not_found", said: FILE_SAID.not_found };
-    if (revision !== a.expectedItemRevision) {
-      return { status: "revision_mismatch", revision, said: FILE_SAID.revision_mismatch };
+        ? await findCurrentHead(item.nodeId, [spaceId], tx)
+        : await noteHead(item.nodeId, [spaceId], tx);
+    if (!head) return { status: "not_found", said: FILE_SAID.not_found };
+    if (head.revision !== a.expectedItemRevision) {
+      return { status: "revision_mismatch", revision: head.revision, said: FILE_SAID.revision_mismatch };
     }
 
     // A LIVE TOPIC CONTAINER, read rather than assumed: `resolveTopic`'s handle arm asks the
@@ -1679,10 +1672,10 @@ export async function memoryFile(a: {
     // so the edge is the whole act and `linkNodes` is the writer of it.
     const edgeId =
       item.kind === "m"
-        ? (await attachToTopic(item.nodeId, container.id, tx, ctx.actor)).edgeId
+        ? (await attachToTopic(head.id, container.id, tx, ctx.actor)).edgeId
         : (
             await linkNodes(
-              { spaceId, from: container.id, to: item.nodeId, relation: "contains", createdBy: ctx.actor, originMessageId: ctx.messageId },
+              { spaceId, from: container.id, to: head.id, relation: "contains", createdBy: ctx.actor, originMessageId: ctx.messageId },
               tx,
             )
           ).id;
@@ -1791,7 +1784,9 @@ export async function memoryForget(a: {
       }
       const done = await forgetClaim(
         {
-          claimId: t.nodeId,
+          // The head, not the handle's row: after a same-turn replace the handle names the
+          // superseded row, and forgetting that matches nothing.
+          claimId: head.id,
           expectedRevision: a.expectedRevision,
           allowedSpaceIds: [spaceId],
           actor: ctx.actor,

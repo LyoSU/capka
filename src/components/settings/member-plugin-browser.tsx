@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Loader2, Download, Check, Search, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,13 +41,23 @@ export default function MemberPluginBrowser() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Only the latest request may write: clicking A then B must never show A's
+  // plugins under B (Install would then post B's id with A's plugin name).
+  const catalogReq = useRef<AbortController | null>(null);
   const loadCatalog = useCallback(async (id: string) => {
+    catalogReq.current?.abort();
+    const req = (catalogReq.current = new AbortController());
     setCatalogLoading(true);
     try {
-      const r = await fetch(`/api/extensions/browse?marketplaceId=${encodeURIComponent(id)}`);
-      if (r.ok) setItems((await r.json()).items ?? []);
+      const r = await fetch(`/api/extensions/browse?marketplaceId=${encodeURIComponent(id)}`, { signal: req.signal });
+      if (r.ok) {
+        const items = (await r.json()).items ?? [];
+        if (!req.signal.aborted) setItems(items);
+      }
+    } catch (err) {
+      if (!req.signal.aborted) throw err;
     } finally {
-      setCatalogLoading(false);
+      if (catalogReq.current === req) setCatalogLoading(false);
     }
   }, []);
   useEffect(() => { if (selected) loadCatalog(selected); }, [selected, loadCatalog]);
@@ -72,7 +82,7 @@ export default function MemberPluginBrowser() {
       {markets.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
           {markets.map((m) => (
-            <Button key={m.id} size="sm" variant={selected === m.id ? "default" : "outline"} onClick={() => setSelected(m.id)}>
+            <Button key={m.id} size="sm" variant={selected === m.id ? "default" : "outline"} aria-pressed={selected === m.id} onClick={() => setSelected(m.id)}>
               {m.name}
             </Button>
           ))}
@@ -90,7 +100,7 @@ export default function MemberPluginBrowser() {
         <div className="divide-y">
           {filtered.map((c) => (
             <div key={c.name} className="flex items-center gap-3 py-3">
-              <PluginIcon name={c.name} homepage={c.homepage} size={36} />
+              <PluginIcon name={c.name} size={36} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="truncate font-medium">{c.name}</span>

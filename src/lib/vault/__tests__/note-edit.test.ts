@@ -10,7 +10,7 @@ import { describe, it, expect } from "vitest";
  * asserts the write; this asserts the arithmetic.
  */
 import { edgeToken, UNRESOLVED_LINK } from "../links";
-import { applyInsert, applyStrReplace, lineCountOf, mapRenderedToStored, type RenderedEdge } from "../note-edit";
+import { applyInsert, applyStrReplace, mapRenderedToStored, type RenderedEdge } from "../note-edit";
 
 const E1 = "edge0000000000000001";
 const E2 = "edge0000000000000002";
@@ -49,12 +49,6 @@ describe("rendered <-> stored mapping", () => {
       ok: true,
       text: "The [[Plain]] stays text.",
     });
-  });
-
-  it("counts lines the way the numbering does", () => {
-    expect(lineCountOf("")).toBe(0);
-    expect(lineCountOf("one")).toBe(1);
-    expect(lineCountOf("one\n\ntwo")).toBe(3);
   });
 });
 

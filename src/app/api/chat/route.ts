@@ -334,7 +334,7 @@ export const POST = apiHandler(async (req: Request) => {
 });
 
 export const GET = apiHandler(async (req: Request) => {
-  const { userId } = await requireSession();
+  const { userId, role } = await requireSession();
   const { searchParams } = new URL(req.url);
   const chatId = searchParams.get("chatId");
   if (!chatId) return Response.json({ error: "Missing chatId" }, { status: 400 });
@@ -349,6 +349,7 @@ export const GET = apiHandler(async (req: Request) => {
   return Response.json(await loadTranscript(
     chatId,
     userId,
+    role === "admin",
     (chat.activeLeafId as string | null) ?? null,
     searchParams.get("messageId") ?? undefined,
   ));

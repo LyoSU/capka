@@ -191,7 +191,7 @@ run("vault: the model-facing projection", () => {
    * that everything is excluded passes just as well when the query is broken outright.
    */
   it("admits a manifest-class head and refuses a memory_search-class one", async () => {
-    const keep = await createClaim(
+    await createClaim(
       { spaceId: SPACE_A, statement: "manifest class", origin: {}, sourceClass: testServerClass("owner_authored") },
       ACTOR,
     );
@@ -203,13 +203,12 @@ run("vault: the model-facing projection", () => {
       { spaceId: SPACE_A, statement: "evidence class", origin: {}, sourceClass: testServerClass("untrusted_derived") },
       ACTOR,
     );
-    const got = (await listManifestClaims(SPACE_A)).map((c) => String(c.statement));
+    const got = (await listManifestClaims(SPACE_A)).map(String);
     expect(got).toEqual(["manifest class"]);
-    expect((await listManifestClaims(SPACE_A))[0].id).toBe(keep.id);
   });
 
   it("refuses a retired head and keeps its live neighbour", async () => {
-    const live = await createClaim(
+    await createClaim(
       { spaceId: SPACE_A, statement: "still live", origin: {}, sourceClass: testServerClass("owner_authored") },
       ACTOR,
     );
@@ -218,7 +217,7 @@ run("vault: the model-facing projection", () => {
       ACTOR,
     );
     await q(`UPDATE vault_claims SET retired_at = now() WHERE id = $1`, [dead.id]);
-    expect((await listManifestClaims(SPACE_A)).map((c) => c.id)).toEqual([live.id]);
+    expect((await listManifestClaims(SPACE_A)).map(String)).toEqual(["still live"]);
   });
 
   it("refuses an expired head and keeps one whose horizon is in the future", async () => {
@@ -232,7 +231,7 @@ run("vault: the model-facing projection", () => {
     );
     await q(`UPDATE vault_claims SET expires_at = now() + interval '1 day' WHERE id = $1`, [live.id]);
     await q(`UPDATE vault_claims SET expires_at = now() - interval '1 day' WHERE id = $1`, [dead.id]);
-    expect((await listManifestClaims(SPACE_A)).map((c) => c.id)).toEqual([live.id]);
+    expect((await listManifestClaims(SPACE_A)).map(String)).toEqual(["horizon ahead"]);
   });
 
   it("refuses a head whose NODE is soft-deleted", async () => {
@@ -322,7 +321,7 @@ run("vault: the model-facing projection", () => {
     );
     // The claim itself is manifest-class and IS printed - so an empty topic list here is
     // about the note's channel and not about the space being empty.
-    expect((await listManifestClaims(SPACE_A)).map((c) => String(c.statement)))
+    expect((await listManifestClaims(SPACE_A)).map(String))
       .toContain("filed under the agent topic");
     expect(await listManifestTopics(SPACE_A)).toEqual([]);
   });

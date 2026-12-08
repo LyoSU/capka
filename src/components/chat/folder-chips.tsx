@@ -109,8 +109,8 @@ export function FolderChips({ folders }: { folders: FolderSync }) {
   );
 }
 
-/** "3 min ago"-style relative time, localized — the same rule the menu footer uses. */
-function rel(ts: number, locale: string, t: ReturnType<typeof useTranslations>): string {
+/** "3 min ago"-style relative time, localized — shared with the composer menu's sync footer. */
+export function rel(ts: number, locale: string, t: ReturnType<typeof useTranslations>): string {
   const secs = Math.max(0, Math.round((Date.now() - ts) / 1000));
   if (secs < 45) return t("justNow");
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });

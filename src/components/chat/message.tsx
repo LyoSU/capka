@@ -1,12 +1,11 @@
 import { type UIMessage } from "ai";
 import {
-  Send, Download, Copy, Check, RotateCcw, Pencil,
-  ChevronDown, ChevronLeft, ChevronRight, GitBranch, X, Info,
+  Send, Download, Copy, RotateCcw, Pencil,
+  ChevronDown, ChevronLeft, ChevronRight, GitBranch, X,
   MoreHorizontal, ArrowRight, Clock, BookMarked, CornerDownRight, BellOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Hint } from "@/components/ui/tooltip";
 import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
@@ -15,13 +14,12 @@ import { withHardBreaks } from "@/lib/chat/user-markdown";
 import { staggerIndex } from "@/lib/chat/motion";
 import { haptic } from "@/lib/haptics";
 import { useLongPress } from "@/hooks/use-long-press";
-import { Fragment, useState, useMemo, useEffect, useLayoutEffect, useRef, memo, type ReactNode } from "react";
-import { useTranslations, useLocale } from "next-intl";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef, memo, type ReactNode } from "react";
+import { useTranslations, useLocale, useTimeZone } from "next-intl";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { previewKind } from "@/lib/file-kinds";
 import { extractWorkspacePaths, splitTouchedByMention } from "@/lib/chat/artifacts";
 import { editStatsFromParts, editKey, type EditStat } from "@/lib/chat/edit-stats";
-import { displayModelName } from "@/lib/providers/registry";
 import { cleanReasoning, hasVisibleReasoning } from "@/lib/chat/reasoning";
 import { stripPseudoToolCalls, isKnownToolName } from "@/lib/chat/pseudo-tool-call";
 import { useDisclosureAnchor } from "@/components/chat/use-chat-scroll";
@@ -31,14 +29,9 @@ import { LLM_ERROR_CATEGORIES, type LLMErrorCategory } from "@/lib/errors/friend
 import { SandboxFileTile, FileThumb, usePreview, useFileStatus, probeFile, type PreviewFile } from "./file-preview";
 import { MessageEditor } from "./message-editor";
 import type { FileRef } from "@/lib/constants";
-import { describeStep, describeInvocation, type StepDescriptor, type StepInvocation, type StepCategory } from "./steps";
-import {
-  recordsFromValue, recordsFromText, looksLikeMarkdown, readsAsTable,
-  fieldsFromValue, imagesFromValue, resourcesFromValue, type TextRecord,
-} from "@/lib/chat/record-list";
-import { isBareUrl, type StepField } from "@/lib/chat/steps";
+import { describeStep, describeInvocation, type StepDescriptor } from "./steps";
 import { sourcesFromOutput, type NumberedSource } from "@/lib/mcp/search-normalize";
-import { hostOf, CitedSourcesFooter, CitationOrdinals, groupByUrl } from "./sources";
+import { CitedSourcesFooter, CitationOrdinals, groupByUrl } from "./sources";
 import { citedSources } from "@/lib/chat/citations";
 import type { TurnWrite } from "@/lib/vault/turn-writes";
 import type { AuxRecord, WrapUpReason } from "@/lib/chat/contracts";
@@ -48,6 +41,9 @@ import { PlanChecklist } from "./plan-checklist";
 import { PLAN_TOOL, latestPlan, type PlanStep } from "@/lib/chat/plan";
 import { ManageCard, ApprovalCard, isManageCard, manageStepLabel } from "./manage-cards";
 import { copyToClipboard } from "@/lib/clipboard";
+import { ACTION_BTN, CopyButton } from "./action-button";
+import { formatValue, ToolDetails, Invocation } from "./tool-details";
+import { MessageDetails, type TimeTranslator } from "./message-details";
 
 /** useLayoutEffect warns during SSR; these are client components still rendered on
  *  the server, so fall back there. Stable per render. */
@@ -91,11 +87,11 @@ const PARTIAL_ERROR_CATEGORIES = new Set<string>([
   "interrupted_partial",
 ] satisfies LLMErrorCategory[]);
 
-type TimeTranslator = (key: string, values?: Record<string, string | number>) => string;
-
 /** Locale-aware relative timestamp. Intl formatters are built per call from the
- *  active locale, so the same component reads "2 hours ago" or its translation. */
-function formatRelativeTime(dateStr: string, locale: string, t: TimeTranslator): string {
+ *  active locale, so the same component reads "2 hours ago" or its translation.
+ *  Clock times use next-intl's zone, not the process's, so the server-rendered
+ *  transcript and the browser's first render agree. */
+function formatRelativeTime(dateStr: string, locale: string, timeZone: string | undefined, t: TimeTranslator): string {
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   const date = new Date(dateStr);
   const diffSec = Math.round((Date.now() - date.getTime()) / 1000);
@@ -106,66 +102,11 @@ function formatRelativeTime(dateStr: string, locale: string, t: TimeTranslator):
   if (diffHr < 24) return rtf.format(-diffHr, "hour");
   const diffDay = Math.round(diffHr / 24);
   if (diffDay === 1) {
-    const time = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(date);
+    const time = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone }).format(date);
     return t("yesterday", { time });
   }
   if (diffDay < 7) return rtf.format(-diffDay, "day");
-  return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(date);
-}
-
-/** Extract human-readable text from tool output (handles MCP nested formats) */
-function formatValue(value: unknown): string {
-  if (value === undefined || value === null) return "";
-  if (typeof value === "string") {
-    if (!value.trim()) return "";
-    try {
-      return formatValue(JSON.parse(value));
-    } catch {
-      return value;
-    }
-  }
-  if (typeof value !== "object") return String(value);
-
-  const obj = value as Record<string, unknown>;
-
-  // MCP format: { structuredContent: { content: "..." } } or { structuredContent: { ... } }
-  if (obj.structuredContent && typeof obj.structuredContent === "object") {
-    const sc = obj.structuredContent as Record<string, unknown>;
-    if (typeof sc.content === "string" && sc.content.trim()) return sc.content;
-    if (typeof sc.text === "string" && sc.text.trim()) return sc.text;
-    // structuredContent without content/text — stringify the whole thing
-    const scStr = JSON.stringify(sc, null, 2);
-    if (scStr !== "{}") return scStr;
-  }
-  // MCP format: { content: [{ text: "...", type: "text" }] }
-  if (Array.isArray(obj.content)) {
-    const texts = (obj.content as { text?: string; type?: string }[])
-      .filter((c) => c.type === "text" && c.text?.trim())
-      .map((c) => c.text!);
-    if (texts.length > 0) return texts.join("\n");
-  }
-  // Common fields
-  if (typeof obj.content === "string" && obj.content.trim()) return obj.content;
-  if (typeof obj.text === "string" && obj.text.trim()) return obj.text;
-  if (typeof obj.result === "string" && obj.result.trim()) return obj.result;
-  if (typeof obj.message === "string" && obj.message.trim()) return obj.message;
-
-  // Capka sandbox tool shapes — show the human-meaningful field, never the
-  // raw { output, exitCode, success } wrapper (that JSON is dev noise).
-  if (typeof obj.output === "string") return obj.output.trim(); // execute_bash/python/node
-  if (typeof obj.listing === "string") return obj.listing.trim(); // list_files
-  if (typeof obj.matches === "string") return obj.matches.trim(); // search_files
-  if (typeof obj.error === "string" && obj.error.trim()) return obj.error; // tool-reported error
-  if (typeof obj.stdout === "string" || typeof obj.stderr === "string") {
-    return [obj.stdout, obj.stderr].filter((s) => typeof s === "string" && s.trim()).join("\n");
-  }
-  // write_file / str_replace success: { success: true, path } — no body to show.
-  if (obj.success === true) return "";
-
-  // If isError is false and everything is empty, it's just a success with no output
-  if (obj.isError === false) return "";
-
-  try { return JSON.stringify(value, null, 2); } catch { return String(value); }
+  return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone }).format(date);
 }
 
 // --- Tool types ---
@@ -217,600 +158,6 @@ function getToolName(part: ToolPart): string {
   return "unknown";
 }
 
-// --- Tool detail renderer ---
-
-/** The small ref view_file persists (bytes never touch the DB) — detected by
- *  shape so we can render the rendered pages as thumbnails instead of its JSON.
- *  Shape-checked inline (not imported from view-file.ts, which is server-only). */
-type MediaRefLike = { kind: "media"; pages: { page: number; path: string }[] };
-function asMediaRef(v: unknown): MediaRefLike | null {
-  const o = v as MediaRefLike | null;
-  return o && typeof o === "object" && o.kind === "media" && Array.isArray(o.pages) ? o : null;
-}
-
-/** How much of a result is shown before the reader has to ask for the rest.
- *  The value matters less than the fact that overrunning it is now STATED — the
- *  old code sliced at this size and appended an ellipsis, which is indistinguishable
- *  from an output that genuinely ended there. A result that misreports its own
- *  completeness is worse than one that is merely long. Tool output is already
- *  clamped to ~30k server-side (see clampOutput), so "show all" cannot be huge. */
-const OUTPUT_LIMIT = 2000;
-
-/** The same disclosure applied to the INVOCATION, and it is load-bearing for a
- *  different reason than the result's.
- *
- *  Nothing clamps a tool's INPUT anywhere — `clampOutput` bounds what comes back,
- *  not what was sent — and until this panel existed that was harmless, because
- *  `part.input` only ever reached `describeStep`, which clips it to 48 characters
- *  for the row's chip. Rendering it in full put an unbounded string through the
- *  markdown renderer's syntax highlighter, so a `write_file` carrying a large body
- *  would highlight the whole thing the moment the step was expanded. Higher than
- *  OUTPUT_LIMIT because code is the thing you actually came here to read; the rest
- *  is one click away, and that click is the user choosing to pay for it. */
-const INVOCATION_LIMIT = 4000;
-
-/** Everything that came BACK from a call: output, or the error that replaced it.
- *
- *  Takes the step's `category` rather than its tool name. The previous version
- *  sniffed the name for substrings — `lower.includes("read")`, `.includes("exec")` —
- *  which quietly mis-rendered any tool whose name happened to contain one of those
- *  words (an MCP `read_spreadsheet` got source-code treatment). `describeStep`
- *  already decides what kind of thing a tool is, under test; this uses that answer
- *  instead of guessing a second time from a different signal. */
-function ToolDetails({ category, output, errorText, chatId }: { category: StepCategory; output?: unknown; errorText?: string; chatId?: string }) {
-  const t = useTranslations("chat.tool");
-  const [showAll, setShowAll] = useState(false);
-
-  const isError = !!errorText;
-  const full = errorText ?? formatValue(output);
-  // Machine-shaped output keeps monospace (alignment carries meaning in a file
-  // listing or a traceback); prose-shaped output — a web result, an MCP reply —
-  // reads better in the body face at a readable size.
-  const mono = category === "exec" || category === "file";
-  // A result that arrived as TEXT but is really one JSON value — a connector
-  // that stringifies its payload into a text block — re-enters the same shape
-  // ladder the typed path uses. Parse, don't sniff: JSON.parse is the detector,
-  // and a scalar or a parse failure leaves the text exactly as it was.
-  const parsed = useMemo(() => {
-    if (isError) return null;
-    const head = full.trimStart();
-    if (!head.startsWith("{") && !head.startsWith("[")) return null;
-    try {
-      const v: unknown = JSON.parse(full);
-      return v && typeof v === "object" ? v : null;
-    } catch {
-      return null;
-    }
-  }, [isError, full]);
-  // Search results the adapter normalized (mcp/search-normalize.ts) — rendered
-  // as the numbered source list the reply's [N] chips point into, ahead of the
-  // generic record ladder so the numbers the model cited stay visible.
-  const searchSources = useMemo(() => (isError ? null : sourcesFromOutput(output)), [isError, output]);
-  // A result that is a LIST — typed records per the MCP spec, or `Key: value`
-  // text blocks — renders as one. Never for errors (a traceback is a text) and
-  // never for exec/file output, where the bytes themselves are the artifact.
-  const records = useMemo(
-    () => (isError || mono || searchSources ? null : recordsFromValue(output) ?? (parsed ? recordsFromValue(parsed) : null) ?? recordsFromText(full)),
-    [isError, mono, searchSources, output, parsed, full],
-  );
-  // The envelope's other block types, per the MCP spec: images the tool drew,
-  // resources it pointed at. They accompany whatever textual shape renders
-  // below — a result can legitimately carry both.
-  const images = useMemo(() => (isError ? null : imagesFromValue(output)), [isError, output]);
-  const resources = useMemo(() => (isError ? null : resourcesFromValue(output)), [isError, output]);
-  // A single typed object earns the same grid the params view uses — but only
-  // when the text pipeline fell through to raw JSON, so a tool that answered
-  // in prose never has that prose displaced by field rows.
-  const fields = useMemo(
-    () => (isError || mono || records || !parsed ? null : fieldsFromValue(output) ?? fieldsFromValue(parsed)),
-    [isError, mono, records, parsed, output],
-  );
-  // Capka's own sandbox commands return { output, exitCode } — a first-party
-  // shape, trusted the same way asMediaRef is. Without this, a command that
-  // FAILED renders indistinguishably from one that succeeded, because the tool
-  // call itself completed fine and errorText stays empty.
-  const exitCode = isError ? null : failedExitCode(output);
-
-  const extras = (images || resources) && (
-    <>
-      {images && (
-        <div className="mb-2 flex flex-wrap gap-2">
-          {images.map((im, i) => (
-            // The same fixed box the view_file thumbnails reserve, for the same
-            // reason: an unsized image decodes late and shoves the page.
-            // eslint-disable-next-line @next/next/no-img-element -- inline data URI carried by the tool result, not a static asset
-            <img key={i} src={im.src} alt="" loading="lazy" className="h-40 w-32 rounded-md border border-border bg-muted/40 object-contain" />
-          ))}
-        </div>
-      )}
-      {resources && (
-        <ul className="mb-2 flex flex-wrap gap-1.5">
-          {resources.map((r, i) => (
-            <li key={i} className="min-w-0">
-              {isBareUrl(r.uri) ? (
-                <a
-                  href={r.uri}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={r.description ?? r.uri}
-                  className="flex max-w-full items-center rounded-md border border-border bg-muted px-1.5 py-0.5 text-xs text-link transition-colors hover:border-primary/40"
-                >
-                  <span className="truncate">{r.name}</span>
-                </a>
-              ) : (
-                // A non-web URI (file://, a custom scheme) is an identifier the
-                // reader can quote, not a place a browser can go — no dead link.
-                <span title={r.description ?? r.uri} className="flex max-w-full items-center rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-                  <span className="truncate">{r.name}</span>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
-
-  // view_file result: show the rendered page(s) as thumbnails, served inline from
-  // the workspace (no base64 in the DB or the payload). A page rotated out of the
-  // sandbox 404s — hide it rather than showing a broken image.
-  const media = asMediaRef(output);
-  if (!errorText && media && chatId && media.pages.length) {
-    return (
-      <div className="flex flex-wrap gap-2">
-        {media.pages.slice(0, 4).map((pg) => (
-          // A box fixed in BOTH axes, with the page fitted inside it.
-          //
-          // An unsized image is zero-by-zero until it decodes, so a rendered page
-          // landing shoved everything below it down by its full height — at a moment
-          // nothing announces and React never re-renders for. Pinning only the height
-          // is not enough either: the decoded WIDTH still changes, and in a wrapping
-          // row that can change how many tiles fit per line and move the block by a
-          // whole row. The workspace tiles elsewhere already reserve a fixed box for
-          // exactly this reason; this now matches them. `object-contain` means the box
-          // is a frame, not a crop, so no aspect ratio has to be guessed at.
-          // eslint-disable-next-line @next/next/no-img-element -- authed same-origin workspace stream, not a static asset
-          <img
-            key={pg.path}
-            src={`/api/sandbox/files/download?chatId=${encodeURIComponent(chatId)}&path=${encodeURIComponent(pg.path)}&inline=1`}
-            alt=""
-            loading="lazy"
-            className="h-40 w-32 rounded-md border border-border bg-muted/40 object-contain"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-          />
-        ))}
-      </div>
-    );
-  }
-
-  // One code path for output and error alike: an error IS the result of the call,
-  // and the old bare <p> gave a multi-line sandbox stack trace no monospace, no
-  // wrapping, no scroll and no way to copy it — the one result a user is most
-  // likely to need to send to somebody else.
-  if (!full) {
-    return (
-      <section>
-        <BlockLabel>{t("result")}</BlockLabel>
-        {/* An image- or resource-only result is a real result — "done" is the
-            wording for a call that returned NOTHING to show, and only that. */}
-        {extras || <p className="text-xs text-muted-foreground">{t("done")}</p>}
-      </section>
-    );
-  }
-
-  if (searchSources) {
-    return (
-      <section>
-        <BlockLabel action={<CopyButton text={full} />}>{t("result")}</BlockLabel>
-        {extras}
-        <SourceList sources={searchSources} />
-      </section>
-    );
-  }
-
-  if (records) {
-    return (
-      <section>
-        {/* The copy button still copies the TEXT the tool returned, not the
-            rendering — what came back is the artifact, the list is a view. */}
-        <BlockLabel action={<CopyButton text={full} />}>{t("result")}</BlockLabel>
-        {extras}
-        <RecordList records={records} />
-      </section>
-    );
-  }
-
-  if (fields) {
-    return (
-      <section>
-        <BlockLabel action={<CopyButton text={full} />}>{t("result")}</BlockLabel>
-        {extras}
-        <div className="rounded-lg bg-muted/50 px-2.5 py-1.5">
-          <FieldsGrid fields={fields} />
-        </div>
-      </section>
-    );
-  }
-
-  const over = full.length > OUTPUT_LIMIT;
-  const body = over && !showAll ? full.slice(0, OUTPUT_LIMIT) : full;
-
-  // Markdown-shaped output (a scraped page, a connector's formatted reply) goes
-  // through the SAME renderer the answers use — links click, lists indent —
-  // instead of showing its own syntax as noise. `reasoning-prose` flattens the
-  // heading scale: a scraped page's <h1> has no business shouting inside a step
-  // panel. While clamped, the prefix renders as incomplete markdown so a cut
-  // link or list does not mangle the tail.
-  if (!isError && !mono && looksLikeMarkdown(full)) {
-    return (
-      <section>
-        <BlockLabel action={<CopyButton text={full} />}>{t("result")}</BlockLabel>
-        {extras}
-        <div
-          tabIndex={0}
-          className="reasoning-prose max-h-72 overflow-auto rounded-lg bg-muted/50 px-3 py-2 text-sm leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/40 [&_img]:max-h-40 [&_img]:rounded-md"
-        >
-          <Markdown isStreaming={over && !showAll}>{body}</Markdown>
-        </div>
-        {over && (
-          <TruncationNotice shown={OUTPUT_LIMIT} total={full.length} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
-        )}
-      </section>
-    );
-  }
-
-  // When nothing structured matched but the text IS one JSON value, at least
-  // show it re-indented, in mono: machine text earns the machine face, and a
-  // single-line payload is unreadable at any font. Display shape only — the
-  // copy button keeps the artifact byte-for-byte as the tool sent it.
-  const pretty = parsed ? JSON.stringify(parsed, null, 2) : null;
-  const shownText = pretty ?? full;
-  const overPre = shownText.length > OUTPUT_LIMIT;
-  const preBody = overPre && !showAll ? shownText.slice(0, OUTPUT_LIMIT) : shownText;
-
-  return (
-    <section>
-      <BlockLabel action={<CopyButton text={full} />}>{t("result")}</BlockLabel>
-      {extras}
-      {/* A failed command is a fact worth one calm sentence, not a red flood:
-          exit code 1 is routine (grep with no match), so the surface below
-          stays neutral and only this line carries the signal. */}
-      {exitCode !== null && <p className="mb-1 text-xs text-destructive">{t("exitCode", { code: exitCode })}</p>}
-      {/* A quiet tinted surface, nothing more. It used to carry a 2px left rule,
-          but an edge butted against a rounded corner reads as a printing defect,
-          not a device — the label above already says "this came back", and the
-          tint alone separates it from the page. A failure warms the tint by a
-          shade and leaves the text in its own colour: a stack trace set entirely
-          in red was the loudest thing in the transcript, on a surface that is
-          usually just "grep found nothing". */}
-      <div className={`rounded-lg px-2.5 py-1.5 ${isError ? "bg-destructive/5" : "bg-muted/50"}`}>
-        {/* tabIndex on a scrollable region: without it a keyboard user cannot reach
-            the part of a long output that is scrolled out of view (WCAG 2.1 AA). */}
-        {/* A tool that answered in a sentence gets the body face at reading size,
-            in ink: "Saved to memory" is a reply to the reader, not machine text,
-            and setting it small, grey and monospaced told them to skip the one
-            line that says what happened. Mono stays for bytes — command output,
-            file contents, a JSON value. */}
-        <pre
-          tabIndex={0}
-          className={`max-h-56 overflow-auto whitespace-pre-wrap break-words leading-relaxed outline-none focus-visible:ring-1 focus-visible:ring-primary/40 ${
-            mono || pretty ? "font-mono text-xs text-muted-foreground" : "font-sans text-sm text-foreground"
-          }`}
-        >
-          {preBody}
-        </pre>
-      </div>
-      {overPre && (
-        <TruncationNotice shown={OUTPUT_LIMIT} total={shownText.length} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
-      )}
-    </section>
-  );
-}
-
-/** A record list result, rendered to be READ: the record's first field is its
- *  heading (linked when the record carries a URL), long fields flow as quiet
- *  text, and everything short collapses into one dim metadata line. Which field
- *  plays which role is decided by SHAPE — position, length, being a URL — never
- *  by the field's name, so an unknown tool's list renders as well as a known
- *  one's. Every field the tool sent is on screen; nothing is dropped. */
-
-function RecordList({ records }: { records: TextRecord[] }) {
-  const t = useTranslations("chat.tool");
-  // Bounded like every other result surface: the container scrolls, and past
-  // a page of records the tail is a stated count, not an endless render.
-  const shown = records.slice(0, 25);
-
-  // Homogeneous short records — a query's row set — read as a table; the wide
-  // case scrolls inside this container, never the page.
-  if (readsAsTable(shown)) {
-    return (
-      <div
-        tabIndex={0}
-        className="max-h-72 overflow-auto rounded-lg bg-muted/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
-      >
-        <table className="min-w-full text-xs">
-          <thead>
-            <tr>
-              {shown[0].fields.map((f) => (
-                <th key={f.label} className="whitespace-nowrap px-2 py-1 text-left text-xs font-medium text-muted-foreground">
-                  {f.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r, i) => (
-              <tr key={i} className="border-t border-border/60">
-                {r.fields.map((f, j) => (
-                  <td key={j} className="whitespace-nowrap px-2 py-1 text-muted-foreground">
-                    {f.url ? (
-                      <a href={f.value} target="_blank" rel="noopener noreferrer" className="text-link underline decoration-border-strong underline-offset-2 transition-colors hover:decoration-current">
-                        {hostOf(f.value) ?? f.value}
-                      </a>
-                    ) : (
-                      f.value
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {records.length > shown.length && (
-          <p className="mt-2 text-xs text-muted-foreground">{t("more", { count: records.length - shown.length })}</p>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div
-      tabIndex={0}
-      className="max-h-72 overflow-auto rounded-lg bg-muted/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
-    >
-      <ol className="space-y-3">
-        {shown.map((r, i) => {
-          const [head, ...rest] = r.fields;
-          const link = r.fields.find((f) => f.url)?.value;
-          const body = rest.filter((f) => !f.url && !f.mono && f.value.length > 80);
-          const meta = rest.filter((f) => !body.includes(f));
-          return (
-            <li key={i} className="min-w-0">
-              {link ? (
-                <a
-                  href={link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm font-medium leading-snug text-link [overflow-wrap:anywhere] underline decoration-border-strong underline-offset-2 transition-colors hover:decoration-current"
-                >
-                  {head.value}
-                </a>
-              ) : (
-                <div className="text-sm font-medium leading-snug text-foreground [overflow-wrap:anywhere]">{head.value}</div>
-              )}
-              {body.map((f, j) => (
-                <p key={j} className="mt-0.5 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-                  {f.value}
-                  {f.clipped ? ` ${t("clippedField")}` : ""}
-                </p>
-              ))}
-              {meta.length > 0 && (
-                <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {meta.map((f, j) => (
-                    <span key={j}>
-                      {j > 0 && " · "}
-                      {f.url ? (
-                        // A secondary URL earns a link but not its whole address:
-                        // the hostname is the part a reader acts on.
-                        <a href={f.value} target="_blank" rel="noopener noreferrer" className="underline decoration-border underline-offset-2 hover:text-foreground">
-                          {hostOf(f.value) ?? f.label}
-                        </a>
-                      ) : (
-                        `${f.label} ${f.value}`
-                      )}
-                    </span>
-                  ))}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {records.length > shown.length && (
-        <p className="mt-2 text-xs text-muted-foreground">{t("more", { count: records.length - shown.length })}</p>
-      )}
-    </div>
-  );
-}
-
-/** "Showing 2,000 of 18,240 characters · Show all" — the line that stops a
- *  clamped block from passing itself off as a complete one. Shared by the two
- *  blocks that clamp, so they cannot drift into describing the same thing
- *  differently. */
-function TruncationNotice({ shown, total, showAll, onToggle }: { shown: number; total: number; showAll: boolean; onToggle: () => void }) {
-  const t = useTranslations("chat.tool");
-  return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-      {!showAll && <span>{t("truncated", { shown, total })}</span>}
-      <button
-        type="button"
-        onClick={onToggle}
-        className="rounded-md font-medium underline-offset-2 transition-colors hover:text-foreground hover:underline"
-      >
-        {showAll ? t("showLess") : t("showAll")}
-      </button>
-    </div>
-  );
-}
-
-/** The heading over one block inside a step's panel. Sentence case and muted —
- *  deliberately not the uppercase letter-spaced "eyebrow", which is on CLAUDE.md's
- *  list of the generic-SaaS tells this product avoids. It has exactly one job:
- *  say which of the two things you are looking at, the one that was sent or the
- *  one that came back. */
-function BlockLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
-  return (
-    <div className="mb-1 flex min-h-[22px] items-center justify-between gap-2">
-      <span className="text-xs font-medium text-muted-foreground">{children}</span>
-      {action}
-    </div>
-  );
-}
-
-/** Wrap text in a fence long enough that its own content cannot break out.
- *  A fixed ``` is not safe here: file contents and command output routinely
- *  contain backticks, and a file that merely DOCUMENTS a code block would
- *  otherwise terminate its own display halfway and spill the rest as markdown. */
-function fence(text: string, lang: string): string {
-  const longest = Math.max(2, ...[...text.matchAll(/`+/g)].map((m) => m[0].length));
-  const bar = "`".repeat(longest + 1);
-  return `${bar}${lang}\n${text}\n${bar}`;
-}
-
-/** One side of an edit. */
-function DiffPane({ label, text, tone }: { label: string; text: string; tone: "before" | "after" }) {
-  return (
-    <div className={tone === "before" ? "bg-destructive/10" : "bg-success/10"}>
-      <div className="px-2.5 pt-1.5 text-xs font-medium text-muted-foreground">{label}</div>
-      <pre
-        tabIndex={0}
-        className="max-h-40 overflow-auto whitespace-pre-wrap break-words px-2.5 pb-2 font-mono text-xs leading-relaxed outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
-      >
-        {/* A replacement that DELETES text leaves this side genuinely empty, which
-            is the honest thing to show; the space only keeps the pane's height so
-            the pair still reads as two panes rather than one with a stray label. */}
-        {text || "\u00a0"}
-      </pre>
-    </div>
-  );
-}
-
-/** What the model SENT, above what came back.
- *
- *  A result you cannot connect to a request explains nothing, and `execute_python`
- *  was the extreme case: the row said "Ran Python", the panel showed output, and
- *  the code itself appeared NOWHERE in the interface. Rendered through the app's
- *  own <Markdown>, so highlighting, both colour themes and a copy button come from
- *  the same renderer the answers use rather than a second one written here. */
-function Invocation({ inv }: { inv: StepInvocation }) {
-  const t = useTranslations("chat.tool");
-  const [showAll, setShowAll] = useState(false);
-
-  if (inv.kind === "diff") {
-    return (
-      <section>
-        <BlockLabel>{t("sent.changes")}</BlockLabel>
-        {/* Two labelled panes, not an interleaved diff: the tool hands over whole
-            before/after strings, so there is no line-level diff to draw without
-            inventing one. The tints are a SECOND channel only — "Before"/"After"
-            carry the meaning on their own, for a reader who cannot separate them. */}
-        <div className="divide-y divide-border overflow-hidden rounded-md border border-border">
-          <DiffPane label={t("before")} text={inv.before} tone="before" />
-          <DiffPane label={t("after")} text={inv.after} tone="after" />
-        </div>
-      </section>
-    );
-  }
-
-  // Generic tools (MCP connectors, plugins, anything new): their arguments come
-  // pre-shaped as label/value fields, so a non-technical reader gets "query —
-  // AI news this week" instead of a syntax-highlighted JSON block. The verbatim
-  // JSON is still one click away — tucked, not gone, because it is the one
-  // artifact an admin can act on.
-  if (inv.kind === "fields") {
-    return (
-      <section>
-        <BlockLabel>{t("sent.params")}</BlockLabel>
-        <FieldsGrid fields={inv.entries} />
-        <TechDetails json={inv.json} />
-      </section>
-    );
-  }
-
-  const over = inv.text.length > INVOCATION_LIMIT;
-  const body = over && !showAll ? inv.text.slice(0, INVOCATION_LIMIT) : inv.text;
-
-  return (
-    <section>
-      <BlockLabel>{t(`sent.${inv.titleKey}`)}</BlockLabel>
-      <Markdown>{fence(body, inv.lang)}</Markdown>
-      {over && (
-        <TruncationNotice shown={INVOCATION_LIMIT} total={inv.text.length} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
-      )}
-    </section>
-  );
-}
-
-/** Label/value rows for typed fields — the params view AND a single-object
- *  result share this one rendering, so "what was sent" and "what one entity
- *  came back as" read identically. fit-content caps the label column so one
- *  long name cannot shove every value off the readable line. */
-function FieldsGrid({ fields }: { fields: StepField[] }) {
-  const t = useTranslations("chat.tool");
-  return (
-    <dl className="grid grid-cols-[fit-content(10rem)_1fr] gap-x-4 gap-y-1 text-sm">
-      {fields.map((f, i) => (
-        <Fragment key={i}>
-          <dt className="truncate text-muted-foreground">{f.label}</dt>
-          <dd className={`min-w-0 [overflow-wrap:anywhere] ${f.mono ? "font-mono text-xs leading-relaxed text-muted-foreground" : "text-foreground"}`}>
-            {f.url ? (
-              <a href={f.value} target="_blank" rel="noopener noreferrer" className="text-link underline decoration-border-strong underline-offset-2 transition-colors hover:decoration-current">
-                {f.value}
-              </a>
-            ) : (
-              f.value
-            )}
-            {/* A stated cut, never a silent one — the same contract the
-                clamped blocks keep via TruncationNotice. */}
-            {f.clipped && <span className="text-muted-foreground"> {t("clippedField")}</span>}
-          </dd>
-        </Fragment>
-      ))}
-    </dl>
-  );
-}
-
-/** The verbatim JSON behind a fields view — folded by default because its only
- *  audience is someone debugging a connector, and rendered as a plain <pre>
- *  rather than through <Markdown>: the highlighter's header chrome (language
- *  tag, floating action pill) is exactly the "code editor in the chat" look the
- *  fields view exists to remove. */
-function TechDetails({ json }: { json: string }) {
-  const t = useTranslations("chat.tool");
-  const [open, setOpen] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-  const over = json.length > INVOCATION_LIMIT;
-  const body = over && !showAll ? json.slice(0, INVOCATION_LIMIT) : json;
-  return (
-    <div className="mt-2">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="rounded-md text-xs text-muted-foreground underline decoration-border underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-      >
-        {t("techDetails")}
-      </button>
-      {open && (
-        <>
-          <div className="relative mt-1.5">
-            <div className="absolute right-1 top-1"><CopyButton text={json} /></div>
-            <pre
-              tabIndex={0}
-              className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/50 px-2.5 py-1.5 font-mono text-xs leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
-            >
-              {body}
-            </pre>
-          </div>
-          {over && (
-            <TruncationNotice shown={INVOCATION_LIMIT} total={json.length} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
 /** The file a step acted on, as a chip you can open.
  *
  *  Rendered as a SIBLING of the row's disclosure trigger, never inside it: the
@@ -843,32 +190,6 @@ function StepFileChip({ path, name, chatId, settled }: { path: string; name: str
 }
 
 // --- Sub-components ---
-
-
-
-/** Numbered search results inside a step panel — the list the reply's [N]
- *  chips point into: number, linked title, domain, clamped snippet. */
-function SourceList({ sources }: { sources: NumberedSource[] }) {
-  return (
-    <ol className="space-y-1.5 rounded-lg bg-muted/50 px-3 py-2">
-      {sources.map((s) => (
-        <li key={s.n} className="flex min-w-0 items-baseline gap-2 text-sm">
-          {/* bg-background inverts against the panel's muted/50 so the number is
-              findable when matching a [N] chip back to its source; the min-width
-              keeps one- and two-digit rows left-aligned. */}
-          <span className="min-w-[1.5rem] shrink-0 rounded-full border border-border bg-background px-1 text-center text-xs font-medium tabular-nums text-muted-foreground">{s.n}</span>
-          <span className="min-w-0">
-            <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-link underline decoration-border-strong underline-offset-2 transition-colors hover:decoration-current">{s.title}</a>
-            {hostOf(s.url) && <span className="ml-1.5 text-xs text-muted-foreground">{hostOf(s.url)}</span>}
-            {s.date && <span className="ml-1.5 text-xs text-muted-foreground">· {s.date}</span>}
-            {s.snippet && <span className="line-clamp-2 block text-xs leading-relaxed text-muted-foreground">{s.snippet}</span>}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 
 function TextContent({ text, isStreaming, chatId, touched, sources, editStats }: { text: string; isStreaming?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat> }) {
   // `chat-prose` caps flowing text to a ~70ch measure (see globals.css) so long
@@ -1042,7 +363,6 @@ function WorkspaceLinks({ text, chatId, live, touched, stats }: { text: string; 
     </div>
   );
 }
-
 
 /** The model's reasoning — a node on the same rail as the tool actions, marked
  *  with a lightbulb. The thought text shows inline: the surrounding ActivityGroup
@@ -1833,41 +1153,6 @@ export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, c
   );
 }
 
-/** Every control under a finished answer: one 32px square, one 16px glyph.
- *  The row used to be five hand-written class strings at three different sizes
- *  (px-1.5 py-1 buttons beside p-0.5 chevrons), so the icons sat on no shared
- *  baseline and the hit targets ranged from 20px to 28px. Quiet at rest — no
- *  edge, no fill; the wash and full-strength ink arrive on hover — but the
- *  square is always there to aim at. */
-const ACTION_BTN =
-  "inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-micro outline-none hover:bg-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] active:bg-hover-strong disabled:pointer-events-none disabled:opacity-40";
-
-/** Hover-revealed "copy" action for an assistant reply. Swaps to a check for a
- *  beat on success and fires a light haptic — quiet until the user reaches for it. */
-function CopyButton({ text }: { text: string }) {
-  const t = useTranslations("chat.message");
-  const [copied, setCopied] = useState(false);
-  const onCopy = async () => {
-    // Blocked outright (permissions policy in an embed) — fail quietly rather
-    // than claim a copy that didn't happen.
-    if (!(await copyToClipboard(text))) return;
-    setCopied(true);
-    haptic("tap");
-    setTimeout(() => setCopied(false), 1500);
-  };
-  return (
-    <Hint label={copied ? t("copied") : t("copy")}>
-      <button
-        type="button"
-        onClick={onCopy}
-        className={ACTION_BTN}
-      >
-        {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
-      </button>
-    </Hint>
-  );
-}
-
 /** "‹ i/N ›" version switcher — shown only when a message has alternative
  *  siblings (from an edit or a regenerate). Flips the visible branch. */
 function BranchSwitcher({
@@ -1908,7 +1193,6 @@ function BranchSwitcher({
   );
 }
 
-
 /** Fork from this message into a new chat — explore an alternative path without
  *  disturbing the current conversation. */
 function ForkButton({ messageId, onFork, disabled }: { messageId: string; onFork: (messageId: string) => void; disabled?: boolean }) {
@@ -1939,7 +1223,7 @@ function sameRefs(a: FileRef[], b?: { name: string; type: string }[]): boolean {
  * the AI uses for delivered files — visible name, real thumbnail, Quick Look on
  * click. Bytes are fetched lazily from the sandbox, never re-sent to the model.
  */
-function MessageAttachments({ chatId, files }: { chatId: string; files: { name: string; type: string }[] }) {
+export function MessageAttachments({ chatId, files }: { chatId: string; files: { name: string; type: string }[] }) {
   // Same square tiles the AI uses for delivered files — real thumbnail, visible
   // name, Quick Look on click. Files live at /workspace root in the sandbox.
   const viewable: PreviewFile[] = files
@@ -1950,180 +1234,6 @@ function MessageAttachments({ chatId, files }: { chatId: string; files: { name: 
       {files.map((f) => (
         <SandboxFileTile key={f.name} file={{ path: f.name, name: f.name, chatId }} viewable={viewable} />
       ))}
-    </div>
-  );
-}
-
-/**
- * A message the user has typed but that hasn't been sent yet — it's waiting for
- * the running reply to finish. Drawn as the real bubble it is about to become,
- * held at reduced opacity and without the `shadow-panel` that makes a landed
- * message sit on the surface: in this system depth is what says "this is real",
- * so removing it (rather than adding a dashed border, which would read as a
- * developer tool) is what makes it read as not-yet-sent.
- *
- * The geometry, the file tiles and the files-only placeholder text are all
- * deliberately identical to {@link UserBubble}, so when the queue drains nothing
- * moves — the bubble just solidifies in place.
- */
-export function QueuedBubble({
-  text, refs, chatId, editing, onCancel, onEdit, onEditingChange, onSteer,
-}: {
-  text: string;
-  refs: { name: string; type: string }[];
-  chatId: string;
-  /** Owned by the panel, not by this bubble: the drain has to know that an edit
-   *  is open so it doesn't send the message out from under the editor. */
-  editing: boolean;
-  /** Absent while the message is actually being sent: it's already on its way,
-   *  so there is nothing left to cancel or rewrite. */
-  onCancel?: () => void;
-  onEdit?: (next: string, refs: FileRef[]) => void;
-  onEditingChange?: (open: boolean) => void;
-  /** Send this message INTO the running turn instead of waiting for it — absent
-   *  when the turn can't take it (finished, awaiting the user) or when the message
-   *  carries files, which a turn already under way can no longer pick up. */
-  onSteer?: () => void;
-}) {
-  const t = useTranslations("chat");
-  const hasFiles = refs.length > 0;
-  // Exactly what sendMessage will put in the real bubble for a files-only turn,
-  // so the text doesn't change under the user at the moment it materialises.
-  const shown = text || (hasFiles ? t("hook.processFiles") : "");
-
-  if (editing) {
-    return (
-      // Full opacity while editing: you cannot ask someone to type into text
-      // that has been deliberately dimmed. The ghost look returns on save.
-      <div className="flex justify-end px-4 md:px-6 py-4">
-        <div className="w-full max-w-[85%]">
-          <MessageEditor
-            chatId={chatId}
-            initialText={text}
-            initialFiles={refs}
-            onSave={(next, nextRefs) => { onEdit?.(next, nextRefs); onEditingChange?.(false); }}
-            onCancel={() => onEditingChange?.(false)}
-          />
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="group/queued flex animate-message-in justify-end px-4 md:px-6 py-4">
-      <div className="flex max-w-[75%] items-center gap-1.5 lg:max-w-[65%]">
-        {onSteer && (
-          <Hint label={t("panel.steerQueued")}>
-            <button
-              type="button"
-              onClick={onSteer}
-              className="shrink-0 rounded-full p-1.5 text-muted-foreground opacity-0 transition hover:bg-hover hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/queued:opacity-100 pointer-coarse:opacity-100"
-            >
-              <CornerDownRight className="size-4" />
-            </button>
-          </Hint>
-        )}
-        {onEdit && (
-          <Hint label={t("panel.editQueued")}>
-            <button
-              type="button"
-              onClick={() => onEditingChange?.(true)}
-              className="shrink-0 rounded-full p-1.5 text-muted-foreground opacity-0 transition hover:bg-hover hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/queued:opacity-100 pointer-coarse:opacity-100"
-            >
-              <Pencil className="size-4" />
-            </button>
-          </Hint>
-        )}
-        {onCancel && (
-          <Hint label={t("panel.cancelQueued")}>
-            <button
-              type="button"
-              onClick={onCancel}
-              // Hover is the desktop affordance; touch has no hover, so coarse
-              // pointers get it permanently rather than hiding the only way out.
-              className="shrink-0 rounded-full p-1.5 text-muted-foreground opacity-0 transition hover:bg-hover hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/queued:opacity-100 pointer-coarse:opacity-100"
-            >
-              <X className="size-4" />
-            </button>
-          </Hint>
-        )}
-        {/* 65%, not less. Opacity dims the text AND the surface under it, so
-            the two compound: measured against the real bubble's 18.6:1, this
-            text lands at 5.8:1 — still plainly a ghost, but WCAG AA legible.
-            At 55% it read beautifully and scored 4.1:1, which is a fail. */}
-        <div className="flex min-w-0 flex-col items-end opacity-65 transition-opacity duration-200 group-hover/queued:opacity-90 group-focus-within/queued:opacity-90">
-          {hasFiles && <MessageAttachments chatId={chatId} files={refs} />}
-          <div className="inline-block max-w-full rounded-2xl bg-muted px-5 py-3 text-base leading-relaxed text-foreground">
-            {/* The clamp lives on the INNER box: `line-clamp` sets
-                `display:-webkit-box`, which would override the bubble's
-                `inline-block` and stretch it to the full column width instead
-                of hugging its text. Clamped at all because the composer strip
-                this replaced was a single truncated line — an unclamped paste
-                would push the very reply it is queued behind off the screen.
-                The full text shows the moment it's sent. */}
-            <div className="line-clamp-5 whitespace-pre-wrap break-words">{shown}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * The one caption under a run of queued messages — what happens next, and the
- * way out of waiting for it. It belongs to the GROUP, not to any one bubble:
- * three pending messages share one turn and one explanation, not three.
- *
- * Kept outside the dimmed bubble on purpose — this is the app talking, and
- * inside the ghost it measured 2.5:1 against a 4.5:1 bar.
- */
-export function QueuedCaption({
-  count, held, label, onSendNow, onDrop,
-}: {
-  /** How many local ghosts this caption speaks for. Omitted for a server-side
-   *  turn, whose `label` carries its own sentence. */
-  count?: number;
-  /** An editor is open, so the drain is deliberately parked. */
-  held?: boolean;
-  /** Replaces the ghost-run sentence. Used for a turn queued on the SERVER — a
-   *  message from Telegram, another device, or an automation: there is no ghost
-   *  bubble above it to count, only a sentence saying where it came from — and for
-   *  local ghosts waiting behind a card, which go out only once it is answered. */
-  label?: string;
-  /** Absent when there is nothing to interrupt (or when interrupting would be
-   *  wrong — see the panel: a turn awaiting an approval is waiting on the user,
-   *  and cancelling it would throw away the very question being asked). */
-  onSendNow?: () => void;
-  /** Drop the waiting turn instead of waiting for it. Only the server-side
-   *  follow-up has this — a local ghost is cancelled on the bubble's own ×. */
-  onDrop?: () => void;
-}) {
-  const t = useTranslations("chat.panel");
-  return (
-    <div className="flex justify-end gap-2 px-4 md:px-6 pb-4 text-xs text-muted-foreground">
-      <span className="flex items-center gap-1.5">
-        <Clock className="size-3 shrink-0" />
-        <span>{label ?? (held ? t("queuedHeld") : t("queuedHint", { count: count ?? 0 }))}</span>
-      </span>
-      {onSendNow && !held && (
-        <button
-          type="button"
-          onClick={onSendNow}
-          title={t("queuedSendNowTitle")}
-          className="rounded-md px-1.5 underline decoration-dotted underline-offset-4 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          {t("queuedSendNow")}
-        </button>
-      )}
-      {onDrop && !held && (
-        <button
-          type="button"
-          onClick={onDrop}
-          className="rounded-md px-1.5 underline decoration-dotted underline-offset-4 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          {t("serverQueuedDrop")}
-        </button>
-      )}
     </div>
   );
 }
@@ -2373,303 +1483,6 @@ function TimestampRow({ timestamp, isTelegram }: { timestamp: string; isTelegram
   );
 }
 
-/** i18n key per background pass. A map rather than a switch so an added purpose is
- *  a type error here (Record over the union) instead of an unlabeled row. */
-const PURPOSE_LABEL: Record<AuxRecord["purpose"], "purposeTitle" | "purposeMemory" | "purposeCompaction"> = {
-  title: "purposeTitle",
-  memory: "purposeMemory",
-  compaction: "purposeCompaction",
-};
-
-/** Token/timing/cost numbers an assistant turn carries. All optional — the (i)
- *  affordance only appears when at least one of these is present (so messages
- *  predating this feature stay clean). */
-type TechDetails = {
-  durationMs?: number;
-  model?: string;
-  usage?: { input: number; output: number; cached: number; cacheWrite?: number; reasoning?: number };
-  /** The background calls this turn spawned AFTER its reply landed — the chat title,
-   *  the memory sweep, the compaction summary. Each is its own request to the
-   *  provider, which is what makes one typed message cost more than one call. */
-  aux?: AuxRecord[];
-  /** Requests the reply itself took (one per step of the SDK's tool loop, retried
-   *  attempts included). NOT `steps` below, which counts tool-call parts: two tools
-   *  in one step are two parts and one request. */
-  llmCalls?: number;
-  costUsd?: number;
-  /** Whether costUsd is the provider's billed charge or our catalog estimate. */
-  costSource?: "provider" | "catalog";
-  /** The real upstream that served the turn (OpenRouter routes one id to many). */
-  upstreamProvider?: string;
-  /** This turn has an OpenRouter generation → latency + provider chain are lazily
-   *  fetchable from /api/messages/[id]/generation. */
-  hasGeneration?: boolean;
-  messageId?: string;
-};
-
-/** OpenRouter per-generation stats, fetched lazily when the popover opens. */
-type GenStats = {
-  available: boolean;
-  pending?: boolean;
-  provider?: string;
-  latencyMs?: number;
-  generationMs?: number;
-  cacheDiscount?: number;
-  finishReason?: string;
-  chain?: { provider?: string; latencyMs?: number; status?: number }[];
-};
-
-/** Render the AI work time as "12.3s" under a minute; beyond it, the same words
- *  as the "Worked for …" header above it ("1 min 05 s", "12 min", "1 h 5 min"),
- *  so the two never disagree about one turn. */
-function formatDuration(ms: number, t: TimeTranslator, tDuration: TimeTranslator, locale: string): string {
-  const sec = ms / 1000;
-  // One decimal in the reader's own notation: a decimal comma in Ukrainian, a dot in English.
-  if (sec < 60) return t("durationSec", { s: new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(sec) });
-  return formatShortDuration(ms, tDuration);
-}
-
-/** One label/value line in the details popover; value is tabular for alignment. */
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-6">
-      <span className="truncate text-muted-foreground">{label}</span>
-      <span className="shrink-0 whitespace-nowrap tabular-nums font-medium">{value}</span>
-    </div>
-  );
-}
-
-/** The (i) affordance beside an assistant reply's timestamp. Click opens a small
- *  popover with model, tokens, work time and exact send time. Cost in $ is shown
- *  to admins only — the deployment runs on a shared admin key, so per-message
- *  spend is sensitive for ordinary staff. */
-function MessageDetails({
-  details, createdAt, isAdmin, steps,
-}: {
-  details: TechDetails;
-  createdAt: string;
-  isAdmin?: boolean;
-  /** Tool calls in this turn — a quick read of how much work the AI did. */
-  steps?: number;
-}) {
-  const t = useTranslations("chat.details");
-  const tDuration = useTranslations("chat.duration");
-  const locale = useLocale();
-  const { durationMs, model, usage, aux, llmCalls, costUsd, costSource, upstreamProvider, hasGeneration, messageId } = details;
-
-  // Latency + provider chain ride a separate, on-demand fetch (see the route):
-  // only kicked off the first time the popover actually opens.
-  const [gen, setGen] = useState<GenStats | null>(null);
-  const [loadingGen, setLoadingGen] = useState(false);
-  // The "Details" disclosure under the plain facts (see the render).
-  const [more, setMore] = useState(false);
-  const fetchedRef = useRef(false);
-  const loadGen = () => {
-    // Latency + routing are admin-only plumbing (see the grouped block below), so
-    // only an admin's open ever triggers the lookup.
-    if (fetchedRef.current || !isAdmin || !hasGeneration || !messageId) return;
-    fetchedRef.current = true;
-    setLoadingGen(true);
-    fetch(`/api/messages/${messageId}/generation`)
-      .then((r) => (r.ok ? (r.json() as Promise<GenStats>) : null))
-      .then((d) => {
-        // Not propagated yet — let the next open retry instead of caching a miss.
-        if (d?.pending) fetchedRef.current = false;
-        setGen(d?.available ? d : null);
-      })
-      .catch(() => { fetchedRef.current = false; })
-      .finally(() => setLoadingGen(false));
-  };
-
-  // Nothing meaningful to show (e.g. a failed/cancelled turn, or a message from
-  // before this feature) — don't render the icon at all.
-  if (durationMs == null && model == null && usage == null) return null;
-
-  const nf = new Intl.NumberFormat(locale);
-  const usd = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", maximumFractionDigits: 4 });
-  const exactTime = new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium", timeStyle: "short",
-  }).format(new Date(createdAt));
-  // Every provider call this message caused, grouped by what it bought. `steps` is
-  // the reply's own count — the AI SDK makes one request per step, so a turn that
-  // called tools already cost more than one — and each background pass adds one.
-  //
-  // Null when there is nothing to explain: a turn with no background work and a
-  // single step made exactly one request, and saying "requests: 1" under "steps: 1"
-  // is noise. The breakdown earns its place only when the total differs from what
-  // the rows above already imply.
-  const auxCounts = (aux ?? []).reduce<Partial<Record<AuxRecord["purpose"], number>>>(
-    (acc, a) => ({ ...acc, [a.purpose]: (acc[a.purpose] ?? 0) + 1 }), {},
-  );
-  // `llmCalls`, never `steps`: the latter counts tool-call PARTS, and two tools
-  // called in one step are two parts and one request. A turn from before this field
-  // existed has no count to show, so the breakdown stays hidden rather than
-  // inventing one from the part count.
-  const replyCalls = llmCalls ?? 0;
-  const total = replyCalls + (aux?.length ?? 0);
-  const requests = replyCalls > 0 && total > 1
-    ? {
-        total,
-        rows: [
-          { labelKey: "purposeTurn" as const, n: replyCalls },
-          ...(Object.keys(PURPOSE_LABEL) as AuxRecord["purpose"][])
-            .filter((k) => auxCounts[k])
-            .map((k) => ({ labelKey: PURPOSE_LABEL[k], n: auxCounts[k] as number })),
-        ],
-      }
-    : null;
-  // Output throughput — derived, only meaningful with both numbers and a turn
-  // long enough that the rate isn't noise.
-  const tokensPerSec =
-    usage && durationMs && durationMs >= 500 && usage.output > 0
-      ? Math.round(usage.output / (durationMs / 1000))
-      : null;
-  const ms = (n: number) => (n < 1000 ? `${nf.format(n)} ms` : t("durationSec", { s: (n / 1000).toFixed(1) }));
-  // A fallback happened if OpenRouter tried more than one upstream this turn.
-  const chain = gen?.chain?.filter((c) => c.provider) ?? [];
-
-  // The admin's routing/cost/cache internals. Behind the same disclosure as the
-  // counts, so the surface stays two clear layers rather than one long dump.
-  const adminBlock = !!isAdmin && !!(upstreamProvider || costUsd != null || aux?.length || (usage && (usage.reasoning || usage.cached || usage.cacheWrite)) || hasGeneration);
-  const hasMore = !!(requests || usage || tokensPerSec != null || adminBlock);
-  const toggleMore = () => {
-    if (!more) loadGen();
-    setMore((v) => !v);
-  };
-
-  return (
-    // Reopening starts folded: the disclosure is a per-visit "show me the numbers",
-    // not a setting.
-    <Popover onOpenChange={(open) => !open && setMore(false)}>
-      <Hint label={t("show")}>
-        <PopoverTrigger className={`${ACTION_BTN} data-[popup-open]:bg-hover-strong data-[popup-open]:text-foreground`}>
-          <Info className="size-4" />
-        </PopoverTrigger>
-      </Hint>
-      {/* Wide enough that the longest admin row (a background pass with its
-          tokens and cost) stays on one line; values never wrap. */}
-      <PopoverContent className="w-80 text-xs" side="top" align="start">
-        {/* Everyone's view, and all of it at a glance: which model answered, when,
-            how long it worked, how many steps. Nothing here is a count of tokens or
-            a price — an office user opening this is not asking for the machinery
-            (PRODUCT.md), and the few who are get it one click below. */}
-        {model && (
-          <div className="truncate text-sm font-medium text-foreground" title={model}>
-            {displayModelName(model)}
-          </div>
-        )}
-        <div className="text-muted-foreground">{exactTime}</div>
-        {(durationMs != null || (steps != null && steps > 0)) && (
-          <div className="mt-2.5 space-y-1.5 border-t pt-2.5">
-            {durationMs != null && <DetailRow label={t("duration")} value={formatDuration(durationMs, t, tDuration, locale)} />}
-            {steps != null && steps > 0 && <DetailRow label={t("steps")} value={nf.format(steps)} />}
-          </div>
-        )}
-
-        {hasMore && (
-          <div className="mt-2.5 border-t pt-1.5">
-            <button
-              type="button"
-              aria-expanded={more}
-              onClick={toggleMore}
-              className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-muted-foreground transition-micro hover:bg-hover hover:text-foreground"
-            >
-              <span>{t("more")}</span>
-              <ChevronDown
-                className="size-3.5 transition-transform duration-200"
-                style={{ transform: more ? "rotate(180deg)" : undefined }}
-                aria-hidden="true"
-              />
-            </button>
-            {/* Grows out of the row (0fr → 1fr), the app's one spoiler grammar; the
-                closed half is `inert` so its text is neither read nor tabbed into. */}
-            <div className="reveal" data-shut={more ? undefined : ""}>
-              <div inert={!more}>
-                <div className="space-y-1.5 pt-1.5">
-                  {/* Why one typed message can cost several calls — the counts are the
-                      answer; what each pass SPENT stays in the admin rows below. */}
-                  {requests && (
-                    <>
-                      <DetailRow label={t("requests")} value={nf.format(requests.total)} />
-                      <div className="text-muted-foreground">
-                        {requests.rows.map((r) => (r.n > 1 ? t("purposeCount", { label: t(r.labelKey), n: r.n }) : t(r.labelKey))).join(" · ")}
-                      </div>
-                    </>
-                  )}
-                  {usage && <DetailRow label={t("inputTokens")} value={nf.format(usage.input)} />}
-                  {usage && <DetailRow label={t("outputTokens")} value={nf.format(usage.output)} />}
-                  {tokensPerSec != null && <DetailRow label={t("speed")} value={t("speedValue", { n: nf.format(tokensPerSec) })} />}
-
-        {adminBlock && (
-          <div className="mt-2 space-y-1.5 border-t pt-2">
-            {upstreamProvider && <DetailRow label={t("provider")} value={upstreamProvider} />}
-            {costUsd != null && (
-              <DetailRow
-                label={t("cost")}
-                // A catalog estimate is marked "≈" so it's never mistaken for the
-                // billed amount; a provider-reported figure shows bare.
-                value={`${costSource === "catalog" ? "≈ " : ""}${new Intl.NumberFormat(locale, {
-                  style: "currency", currency: "USD", maximumFractionDigits: 4,
-                }).format(costUsd)}`}
-              />
-            )}
-            {usage && usage.reasoning != null && usage.reasoning > 0 && <DetailRow label={t("reasoningTokens")} value={nf.format(usage.reasoning)} />}
-            {usage && usage.cached > 0 && <DetailRow label={t("cache")} value={nf.format(usage.cached)} />}
-            {usage && usage.cacheWrite != null && usage.cacheWrite > 0 && <DetailRow label={t("cacheWrite")} value={nf.format(usage.cacheWrite)} />}
-            {/* What the background passes cost. They are billed as their own ledger
-                rows and are deliberately absent from `usage` above, so without this
-                an admin reading a turn's numbers reads only part of what the message
-                spent. */}
-            {aux?.length ? (
-              <div className="space-y-1 pt-0.5">
-                <span className="text-muted-foreground">{t("backgroundWork")}</span>
-                {aux.map((a, i) => (
-                  // The label keeps its full word; when the value does not fit
-                  // beside it, the value drops to its own line, right-aligned,
-                  // instead of the label being cut mid-word with an ellipsis.
-                  <div key={`${a.purpose}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 pl-2">
-                    <span className="shrink-0">{t(PURPOSE_LABEL[a.purpose])}</span>
-                    <span className="ml-auto whitespace-nowrap tabular-nums text-muted-foreground">
-                      {/* The model only when it ISN'T the turn's — that is the whole
-                          reason the field is stored, and the row above already names
-                          the turn's model. */}
-                      {a.model ? `${a.model} \u00b7 ` : ""}
-                      {t("auxTokens", { input: nf.format(a.input), output: nf.format(a.output) })}
-                      {a.costUsd != null ? ` \u00b7 ${usd.format(a.costUsd)}` : ""}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-            {loadingGen && !gen && <div className="text-muted-foreground">{t("loadingRoute")}</div>}
-            {gen?.latencyMs != null && <DetailRow label={t("latency")} value={ms(gen.latencyMs)} />}
-            {gen?.generationMs != null && <DetailRow label={t("generationTime")} value={ms(gen.generationMs)} />}
-            {chain.length > 1 && (
-              <div className="space-y-1 pt-0.5">
-                <span className="text-muted-foreground">{t("route")}</span>
-                {chain.map((c, i) => (
-                  <div key={i} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 pl-2">
-                    <span className="shrink-0">{c.provider}</span>
-                    <span className="ml-auto whitespace-nowrap tabular-nums text-muted-foreground">
-                      {c.latencyMs != null ? ms(c.latencyMs) : ""}
-                      {c.status != null && c.status !== 200 ? ` · ${c.status}` : ""}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 // --- Main component ---
 
 interface ChatMessageProps {
@@ -2781,6 +1594,7 @@ function JobNoticeRow({ outcome, count }: { outcome: "done" | "lost" | "unwatche
 
 function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin, onRegenerate, onEdit, onSwitchBranch, onFork, actionsDisabled, onSend, onReload, onContinue, enter, pendingSteers }: ChatMessageProps) {
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const t = useTranslations("chat.message");
   const tTime = useTranslations("chat.time");
   const tErr = useTranslations("errors.llm");
@@ -2790,7 +1604,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     | undefined;
 
   const [createdAt] = useState(() => metadata?.createdAt ?? new Date().toISOString());
-  const timestamp = formatRelativeTime(createdAt, locale, tTime);
+  const timestamp = formatRelativeTime(createdAt, locale, timeZone, tTime);
   const isTelegram = metadata?.platform === "telegram";
   const siblingIndex = metadata?.siblingIndex ?? 0;
   const siblingCount = metadata?.siblingCount ?? 1;

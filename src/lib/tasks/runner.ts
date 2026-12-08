@@ -559,7 +559,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
         return true;
       });
       if (owned) {
-        await publishTaskEvent(userId, { type: "task:finish", taskId, chatId, status: "cancelled" });
+        await publishTaskEvent(userId, { type: "task:finish", taskId, chatId, status: "cancelled" }).catch(() => {});
       } else {
         tlog.warn("cancellation outcome was already settled elsewhere; standing down");
       }
@@ -777,7 +777,8 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // A resume continues an existing message — seed task:start from the loaded seq
     // so the client keeps reconciling against the snapshot it already has, rather
     // than rewinding to 0 and dropping the appended deltas.
-    await publishTaskEvent(userId, { type: "task:start", taskId, chatId, messageId: msgId, seq: resumeMessageId ? seq : 0 });
+    await publishTaskEvent(userId, { type: "task:start", taskId, chatId, messageId: msgId, seq: resumeMessageId ? seq : 0 })
+      .catch((e) => tlog.warn("task:start publish failed", { err: errMsg(e) }));
 
     // Show a "Thinking…" block immediately — before the model emits its first
     // token — so the channel reacts at once; reasoning text then streams into it.
@@ -2283,7 +2284,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       await publishTaskEvent(userId, {
         type: "task:notice", taskId, chatId, messageId: msgId,
         notice: { kind: "retrying", attempt: recoveries, max: MAX_RECOVERIES },
-      });
+      }).catch((e) => tlog.warn("retry notice publish failed", { err: errMsg(e) }));
 
       attemptAc = new AbortController(); // fresh signal; the stalled one stays aborted
       // Continue from the partial; if there's nothing to continue, restart clean.
@@ -2633,7 +2634,9 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
         tlog.warn("automation outcome accounting failed", { err: String(e) }),
       );
     }
-    await publishTaskEvent(userId, { type: "task:finish", taskId, chatId, messageId: msgId, status: finalStatus, ...(failure ? { error: failure.userMessage } : {}) });
+    // The outcome is committed: a realtime hiccup must not drop the epilogue below.
+    await publishTaskEvent(userId, { type: "task:finish", taskId, chatId, messageId: msgId, status: finalStatus, ...(failure ? { error: failure.userMessage } : {}) })
+      .catch((e) => tlog.warn("task:finish publish failed", { err: errMsg(e) }));
 
     // FALLBACK: steers this turn never read.
     //
@@ -3178,6 +3181,34 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       // On EVERY outcome, as on the success path: the user said these to this turn.
       ...(consumedSteers.length ? { steers: consumedSteers } : {}),
     };
+    // Bill the REAL spend already incurred before the abort/throw. A cancel,
+    // deadline, lost lease, or thrown provider error can still leave tokens spent
+    // on the shared key (live + any discarded-attempt tokens); reconcile it to the
+    // hold so the shared key is billed. Before the claim, as on the success path:
+    // the spend is ours whoever owns the outcome. When NOTHING was spent (or
+    // prepareRun threw before resolving the run), there's no usage to bill — the
+    // finally's releaseHold then correctly cancels the untouched hold.
+    const spentInput = liveUsage.input + discarded.input;
+    const spentOutput = liveUsage.output + discarded.output;
+    const spentCached = liveUsage.cached + discarded.cached;
+    const spentCacheWrite = liveUsage.cacheWrite + discarded.cacheWrite;
+    if (!spendSettled && runModelId && (spentInput || spentOutput || spentCached || spentCacheWrite)) {
+      // Prefer the provider's authoritative real charge whenever one was reported
+      // (this attempt's orLive, plus any discarded attempts'); else let
+      // reconcileUsage recompute from the catalog over the combined tokens.
+      const orServed = orLive.generationId != null || orLive.upstreamProvider != null;
+      const realCost = orServed || discardedOrServed ? orLive.cost + discarded.cost : undefined;
+      await reconcileUsage({
+        taskId, messageId: msgId, userId, provider: runProvider ?? "shared", configId: runConfigId, model: runModelId, onSharedKey: runShared,
+        usage: {
+          inputTokens: spentInput, outputTokens: spentOutput, cachedInputTokens: spentCached,
+          cacheWriteTokens: spentCacheWrite,
+          cacheWrite1hTokens: liveUsage.cacheWrite1h + discarded.cacheWrite1h,
+        },
+        costUsd: realCost,
+      }).catch(() => {});
+      spendSettled = true;
+    }
     // Same single decision as the success path: claim the outcome and write the
     // message together, nothing before the claim. If prepareRun threw before the
     // assistant row existed (provider gone, model removed), there is nothing to
@@ -3220,6 +3251,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     }
     if (!owned) {
       tlog.warn("failure outcome was already settled elsewhere (lease lost); standing down", { attempted: status });
+      setTurnOutcome({ status: "failed" as TurnStatus, keyShared: runShared, tools: toolCount, errorCategory: "interrupted" });
       return; // `finally` still releases the hold and closes the MCP clients
     }
     await publishTaskEvent(userId, { type: "task:finish", taskId, chatId, messageId: msgId, status, ...(failure ? { error: failure.userMessage } : {}) }).catch(() => {});
@@ -3272,37 +3304,11 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
         err: String(deliveryError),
       });
     }
-
-    // Bill the REAL spend already incurred before the abort/throw. A cancel,
-    // deadline, lost lease, or thrown provider error can still leave tokens spent
-    // on the shared key (live + any discarded-attempt tokens). The old path only
-    // releaseHold'd here, silently discarding that real spend; reconcile it to the
-    // hold instead so the shared key is billed. When NOTHING was spent (or
-    // prepareRun threw before resolving the run), there's no usage to bill — the
-    // finally's releaseHold then correctly cancels the untouched hold.
-    const spentInput = liveUsage.input + discarded.input;
-    const spentOutput = liveUsage.output + discarded.output;
-    const spentCached = liveUsage.cached + discarded.cached;
-    const spentCacheWrite = liveUsage.cacheWrite + discarded.cacheWrite;
-    if (!spendSettled && runModelId && (spentInput || spentOutput || spentCached || spentCacheWrite)) {
-      // Prefer the provider's authoritative real charge whenever one was reported
-      // (this attempt's orLive, plus any discarded attempts'); else let
-      // reconcileUsage recompute from the catalog over the combined tokens.
-      const orServed = orLive.generationId != null || orLive.upstreamProvider != null;
-      const realCost = orServed || discardedOrServed ? orLive.cost + discarded.cost : undefined;
-      await reconcileUsage({
-        taskId, messageId: msgId, userId, provider: runProvider ?? "shared", configId: runConfigId, model: runModelId, onSharedKey: runShared,
-        usage: {
-          inputTokens: spentInput, outputTokens: spentOutput, cachedInputTokens: spentCached,
-          cacheWriteTokens: spentCacheWrite,
-          cacheWrite1hTokens: liveUsage.cacheWrite1h + discarded.cacheWrite1h,
-        },
-        costUsd: realCost,
-      }).catch(() => {});
-    }
   } finally {
     clearTimeout(deadline);
     clearInterval(monitor);
+    // A turn that stood down (lease lost) never reached sink.finish().
+    sink.dispose?.();
     // Self-heal the budget hold: a turn that produced real spend (completed, or a
     // failed/cancelled turn that still billed tokens) already reconciled the hold
     // to its real cost above, so this deletes nothing; a turn that spent NOTHING

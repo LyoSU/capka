@@ -1,8 +1,7 @@
 import { z } from "zod";
-import { eq, and } from "drizzle-orm";
 import { requireRole, apiHandler } from "@/lib/auth";
-import { db } from "@/lib/db";
 import { tasks } from "@/lib/db/schema";
+import { requireOwned } from "@/lib/db/ownership";
 import { appendSteer, STEER_MAX_CHARS, STEER_MAX_PER_TURN } from "@/lib/tasks/queue";
 
 /**
@@ -35,12 +34,7 @@ export const POST = apiHandler(async (req: Request, { params }: { params: Promis
   // Ownership first, so a task id belonging to someone else reads as absent rather
   // than as a turn that has finished (the append's own WHERE enforces it too — this
   // is what makes the two failures distinguishable).
-  const [task] = await db
-    .select({ id: tasks.id })
-    .from(tasks)
-    .where(and(eq(tasks.id, id), eq(tasks.userId, userId)))
-    .limit(1);
-  if (!task) return Response.json({ error: "Not found" }, { status: 404 });
+  await requireOwned(tasks, id, userId, "Task");
 
   const outcome = await appendSteer(id, userId, { id: body.id, text: body.text, at: new Date().toISOString() });
   if (outcome === "tooMany") {

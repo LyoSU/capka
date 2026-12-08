@@ -459,6 +459,7 @@ export function SetupWizard({
                     <Label>{t("provider.model")}</Label>
                     <ModelPicker
                       variant="field"
+                      isAdmin
                       // The wizard runs a larger field scale (h-11/rounded-xl)
                       // than the rest of the app; without this the picker keeps
                       // the standard control rung and sits short of the inputs

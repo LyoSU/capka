@@ -30,7 +30,11 @@ type Collection = {
   expiresAt?: number;
 };
 
-const collections = new Map<number, Collection>();
+// On `globalThis`, like tool-cache.ts: the worker's delivery sink starts a collection
+// and the bot reads it, and Next.js may evaluate this module once per bundle — a
+// module-level Map would give each side its own copy.
+const g = globalThis as unknown as { __telegramAskCollections?: Map<number, Collection> };
+const collections = (g.__telegramAskCollections ??= new Map<number, Collection>());
 
 /** The active, NON-expired collection for a chat, if any. An expired one is
  *  dropped here so every interaction path (button/skip/text) treats it as gone. */

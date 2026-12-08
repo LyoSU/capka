@@ -106,7 +106,9 @@
     "search": "Search",
     "theme": "Theme",
     "account": "Account",
-    "toggleSidebar": "Show or hide the sidebar"
+    "toggleSidebar": "Show or hide the sidebar",
+    "sidebarTitle": "Navigation",
+    "sidebarDescription": "Your chats, projects and settings"
   },
   "steps": {
     "createdFileGeneric": "Created a file",
@@ -1928,6 +1930,8 @@
       "remove": "Remove",
       "removed": "Marketplace removed",
       "removeFailed": "Couldn't remove",
+      "removeTitle": "Remove “{name}”?",
+      "removeConfirm": "Its plugins will no longer be listed for anyone in your organization.",
       "by": "by {author}",
       "install": "Install",
       "reviewTitle": "Review before installing",
@@ -2381,6 +2385,8 @@
   "commandPalette": {
     "search": "Type a command or search…",
     "noResults": "No results found",
+    "title": "Quick search",
+    "description": "Search chats and settings, or run a command",
     "groups": {
       "chat": "Chat",
       "navigation": "Navigation",

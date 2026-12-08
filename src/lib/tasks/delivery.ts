@@ -120,6 +120,9 @@ export interface DeliverySink {
   push(answer: string, reasoning: string, status: StreamStatus): void;
   finish(result: TaskResult & { toolCount: number; elapsedMs: number; reasoningMs?: number }): Promise<void>;
   sendFiles(files: OutFile[]): Promise<void>;
+  /** End-of-life without a delivery (a turn that stood down without finish()):
+   *  stops any timers and frees per-turn state. A no-op after finish(). */
+  dispose?(): void;
 }
 
 const NOOP_SINK: DeliverySink = { push() {}, async finish() {}, async sendFiles() {} };
@@ -581,12 +584,9 @@ class TelegramSink implements DeliverySink {
     }
   }
 
-  async finish(result: TaskResult & { toolCount: number; elapsedMs: number; reasoningMs?: number }): Promise<void> {
-    // Idempotent + terminal. Latch BEFORE any await so a keepalive/flush whose
-    // network call is in-flight sees `closed` the moment it resumes and refuses
-    // to re-send. A second finish() (e.g. success path then a late catch) is a
-    // no-op rather than a duplicate delivery.
-    if (this.closed) return;
+  // The terminal latch and teardown, shared by finish() and a turn that stood
+  // down without one (lost lease) — else the keepalive re-arms forever.
+  dispose(): void {
     this.closed = true;
     liveDrafts.delete(`${this.chatId}:${this.draftId}`); // the draft dies with the turn
     if (this.timer) {
@@ -599,6 +599,15 @@ class TelegramSink implements DeliverySink {
     }
     this.pending = null;
     this.lastDraft = null;
+  }
+
+  async finish(result: TaskResult & { toolCount: number; elapsedMs: number; reasoningMs?: number }): Promise<void> {
+    // Idempotent + terminal. Latch BEFORE any await so a keepalive/flush whose
+    // network call is in-flight sees `closed` the moment it resumes and refuses
+    // to re-send. A second finish() (e.g. success path then a late catch) is a
+    // no-op rather than a duplicate delivery.
+    if (this.closed) return;
+    this.dispose();
     // Wait out a draft update already on the wire — processed after the final,
     // it would resurrect the (already-answered) streaming bubble for ~30s.
     if (this.sending) await this.sending.catch(() => {});

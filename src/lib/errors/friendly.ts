@@ -53,7 +53,9 @@ interface Rule {
   userMessage: string;
 }
 
-// Order matters — first match wins.
+// Order matters — first match wins. No bare status digits here: the text can quote
+// token counts and payload, and "130,429 tokens" in an overflow is not a 429. Status
+// codes are read after these, in classifyLLMError.
 const RULES: Rule[] = [
   {
     category: "out_of_credits",
@@ -61,13 +63,13 @@ const RULES: Rule[] = [
     // weekly/monthly usage cap ("resets in N days") or a per-day unlock gate
     // ("check-in required to unlock your key"). Bucketed here (not rate_limited)
     // so the runner does NOT treat them as transient and waste retry attempts.
-    test: /\b(402|insufficient[_\s-]?(credits|quota|funds|balance)|out of credits|requires more credits|can only afford|exceeded your current quota|billing|usage[_\s-]?limit (reached|exceeded)|check[_\s-]?in required|unlock your key)\b/i,
+    test: /\b(insufficient[_\s-]?(credits|quota|funds|balance)|out of credits|requires more credits|can only afford|exceeded your current quota|billing|usage[_\s-]?limit (reached|exceeded)|check[_\s-]?in required|unlock your key)\b/i,
     userMessage:
       "The assistant is temporarily unavailable — the AI account is out of credit. Your administrator needs to top it up.",
   },
   {
     category: "invalid_key",
-    test: /\b(401|invalid[_\s-]?api[_\s-]?key|incorrect api key|unauthorized|no auth credentials|authentication|api key not valid|permission denied)\b/i,
+    test: /\b(invalid[_\s-]?api[_\s-]?key|incorrect api key|unauthorized|no auth credentials|authentication|api key not valid|permission denied)\b/i,
     userMessage:
       "The assistant isn't connected right now. Your administrator needs to check the AI provider settings.",
   },
@@ -77,7 +79,7 @@ const RULES: Rule[] = [
     // transient condition, so retrying (the runner re-streams) is the right move.
     // `saturated` is anchored to a pool/upstream context so it doesn't match an
     // unrelated "image is saturated"/"market is saturated" and force a retry.
-    test: /\b(429|rate[_\s-]?limit|too many requests|overloaded|capacity|upstream load)\b|\b(upstream|group|pool|channel)\b[^.]{0,30}\bsaturated\b/i,
+    test: /\b(rate[_\s-]?limit|too many requests|overloaded|capacity|upstream load)\b|\b(upstream|group|pool|channel)\b[^.]{0,30}\bsaturated\b/i,
     userMessage: "The assistant is busy right now. Please try again in a few moments.",
   },
   {
@@ -119,6 +121,13 @@ const RULES: Rule[] = [
   },
 ];
 
+const STATUS_CATEGORY: Partial<Record<number, LLMErrorCategory>> = {
+  401: "invalid_key",
+  402: "out_of_credits",
+  403: "invalid_key",
+  429: "rate_limited",
+};
+
 const DEFAULT_USER_MESSAGE =
   "Something went wrong while generating a response. Please try again — if it keeps happening, let your administrator know.";
 
@@ -128,7 +137,14 @@ export function classifyLLMError(raw: unknown): FriendlyError {
   // detail is written to jsonb message metadata + the tasks.error column — an
   // un-stripped NUL would throw on the very write meant to persist the failure.
   const detail = stripNul(errorText(raw));
-  const rule = RULES.find((r) => r.test.test(detail));
+  // Phrases before status: a 429 that says "exceeded your current quota" (OpenAI)
+  // is out of credits, and a 403 "flagged as" (OpenRouter moderation) is content.
+  // Then the structured status; a bare number in the text only when there is none.
+  const status = httpStatus(raw);
+  const category =
+    RULES.find((r) => r.test.test(detail))?.category ??
+    STATUS_CATEGORY[status ?? Number(/\b(401|402|429)\b/.exec(detail)?.[1])];
+  const rule = RULES.find((r) => r.category === category);
   return {
     category: rule?.category ?? "unknown",
     userMessage: rule?.userMessage ?? DEFAULT_USER_MESSAGE,

@@ -14,7 +14,7 @@ import { listManifestClaims, listManifestTopics, type ManifestText } from "./mod
  *  projection orders by `recorded_at DESC, id`, the `id` tiebreak existing precisely
  *  because several claims landing in one transaction share a `recorded_at`. */
 async function recentFacts(spaceId: string): Promise<ManifestText[]> {
-  return (await listManifestClaims(spaceId)).slice(0, 10).map((c) => c.statement);
+  return listManifestClaims(spaceId);
 }
 
 /** Every line the model reads here is prompt content, not markup the model

@@ -288,7 +288,7 @@ export default function InstalledPlugins() {
               </div>
             )}
             <div className="flex items-start gap-3">
-              <PluginIcon name={title} homepage={p.homepage} />
+              <PluginIcon name={title} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-medium">{title}</span>

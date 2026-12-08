@@ -1,10 +1,11 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { apiHandler, requireActive, requireWriter } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { spaces } from "@/lib/db/schema";
+import { spaces, vaultNodes, vaultNotes } from "@/lib/db/schema";
 import { rejectAllCandidates } from "@/lib/vault/candidates";
 import { forgetAllClaims } from "@/lib/vault/claims";
 import { readMemoryPage } from "@/lib/vault/memory-page";
+import { forgetNote } from "@/lib/vault/notes";
 
 /**
  * The memory page's own endpoint. It replaces `/api/memory-docs`, which served a
@@ -30,14 +31,14 @@ export const GET = apiHandler(async () => {
  * their projects'.
  *
  * WHAT GOES, stated here because the dialog in front of it makes a promise a reader has
- * to be able to check: every live claim head in those spaces, confirmed or not, and every
- * unresolved candidate. WHAT STAYS: the rows themselves (a forget ends a chain, it does
+ * to be able to check: every live claim head in those spaces, confirmed or not, every
+ * unresolved candidate, and every live note (topic files included). WHAT STAYS: the rows themselves (a forget ends a chain, it does
  * not delete — see `forgetAllClaims`), their evidence, their topic attachments, and above
  * all `audit_events`, which is the only record that this reset ever happened. Sweeping
  * the trail in the same act would erase the evidence of the act, which is the one thing a
  * destructive control must not do.
  *
- * Goes through `forgetAllClaims` and `rejectAllCandidates`, never a bare delete: each
+ * Goes through `forgetAllClaims`, `rejectAllCandidates` and `forgetNote`, never a bare delete: each
  * inverse lives with the writer it undoes, and this route only decides WHICH spaces. One
  * transaction per space, so a scope is never left half-forgotten — memory emptied while
  * the review queue still offers the same facts back.
@@ -63,6 +64,16 @@ export const DELETE = apiHandler(async () => {
     forgotten += await db.transaction(async (tx) => {
       const { forgotten: n } = await forgetAllClaims(space.id, actor, tx);
       await rejectAllCandidates(space.id, actor, tx);
+      // The files too, or `memory_search`/`memory_open` keep reading what the dialog said
+      // was cleared. A deleted "General" is revived by the next write that needs it.
+      const notes = await tx
+        .select({ id: vaultNotes.id, revision: vaultNotes.currentRevision })
+        .from(vaultNotes)
+        .innerJoin(vaultNodes, and(eq(vaultNodes.id, vaultNotes.id), eq(vaultNodes.spaceId, vaultNotes.spaceId)))
+        .where(and(eq(vaultNotes.spaceId, space.id), isNull(vaultNodes.deletedAt)));
+      for (const note of notes) {
+        await forgetNote({ noteId: note.id, spaceId: space.id, expectedRevision: note.revision, actor }, tx);
+      }
       return n;
     });
   }

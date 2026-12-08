@@ -19,6 +19,3 @@ export const projectCreateSchema = z.object({
 });
 
 export const projectUpdateSchema = projectCreateSchema.partial();
-
-export type ProjectCreateInput = z.infer<typeof projectCreateSchema>;
-export type ProjectUpdateInput = z.infer<typeof projectUpdateSchema>;

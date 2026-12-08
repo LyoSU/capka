@@ -369,7 +369,15 @@ async function topicByKey(spaceId: string, topicKey: string, ex: Ex): Promise<{ 
   const [found] = await ex
     .select({ id: vaultNotes.id, title: vaultNotes.title })
     .from(vaultNotes)
-    .where(and(eq(vaultNotes.spaceId, spaceId), eq(vaultNotes.topicKey, topicKey), eq(vaultNotes.kind, "memory_topic")))
+    .innerJoin(vaultNodes, eq(vaultNodes.id, vaultNotes.id))
+    // Live only: a deleted system topic must miss here so `resolveTopic`'s fold arm revives
+    // it; returning the tombstone sends every later write into `linkNodes` and a throw.
+    .where(and(
+      eq(vaultNotes.spaceId, spaceId),
+      eq(vaultNotes.topicKey, topicKey),
+      eq(vaultNotes.kind, "memory_topic"),
+      isNull(vaultNodes.deletedAt),
+    ))
     .limit(1);
   if (found) return { id: found.id as TopicId, title: found.title };
   const label = TOPIC_LABELS[topicKey] ?? topicKey;

@@ -53,9 +53,12 @@ vi.mock("@/lib/settings", () => ({
 }));
 vi.mock("@/lib/net/ssrf", () => ({ assertSafeUrl: vi.fn(async () => {}) }));
 vi.mock("@/lib/muted-resources", () => ({ mutedIds: async () => new Set<string>(), setMuted: vi.fn() }));
+const deleteServerOAuth = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("../oauth/store", () => ({ deleteServerOAuth }));
 
 import { listEnabledServerConfigs, upsertServer, deleteServer } from "../service";
 import { getCachedTools, setCachedTools, clearCachedTools } from "../tool-cache";
+import { recordConnectError, getConnectError } from "../connect-errors";
 
 const row = (over: Record<string, unknown> = {}) => ({
   id: "s1", scope: "user", userId: "u1", projectId: null, name: "notion",
@@ -123,5 +126,27 @@ describe("cached schemas follow the connector's config", () => {
     setCachedTools("s1", [{ name: "old-tool" }]);
     await deleteServer("s1");
     expect(getCachedTools("s1")).toBeUndefined();
+  });
+});
+
+describe("a connector whose URL changes", () => {
+  // The old host's DCR client id and every user's bearer tokens would otherwise be
+  // sent to the new host, and sign-in would keep reusing a client it never issued.
+  beforeEach(() => deleteServerOAuth.mockClear());
+
+  it("forgets its OAuth client, tokens and connect errors", async () => {
+    rows.mcp = [row()];
+    recordConnectError("u1", "s1", "boom");
+    recordConnectError("u2", "s1", "boom");
+    await upsertServer({ id: "s1", scope: "user", userId: "u1", projectId: null, name: "notion", url: "https://elsewhere.example/mcp" });
+    expect(deleteServerOAuth).toHaveBeenCalledWith("s1");
+    expect(getConnectError("u1", "s1")).toBeNull();
+    expect(getConnectError("u2", "s1")).toBeNull();
+  });
+
+  it("keeps them when the URL is unchanged", async () => {
+    rows.mcp = [row()];
+    await upsertServer({ id: "s1", scope: "user", userId: "u1", projectId: null, name: "notion", url: "https://mcp.notion.com/sse" });
+    expect(deleteServerOAuth).not.toHaveBeenCalled();
   });
 });

@@ -10,6 +10,8 @@ vi.mock("@/lib/sandbox/client", () => ({ destroySession }));
 const { retireProjectSpace } = vi.hoisted(() => ({ retireProjectSpace: vi.fn() }));
 vi.mock("@/lib/vault/spaces", () => ({ retireProjectSpace }));
 vi.mock("@/lib/log", () => ({ log: { info: () => {}, error: () => {} } }));
+const { deleteServer } = vi.hoisted(() => ({ deleteServer: vi.fn() }));
+vi.mock("@/lib/mcp/service", () => ({ deleteServer }));
 
 const h = vi.hoisted(() => {
   let selectRows: Record<string, unknown>[] = [];
@@ -32,6 +34,7 @@ beforeEach(() => {
   destroySession.mockReset().mockImplementation(async () => { calls.push("destroySession"); });
   retireProjectSpace.mockReset().mockImplementation(async () => { calls.push("retireProjectSpace"); });
   h.setSelectRows([]);
+  deleteServer.mockReset().mockImplementation(async () => { calls.push("deleteServer"); return "updated"; });
 });
 
 describe("teardownProject", () => {
@@ -45,6 +48,15 @@ describe("teardownProject", () => {
     // for us, so a missing call would silently leave the memory behind.
     expect(retireProjectSpace).toHaveBeenCalledWith("p1");
     expect(calls.indexOf("retireProjectSpace")).toBeLessThan(calls.lastIndexOf("delete:t"));
+  });
+
+  // The FK cascade would drop the connector rows without deleteServer, leaving
+  // their cached tool schemas behind; each goes through the service first.
+  it("removes the project's connectors through deleteServer before the row goes", async () => {
+    h.setSelectRows([{ id: "mcp1" }, { id: "mcp2" }]);
+    await teardownProject({ id: "p1", userId: "u1" });
+    expect(deleteServer.mock.calls.map((c) => c[0])).toEqual(["mcp1", "mcp2"]);
+    expect(calls.lastIndexOf("deleteServer")).toBeLessThan(calls.lastIndexOf("delete:t"));
   });
 });
 

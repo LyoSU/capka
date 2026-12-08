@@ -229,11 +229,14 @@ export async function claimNextTask(workerId: string): Promise<TaskRow | null> {
  * Remove the other queued tasks for a chat, returning them. Used to batch a
  * burst of follow-up messages: the turn that's about to run answers from the
  * chat's latest message and absorbs the tasks those follow-ups created, so the
- * whole burst becomes one reply instead of a reply each.
+ * whole burst becomes one reply instead of a reply each. An approval/ask
+ * continuation is not a follow-up: deleting it would leave its suspended row
+ * waiting on a task that no longer exists.
  */
 export async function absorbQueuedTasks(chatId: string, exceptId: string): Promise<TaskRow[]> {
   const { rows } = await pool.query<TaskRow>(
-    `DELETE FROM tasks WHERE chat_id = $1 AND status = 'queued' AND id <> $2 RETURNING *`,
+    `DELETE FROM tasks WHERE chat_id = $1 AND status = 'queued' AND id <> $2
+       AND payload->>'resumeMessageId' IS NULL RETURNING *`,
     [chatId, exceptId],
   );
   return rows;

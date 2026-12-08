@@ -49,6 +49,21 @@ describe("toUIMessages", () => {
     expect(msg.metadata).toMatchObject({ errorOwned: true, errorCategory: "unknown" });
   });
 
+  // The raw provider text can carry base URLs, quota wording and key fragments, and
+  // this payload is served as-is — so the gate lives here, not only in the component.
+  it("forwards the raw error detail only to an admin or to the owner of the failing key", () => {
+    const meta: MessageMeta = { error: "Something went wrong", errorDetail: "raw provider text", errorCategory: "unknown" };
+    const [shared] = toUIMessages([row({ metadata: meta })]);
+    const [user] = toUIMessages([row({ metadata: meta })], {}, { isAdmin: false });
+    const [admin] = toUIMessages([row({ metadata: meta })], {}, { isAdmin: true });
+    const [owned] = toUIMessages([row({ metadata: { ...meta, errorOwned: true } })], {}, { isAdmin: false });
+    expect(shared.metadata.errorDetail).toBeUndefined();
+    expect(user.metadata.errorDetail).toBeUndefined();
+    expect(user.metadata.error).toBe("Something went wrong");
+    expect(admin.metadata.errorDetail).toBe("raw provider text");
+    expect(owned.metadata.errorDetail).toBe("raw provider text");
+  });
+
   it("renders the parts format preserving text → tools → text order", () => {
     const meta: MessageMeta = {
       parts: [

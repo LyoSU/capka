@@ -161,7 +161,8 @@ export function TaskStatus({
           literal thing it acted on: the typeface change alone says "machine
           reading", so the eye can take the sentence beside it in its own
           language instead of parsing a number set in the same face. */}
-      {time ? <span className="font-mono text-xs tabular-nums">· {time}</span> : null}
+      {/* Hidden from the live region: a ticking number would be re-announced every second. */}
+      {time ? <span aria-hidden="true" className="font-mono text-xs tabular-nums">· {time}</span> : null}
     </div>
   );
 }

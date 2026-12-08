@@ -69,12 +69,22 @@ export default async function SharePage({
 
   const path = await loadActivePath(chat.id, chat.activeLeafId ?? null);
   const rows = path.map((p) => ({ ...p.node, siblingIndex: p.siblingIndex, siblingCount: p.siblingCount }));
+  // An anonymous payload: no raw error text, and none of the routing/cost/cache
+  // internals the (i) popover shows to admins only — nobody here is one.
+  const messages = toUIMessages(rows, {}, { isAdmin: false }).map((m) => ({
+    ...m,
+    metadata: {
+      ...m.metadata,
+      upstreamProvider: undefined, costUsd: undefined, costSource: undefined, aux: undefined, hasGeneration: undefined,
+      usage: m.metadata.usage && { input: m.metadata.usage.input, output: m.metadata.usage.output },
+    },
+  }));
 
   return (
     <SharedChatView
       title={chat.title}
       token={token}
-      messages={toUIMessages(rows)}
+      messages={messages}
       canClone={!!session}
     />
   );

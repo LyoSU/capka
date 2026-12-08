@@ -153,3 +153,30 @@ describe("the live failure verdict consults the ledger, not only the in-memory m
     expect(runner.match(/loadEffects\(msgId\)/g) ?? []).toHaveLength(2);
   });
 });
+
+// Source pins again, same caveat as above: wiring, not behaviour.
+describe("a lost lease or a reaped task still settles what it owes", () => {
+  const runner = readFileSync(new URL("../runner.ts", import.meta.url), "utf8");
+  const worker = readFileSync(new URL("../worker.ts", import.meta.url), "utf8");
+
+  it("bills the catch path's real spend before claiming the outcome", () => {
+    // After the claim, a lost lease returns early and the spend went unrecorded.
+    const catchPath = runner.slice(runner.lastIndexOf("} catch (e) {\n    const isAbort"));
+    const bill = catchPath.indexOf("await reconcileUsage(");
+    expect(bill).toBeGreaterThan(-1);
+    expect(bill).toBeLessThan(catchPath.indexOf("owned = await commitTurnOutcome("));
+  });
+
+  it("notifies every reaped task even when one publish fails", () => {
+    const loop = worker.slice(worker.indexOf("for (const t of dead)"), worker.indexOf("reconciled zombie tasks"));
+    expect(loop).toMatch(/publishTaskEvent\([\s\S]*\}\)\.catch\(/);
+  });
+});
+
+describe("absorbQueuedTasks", () => {
+  it("never absorbs an approval/ask continuation", async () => {
+    const { absorbQueuedTasks } = await import("../queue");
+    await absorbQueuedTasks("c1", "t1");
+    expect(String(query.mock.calls[0][0])).toContain("payload->>'resumeMessageId' IS NULL");
+  });
+});

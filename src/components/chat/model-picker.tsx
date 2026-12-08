@@ -132,7 +132,7 @@ function isFreeModel(m: ModelInfo): boolean {
   return /:free$/i.test(m.id);
 }
 
-function PriceMeter({ model }: { model: ModelInfo }) {
+function PriceMeter({ model, isAdmin }: { model: ModelInfo; isAdmin: boolean }) {
   const t = useTranslations("chat.model");
   const pricing = model.pricing;
   const tier = priceTier(pricing);
@@ -159,12 +159,15 @@ function PriceMeter({ model }: { model: ModelInfo }) {
   }
 
   // The tooltip leads with the word — "Premium" means more to most people than
-  // a per-million-tokens figure — and keeps the figures after it.
+  // a per-million-tokens figure. Only an admin gets the figures after it: per-token
+  // pricing is provider machinery (PRODUCT.md).
   const word = t(`price.tier.${(["budget", "moderate", "premium", "top"] as const)[tier - 1]}`);
-  const title = `${word} · ${t("price.io", {
-    in: formatPrice(pricing?.prompt ?? 0),
-    out: formatPrice(pricing?.completion ?? 0),
-  })}`;
+  const title = isAdmin
+    ? `${word} · ${t("price.io", {
+        in: formatPrice(pricing?.prompt ?? 0),
+        out: formatPrice(pricing?.completion ?? 0),
+      })}`
+    : word;
   return (
     <Hint label={title}>
       <span className="inline-flex shrink-0 items-center font-medium tabular-nums">
@@ -657,6 +660,7 @@ function ModelList({
   orientation = "vertical",
   currentMissing = false,
   credentialsProvider,
+  isAdmin,
 }: {
   state: ModelsState;
   search: string;
@@ -674,6 +678,7 @@ function ModelList({
   /** Provider of an unsaved-credentials source (the add-provider form), so a
    *  typed id can bind to it even when the listing came back empty. */
   credentialsProvider?: ProviderName;
+  isAdmin: boolean;
 }) {
   const t = useTranslations("chat.model");
   const listboxId = useId();
@@ -1075,7 +1080,7 @@ function ModelList({
                       {isCurrent && (
                         <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">{t("active")}</span>
                       )}
-                      <PriceMeter model={model} />
+                      <PriceMeter model={model} isAdmin={isAdmin} />
                     </span>
                   </button>
                 );
@@ -1179,8 +1184,9 @@ interface ModelPickerProps {
    * side by side in the header and have room to.
    */
   extra?: React.ReactNode;
-  /** Pill variant: the context-size and shared-key badges are provider plumbing,
-   *  shown to an admin only (PRODUCT.md, "hide the machinery"). */
+  /** The context-size and shared-key badges (pill variant) and the per-token
+   *  prices in the list are provider plumbing, shown to an admin only (PRODUCT.md,
+   *  "hide the machinery"). */
   isAdmin?: boolean;
   /** Configure mode: list models for these unsaved credentials. */
   provider?: ProviderName;
@@ -1499,6 +1505,7 @@ export function ModelPicker({
       orientation={orientation}
       currentMissing={modelMissing}
       credentialsProvider={source.mode === "credentials" ? source.provider : undefined}
+      isAdmin={isAdmin}
     />
   );
 

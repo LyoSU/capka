@@ -67,8 +67,10 @@ export default async function ChatIdPage({
   // check. Started now, awaited last: it needs only the chat row. A chat with no
   // row (a fresh /chat/<id>), or no messages, has nothing to load; a failed read
   // leaves the panel to fetch it as it always did, rather than failing the page.
-  const transcript = existingChat?.activeLeafId
-    ? loadTranscript(chatId, session.user.id, existingChat.activeLeafId).catch(() => undefined)
+  const userRowPromise = db.select({ role: users.role }).from(users).where(eq(users.id, session.user.id)).limit(1).then((r) => r[0]);
+  const leafId = existingChat?.activeLeafId;
+  const transcript = leafId
+    ? userRowPromise.then((u) => loadTranscript(chatId, session.user.id, u?.role === "admin", leafId)).catch(() => undefined)
     : undefined;
 
   const project = projectId
@@ -85,7 +87,7 @@ export default async function ChatIdPage({
       chatModel: existingChat?.model,
       projectDefaultModel: project?.defaultModel,
     }),
-    db.select({ role: users.role }).from(users).where(eq(users.id, session.user.id)).limit(1).then((r) => r[0]),
+    userRowPromise,
   ]);
   const initialMessages = await transcript;
 

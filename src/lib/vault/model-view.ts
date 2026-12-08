@@ -10,7 +10,7 @@ import {
   vaultNotes,
   vaultNoteVersions,
 } from "@/lib/db/schema";
-import { fitSlotKey, fitStatement, looksLikeSecret, type ClaimHead, type PromptAccess, type SourceClass } from "./claims";
+import { fitSlotKey, fitStatement, looksLikeSecret, type PromptAccess, type SourceClass } from "./claims";
 import { edgeTargets, substituteTokens } from "./links";
 import type { NodeKind } from "./nodes";
 import { fitNoteTitle } from "./notes";
@@ -29,7 +29,7 @@ import { inIds } from "@/lib/db/in-ids";
  * fifth reader that an enumeration built from one accessor's call sites simply did not
  * contain. So the predicate is not written down once per reader; it is written here, and a
  * reader that wants stored text for a prompt has to come through one of this module's
- * MINTS — `listManifestClaims`, `listManifestTopics`, `listMemoryToolRows`, `modelTextOf`,
+ * MINTS — `listManifestClaims`, `listManifestTopics`, `listMemoryToolRows`,
  * and since `memory_open` the three handle-addressed ones (`openClaimForModel`,
  * `openNoteForModel`, `openSourceForModel`). Those three are not a fifth PRODUCER: they are
  * the same decision asked about one row instead of a query (§3.4, NEW-3), which is precisely
@@ -40,8 +40,7 @@ import { inIds } from "@/lib/db/in-ids";
  * of the liveness arms below:
  *
  *  - `manifest` is the always-on tier: `listManifestClaims` and `listManifestTopics`.
- *  - `manifest` OR `memory_search` is the memory-TOOL tier: `listMemoryToolRows`, and
- *    `modelTextOf` for a head its caller already read.
+ *  - `manifest` OR `memory_search` is the memory-TOOL tier: `listMemoryToolRows`.
  *  - `knowledge_search` reaches neither, in this slice; `owner_only` — which is exactly
  *    what `sensitive` generates — reaches no model channel at all, and `countWithheld` is
  *    the only thing that may say how many of those exist.
@@ -278,24 +277,19 @@ export async function listManifestTopics(
 /** Claim heads the ALWAYS-ON tier may print: `prompt_access = 'manifest'` ANDed with
  *  `liveClaimForModel`. Ordered `(recorded_at DESC, id ASC)` — the `id` tiebreak exists
  *  because `recorded_at` is identical across every claim one transaction wrote and the
- *  manifest has to be byte-identical across turns. */
-export async function listManifestClaims(
-  spaceId: string,
-  ex: Ex = db,
-): Promise<{ id: string; revision: number; statement: ManifestText }[]> {
+ *  manifest has to be byte-identical across turns. The newest 10, bounded in SQL: this
+ *  runs every turn for both spaces. */
+export async function listManifestClaims(spaceId: string, ex: Ex = db): Promise<ManifestText[]> {
   const rows = await ex
-    .select({ id: vaultClaims.id, revision: vaultClaims.revision, statement: vaultClaims.statement })
+    .select({ statement: vaultClaims.statement })
     .from(vaultClaims)
     .innerJoin(vaultNodes, eq(vaultNodes.id, vaultClaims.id))
     .where(
       and(eq(vaultClaims.spaceId, spaceId), eq(vaultClaims.promptAccess, "manifest"), liveClaimForModel()),
     )
-    .orderBy(desc(vaultClaims.recordedAt), asc(vaultClaims.id));
-  return rows.map((r) => ({
-    id: r.id,
-    revision: r.revision,
-    statement: mintManifest(fitStatement(r.statement)),
-  }));
+    .orderBy(desc(vaultClaims.recordedAt), asc(vaultClaims.id))
+    .limit(10);
+  return rows.map((r) => mintManifest(fitStatement(r.statement)));
 }
 
 /** Reciprocal rank fusion's constant. 60 is the published default and the reason it is a
@@ -695,22 +689,6 @@ export async function listMemoryToolRows(
   return { omitted, rows };
 }
 
-/** The same decision for a head the caller ALREADY read — the lost-CAS reply, whose head
- *  comes from `findCurrentHead` because that function has to answer "does this chain
- *  exist" whatever the head's status is.
- *
- *  It returns `MemoryToolText`, not `ManifestText`: the reply is tool output. `null` means
- *  "not for the model", and the caller prints nothing rather than choosing its own filter
- *  — a lost CAS must not become a second way to read out what the manifest hides.
- *
- *  It does NOT also test `head.sensitive`: `sensitive` is exactly what makes
- *  `prompt_access` `owner_only`, and two tests for one fact is the second entrance this
- *  module exists to close. */
-export function modelTextOf(head: ClaimHead): MemoryToolText | null {
-  if (head.promptAccess !== "manifest" && head.promptAccess !== "memory_search") return null;
-  return mintMemoryTool(fitStatement(head.statement));
-}
-
 /**
  * How many live heads this space holds that NO model channel may read — `owner_only`,
  * which is what `sensitive` generates.
@@ -760,9 +738,8 @@ export async function countWithheld(spaceId: string, ex: Ex = db): Promise<numbe
  * WHY THE CHANNEL CHECK IS IN JAVASCRIPT HERE and in SQL in the list mints: a list must not
  * return an ineligible row at all, while this reader has to tell "there is nothing at that
  * address" apart from "that row is not for you" — and the model needs the difference, because
- * it can hold a handle to a note IT wrote whose class puts it on the evidence channel. Same
- * shape as `modelTextOf`, which has made the same decision off a head its caller already read
- * since the channel cutover. The LIVENESS half stays in SQL, in the arms above.
+ * it can hold a handle to a note IT wrote whose class puts it on the evidence channel. The
+ * LIVENESS half stays in SQL, in the arms above.
  *
  * `owner_only` is the one state that comes back as `not_found` rather than `off_channel`: the
  * liveness arms exclude `sensitive` rows outright, `countWithheld` is the only thing that may

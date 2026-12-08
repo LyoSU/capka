@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { apiHandler, requireActive } from "@/lib/auth";
+import { apiHandler, requireWriter } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { automations } from "@/lib/db/schema";
 import { fireAutomation } from "@/lib/automations/runs";
@@ -25,7 +25,8 @@ import { audit } from "@/lib/governance/audit";
  * wrong" and "my instruction is wrong" impossible to tell apart.
  */
 export const POST = apiHandler(async (_req: Request, { params }: { params: Promise<{ id: string }> }) => {
-  const { userId } = await requireActive();
+  // Spends the shared key on demand — a write, so not for a viewer.
+  const { userId } = await requireWriter();
   const { id } = await params;
   const [row] = await db.select().from(automations).where(and(eq(automations.id, id), eq(automations.userId, userId)));
   if (!row) return Response.json({ error: "Not found" }, { status: 404 });

@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
-import { auditEvents, noteVersionEvidence, vaultNodes, vaultNotes, vaultNoteVersions } from "@/lib/db/schema";
+import { auditEvents, vaultNodes, vaultNotes, vaultNoteVersions } from "@/lib/db/schema";
 import { looksLikeSecret, type Actor, type PromptAccess, type SourceClass } from "./claims";
 import { unlinkReferencesFrom } from "./edges";
 import { carriedClass, horizonFor, type ServerClass } from "./grounding";
@@ -21,7 +21,6 @@ import { inIds } from "@/lib/db/in-ids";
  * is immutable content. A write is a compare-and-swap in one transaction: read
  * `current_revision`, verify it equals the caller's `expected_revision`, insert the new
  * version, then `UPDATE ... WHERE current_revision = $expected`, and abort on zero rows.
- * (`cas.ts` is CAS for BLOBS, not for rows; the note CAS lives with the note writer.)
  *
  * A NEW REVISION RE-ARMS THE HORIZON FROM ITS OWN CLASS and never inherits the old one
  * (§12): a note that started as the person's words and was later rewritten by the agent
@@ -583,42 +582,6 @@ export async function noteHead(
     .where(and(eq(vaultNotes.id, noteId), inIds(vaultNotes.spaceId, allowedSpaceIds)))
     .limit(1);
   return row ?? null;
-}
-
-/**
- * The note-side `claim_evidence` writer: what a revision was built from.
- *
- * `ex` is REQUIRED and there is no wrapper, unlike the two writers above. Evidence is
- * recorded for a version that the same transaction just inserted — a row attached to a
- * revision that ended up rolled back would be evidence for content nobody ever stored, and
- * the FK's `on delete cascade` cleans up only the case where the version row itself goes.
- *
- * The quote snapshot is taken by the CALLER, from `knowledge_fragments.model_text` and
- * never from `text` — that rule belongs to slice 3's ingest, which is the first thing with
- * a fragment to snapshot. This function is the row writer, not the policy.
- */
-export async function attachNoteEvidence(
-  versionId: string,
-  ev: {
-    blockOrdinal: number;
-    fragmentId?: string | null;
-    messageId?: string | null;
-    quoteSnapshot?: string | null;
-    locatorSnapshot?: unknown;
-    relation?: "supports" | "refutes" | "derived_from";
-  },
-  ex: Ex,
-): Promise<void> {
-  await ex.insert(noteVersionEvidence).values({
-    id: nanoid(),
-    noteVersionId: versionId,
-    blockOrdinal: ev.blockOrdinal,
-    fragmentId: ev.fragmentId ?? null,
-    messageId: ev.messageId ?? null,
-    quoteSnapshot: ev.quoteSnapshot ?? null,
-    locatorSnapshot: ev.locatorSnapshot ?? null,
-    relation: ev.relation ?? "supports",
-  });
 }
 
 /**

@@ -607,6 +607,7 @@ function SettingsTab({
           <SettingsRow title={t("form.defaultModel")} hint={t("form.defaultModelHint")}>
             <ModelPicker
               variant="field"
+              isAdmin={isAdmin}
               value={defaultModel}
               onChange={setDefaultModel}
               placeholder={t("form.useGlobalDefault")}

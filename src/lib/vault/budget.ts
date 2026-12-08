@@ -7,15 +7,9 @@
  * of the vault's tools — a per-call cap alone lets twenty calls spend twenty times.
  */
 
-/** Measured, not assumed: prose in this repo's own contexts runs >= 4.2 bytes per token
- *  (see the token-divisor measurement), so a byte budget divided by this is the honest
- *  token figure. Dividing by 4 understated it. */
-export const BYTES_PER_TOKEN = 4.2;
-
-/** Per-call caps. They exist BESIDE the turn ceiling rather than instead of it: one call
- *  must not be able to eat the whole turn's allowance in a single answer. */
+/** `memory_search`'s per-call cap is a ROW count, not bytes: its byte spend is bounded only
+ *  by `VAULT_TURN_MAX_BYTES`. */
 export const MEMORY_SEARCH_MAX_RESULTS = 20;
-export const MEMORY_SEARCH_MAX_BYTES = 8_400;
 
 /**
  * ONE PAGE of `memory_open`, in UTF-8 BYTES — and the unit is the whole of this name.

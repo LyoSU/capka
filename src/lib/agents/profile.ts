@@ -31,7 +31,6 @@ export type CapabilityGroup = (typeof CAPABILITY_GROUPS)[number];
  * `capabilities` would make that carefully load-bearing invariant a coincidence.
  */
 export const BACKGROUND_PASSES = ["autoTitle", "factExtraction", "compaction"] as const;
-export type BackgroundPass = (typeof BACKGROUND_PASSES)[number];
 
 /**
  * Every field carries a default, deliberately: `parseAgentProfile` on ANY stored

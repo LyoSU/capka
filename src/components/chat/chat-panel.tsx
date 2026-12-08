@@ -3,7 +3,7 @@
 import { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useTimeZone, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { nanoid } from "nanoid";
 
@@ -19,7 +19,8 @@ function msgText(m: { parts?: { type: string; text?: string }[] }): string {
 
 import { AlertCircle, FolderOpen, RefreshCw, Send, Square } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChatMessage, QueuedBubble, QueuedCaption } from "@/components/chat/message";
+import { ChatMessage } from "@/components/chat/message";
+import { QueuedBubble, QueuedCaption } from "@/components/chat/queued-bubble";
 import { TaskStatus } from "@/components/chat/task-status";
 import { ChatInput } from "@/components/chat/chat-input";
 import { useFolderSync } from "@/components/chat/use-folder-sync";
@@ -126,27 +127,32 @@ const FOLD_QUIET_MS = 1500;
  *  background job they started, seen through check_job) and delete_path. */
 const REMOVES_FILES = new Set(["execute_bash", "execute_python", "execute_node", "check_job", "delete_path"]);
 
+/** The calendar day `d` falls on in `timeZone`, as "YYYY-MM-DD" (en-CA's order),
+ *  so two days compare as strings and diff via Date.parse. */
+function dayKey(d: Date, timeZone: string | undefined) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
 export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId, projectName, isAdmin, readOnly, initialHasHistory, initialMessages, userName, shareImportEnabled, title }: ChatPanelProps) {
   const t = useTranslations("chat");
   const tGreeting = useTranslations("chat.greetings");
   const tTime = useTranslations("chat.time");
   const format = useFormatter();
+  // next-intl's zone (the user's saved one), not the process's: the transcript is
+  // server-rendered, and a UTC container and a Kyiv browser must print the same.
+  const timeZone = useTimeZone();
   // The centred line above a conversation's first message and above the first one
-  // of each new day: "today 12:16", "yesterday 09:40", else the date. In the
-  // reader's own zone, passed explicitly because the app configures none.
+  // of each new day: "today 12:16", "yesterday 09:40", else the date.
   const dayStamp = (iso: string) => {
     const d = new Date(iso);
     const now = new Date();
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const time = format.dateTime(d, { hour: "numeric", minute: "2-digit", timeZone });
-    const days = Math.round(
-      (new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86_400_000,
-    );
+    const days = Math.round((Date.parse(dayKey(now, timeZone)) - Date.parse(dayKey(d, timeZone))) / 86_400_000);
     if (days === 0) return tTime("today", { time });
     if (days === 1) return tTime("yesterdayAt", { time });
     return format.dateTime(d, {
       day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone,
-      ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+      ...(dayKey(d, timeZone).slice(0, 4) === dayKey(now, timeZone).slice(0, 4) ? {} : { year: "numeric" }),
     });
   };
   const [model, setModel] = useState(defaultModel);
@@ -837,6 +843,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
       <ModelPicker
         variant="pill"
         compact
+        isAdmin={isAdmin}
         value={model}
         onChange={setModel}
         onResolved={handleModelResolved}
@@ -1218,7 +1225,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                 const isLatestUser = message.id === lastUserId;
                 const at = (message.metadata as { createdAt?: string | null } | undefined)?.createdAt;
                 const prevAt = i > 0 ? (messages[i - 1].metadata as { createdAt?: string | null } | undefined)?.createdAt : null;
-                const stamp = at && (i === 0 || (prevAt && new Date(prevAt).toDateString() !== new Date(at).toDateString())) ? dayStamp(at) : null;
+                const stamp = at && (i === 0 || (prevAt && dayKey(new Date(prevAt), timeZone) !== dayKey(new Date(at), timeZone))) ? dayStamp(at) : null;
                 return (
                   <div
                     key={message.id}

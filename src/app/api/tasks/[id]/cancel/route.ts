@@ -1,7 +1,6 @@
-import { eq, and } from "drizzle-orm";
 import { requireRole, apiHandler } from "@/lib/auth";
-import { db } from "@/lib/db";
 import { tasks } from "@/lib/db/schema";
+import { requireOwned } from "@/lib/db/ownership";
 import { requestCancel, cancelQueuedTurn } from "@/lib/tasks/queue";
 
 /**
@@ -24,13 +23,7 @@ export const POST = apiHandler(async (_req, { params }) => {
   const { userId } = await requireRole("admin", "user");
   const { id } = await params;
 
-  const [task] = await db
-    .select({ id: tasks.id, status: tasks.status, chatId: tasks.chatId })
-    .from(tasks)
-    .where(and(eq(tasks.id, id), eq(tasks.userId, userId)))
-    .limit(1);
-
-  if (!task) return Response.json({ error: "Not found" }, { status: 404 });
+  const task = await requireOwned(tasks, id, userId, "Task");
   // Already finished — nothing to interrupt.
   if (task.status !== "running" && task.status !== "queued") {
     return Response.json({ ok: true, status: task.status });
@@ -38,7 +31,7 @@ export const POST = apiHandler(async (_req, { params }) => {
 
   if (task.status === "queued") {
     // Falls back to the flag on its own when a worker claimed the row in between.
-    const outcome = await cancelQueuedTurn({ id, userId, chatId: task.chatId });
+    const outcome = await cancelQueuedTurn({ id, userId, chatId: task.chatId as string });
     return Response.json({ ok: true, outcome });
   }
 

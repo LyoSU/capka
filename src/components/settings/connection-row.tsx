@@ -116,6 +116,7 @@ export function ConnectionRow({
             <label className="text-xs text-muted-foreground">{t("defaultModel")}</label>
             <ModelPicker
               variant="field"
+              isAdmin={isAdmin}
               configId={c.id}
               value={c.defaultModel || ""}
               onChange={onUpdateModel}

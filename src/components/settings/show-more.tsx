@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 /**
@@ -17,7 +17,13 @@ import { useTranslations } from "next-intl";
  */
 export function useShowMore<T>(rows: T[], resetKey: string = "", step: number = 25) {
   const [count, setCount] = useState(step);
-  useEffect(() => setCount(step), [resetKey, step]);
+  // Reset during render, not in an effect — an effect lands a frame late and the
+  // whole list flashes. React re-renders immediately on this setState.
+  const [prev, setPrev] = useState({ resetKey, step });
+  if (prev.resetKey !== resetKey || prev.step !== step) {
+    setPrev({ resetKey, step });
+    setCount(step);
+  }
   return {
     visible: rows.slice(0, count),
     more: () => setCount((c) => c + step),

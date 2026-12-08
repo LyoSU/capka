@@ -1,4 +1,5 @@
 import { eq, and, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
 import { requireRole, apiHandler } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { chats, tasks, attachedFolders } from "@/lib/db/schema";
@@ -18,6 +19,13 @@ export const PATCH = apiHandler(async (req, { params }) => {
   const existing = await requireOwned(chats, id, userId, "Chat");
 
   const body = await req.json();
+  // Typed before anything is written: `{"pinned":"yes"}` would otherwise reach the
+  // column as a DB error, and an unbounded title is served in every sidebar list.
+  const edits = z.object({
+    title: z.string().trim().min(1).max(200).optional(),
+    pinned: z.boolean().optional(),
+    archived: z.boolean().optional(),
+  }).parse(body);
   const oldProjectId = (existing.projectId as string | null) ?? null;
   // Folders the move could NOT bring along (their name is already taken in the
   // target project). Reported to the caller rather than failing the move.
@@ -102,11 +110,11 @@ export const PATCH = apiHandler(async (req, { params }) => {
     }
   }
 
-  const allowed = ["title", "pinned", "archived", "projectId"] as const;
   const updates: Record<string, unknown> = {};
-  for (const key of allowed) {
-    if (key in body) updates[key] = body[key];
+  for (const key of ["title", "pinned", "archived"] as const) {
+    if (edits[key] !== undefined) updates[key] = edits[key];
   }
+  if (movingProject) updates.projectId = newProjectId;
   // A content/organization edit counts as activity and bumps `updatedAt`, which
   // reorders the sidebar. A visibility-only change must NOT: bumping it would
   // jump the chat into the "today" group, remounting its sidebar row and slamming

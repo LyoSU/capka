@@ -2,11 +2,11 @@ import { renderSharedChat, ImportError } from "./render";
 import { parseSharedChat, normalizeImport } from "./parse";
 import type { DetectedShareLink, SharedChatImport } from "./types";
 
-export { detectShareLink, sourceLabel } from "./detect";
+export { detectShareLink } from "./detect";
 export { ImportError } from "./render";
 export { normalizeImport } from "./parse";
-export { MAX_IMPORT_MESSAGES, MAX_IMPORT_MESSAGE_CHARS, MAX_IMPORT_TOTAL_CHARS } from "./types";
-export type { SharedChatImport, ImportedMessage, ImportSource, ImportErrorCode, DetectedShareLink } from "./types";
+export { MAX_IMPORT_MESSAGES, MAX_IMPORT_MESSAGE_CHARS } from "./types";
+export type { SharedChatImport, DetectedShareLink } from "./types";
 
 /**
  * The full preview pipeline: render the shared conversation in the sandbox, parse

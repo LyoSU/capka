@@ -270,3 +270,23 @@ describe("loadMcpTools — stdio is lazy", () => {
     expect(recordConnectError).toHaveBeenCalledWith("u1", "plug", expect.stringContaining("npx"));
   });
 });
+
+describe("loadMcpTools — a lazy connect that outlives the run", () => {
+  it("hangs up a connection that resolves after close(), without recording a failure", async () => {
+    setCachedTools("api", [{ name: "q", inputSchema: { type: "object", properties: {} } }]);
+    listEnabledServerConfigs.mockResolvedValue([cfg("api", "http")]);
+    let finish!: (c: unknown) => void;
+    const conn = { tools: [{ name: "q" }], client: { callTool: vi.fn() } };
+    connectMcpServer.mockReturnValue(new Promise((r) => { finish = r; }));
+    const res = await loadMcpTools({ userId: "u1", projectId: null, sessionKey: "s1", ensureSession: vi.fn() });
+    const caller = (res.tools["mcp__api__q"] as unknown as { __caller: { callTool: (...a: unknown[]) => Promise<unknown> } }).__caller;
+    const call = caller.callTool({ name: "q", arguments: {} }, undefined, {});
+    await res.close(); // cancel mid-connect
+    expect(disconnectMcp).not.toHaveBeenCalled();
+    finish(conn);
+    await expect(call).rejects.toThrow();
+    expect(disconnectMcp).toHaveBeenCalledWith(conn);
+    expect(conn.client.callTool).not.toHaveBeenCalled();
+    expect(recordConnectError).not.toHaveBeenCalled();
+  });
+});

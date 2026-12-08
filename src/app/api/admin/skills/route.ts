@@ -1,7 +1,7 @@
 import { requireAdmin, apiHandler } from "@/lib/auth";
 import { ingestSkillZip, MAX_SKILL_ZIP_BYTES, SkillZipError } from "@/lib/skills/ingest-zip";
 import { deleteSkill, getSkillMeta, setSkillEnabled } from "@/lib/skills/service";
-import { SkillParseError, type SkillScope } from "@/lib/skills/types";
+import { SkillParseError } from "@/lib/skills/types";
 import { audit } from "@/lib/governance/audit";
 import { take } from "@/lib/rate-limit";
 
@@ -14,13 +14,15 @@ export const POST = apiHandler(async (req: Request) => {
   const scope = (form.get("scope") as string) || "system";
   if (!(file instanceof File)) return Response.json({ error: "Missing file" }, { status: 400 });
   if (file.size > MAX_SKILL_ZIP_BYTES) return Response.json({ error: "Zip too large" }, { status: 413 });
-  if (!["system", "project"].includes(scope)) {
+  // System only: a project skill needs a project, and one stored with
+  // projectId null would be listed and managed by nobody.
+  if (scope !== "system") {
     return Response.json({ error: "Bad scope" }, { status: 400 });
   }
 
   try {
     const res = await ingestSkillZip(Buffer.from(await file.arrayBuffer()), {
-      scope: scope as SkillScope,
+      scope,
       userId: null,
       projectId: null,
       source: "manual",

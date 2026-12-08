@@ -6,7 +6,7 @@ import { resumeStep, type SetupStep } from "@/lib/setup-steps";
 // Client-safe primitives (SETUP_STEPS, SetupStep, resumeStep) live in
 // ./setup-steps so client components can import them without pulling this
 // module's server-only deps (db/pg → node `tls`) into the browser bundle.
-export { SETUP_STEPS, resumeStep, type SetupStep } from "@/lib/setup-steps";
+export { resumeStep, type SetupStep } from "@/lib/setup-steps";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "0:0:0:0:0:0:0:1"]);
 

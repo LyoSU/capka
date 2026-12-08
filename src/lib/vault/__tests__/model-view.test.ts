@@ -10,7 +10,7 @@ import { readFileSync, readdirSync } from "node:fs";
  * when the second copy goes wrong, which is months later and by then in a prompt.
  *
  * The structural half of the fix is the per-channel brands: the MINTS
- * (`listManifestClaims`, `listManifestTopics`, `listMemoryToolRows`, `modelTextOf`) hand
+ * (`listManifestClaims`, `listManifestTopics`, `listMemoryToolRows`) hand
  * back strings nothing else can mint, and the model-facing formatters accept only those,
  * so an accidental bypass fails `tsc`. What a type cannot catch is a deliberate
  * `as ManifestText`, or a reader that quietly grows its own `WHERE` clause. That is what
@@ -241,9 +241,9 @@ describe("the three channels", () => {
     //
     //   schema.ts      declares the generated column.
     //   claims.ts      READS it into `ClaimHead.promptAccess` and never selects on it —
-    //                  the head shape has to carry the value for `modelTextOf` to switch
-    //                  on. An exclusion, stated: it was previously silent, which reads as
-    //                  an oversight rather than as the decision it is.
+    //                  the head shape carries the value so a caller can report it. An
+    //                  exclusion, stated: it was previously silent, which reads as an
+    //                  oversight rather than as the decision it is.
     //   model-view.ts  the owner: every channel clause, all three arms.
     //   notes.ts       READS it into `NoteHead.promptAccess` so a caller holding a head can
     //                  REPORT the channel the database chose — `memory_note_write` puts it on

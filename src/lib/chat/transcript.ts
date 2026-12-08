@@ -12,7 +12,7 @@ import { readTurnWrites } from "@/lib/vault/turn-writes";
  * One function for both readers of it, GET /api/chat and the chat page that hands
  * its first paint the same answer, so the two cannot drift apart.
  */
-export async function loadTranscript(chatId: string, userId: string, activeLeafId: string | null, turnOf?: string) {
+export async function loadTranscript(chatId: string, userId: string, isAdmin: boolean, activeLeafId: string | null, turnOf?: string) {
   const path = await loadActivePath(chatId, activeLeafId, turnOf);
   const rows = path.map((p) => ({ ...p.node, siblingIndex: p.siblingIndex, siblingCount: p.siblingCount }));
   // One extra read for the whole visible branch rather than one per message, and
@@ -20,5 +20,5 @@ export async function loadTranscript(chatId: string, userId: string, activeLeafI
   // the ONLY reader that renders the notice, and the share page must never be given
   // the shape by accident.
   const memoryWrites = await readTurnWrites(rows.map((r) => r.id), userId);
-  return toUIMessages(rows, memoryWrites);
+  return toUIMessages(rows, memoryWrites, { isAdmin });
 }

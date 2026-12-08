@@ -233,6 +233,8 @@ export function CommandPalette() {
 
   return (
     <CommandDialog
+      title={t("title")}
+      description={t("description")}
       open={open}
       onOpenChange={(v) => {
         setOpen(v);

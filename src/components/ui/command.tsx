@@ -34,25 +34,22 @@ function Command({
  *  wide enough that a setting's name and the page it lives on share one row, and
  *  its only chrome is the hairline under the search field. */
 function CommandDialog({
-  title = "Command Palette",
-  description = "Search for a command to run...",
+  title,
+  description,
   children,
   className,
   showCloseButton = false,
   ...props
 }: Omit<React.ComponentProps<typeof Dialog>, "children"> & {
-  title?: string
-  description?: string
+  /** Screen-reader only; required so the caller passes translated text. */
+  title: string
+  description: string
   className?: string
   showCloseButton?: boolean
   children: React.ReactNode
 }) {
   return (
     <Dialog {...props}>
-      <DialogHeader className="sr-only">
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
-      </DialogHeader>
       <DialogContent
         className={cn(
           "top-[18%] translate-y-0 gap-0 overflow-hidden rounded-xl! p-0 sm:max-w-[640px]",
@@ -60,6 +57,10 @@ function CommandDialog({
         )}
         showCloseButton={showCloseButton}
       >
+        <DialogHeader className="sr-only">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
         <Command>{children}</Command>
       </DialogContent>
     </Dialog>

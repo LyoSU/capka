@@ -262,7 +262,6 @@ export function SettingsError({ message, action }: { message: string; action?: R
   );
 }
 
-
 /**
  * Several rows separated by hairlines, laid straight on the page — no box.
  *
@@ -280,29 +279,6 @@ export function SettingsGroup({
 }: { children: React.ReactNode; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div className={cn("divide-y", className)} {...rest}>
-      {children}
-    </div>
-  );
-}
-
-/**
- * One card of free-form content — a form, a connector, a plugin — at the same
- * geometry as {@link SettingsGroup}, with padding built in.
- *
- * The settings screens had grown four card skins: `rounded-md border`,
- * `rounded-lg border`, `rounded-xl border`, and a shadow-ringed panel. Side by
- * side on one page they read as four kinds of thing. There is one kind of thing
- * — a bordered box for something that is not a list row: a form being filled
- * in, a warning with its button — and this is its only skin. Lists are NOT
- * cards; they are {@link SettingsGroup}.
- */
-export function SettingsCard({
-  children,
-  className,
-  ...rest
-}: { children: React.ReactNode; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={cn("rounded-xl border p-4", className)} {...rest}>
       {children}
     </div>
   );

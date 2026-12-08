@@ -6,6 +6,29 @@ All notable changes to Capka are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+- Viewers (read-only role) can no longer create, edit or run automations, or add, edit or remove MCP connectors.
+- `POST /api/extensions`, `/api/extensions/install` and `/api/admin/marketplaces/install` are removed (405/404); installs go through the review flow only.
+- The sandbox-controller `/health` response no longer includes `sessions`.
+- Dependencies updated within their existing semver ranges (root and `sandbox-controller`).
+
+### Fixed
+- A malformed JSON request body is answered with 400 instead of a logged 500.
+- `PUT /api/admin/billing` rejects a negative or non-numeric spend cap with 400.
+- Deleting a marketplace uninstalls the plugins it provided; deleting a project or a user also drops their connectors' cached tool schemas.
+- "Forget everything" in memory settings also removes saved notes.
+- Changing a connector's URL signs it out, so stored OAuth tokens are never sent to the new host.
+- A provider connection that is switched off is no longer used for new turns.
+- The Telegram bot retries a failed start instead of staying down until restart.
+- Spend recorded by a task that lost its lease is no longer dropped.
+- Orphaned sandbox containers and workspaces are collected after a controller restart.
+- Dates render in the viewer's time zone on first paint (no hydration flicker).
+
+### Security
+- Shared chats and chat exports no longer include admin-only message metadata (upstream provider, generation id, provider error detail) for non-admin viewers.
+- Changes to instance settings are written to the audit log (`settings.update`).
+- Price-per-token meters in the model picker are shown to admins only.
+
 ## [0.47.1] - 2026-11-10
 
 ### Fixed

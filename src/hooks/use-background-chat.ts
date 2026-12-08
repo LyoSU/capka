@@ -44,6 +44,13 @@ export type QueuedTurn = { id: string; createdAt: string | null; platform: strin
  *  when there is one), plus its pending follow-up. */
 type TaskProbe = { id: string; status: string; error: string | null; queued: QueuedTurn | null };
 
+/** A queued row is the chat's next turn waiting on a free worker, and the cancel
+ *  endpoint removes it — so for the UI it is as live as a running one. */
+const isLive = (task: { status: string }) => task.status === "running" || task.status === "queued";
+
+type TaskInfo = { startedAt: number; currentTool: string | null; retrying: { attempt: number; max: number } | null; phase: "queued" | "preparing" | "sandbox" | null; lastEventAt: number };
+const IDLE_INFO: TaskInfo = { startedAt: 0, currentTool: null, retrying: null, phase: null, lastEventAt: 0 };
+
 /** The chat.hook line a coded /api/chat refusal reads as. Budget and flood share
  *  the 429 status, so the code is what tells them apart. */
 export const REFUSALS: Record<string, string> = {
@@ -147,7 +154,14 @@ export function useBackgroundChat({
   // still writing (see TaskStatus.quietSince): a provider that does not stream a
   // tool call's arguments goes silent for as long as the model takes to generate
   // them, and nothing else in the UI moves during that stretch.
-  const [taskInfo, setTaskInfo] = useState<{ startedAt: number; currentTool: string | null; retrying: { attempt: number; max: number } | null; phase: "queued" | "preparing" | "sandbox" | null; lastEventAt: number }>({ startedAt: 0, currentTool: null, retrying: null, phase: null, lastEventAt: 0 });
+  const [taskInfo, setTaskInfo] = useState<TaskInfo>(IDLE_INFO);
+  // Every way a turn ends goes through here: an idle chat left holding a stale
+  // `startedAt` would start a later turn's clock minutes in the past.
+  const goIdle = useCallback(() => {
+    setStatus("idle");
+    setTaskId(null);
+    setTaskInfo(IDLE_INFO);
+  }, []);
   // Start the wait clock at the moment WE act, not at the task's own task:start.
   // Between the two sit the POST, the queue, and `prepareRun` (resolving the
   // model, connecting the connectors) — the part of the wait that most needs
@@ -315,7 +329,7 @@ export function useBackgroundChat({
 
   useEffect(() => {
     void syncTask().then((task) => {
-      if (task?.status === "running") {
+      if (task && isLive(task)) {
         setTaskId(task.id);
         setStatus("running");
       }
@@ -411,26 +425,9 @@ export function useBackgroundChat({
           break;
         }
 
-        case "task:text-delta": {
-          setMessages((prev) => {
-            const idx = prev.findIndex((m) => m.id === data.messageId);
-            if (idx === -1) return prev;
-            const msgs = [...prev];
-            const msg = msgs[idx];
-            const parts = [...msg.parts];
-            const lastPart = parts[parts.length - 1];
-            if (lastPart?.type === "text") {
-              parts[parts.length - 1] = { type: "text", text: lastPart.text + data.delta };
-            } else {
-              parts.push({ type: "text", text: data.delta });
-            }
-            msgs[idx] = { ...msg, parts };
-            return msgs;
-          });
-          break;
-        }
-
+        case "task:text-delta":
         case "task:reasoning-delta": {
+          const type = data.type === "task:text-delta" ? "text" : "reasoning";
           setMessages((prev) => {
             const idx = prev.findIndex((m) => m.id === data.messageId);
             if (idx === -1) return prev;
@@ -438,10 +435,10 @@ export function useBackgroundChat({
             const msg = msgs[idx];
             const parts = [...msg.parts];
             const lastPart = parts[parts.length - 1];
-            if (lastPart?.type === "reasoning") {
-              parts[parts.length - 1] = { type: "reasoning", text: lastPart.text + data.delta };
+            if (lastPart?.type === type) {
+              parts[parts.length - 1] = { type, text: lastPart.text + data.delta };
             } else {
-              parts.push({ type: "reasoning", text: data.delta });
+              parts.push({ type, text: data.delta });
             }
             msgs[idx] = { ...msg, parts };
             return msgs;
@@ -587,9 +584,7 @@ export function useBackgroundChat({
         }
 
         case "task:finish": {
-          setStatus("idle");
-          setTaskId(null);
-          setTaskInfo({ startedAt: 0, currentTool: null, retrying: null, phase: null, lastEventAt: 0 });
+          goIdle();
           // Stop tracking this reply's seq — the turn is done; the reload
           // below brings back the final, authoritative content. Drop anything still
           // held for this reply too: with its cursor gone, a later drain would
@@ -699,9 +694,19 @@ export function useBackgroundChat({
     });
 
     // One connection per tab, shared with the sidebar — reconnect and backoff
-    // live in the stream module, not here.
+    // live in the stream module, not here. SSE has no replay, so a RE-open
+    // resyncs: anything published during the drop (a whole turn, a new message,
+    // a title, a compaction) is otherwise lost until the next visit.
+    let opened = false;
     const unsubscribe = subscribeEvents({
-      onOpen: () => { sseHealthyRef.current = true; },
+      onOpen: () => {
+        sseHealthyRef.current = true;
+        if (opened) {
+          loadHistory();
+          void syncTask();
+        }
+        opened = true;
+      },
       onError: () => { sseHealthyRef.current = false; },
       onMessage: (event) => {
         const data = event as TaskEvent;
@@ -757,7 +762,7 @@ export function useBackgroundChat({
       pacer.dispose();
       unsubscribe();
     };
-  }, [chatId, loadHistory, refreshTurn, syncTask]);
+  }, [chatId, loadHistory, refreshTurn, syncTask, goIdle]);
 
   // ── Polling fallback — only really needed when SSE is down ──
   useEffect(() => {
@@ -778,10 +783,13 @@ export function useBackgroundChat({
         // still going. Reject instead, and let the catch below ignore it — the next
         // tick asks again.
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`tasks ${r.status}`))))
-        .then((task) => {
-          if (!task || task.status !== "running") {
-            setStatus("idle");
-            setTaskId(null);
+        .then((task: TaskProbe | null) => {
+          // A queued row is still this chat's turn, only not claimed yet (every
+          // worker busy). Follow its id so Stop reaches the turn that is live now.
+          if (task && isLive(task)) {
+            setTaskId(task.id);
+          } else {
+            goIdle();
             // The reply we were showing, or — if its task:start never reached us —
             // the one before it, whose turn onward still covers the missed one.
             refreshTurn(msgRef.current.findLast((m) => m.role === "assistant")?.id);
@@ -792,7 +800,7 @@ export function useBackgroundChat({
     }, 3000);
 
     return () => clearInterval(poll);
-  }, [status, chatId, refreshTurn]);
+  }, [status, chatId, refreshTurn, goIdle]);
 
   // ── Ensure chat row exists in DB (needed before file upload) ──
   const ensureChatRef = useRef(false);
@@ -876,7 +884,7 @@ export function useBackgroundChat({
       } catch (e) {
         pendingRef.current = pendingRef.current.filter((m) => m.id !== userMsg.id);
         setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
-        setStatus("idle");
+        goIdle();
         // fetch() rejects with a TypeError when the network itself fails (offline,
         // DNS, connection reset) — swap the browser's raw, English "Failed to
         // fetch"/"Load failed" for a localized line. HTTP errors above are already
@@ -884,7 +892,7 @@ export function useBackgroundChat({
         throw e instanceof TypeError ? new Error(t("offline")) : e;
       }
     },
-    [chatId, projectId, t, startWaiting],
+    [chatId, projectId, t, startWaiting, goIdle],
   );
 
   // ── Re-run the tail (regenerate / edit) ────────────────────
@@ -926,22 +934,19 @@ export function useBackgroundChat({
         const { taskId: newTaskId } = await res.json();
         setTaskId(newTaskId);
       } catch (e) {
-        setStatus("idle");
+        goIdle();
         loadHistory(); // the DB and UI may now disagree — resync from source
         // See sendMessage: turn a raw fetch network reject into a localized line.
         throw e instanceof TypeError ? new Error(t("offline")) : e;
       }
     },
-    [chatId, projectId, t, loadHistory, startWaiting],
+    [chatId, projectId, t, loadHistory, startWaiting, goIdle],
   );
 
   // Regenerate: drop the latest assistant reply and re-run the same prompt.
   const regenerate = useCallback(async (model?: string) => {
     const msgs = msgRef.current;
-    let lastAssistantIdx = -1;
-    for (let i = msgs.length - 1; i >= 0; i--) {
-      if (msgs[i].role === "assistant") { lastAssistantIdx = i; break; }
-    }
+    const lastAssistantIdx = msgs.findLastIndex((m) => m.role === "assistant");
     if (lastAssistantIdx === -1) return;
     const history = msgs.slice(0, lastAssistantIdx);
     if (!history.some((m) => m.role === "user")) return;
@@ -1022,15 +1027,16 @@ export function useBackgroundChat({
     if (!id) {
       id = await fetch(`/api/tasks?chatId=${chatId}`)
         .then((r) => (r.ok ? r.json() : null))
-        .then((task) => (task?.status === "running" ? (task.id as string) : null))
+        .then((task: TaskProbe | null) => (task && isLive(task) ? task.id : null))
         .catch(() => null);
     }
+    // The cancel endpoint handles both: a running turn is flagged, a queued one
+    // is removed outright (cancelQueuedTurn).
     if (id) {
       await fetch(`/api/tasks/${id}/cancel`, { method: "POST" }).catch(() => {});
     }
-    setStatus("idle");
-    setTaskId(null);
-  }, [taskId, chatId]);
+    goIdle();
+  }, [taskId, chatId, goIdle]);
 
   // A tool call is suspended awaiting the user — a `manage` approval OR an `ask`
   // question. The composer blocks (like Claude Code) so the card is the only next
