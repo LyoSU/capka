@@ -106,15 +106,15 @@
        surface padding (no negative margin).
 
      Navigation rows — sidebar chat list, project rows, settings nav
-       36px (h-9), gap-2, px-3, rounded-md, text-sm, svg size-4.
-       A DELIBERATE second rung, not drift. A menu is eight transient rows read
-       once; a nav is thirty rows scrolled and scanned all day, and it owns a
-       fixed-width column that never gets more room. Four pixels a row is one
-       more chat per screen, and 16px icons keep a long list from reading as a
-       wall of glyphs — the reference products split it the same way (menu 40,
-       sidebar 36). Everything except the height and the icon size matches the
-       list row, so the two still read as one family. A placeholder row must
-       state this rung too, or the list resizes when the fetch lands.
+       44px (h-11), gap-3, rounded-[14px], 15px/500 text, svg size-5 at a 1.7
+       stroke. The sidebar is a floating glass panel 12px off the window edge
+       with a 28px radius; collapsed, it is a 60px rail.
+       A DELIBERATE second rung, not drift. The nav is where every workday
+       starts, and the people using it are not skimming a dense tool: a taller,
+       slightly heavier row is an easier target and reads at a glance, and the
+       14px corner keeps the row concentric inside the panel's 28px. A
+       placeholder row must state this rung too, or the list resizes when the
+       fetch lands.
 
      Radius, by what the box IS — never by taste at the call site
        rounded-sm   a glyph-sized chip, ~16-20px — the ladder bottoms out here
@@ -135,6 +135,10 @@
                     must read as speech rather than as chrome. Rounder is how
                     every chat product says that, and the step also draws the
                     line between the transcript and the app around it.
+                    The bubbles and the composer state their own corners: the
+                    person's bubble is 22px with a 6px tail at bottom-right, the
+                    reply bubble 20px with a 6px tail at bottom-left, and the
+                    composer `--radius-composer` (26px), its controls 40px.
        A row is one step below its surface (16px minus 8px of padding lands on
        md), so the corners stay concentric. A row that lifts while dragged is
        still a row: it keeps md and gains only a shadow.
@@ -402,6 +406,8 @@
   --glass-edge: linear-gradient(180deg, #fff, rgb(255 255 255 / 0.5));
   --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 12px 32px rgb(20 24 40 / 0.09), 0 1px 2px rgb(20 24 40 / 0.06);
   --radius: 12px;
+  /* The composer card's corner, shared with its activity line's `rx` below. */
+  --radius-composer: 26px;
 
   /* --- Elevation ---------------------------------------------------------
      Each rung carries its own 1px edge as the shadow's first layer, so a
@@ -862,12 +868,12 @@
   stroke-linecap: round;
   stroke-dasharray: 30 70;
   /* Geometry in CSS, not attributes, so the corner follows the card: the card is
-     `rounded-2xl` and the svg sits half a pixel OUTSIDE it, on the centre line of
-     the card's own 1px ring (see the -inset in chat-input.tsx), so the stroke's
-     radius is the card's plus that half pixel. A fixed `rx` drew a second,
-     tighter curve beside the card's corner; an inset stroke ran beside the ring
-     with a bright hairline between them. */
-  rx: calc(var(--radius-2xl) + 0.5px);
+     `rounded-(--radius-composer)` and the svg sits half a pixel INSIDE it, on the
+     centre line of the glass's own 1px border (see the inset in chat-input.tsx),
+     so the stroke's radius is the card's less that half pixel. A fixed `rx` drew
+     a second curve beside the card's corner; a stroke off the border's centre
+     line ran beside it with a bright hairline between them. */
+  rx: calc(var(--radius-composer) - 0.5px);
   /* A thin line with a soft halo from a drop-shadow on the SAME element — not a
      second, wider blurred rect: two rects run two animation clocks and a remount
      of either leaves them out of phase as two dashes. The halo is what lets the
@@ -932,7 +938,9 @@
     -webkit-mask-image: linear-gradient(to top, #000 30%, transparent);
             mask-image: linear-gradient(to top, #000 30%, transparent);
   }
-  @media (prefers-reduced-transparency: reduce) {
+  /* Both queries, because the global rule further down strips every backdrop
+     blur under either — and unblurred glass is see-through, not frosted. */
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     .glass {
       background: var(--card);
       border-color: var(--border);
@@ -943,6 +951,11 @@
       background: linear-gradient(to top, var(--edge) 55%, transparent);
       -webkit-backdrop-filter: none;
               backdrop-filter: none;
+    }
+  }
+  @media (prefers-contrast: more) {
+    .glass {
+      border-color: var(--border-strong);
     }
   }
   .transition-micro {
@@ -1333,6 +1346,26 @@
   border-radius: 0;
   font-size: 0.8125rem;
 }
+/* Inside a reply's paper the block is a sunken well, not a second card: a
+   bordered box in a bordered bubble read as a box in a box, and the paper sets
+   `--background` to `--card`, which left body and header the same tone. One
+   fill, no edge; the header's hairline separates it from the code, and its chip
+   moves to the paper tone so it still reads on the well. Light takes the well
+   halfway to `--muted`: full `--muted` pulled github-light's red and orange
+   tokens under 4:1. Dark has the headroom for the full step. */
+[data-reply-bubble] [data-streamdown="code-block"] {
+  border: none;
+  background: color-mix(in oklab, var(--muted) 50%, var(--card));
+}
+.dark [data-reply-bubble] [data-streamdown="code-block"] {
+  background: var(--muted);
+}
+[data-reply-bubble] [data-streamdown="code-block-body"] {
+  background: transparent;
+}
+[data-reply-bubble] [data-streamdown="code-block-header"] > span {
+  background: var(--card);
+}
 /* Streamdown wraps the actions in an unlabelled sticky div (`-mt-10`, `top-2`).
    `:has` is the only handle on it. Static, and pulled up by exactly the header's
    height, lands the buttons ON the bar instead of over the code. */
@@ -1617,15 +1650,16 @@
 .chat-prose blockquote { margin-block: 0.75rem; }
 .chat-prose > :first-child { margin-top: 0; }
 .chat-prose > :last-child { margin-bottom: 0; }
-/* A user bubble: the bubble's own padding is the rhythm, so the first and last
-   block must sit flush with it. Any depth, not a fixed one: the blocks sit
-   inside Streamdown's wrapper and the long-message fold's two wrappers, none of
-   which carry a margin — a `> * >` chain went stale the day the fold landed and
-   the paragraph's 0.75rem came back above and below. Written here, unlayered,
-   because Streamdown's own `[&>*:first-child]:mt-0` is a layered utility and
-   loses to `.chat-prose p` regardless of specificity. */
-.chat-prose-flush div > :first-child { margin-top: 0; }
-.chat-prose-flush div > :last-child { margin-bottom: 0; }
+/* A bubble: its own padding is the rhythm, so the first and last block must sit
+   flush with it. The class goes on the element that DIRECTLY holds <Markdown>
+   (the reply's paper; inside the person's bubble, the fold's inner box), so the
+   one `div` here is Streamdown's root and only its own blocks are trimmed. Not
+   "any depth": that also zeroed the `pre` inside a code block and every other
+   nested wrapper's first/last child. Unlayered, because Streamdown's own
+   `[&>*:first-child]:mt-0` is a layered utility and loses to `.chat-prose p`
+   regardless of specificity. */
+.chat-prose-flush > div > :first-child { margin-top: 0; }
+.chat-prose-flush > div > :last-child { margin-bottom: 0; }
 
 /* Headings: clear space above to mark a new section, tight below; balanced and
    slightly tightened. Sizes are toned down from Streamdown defaults (h1 was

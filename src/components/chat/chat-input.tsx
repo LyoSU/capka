@@ -330,11 +330,6 @@ export function ChatInput({
     // last page.
     <div data-print="hide" className="px-4 md:px-6 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="mx-auto max-w-3xl lg:max-w-4xl">
-        {/* The composer is the one place on this screen the user acts, so it sits a
-            rung above the transcript and rises one more on focus — "here is where
-            you type" stated by depth instead of by a label. `border` is gone
-            because `shadow-raised` carries its own hairline as the shadow's first
-            layer; keeping both drew a doubled 2px edge. */}
         {/* Connected folders sit ABOVE the card, not inside it: a folder is standing
             context for the whole chat rather than something attached to this one
             message, so it belongs on the rail the composer rises from — where an
@@ -345,7 +340,11 @@ export function ChatInput({
             clips its content, and a stroke drawn on the inside of that clip is
             shaved in half at every corner. */}
         <div className="relative">
-        <div className="overflow-hidden rounded-2xl bg-card shadow-raised transition-micro focus-within:shadow-overlay">
+        {/* Glass: the composer floats over the transcript, which passes under it
+            blurred. Focus is an OUTLINE, not a ring: Tailwind's ring is a
+            box-shadow and would replace the glass's own lit shadow. Everything
+            inside is a plain fill — never glass on glass. */}
+        <div className="glass overflow-hidden rounded-(--radius-composer) outline-0 outline-ring transition-micro focus-within:outline-2">
           {/* Attached files preview — same square FileTile used in chat history, so
               a staged file looks identical to a sent one. A ready file shows its
               real sandbox thumbnail; one still uploading (or failed) shows its local
@@ -424,7 +423,9 @@ export function ChatInput({
               {notice}
             </div>
           )}
-          <div className="flex items-center justify-between gap-2 px-3 pb-2.5">
+          {/* 10px from the edge: a 40px control then sits concentric with the
+              card's 26px corner. */}
+          <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5">
             {/* Left cluster: the "+" menu alone — what comes INTO the chat. */}
             <div className="flex shrink-0 items-center">
             <div className="shrink-0">
@@ -447,7 +448,7 @@ export function ChatInput({
                       brightest stroke on the screen. A muted disc says "control"
                       without competing with the text field. Not a Button because
                       ComposerMenu renders this span as its own trigger. */}
-                  <span className="inline-flex size-10 sm:size-9 items-center justify-center rounded-full bg-muted text-muted-foreground transition-micro outline-none hover:bg-hover-strong hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]">
+                  <span className="inline-flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground transition-micro outline-none hover:bg-hover-strong hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]">
                     <Plus className="size-4" />
                   </span>
                 </Hint>
@@ -489,7 +490,7 @@ export function ChatInput({
                       size="icon"
                       variant="ghost"
                       aria-label={t("dictation.start")}
-                      className="size-10 sm:size-9 shrink-0 rounded-full text-muted-foreground hover:bg-hover hover:text-foreground active:bg-hover-strong"
+                      className="size-10 shrink-0 rounded-full text-muted-foreground hover:bg-hover hover:text-foreground active:bg-hover-strong"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={dictation.start}
                     >
@@ -505,7 +506,7 @@ export function ChatInput({
                   over an empty box, and the dictation's own stop (tinted, pulsing)
                   while recording. The keyed child re-mounts on a swap and eases in
                   (140ms, none under reduced motion); the slot's size never changes. */}
-              <div className="relative size-10 shrink-0 sm:size-9" onFocus={() => (slotHadFocus.current = true)} onBlur={(e) => { if (e.relatedTarget) slotHadFocus.current = false; }}>
+              <div className="relative size-10 shrink-0" onFocus={() => (slotHadFocus.current = true)} onBlur={(e) => { if (e.relatedTarget) slotHadFocus.current = false; }}>
               <div key={slot} className="animate-slot-swap size-full">
               {slot === "stop" ? (
                 <Hint label={t("stop")}>
@@ -513,7 +514,7 @@ export function ChatInput({
                     size="icon"
                     variant="outline"
                     aria-label={t("stop")}
-                    className="size-10 sm:size-9 shrink-0 rounded-full"
+                    className="size-10 shrink-0 rounded-full"
                     // Keep the caret in the composer — a button click would otherwise
                     // steal focus (and close the mobile keyboard) on every send/stop.
                     onMouseDown={(e) => e.preventDefault()}
@@ -529,7 +530,7 @@ export function ChatInput({
                     variant="ghost"
                     aria-pressed
                     aria-label={t("dictation.stop")}
-                    className="size-10 sm:size-9 shrink-0 rounded-full animate-pulse-fast bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
+                    className="size-10 shrink-0 rounded-full animate-pulse-fast bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={dictation.stop}
                   >
@@ -543,7 +544,7 @@ export function ChatInput({
                     variant="ghost"
                     aria-label={t("dictation.start")}
                     // Quiet at rest: a muted disc, not the filled send look.
-                    className="size-10 sm:size-9 shrink-0 rounded-full bg-muted text-muted-foreground hover:bg-hover-strong hover:text-foreground"
+                    className="size-10 shrink-0 rounded-full bg-muted text-muted-foreground hover:bg-hover-strong hover:text-foreground"
                     // Keep the caret where the words are going.
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={dictation.start}
@@ -556,7 +557,7 @@ export function ChatInput({
                   <Button
                     size="icon"
                     aria-label={isLoading ? t("queue") : t("send")}
-                    className="group/send size-10 sm:size-9 shrink-0 rounded-full"
+                    className="group/send size-10 shrink-0 rounded-full"
                     disabled={!canSend}
                     onMouseDown={(e) => e.preventDefault()}
                     // Ignore the click event React would pass as `opts`.
@@ -592,22 +593,20 @@ export function ChatInput({
         <svg
           aria-hidden
           data-on={isLoading || undefined}
-          // -0.5px, not 0 or 1px: the card's edge is a 1px ring drawn OUTSIDE its
-          // box (`--elev-raised` spread), whose centre line sits half a pixel out.
-          // The stroke is centred there too, so it replaces the ring while it
-          // travels instead of running beside it with a bright hairline between.
-          className="composer-activity pointer-events-none absolute -inset-[0.5px]"
+          // +0.5px: the glass card's edge is its 1px border, INSIDE the box, so
+          // its centre line sits half a pixel in. The stroke is centred there too,
+          // so it replaces the lit edge while it travels instead of running beside it.
+          className="composer-activity pointer-events-none absolute inset-[0.5px]"
           width="100%"
           height="100%"
           fill="none"
         >
-          {/* No rx here: the corner radius is set in CSS from the same token the
-              card's `rounded-2xl` resolves to, so the line follows the card's own
-              curve instead of a second, tighter one drawn next to it. */}
           {/* ONE rect. The soft halo around the line is a drop-shadow on this same
               element (globals.css), not a second blurred rect: two rects each run
               their own animation clock, and a remount of either — HMR did it —
-              leaves halo and line travelling out of phase as two separate dashes. */}
+              leaves halo and line travelling out of phase as two separate dashes.
+              Its radius is the card's `--radius-composer` less the half pixel the
+              stroke sits inside it (globals.css), so the two curves stay concentric. */}
           <rect x="0" y="0" width="100%" height="100%" pathLength={100} />
         </svg>
         </div>

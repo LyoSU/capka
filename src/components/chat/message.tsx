@@ -191,7 +191,7 @@ function StepFileChip({ path, name, chatId, settled }: { path: string; name: str
 
 // --- Sub-components ---
 
-function TextContent({ text, isStreaming, chatId, touched, sources, editStats }: { text: string; isStreaming?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat> }) {
+function TextContent({ text, isStreaming, chatId, touched, sources, editStats, tail }: { text: string; isStreaming?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat>; tail?: boolean }) {
   // `chat-prose` caps flowing text to a ~70ch measure (see globals.css) so long
   // answers stay in the comfortable reading band; code blocks and tables are
   // exempt and keep the full column width. 16px (text-base) is the readable
@@ -201,9 +201,19 @@ function TextContent({ text, isStreaming, chatId, touched, sources, editStats }:
   // head, and the step rail already says when the model has parked.
   // `data-answer` marks this as text a reader may highlight and hand to the agent
   // (selection-actions.tsx) — a reply's prose, never a user message or tool output.
+  // The prose sits on opaque paper sized to its content; the file tiles stay off it.
+  // Wide blocks stay INSIDE the paper and scroll there: a code block or table makes
+  // the bubble as wide as the column (its max-content says so), and the table's
+  // full-bleed margins and its `--background` scroll covers are re-aimed at the
+  // paper so nothing pokes out of it or paints the page colour onto it. A mermaid
+  // diagram has no width of its own to ask for, so its presence widens the bubble.
+  // Only the reply's last bubble carries the 6px tail, like the end of a run of
+  // speech; the caller knows which one that is.
   return (
     <div className="chat-prose text-base leading-relaxed" data-answer="">
-      <Markdown isStreaming={isStreaming} chatId={chatId} sources={sources}>{text}</Markdown>
+      <div data-reply-bubble="" className={`chat-prose-flush w-fit max-w-full rounded-[20px] ${tail ? "rounded-bl-[6px] " : ""}border border-border bg-card px-4 py-[11px] [--background:var(--card)] [--table-bleed:0px] [--table-wide:0px] has-[[data-streamdown=mermaid-block]]:w-full`}>
+        <Markdown isStreaming={isStreaming} chatId={chatId} sources={sources}>{text}</Markdown>
+      </div>
       {chatId && <WorkspaceLinks text={text} chatId={chatId} live={isStreaming} touched={touched} stats={editStats} />}
     </div>
   );
@@ -1378,7 +1388,7 @@ function UserBubble({
         items={menuItems}
         contentProps={{ align: "end", side: "bottom", className: "min-w-40" }}
       >
-        <div className="relative flex max-w-[75%] flex-col items-end lg:max-w-[65%] [-webkit-touch-callout:none]">
+        <div className="relative flex max-w-[86%] flex-col items-end sm:max-w-[78%] lg:max-w-[65%] [-webkit-touch-callout:none]">
           {/* Invisible anchor for the long-press menu. pointer-events-none so it
               never opens on a normal tap — only the long-press (setMenuOpen). */}
           <DropdownMenuTrigger
@@ -1392,7 +1402,7 @@ function UserBubble({
           {/* When the turn is files-only, the thumbnails are the content — skip the
               empty "…" bubble. */}
           {(text || !hasFiles) && (
-            <div className="chat-prose chat-prose-flush inline-block max-w-full break-words rounded-2xl bg-muted text-foreground px-5 py-3 text-left text-base leading-relaxed">
+            <div className="chat-prose inline-block max-w-full break-words rounded-[22px] rounded-br-[6px] bg-bubble text-bubble-foreground px-[18px] py-3 text-left text-base leading-relaxed">
               {/* The same renderer as a reply, so what the person typed in Markdown
                   (a list, **bold**, a fence) reads the way they meant it. Hard breaks
                   keep their Enter as a new line — see withHardBreaks. */}
@@ -1402,7 +1412,7 @@ function UserBubble({
               <div className={long ? "reveal" : undefined} data-shut={long && !expanded ? "" : undefined} style={long ? { opacity: 1 } : undefined}>
                 <div
                   ref={bodyRef}
-                  className={long && !expanded ? "[mask-image:linear-gradient(to_bottom,black_calc(100%_-_2lh),transparent)]" : undefined}
+                  className={`chat-prose-flush${long && !expanded ? " [mask-image:linear-gradient(to_bottom,black_calc(100%_-_2lh),transparent)]" : ""}`}
                   style={long ? { minHeight: "6lh" } : undefined}
                 >
                   <Markdown>{withHardBreaks(text || "…")}</Markdown>
@@ -1416,7 +1426,7 @@ function UserBubble({
                     setExpanded((v) => !v);
                     anchorDisclosure({ reason: "trigger-press", trigger: e.currentTarget });
                   }}
-                  className="mt-1 text-sm text-muted-foreground underline decoration-border underline-offset-[3px] transition-colors hover:text-foreground hover:decoration-current"
+                  className="mt-1 text-sm text-bubble-foreground/75 underline decoration-current/40 underline-offset-[3px] transition-colors hover:text-bubble-foreground hover:decoration-current"
                 >
                   {expanded ? tMsg("collapse") : tMsg("expand")}
                 </button>
@@ -1834,7 +1844,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
             if (g.kind === "text") {
               const afterActivity = gi > 0 && groups[gi - 1].kind !== "text";
               return (
-                <div key={gi} data-scroll-anchor="text" className={`animate-message-in ${afterActivity ? "mt-3 border-t border-border pt-3" : gi > 0 ? "mt-3" : ""}`}>
+                <div key={gi} data-scroll-anchor="text" className={`animate-message-in ${afterActivity ? "mt-4" : gi > 0 ? "mt-3" : ""}`}>
                   {/* `touchedFiles` belongs to the whole turn, not to one text
                       block, so it hangs off the LAST one — where the eye already
                       is when the answer ends. */}
@@ -1844,6 +1854,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
                     chatId={chatId}
                     touched={gi === lastTextIdx ? metadata?.touchedFiles : undefined}
                     editStats={gi === lastTextIdx ? edits : undefined}
+                    tail={gi === lastTextIdx}
                     sources={turnSources.length ? turnSources : undefined}
                   />
                 </div>

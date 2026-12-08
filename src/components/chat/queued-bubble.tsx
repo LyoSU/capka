@@ -8,10 +8,8 @@ import { MessageAttachments } from "./message";
 /**
  * A message the user has typed but that hasn't been sent yet — it's waiting for
  * the running reply to finish. Drawn as the real bubble it is about to become,
- * held at reduced opacity and without the `shadow-panel` that makes a landed
- * message sit on the surface: in this system depth is what says "this is real",
- * so removing it (rather than adding a dashed border, which would read as a
- * developer tool) is what makes it read as not-yet-sent.
+ * held at reduced opacity: dimming it (rather than adding a dashed border, which
+ * would read as a developer tool) is what makes it read as not-yet-sent.
  *
  * The geometry, the file tiles and the files-only placeholder text are all
  * deliberately identical to {@link UserBubble}, so when the queue drains nothing
@@ -62,7 +60,7 @@ export function QueuedBubble({
 
   return (
     <div className="group/queued flex animate-message-in justify-end px-4 md:px-6 py-4">
-      <div className="flex max-w-[75%] items-center gap-1.5 lg:max-w-[65%]">
+      <div className="flex max-w-[86%] items-center gap-1.5 sm:max-w-[78%] lg:max-w-[65%]">
         {onSteer && (
           <Hint label={t("panel.steerQueued")}>
             <button
@@ -99,12 +97,12 @@ export function QueuedBubble({
           </Hint>
         )}
         {/* 65%, not less. Opacity dims the text AND the surface under it, so
-            the two compound: measured against the real bubble's 18.6:1, this
-            text lands at 5.8:1 — still plainly a ghost, but WCAG AA legible.
-            At 55% it read beautifully and scored 4.1:1, which is a fail. */}
+            the two compound: against the real bubble's 13.3:1 (light) and 8.9:1
+            (dark), this text lands at 4.7:1 and 5.4:1 — still plainly a ghost,
+            but WCAG AA legible. At 60% the light theme falls to 4.0:1, a fail. */}
         <div className="flex min-w-0 flex-col items-end opacity-65 transition-opacity duration-200 group-hover/queued:opacity-90 group-focus-within/queued:opacity-90">
           {hasFiles && <MessageAttachments chatId={chatId} files={refs} />}
-          <div className="inline-block max-w-full rounded-2xl bg-muted px-5 py-3 text-base leading-relaxed text-foreground">
+          <div className="inline-block max-w-full break-words rounded-[22px] rounded-br-[6px] bg-bubble px-[18px] py-3 text-left text-base leading-relaxed text-bubble-foreground">
             {/* The clamp lives on the INNER box: `line-clamp` sets
                 `display:-webkit-box`, which would override the bubble's
                 `inline-block` and stretch it to the full column width instead

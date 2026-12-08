@@ -262,7 +262,7 @@ function ChatStatusDot({
   labels: StatusLabels;
 }) {
   if (running) {
-    return <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label={labels.working} />;
+    return <Loader2 className="size-4 shrink-0 animate-spin text-state-work" aria-label={labels.working} />;
   }
   if (attention) {
     const { Icon, className } = ATTENTION_MARK[attention.kind];
@@ -270,7 +270,7 @@ function ChatStatusDot({
     // link announces what it is waiting for and since when.
     return (
       <Hint label={labels.attention(attention)} side="right">
-        <Icon role="img" className={cn("size-3.5 shrink-0", className)} />
+        <Icon role="img" className={cn("size-4 shrink-0", className)} />
       </Hint>
     );
   }
@@ -889,23 +889,16 @@ export function AppSidebar() {
   const avatarUrl = user?.image;
 
   return (
-    <Sidebar collapsible="icon" width={`${sidebarResize.width}px`} resizing={sidebarResize.dragging}>
-      {/* The handle rides the nav's own right edge. `fixed`, not absolute: the
-          column that owns that edge is itself fixed and has no positioned box a
-          child could hang off.
-
-          The half pixel is not a typo. The rail's `border-r` paints the last 1px
-          INSIDE its box, so it ends on the edge rather than straddling it; an 8px
-          strip centred on that edge puts its own hairline half a pixel to the
-          right of the border, and the two paint 1.5px between them — which is the
-          fuzzy, doubled line. Offsetting by 4.5px lands the hairline exactly on
-          the border, measured, so one crisp pixel is painted twice instead of two
-          half-lit ones side by side. */}
+    <Sidebar variant="floating" collapsible="icon" width={`${sidebarResize.width}px`} resizing={sidebarResize.dragging}>
+      {/* The handle hangs off the floating panel and sits in the middle of the
+          12px gap between the panel and the page: an 8px strip 2px past the
+          panel's edge, so its hairline lands 6px out. Absolute, off the panel
+          itself — glass's backdrop-filter makes the panel the containing block
+          even for `fixed`, so a viewport offset would not land where it says. */}
       {sidebarState === "expanded" ? (
         <div
           {...sidebarResize.handleProps}
-          style={{ left: "calc(var(--sidebar-width) - 4.5px)" }}
-          className={cn(RESIZE_HANDLE_CLASS, "fixed inset-y-0")}
+          className={cn(RESIZE_HANDLE_CLASS, "absolute inset-y-0 -right-2.5")}
         />
       ) : (
         /* Collapsed, the same edge carries the way back. There is no width to
@@ -944,8 +937,7 @@ export function AppSidebar() {
               setSidebarOpen(true);
             }
           }}
-          style={{ left: "calc(var(--sidebar-width-icon) - 4.5px)" }}
-          className={cn(RESIZE_HANDLE_CLASS, "fixed inset-y-0")}
+          className={cn(RESIZE_HANDLE_CLASS, "absolute inset-y-0 -right-2.5")}
         />
       )}
       <SidebarHeader className="p-2">
@@ -956,12 +948,12 @@ export function AppSidebar() {
                 onClick={sidebarState === "collapsed" ? toggleSidebar : undefined}
                 className={cn("shrink-0 rounded-md transition-opacity", sidebarState === "collapsed" && "hover:opacity-70 cursor-pointer")}
               >
-                <span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground" aria-label="Capka">
-                  <ClawMark className="size-3.5" />
+                <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground" aria-label="Capka">
+                  <ClawMark className="size-4" />
                 </span>
               </button>
             </Hint>
-            <span className="text-base font-medium group-data-[collapsible=icon]:hidden">Capka</span>
+            <span className="text-base font-semibold group-data-[collapsible=icon]:hidden">Capka</span>
           </div>
           {/* Search is an icon here, where ChatGPT and Grok keep it, and it opens
               the ⌘K palette: one search, one place. The bordered field this
@@ -973,20 +965,20 @@ export function AppSidebar() {
                 type="button"
                 aria-label={t("search")}
                 onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
-                className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "text-muted-foreground hover:text-foreground")}
+                className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-11 rounded-full text-muted-foreground hover:bg-hover hover:text-foreground")}
               >
-                <Search className="size-4" />
+                <Search className="size-5" strokeWidth={1.7} />
               </button>
             </Hint>
-            <SidebarTrigger />
+            <SidebarTrigger className="size-11 rounded-full text-muted-foreground hover:bg-hover hover:text-foreground [&_svg]:size-5 [&_svg]:stroke-[1.7]" />
           </div>
         </div>
         <Hint label={t("newChat")} side="right">
           <Link
             href={newChatHref}
-            className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "hidden size-8 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:mx-auto")}
+            className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "hidden size-11 rounded-[14px] hover:bg-hover group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:mx-auto")}
           >
-            <Plus className="size-4" strokeWidth={2.75} />
+            <Plus className="size-5" strokeWidth={1.7} />
           </Link>
         </Hint>
       </SidebarHeader>
@@ -1006,7 +998,7 @@ export function AppSidebar() {
                     row below it sits at muted — the weight difference is what
                     puts it at the top of the reading order without a fill. */}
                 <SidebarMenuButton className="text-foreground" render={<Link href={newChatHref} />}>
-                  <Plus strokeWidth={2.75} />
+                  <Plus />
                   <span>{t("newChat")}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -1024,7 +1016,7 @@ export function AppSidebar() {
             {[88, 72, 80, 64, 84, 70, 58].map((w, i) => (
               <div
                 key={i}
-                className="h-9 animate-pulse-fast rounded-md bg-sidebar-accent"
+                className="h-11 animate-pulse-fast rounded-[14px] bg-sidebar-accent"
                 style={{ width: `${w}%` }}
               />
             ))}
@@ -1138,9 +1130,9 @@ export function AppSidebar() {
           <DropdownMenuTrigger
             aria-label={t("account")}
             className={cn(
-              "flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left outline-none transition-colors",
-              "hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[popup-open]:bg-sidebar-accent",
-              "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
+              "flex h-11 w-full items-center gap-3 rounded-[14px] px-3 text-left outline-none transition-colors motion-reduce:transition-none",
+              "hover:bg-hover focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[popup-open]:bg-hover-strong",
+              "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
             )}
           >
             <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sidebar-accent text-xs font-medium text-foreground">
@@ -1151,10 +1143,10 @@ export function AppSidebar() {
                 initials(displayName)
               )}
             </span>
-            <span className="min-w-0 flex-1 truncate text-sm font-medium group-data-[collapsible=icon]:hidden">
+            <span className="min-w-0 flex-1 truncate text-[15px] font-medium group-data-[collapsible=icon]:hidden">
               {displayName}
             </span>
-            <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+            <ChevronsUpDown className="size-5 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" strokeWidth={1.7} />
           </DropdownMenuTrigger>
 
           <DropdownMenuContent

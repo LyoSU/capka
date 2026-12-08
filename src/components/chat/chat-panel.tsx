@@ -885,7 +885,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
 
   const inputEl = readOnly ? (
     <div className="mx-auto max-w-3xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6 lg:max-w-4xl">
-      <div className="flex flex-col items-center gap-3 rounded-xl border bg-card/50 px-4 py-5 text-center">
+      <div className="glass flex flex-col items-center gap-3 rounded-[26px] px-4 py-5 text-center">
         {isLoading ? (
           // The bot (started from Telegram) is actively working on this read-only
           // chat. We can't reply here, but the running task is the same row a web
@@ -1408,32 +1408,23 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               the (i)/copy/regenerate row of whatever message rested under it
               (it worked in some chats and not others purely by scroll position).
               Mirrors the header above; only the real controls re-enable events. */}
-          {/* The jump pill lives OUTSIDE the footer's flow, floating over the
-              transcript. Inside it, its ~44px row was reserved scroll room even
-              while hidden — a permanent band of dead space paying for an
-              affordance that is absent most of the time. */}
-          <JumpPill
-            show={scroll.showJump}
-            tone={scroll.jumpTone}
-            // Down into the footer's fade strip (2.5rem, see below), resting 2px
-            // above the card: the pill sits ON the fade, as its own raised object.
-            bottom={scroll.bottomReserve - 38}
-            onClick={scrollActions.jumpToBottom}
-            newLabel={t("panel.newMessage")}
-            label={t("panel.scrollDown")}
-          />
-
           <div
             ref={scroll.footerRef}
-            // The top 2.5rem is the fade the transcript dissolves into: transparent
-            // to solid across exactly the strip above the card, so the text visibly
-            // thins out before it meets the composer instead of being cut by it.
-            // Solid below, behind the card. Part of the footer's own box, so the
-            // measured reserve keeps the last line of a reply clear of it at rest.
-            className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(to_top,var(--color-background)_calc(100%_-_2.5rem),transparent)] pt-10 transition-transform duration-200 ease-out"
+            // No fill of its own: the transcript passes under the glass composer
+            // and dissolves into the scroll edge below. The top 2.5rem stays part
+            // of the box, so the measured reserve still rests the last line of a
+            // reply that far above the card.
+            // z-10: above transcript content that stacks on its own (the pinned
+            // table column is z-1), so nothing in a reply paints over the card or
+            // takes its clicks.
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-10 pt-10 transition-transform duration-200 ease-out"
             // Lift the composer above the on-screen keyboard (iOS; ~0 elsewhere).
             style={{ transform: "translateY(calc(-1 * var(--kb, 0px)))" }}
           >
+            {/* Behind the composer (-z-10 inside the stacking context the transform
+                makes), pinned to the footer's foot. Absolute, so it adds nothing to
+                the measured height. */}
+            <div aria-hidden className="edge-fade-b -z-10" />
             {/* The composer and error banner are the genuinely interactive part
                 of this otherwise click-through block. */}
             <div className="pointer-events-auto">
@@ -1462,6 +1453,23 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               {inputEl}
             </div>
           </div>
+
+          {/* The jump pill lives OUTSIDE the footer's flow, floating over the
+              transcript. Inside it, its ~44px row was reserved scroll room even
+              while hidden — a permanent band of dead space paying for an
+              affordance that is absent most of the time. After the footer in the
+              DOM on purpose: both are z-10 and the pill rests on the footer's
+              fade, so it must paint later. */}
+          <JumpPill
+            show={scroll.showJump}
+            tone={scroll.jumpTone}
+            // Down into the footer's fade strip (2.5rem, see above), resting 2px
+            // above the card: the pill sits ON the fade, as its own raised object.
+            bottom={scroll.bottomReserve - 38}
+            onClick={scrollActions.jumpToBottom}
+            newLabel={t("panel.newMessage")}
+            label={t("panel.scrollDown")}
+          />
         </div>
       )}
       </div>

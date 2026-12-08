@@ -119,8 +119,10 @@ function ProjectRow({ project, active }: { project: Project; active: boolean }) 
             // sm:focus-visible, not bare focus-visible: Tailwind orders breakpoint
             // variants after pseudo-class ones, so `sm:opacity-0` would otherwise
             // win and keep the button invisible while it holds keyboard focus.
-            "absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground outline-hidden transition-colors before:absolute before:-inset-2.5 before:content-[''] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground pointer-coarse:hidden sm:opacity-0 sm:group-hover/menu-item:opacity-100 sm:focus-visible:opacity-100",
-            menuOpen && "bg-sidebar-accent text-sidebar-accent-foreground opacity-100",
+            // On the active row (solid ink) the muted/accent pair has no
+            // contrast, so it takes the row's own foreground instead.
+            "absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground outline-hidden transition-colors before:absolute before:-inset-2.5 before:content-[''] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground/70 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:text-primary-foreground pointer-coarse:hidden sm:opacity-0 sm:group-hover/menu-item:opacity-100 sm:focus-visible:opacity-100",
+            menuOpen && "bg-sidebar-accent text-sidebar-accent-foreground sm:opacity-100 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground",
           )}
         >
           <MoreVertical className="size-4" />

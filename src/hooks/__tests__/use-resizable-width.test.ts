@@ -83,17 +83,17 @@ describe("shouldExpand", () => {
   });
 });
 
-describe("the hairline lands ON the border, not beside it", () => {
-  it("both nav handles are offset by half a pixel, and that half pixel is load-bearing", () => {
+describe("the hairline sits in the gap beside the floating panel", () => {
+  it("both nav handles hang off the panel itself, not off a viewport offset", () => {
     const nav = readFileSync("src/components/layout/app-sidebar.tsx", "utf8");
-    // `border-r` paints the last 1px INSIDE the rail's box, so an 8px strip
-    // centred on the edge puts its hairline half a pixel to the right and the two
-    // paint 1.5px between them — the fuzzy, doubled line. Measured in a harness:
-    // 4px gives border [287,288] against hairline [287.5,288.5]; 4.5px makes them
-    // identical. It reads like a typo, which is exactly why it is pinned here.
-    expect(nav).toMatch(/calc\(var\(--sidebar-width\) - 4\.5px\)/);
-    expect(nav).toMatch(/calc\(var\(--sidebar-width-icon\) - 4\.5px\)/);
-    expect(nav).not.toMatch(/calc\(var\(--sidebar-width(-icon)?\) - 4px\)/);
+    // The panel floats 12px off the page; an 8px strip spanning 2px to 10px
+    // past its right edge centres its hairline in that gap. It must be `absolute` on the
+    // panel: glass's backdrop-filter makes the panel the containing block even
+    // for `fixed`, so a `calc(var(--sidebar-width) ...)` viewport offset would
+    // land a whole panel-width too far right.
+    const handle = /cn\(RESIZE_HANDLE_CLASS, "absolute inset-y-0 -right-2\.5"\)/g;
+    expect(nav.match(handle)).toHaveLength(2);
+    expect(nav).not.toMatch(/calc\(var\(--sidebar-width(-icon)?\) - [\d.]+px\)/);
   });
 });
 

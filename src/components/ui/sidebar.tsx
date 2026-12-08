@@ -31,7 +31,8 @@ const SIDEBAR_WIDTH = "18rem"
 // Full-screen on mobile: the nav opens as a whole page, not a half-width drawer
 // peeking over the content — reads as a proper screen on a phone.
 const SIDEBAR_WIDTH_MOBILE = "100dvw"
-const SIDEBAR_WIDTH_ICON = "3rem"
+// 60px: a 44px nav row plus the header/footer's 8px padding each side.
+const SIDEBAR_WIDTH_ICON = "3.75rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
 type SidebarContextProps = {
@@ -258,7 +259,7 @@ function Sidebar({
           "group-data-[collapsible=offcanvas]:w-0",
           "group-data-[side=right]:rotate-180",
           variant === "floating" || variant === "inset"
-            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
+            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(6))+2px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
         )}
       />
@@ -268,9 +269,13 @@ function Sidebar({
         className={cn(
           "group-data-[resizing=true]:transition-none",
           "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-strong data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
-          // Adjust the padding for floating and inset variants.
+          // Floating and inset stand 12px off the window edge. Collapsed, the
+          // panel is the icon width plus 2px, because the glass's 1px edge sits
+          // INSIDE its box and the 44px rows need the full icon width within it;
+          // the gap above reserves the same sum, so the page also starts 12px
+          // past the panel.
           variant === "floating" || variant === "inset"
-            ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
+            ? "p-3 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(6))+2px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
           className
         )}
@@ -279,7 +284,14 @@ function Sidebar({
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
-          className="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:shadow-panel group-data-[variant=floating]:ring-1 group-data-[variant=floating]:ring-sidebar-border"
+          // Floating is navigation over the page, so it is glass. `relative` lets a
+          // host hang an edge control (the resize handle) off the panel: glass's
+          // backdrop-filter makes this box the containing block for `fixed`
+          // descendants anyway, so viewport-relative positioning would be wrong.
+          className={cn(
+            "relative flex size-full flex-col",
+            variant === "floating" ? "glass rounded-4xl" : "bg-sidebar"
+          )}
         >
           {children}
         </div>
@@ -446,16 +458,17 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
 }
 
 const sidebarMenuButtonVariants = cva(
-  // A nav row is drawn by TONE, not by weight or ink: every row is the same
-  // 14px/500, and the only thing that separates "the chat you are reading" from
-  // the forty above it is a fill and full-strength ink. Rest is muted with no
-  // fill, hover takes the quiet `--hover` step, press the `--hover-strong` one,
-  // and the current row keeps `--sidebar-accent` — the panel's own active token,
-  // a bigger step than hover in both themes, so the three states read as a
-  // ladder instead of two shades of the same wash. Radius is 10px: one notch
-  // under the 12px `rounded-xl` of the surfaces these rows sit inside, which is
-  // the file's own rule (a row is a step below its surface).
-  "peer/menu-button group/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md px-3 py-2 text-left text-sm font-medium text-muted-foreground ring-sidebar-ring outline-hidden transition-[width,height,padding,background-color,color] duration-150 ease-strong group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-hover hover:text-foreground focus-visible:ring-2 active:bg-hover-strong active:text-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-hover data-open:hover:text-foreground data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
+  // A nav row is drawn by TONE, not by weight: every row is the same 15px/500.
+  // Rest is muted with no fill, hover takes the quiet `--hover` step, press the
+  // `--hover-strong` one, and the current row is a solid ink fill — the
+  // selection language of the whole UI, not a grey tint. Rows are plain fills on
+  // the glass panel, never glass themselves. 44px tall, 14px radius, 12px gap,
+  // 20px icons at a 1.7 stroke.
+  // The row reserves room for its ⋯ action only while that action can show
+  // (hover, focus inside, menu open; always below `sm` with a mouse, where it
+  // never fades — a touch screen hides it and uses long-press instead), so at
+  // rest a long title gets the full width.
+  "peer/menu-button group/menu-button flex w-full items-center gap-3 overflow-hidden rounded-[14px] px-3 py-2 text-left text-sm font-medium text-muted-foreground ring-sidebar-ring outline-hidden transition-[width,height,padding,background-color,color] duration-150 ease-strong motion-reduce:transition-none max-sm:not-pointer-coarse:group-has-data-[sidebar=menu-action]/menu-item:pr-9 sm:group-hover/menu-item:pr-9 sm:group-focus-within/menu-item:pr-9 sm:group-has-data-[popup-open]/menu-item:pr-9 group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:p-3! hover:bg-hover hover:text-foreground focus-visible:ring-2 active:bg-hover-strong active:text-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-hover data-open:hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:hover:text-primary-foreground data-active:active:bg-primary data-active:[&_svg]:text-current [&_svg:not([class*='size-'])]:size-5 [&_svg]:shrink-0 [&_svg]:stroke-[1.7] [&>span:last-child]:truncate",
   {
     variants: {
       variant: {
@@ -467,11 +480,11 @@ const sidebarMenuButtonVariants = cva(
         outline:
           "bg-background shadow-btn hover:bg-hover hover:text-foreground",
       },
-      // The navigation rung (globals.css): 36px by default, not the menus' 40.
-      // `sm` is the control ladder's small step so a dense nav and a dense form
-      // agree; `lg` stays a 48px header row.
+      // The navigation rung: 44px by default — a full touch target, above the
+      // menus' 40. `sm` is the control ladder's small step so a dense nav and a
+      // dense form agree; `lg` stays a 48px header row.
       size: {
-        default: "h-9 text-sm",
+        default: "h-11 text-[15px]",
         sm: "h-8 text-sm",
         lg: "h-12 text-sm group-data-[collapsible=icon]:p-0!",
       },
