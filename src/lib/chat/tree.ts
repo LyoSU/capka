@@ -233,6 +233,32 @@ export function turnSuffix<T extends TreeNode & { role: string }>(path: PathEntr
   return path.slice(start);
 }
 
+/** Which stretch of a long path to read: the last `limit` rows, widened back to `around`
+ *  when it is on the path, or the `limit` rows just above `before` ([] when `before` is
+ *  not on it). */
+export interface PathWindow { limit: number; before?: string; around?: string }
+
+/**
+ * The window's slice of `path`. It always opens where a turn does (the first of a run of
+ * user messages), never on a reply or a compaction checkpoint, so the rows it is shown
+ * with are a whole conversation from there on; that can make it longer than `limit`.
+ * Without `before` it runs to the end, so what a client holds is always a contiguous
+ * suffix of the path, and "is there more above" is just "does the first row have a parent".
+ */
+export function windowPath<T extends TreeNode & { role: string }>(path: PathEntry<T>[], w: PathWindow): PathEntry<T>[] {
+  const at = (id?: string) => (id === undefined ? -1 : path.findIndex((p) => p.node.id === id));
+  let end = path.length;
+  if (w.before !== undefined) {
+    end = at(w.before);
+    if (end === -1) return [];
+  }
+  let start = end - w.limit;
+  const around = at(w.around);
+  if (w.before === undefined && around !== -1) start = Math.min(start, around);
+  while (start > 0 && !(path[start].node.role === "user" && path[start - 1].node.role !== "user")) start--;
+  return path.slice(Math.max(0, start), end);
+}
+
 /** The ids bound as ONE array parameter: `inArray` spends a bind parameter per id, and
  *  Postgres caps a statement at 65535 — a path that long could never be opened. */
 export const pathRowsWhere = (chatId: string, ids: string[]) =>
@@ -252,11 +278,13 @@ export async function insertMessageChunks(
 }
 
 /** The visible conversation for a chat, root → active leaf, with sibling info.
- *  With `turnOf`, only that turn onward (see `turnSuffix`). Full rows are read for
- *  the returned entries alone. */
-export async function loadActivePath(chatId: string, activeLeafId: string | null, turnOf?: string): Promise<PathRow[]> {
+ *  With `turnOf`, only that turn onward (see `turnSuffix`); with `window`, only that
+ *  stretch (see `windowPath`). Sibling info comes from the whole skeleton either way;
+ *  full rows are read for the returned entries alone. */
+export async function loadActivePath(chatId: string, activeLeafId: string | null, turnOf?: string, window?: PathWindow): Promise<PathRow[]> {
   let path = activePath(await loadSkeleton(chatId), activeLeafId);
   if (turnOf !== undefined) path = turnSuffix(path, turnOf);
+  if (window) path = windowPath(path, window);
   if (path.length === 0) return [];
   const full = new Map(
     (await db.select().from(messages).where(pathRowsWhere(chatId, path.map((p) => p.node.id))))

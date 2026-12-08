@@ -269,6 +269,31 @@ describe("interaction — the reader pressed a disclosure", () => {
   });
 });
 
+describe("Show earlier — rows put in front of the first one", () => {
+  // At the top of a loaded stretch, the first message on the reading line; 2400px of
+  // earlier messages land above it. With native scroll anchoring off, the browser keeps
+  // scrollTop at 0, which would show the oldest of them — a jump of the whole prepend.
+  const prepended = { scrollTop: 0, contentEndBottom: 5000, anchorWas: 64, anchorNow: 64 + 2400 };
+
+  it("holds the row being read, in the same frame, under the hold the button takes", () => {
+    const p = planScroll(snap({ owner: "interaction", ...prepended }));
+    expect(p.target).toBe(2400);
+    // Instant: an eased correction would animate the very jump it exists to hide.
+    expect(p.motion).toBe("instant");
+    expect(p.owner).toBe("interaction");
+  });
+
+  it("holds it with a reply streaming below, too", () => {
+    expect(planScroll(snap({ owner: "interaction", streaming: true, ...prepended })).target).toBe(2400);
+  });
+
+  it("holds it under the reader's own anchor once that hold has expired", () => {
+    const p = planScroll(snap({ owner: "reader", ...prepended }));
+    expect(p.target).toBe(2400);
+    expect(p.motion).toBe("instant");
+  });
+});
+
 describe("restoring — a chat opened with history", () => {
   it("keeps re-landing at the end while the layout is still moving", () => {
     // Images decoding and the shiki/mermaid chunk landing all grow content ABOVE the

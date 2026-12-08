@@ -183,7 +183,8 @@ export function BranchList() {
   const { chats, loaded, nextCursor, loadingMore, loadMore } = useBranchList();
   const [query, setQuery] = useState("");
   // Title matches for the typed query, and the query they answer — so a stale
-  // answer never shows under a newer query.
+  // answer never shows under a newer query. Re-read whenever the global list moves
+  // too, or a rename/pin/archive/delete made on a search hit never shows on it.
   const [found, setFound] = useState<{ q: string; rows: BranchItem[] } | null>(null);
   const q = query.trim();
 
@@ -200,7 +201,7 @@ export function BranchList() {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [q]);
+  }, [q, chats]);
 
   const results = q ? (found?.q === q ? found.rows : null) : chats;
 

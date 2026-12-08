@@ -35,13 +35,13 @@ export default async function ProjectHubPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; m?: string }>;
 }) {
   const session = await currentSession();
   if (!session) redirect("/login");
 
   const { id } = await params;
-  const { tab } = await searchParams;
+  const { tab, m } = await searchParams;
   // A project is a channel: its own main conversation is what the bare URL opens.
   // The hub (overview, files, branches, settings) is one `?tab=` away.
   if (tab !== "overview" && tab !== "files" && tab !== "chats" && tab !== "settings") {
@@ -50,7 +50,7 @@ export default async function ProjectHubPage({
     if (status === "pending" || status === "suspended") redirect(`/${status}`);
     const main = await ensureMainConversation(session.user.id, id);
     if (!main) notFound();
-    return <ChatView chatId={main.id} home />;
+    return <ChatView chatId={main.id} home m={m} />;
   }
   const [project] = await db
     .select()

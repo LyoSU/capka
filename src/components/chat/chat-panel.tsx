@@ -231,11 +231,12 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     setGreeting(pickGreeting({ name: userName, t: tGreeting }));
   }, [chatId, userName, tGreeting]);
   const router = useRouter();
-  const { messages, isLoading, error, historyLoaded, sendMessage, regenerate, editMessage, switchBranch, forkChat, stop, ensureChat, reload, awaitingInput, settling, taskInfo, queuedTurn, refreshQueuedTurn } = useBackgroundChat({
+  const { messages, isLoading, error, historyLoaded, sendMessage, regenerate, editMessage, switchBranch, hasEarlier, loadEarlier, seekMessage, forkChat, stop, ensureChat, reload, awaitingInput, settling, taskInfo, queuedTurn, refreshQueuedTurn } = useBackgroundChat({
     chatId,
     projectId,
     initialMessages,
   });
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
   const { setOpenMain } = useBranchList();
   useEffect(() => {
     if (!main) return;
@@ -291,14 +292,15 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   // wall of transcript. `jumpToMessage` rather than `scrollIntoView` — it hands
   // the engine the same anchor and ownership a click on the navigator does, so
   // nothing pulls the view back afterwards. The transcript arrives after mount,
-  // so the row is looked for over a couple of seconds and then simply given up
+  // (or is read back to, when it lies above what was loaded — see `seekMessage`),
+  // so the row is looked for over a few seconds and then simply given up
   // on: a link to a deleted message is not worth saying anything about.
   const targetMessageId = useSearchParams().get("m");
   useEffect(() => {
     if (!targetMessageId) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const marks = still ? ["rounded-xl", "bg-brand/10"] : ["rounded-xl", "bg-brand/10", "transition-colors", "duration-700"];
-    const deadline = Date.now() + 2000;
+    const deadline = Date.now() + 5000;
     let frame = 0;
     let unmark = 0;
     const seek = () => {
@@ -679,6 +681,15 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   // burst started, and what it needs to know is whether an item has landed by now.
   const messageIdsRef = useRef(messageIds);
   messageIdsRef.current = messageIds;
+
+  // A `?m=` above what the transcript holds — a jump from search to the chat already
+  // open, whose page load could not reach back to it: read back to it, once.
+  const soughtRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!targetMessageId || !historyLoaded || messageIds.has(targetMessageId) || soughtRef.current === targetMessageId) return;
+    soughtRef.current = targetMessageId;
+    seekMessage(targetMessageId);
+  }, [targetMessageId, historyLoaded, messageIds, seekMessage]);
 
   // Ids this panel has drawn as a ghost, so the real bubble can skip its
   // entrance animation and solidify in place instead of blinking. Bounded by how
@@ -1189,6 +1200,26 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                 </div>
               )}
               {showSkeleton && <TranscriptSkeleton />}
+              {hasEarlier && (
+                <div className="flex justify-center px-4 pb-2 md:px-6">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-11 rounded-full text-muted-foreground hover:text-foreground"
+                    disabled={loadingEarlier}
+                    aria-busy={loadingEarlier || undefined}
+                    onClick={() => {
+                      // Hold the row being read while the earlier ones land above it, so the
+                      // view stays where it is instead of jumping to the oldest of them.
+                      scrollActions.holdInteraction(scroll.scrollRef.current?.querySelector("[data-msg-id]"), 1000);
+                      setLoadingEarlier(true);
+                      loadEarlier().finally(() => setLoadingEarlier(false));
+                    }}
+                  >
+                    {t("panel.showEarlier")}
+                  </Button>
+                </div>
+              )}
               {messages.map((message, i) => {
                 const isLast = i === messages.length - 1;
                 const isStreamingMsg = isLoading && isLast && message.role === "assistant";

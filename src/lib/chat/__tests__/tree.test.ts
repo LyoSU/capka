@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { getTableColumns } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { messages } from "@/lib/db/schema";
-import { activePath, descendToLeaf, forkedMessageRow, importedMessageRows, insertMessageChunks, messageText, pathRowsWhere, siblingId, turnSuffix, type TreeNode } from "../tree";
+import { activePath, descendToLeaf, forkedMessageRow, importedMessageRows, insertMessageChunks, messageText, pathRowsWhere, siblingId, turnSuffix, windowPath, type TreeNode } from "../tree";
 
 // Pure graph tests — no DB, so they run in the normal suite. `createdAt`
 // increments per node to give a deterministic sibling order.
@@ -186,6 +186,79 @@ describe("turnSuffix — one finished turn onward", () => {
   it("is empty for a message off the active branch", () => {
     const rows = [r("u1", null, "user"), r("a1", "u1", "assistant"), r("a1b", "u1", "assistant")];
     expect(turnSuffix(activePath(rows, "a1b"), "a1")).toEqual([]);
+  });
+});
+
+describe("windowPath — the stretch of a long branch the transcript reads", () => {
+  const r = (id: string, parentId: string | null, role: string) => ({ ...n(id, parentId), role });
+  // u0 a0 u1 a1 … u9 a9, then a compaction checkpoint below a4 and a follow-up pair
+  // (u7, u7b) answered by one reply — the shapes a window must not open inside.
+  const rows = (() => {
+    const out: ReturnType<typeof r>[] = [];
+    let prev: string | null = null;
+    const add = (id: string, role: string) => { out.push(r(id, prev, role)); prev = id; };
+    for (let i = 0; i < 10; i++) {
+      add(`u${i}`, "user");
+      if (i === 7) add("u7b", "user");
+      add(`a${i}`, "assistant");
+      if (i === 4) add("cp", "assistant");
+    }
+    return out;
+  })();
+  const path = activePath(rows, "a9");
+  const ids = (w: Parameters<typeof windowPath>[1]) => windowPath(path, w).map((p) => p.node.id);
+
+  it("is the whole branch, unchanged, when it is shorter than the limit", () => {
+    expect(windowPath(path, { limit: 100 })).toEqual(path);
+    expect(windowPath(path, { limit: path.length })).toEqual(path);
+  });
+
+  it("opens where a turn does: back from a reply to its question", () => {
+    // The last 3 rows are a8 u9 a9; a8 is a reply, so the window reaches back to u8.
+    expect(ids({ limit: 3 })).toEqual(["u8", "a8", "u9", "a9"]);
+    expect(ids({ limit: 2 })).toEqual(["u9", "a9"]);
+  });
+
+  it("never opens on the second of two questions one reply answered", () => {
+    // Last 7: u7b a7 u8 a8 u9 a9 … starting at u7b would split the u7/u7b turn.
+    expect(ids({ limit: 7 })[0]).toBe("u7");
+  });
+
+  it("never opens on a compaction checkpoint", () => {
+    const at = path.findIndex((p) => p.node.id === "cp");
+    const w = windowPath(path, { limit: path.length - at });
+    expect(w[0].node.id).toBe("u4");
+    expect(w.map((p) => p.node.id)).toContain("cp");
+  });
+
+  it("reaches back to `around`, still running to the leaf", () => {
+    expect(ids({ limit: 2, around: "a2" })).toEqual(path.slice(path.findIndex((p) => p.node.id === "u2")).map((p) => p.node.id));
+    // Already inside the window: no wider than without it.
+    expect(ids({ limit: 4, around: "a9" })).toEqual(ids({ limit: 4 }));
+    // Not on the branch: ignored.
+    expect(ids({ limit: 2, around: "nope" })).toEqual(["u9", "a9"]);
+  });
+
+  it("before= reads the stretch above that row, ending where it starts", () => {
+    expect(ids({ limit: 2, before: "u9" })).toEqual(["u8", "a8"]);
+    expect(ids({ limit: 3, before: "u9" })).toEqual(["u7", "u7b", "a7", "u8", "a8"]);
+    // Walked back to the root: the first row has no parent, so nothing is left above.
+    const top = windowPath(path, { limit: 100, before: "u9" });
+    expect(top[0].node.parentId).toBeNull();
+    expect(top.at(-1)!.node.id).toBe("a8");
+    expect(ids({ limit: 2, before: "u0" })).toEqual([]);
+    expect(ids({ limit: 2, before: "nope" })).toEqual([]);
+  });
+
+  it("keeps the sibling positions the whole tree gave", () => {
+    const branched = [...rows, r("a9b", "u9", "assistant")];
+    const w = windowPath(activePath(branched, "a9b"), { limit: 2 });
+    expect(w.map((p) => [p.node.id, p.siblingIndex, p.siblingCount])).toEqual([["u9", 0, 1], ["a9b", 1, 2]]);
+  });
+
+  it("falls back to the whole branch when no turn starts above the cut", () => {
+    const replies = [r("x0", null, "assistant"), r("x1", "x0", "assistant"), r("x2", "x1", "assistant")];
+    expect(windowPath(activePath(replies, "x2"), { limit: 1 }).map((p) => p.node.id)).toEqual(["x0", "x1", "x2"]);
   });
 });
 

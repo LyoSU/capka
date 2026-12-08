@@ -21,7 +21,11 @@ import { planLines, type PlanStep } from "@/lib/chat/plan";
 // `locale` carries the originating Telegram client's language so the bot's
 // outbound text (status header, collapsed log, error fallbacks) matches what the
 // user sees in the chat — falling back to English for anything we don't ship.
-export type TaskOrigin = { platform: "telegram"; telegramChatId: number; locale?: string };
+// `promptsOnly`: a web turn in a main conversation the person also reaches from
+// Telegram. Its DM gets only an approval or question that blocks the conversation:
+// the reply itself stays in the window it was asked in (see `mainConversationOrigin`
+// in runner.ts).
+export type TaskOrigin = { platform: "telegram"; telegramChatId: number; locale?: string; promptsOnly?: boolean };
 
 export interface TaskResult {
   status: "completed" | "failed" | "cancelled";
@@ -148,7 +152,7 @@ export function mayStreamDraft(notifyMode: string | undefined): boolean {
 
 export function makeDeliverySink(origin: TaskOrigin | undefined, taskId?: string, notifyMode?: string): DeliverySink {
   if (origin?.platform === "telegram")
-    return new TelegramSink(origin.telegramChatId, origin.locale, taskId, mayStreamDraft(notifyMode));
+    return new TelegramSink(origin.telegramChatId, origin.locale, taskId, mayStreamDraft(notifyMode) && !origin.promptsOnly, origin.promptsOnly);
   return NOOP_SINK;
 }
 
@@ -431,6 +435,7 @@ class TelegramSink implements DeliverySink {
     taskId?: string,
     /** False for a run that may end with nothing to say — see `mayStreamDraft`. */
     private readonly streamDrafts = true,
+    private readonly promptsOnly = false,
   ) {
     this.draftId = draftIdFrom(`tg:${chatId}:${Date.now()}`);
     if (taskId) registerDraft(chatId, this.draftId, taskId);
@@ -611,6 +616,11 @@ class TelegramSink implements DeliverySink {
     // Wait out a draft update already on the wire — processed after the final,
     // it would resurrect the (already-answered) streaming bubble for ~30s.
     if (this.sending) await this.sending.catch(() => {});
+    // Only the prompt, and only when there is one: no reply text, stop or failure.
+    if (this.promptsOnly) {
+      if (result.status !== "completed" || !(result.ask || result.approval)) return;
+      result = { ...result, text: "", toolCount: 0, blindModalities: undefined };
+    }
     if (result.status === "cancelled") {
       // A user-initiated stop (the web button, or Telegram's own stop button on
       // the draft). The web transcript keeps whatever was already written — this
@@ -666,7 +676,7 @@ class TelegramSink implements DeliverySink {
       // "done" footer so it doesn't just trail off.
       markdown = composeFinal("", result.toolCount, result.elapsedMs, this.t);
     } else {
-      markdown = `_${this.t("noText")}_`;
+      markdown = this.promptsOnly ? null : `_${this.t("noText")}_`;
     }
     // Calm heads-up when the model couldn't see/hear an attachment — prepended so
     // the user learns it before reading a reply that ignored the file. Stands on
@@ -733,7 +743,7 @@ class TelegramSink implements DeliverySink {
   }
 
   async sendFiles(files: OutFile[]): Promise<void> {
-    if (files.length === 0) return;
+    if (files.length === 0 || this.promptsOnly) return;
     const bot = await this.getBot();
     if (!bot) return;
     // Sent as documents to preserve the bytes exactly (no recompression);

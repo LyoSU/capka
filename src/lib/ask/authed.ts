@@ -9,13 +9,14 @@ import { AppError, BudgetExceededError, ValidationError } from "@/lib/errors";
 import { take } from "@/lib/rate-limit";
 import { classifyLLMError } from "@/lib/errors/friendly";
 import { publishTaskEvent } from "@/lib/tasks/events";
-import { makeDeliverySink } from "@/lib/tasks/delivery";
+import { makeDeliverySink, type TaskOrigin } from "@/lib/tasks/delivery";
 import { log } from "@/lib/log";
 import type { MessageMeta, StoredPart } from "@/lib/chat/contracts";
 import type { TaskPayload } from "@/lib/tasks/runner";
 import type { AskAnswer } from "./types";
 
-export type AskDecision = { messageId: string; toolCallId?: string; action: AskAnswer["action"]; values: AskAnswer["values"] };
+/** `origin`: the window the answer was given in — see ApprovalDecision. */
+export type AskDecision = { messageId: string; toolCallId?: string; action: AskAnswer["action"]; values: AskAnswer["values"]; origin?: TaskOrigin };
 
 /**
  * Record the user's answer to a suspended `ask` tool call and enqueue the turn's
@@ -59,6 +60,7 @@ export async function answerAskForUser(userId: string, d: AskDecision): Promise<
   const orig = meta.taskId
     ? ((await db.select({ payload: tasks.payload }).from(tasks).where(eq(tasks.id, meta.taskId)).limit(1))[0]?.payload as TaskPayload | null)
     : null;
+  const origin = d.origin ?? orig?.origin;
   // The resume is a paid turn: reserve its budget hold before anything is written,
   // exactly as approveManageForUser does, and release it unless our task committed.
   // Same flood bucket and refusal as a send, and the same removed-connection rule
@@ -110,7 +112,7 @@ export async function answerAskForUser(userId: string, d: AskDecision): Promise<
         id: taskId, chatId: msg.chatId, userId,
         payload: {
           resumeMessageId: d.messageId,
-          requestModel: orig?.requestModel, projectId: msg.projectId ?? undefined, origin: orig?.origin,
+          requestModel: orig?.requestModel, projectId: msg.projectId ?? undefined, origin,
         } satisfies TaskPayload,
       }, tx);
       if (!created) {
@@ -127,7 +129,6 @@ export async function answerAskForUser(userId: string, d: AskDecision): Promise<
         type: "task:finish", taskId, chatId: msg.chatId, messageId: d.messageId, status: "failed", error: failure.userMessage,
       }).catch(() => {});
       // A Telegram turn also gets the failure message the runner would have delivered there.
-      const origin = orig?.origin;
       if (origin) {
         await (async () => {
           const [u] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId)).limit(1);

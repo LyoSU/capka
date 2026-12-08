@@ -41,22 +41,25 @@ vi.mock("@/lib/db", async () => {
       const chain: Record<string, unknown> = {};
       for (const m of ["leftJoin", "innerJoin", "where", "orderBy"]) chain[m] = () => chain;
       chain.limit = () => Promise.resolve(rows[name as keyof typeof rows] ?? []);
+      // The send's lock on the chat row re-reads its leaf (see the route's `save`).
+      chain.for = () => Promise.resolve(rows.chats.map((c) => ({ leaf: c.activeLeafId ?? null })));
       return chain;
     },
   });
-  return {
-    db: {
-      select,
-      insert: (table: never) => ({
-        values: (values: { id: string }) => {
-          writes.inserted.push({ table: getTableName(table), values });
-          const returning = () => Promise.resolve([{ id: values.id }]);
-          return Object.assign(Promise.resolve(), { onConflictDoNothing: () => ({ returning }) });
-        },
-      }),
-      update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
-    },
+  const db: Record<string, unknown> = {
+    select,
+    insert: (table: never) => ({
+      values: (values: { id: string }) => {
+        writes.inserted.push({ table: getTableName(table), values });
+        const returning = () => Promise.resolve([{ id: values.id }]);
+        return Object.assign(Promise.resolve(), { onConflictDoNothing: () => ({ returning }) });
+      },
+    }),
+    update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
+    // One connection is all a fake needs: the transaction is the db itself.
+    transaction: (fn: (tx: unknown) => unknown) => fn(db),
   };
+  return { db };
 });
 
 import { POST } from "@/app/api/chat/route";

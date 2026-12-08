@@ -14,6 +14,12 @@ vi.mock("@/lib/ask/authed", () => ({
   answerElicitationForUser: (...a: unknown[]) => answerElicitationForUser(...a),
 }));
 
+// The question is still open in the database (see ask-collect-open.integration.test.ts
+// for one answered in the other window).
+vi.mock("@/lib/db", () => ({
+  db: { select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ id: "m1" }] }) }) }) },
+}));
+
 import { AppError, BudgetExceededError } from "@/lib/errors";
 import { startAskCollection, onAskText } from "../ask-collect";
 
@@ -66,7 +72,9 @@ describe("telegram ask-collect — spending limit", () => {
     // Once the window rolls over, the next reply is captured and submitted again.
     expect(await onAskText(bot, CHAT, "u1", "Alice")).toBe(true);
     expect(answerAskForUser).toHaveBeenCalledTimes(2);
-    expect(answerAskForUser).toHaveBeenLastCalledWith("u1", { messageId: "m1", action: "submit", values: { q: "Alice" } });
+    expect(answerAskForUser).toHaveBeenLastCalledWith("u1", {
+      messageId: "m1", action: "submit", values: { q: "Alice" }, origin: { platform: "telegram", telegramChatId: CHAT, locale: undefined },
+    });
     expect(sent.at(-1)).toBe("answered");
   });
 });

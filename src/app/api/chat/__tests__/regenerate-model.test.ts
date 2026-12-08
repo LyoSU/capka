@@ -48,27 +48,30 @@ vi.mock("@/lib/db", async () => {
         return chain;
       };
       chain.limit = () => Promise.resolve(rows[name as keyof typeof rows] ?? []);
+      // The send's lock on the chat row re-reads its leaf (see the route's `save`).
+      chain.for = () => Promise.resolve(rows.chats.map((c) => ({ leaf: c.activeLeafId ?? null })));
       return chain;
     },
   });
-  return {
-    db: {
-      select,
-      insert: () => ({
-        // A fresh id every time — a conflicting one needs the real table
-        // (route-guards.integration.test.ts).
-        values: (values: { id: string }) => Object.assign(Promise.resolve(), {
-          onConflictDoNothing: () => ({ returning: () => Promise.resolve([{ id: values.id }]) }),
-        }),
+  const db: Record<string, unknown> = {
+    select,
+    insert: () => ({
+      // A fresh id every time — a conflicting one needs the real table
+      // (route-guards.integration.test.ts).
+      values: (values: { id: string }) => Object.assign(Promise.resolve(), {
+        onConflictDoNothing: () => ({ returning: () => Promise.resolve([{ id: values.id }]) }),
       }),
-      update: (table: never) => ({
-        set: (values: Record<string, unknown>) => {
-          writes.updated.push({ table: getTableName(table), values });
-          return { where: () => Promise.resolve() };
-        },
-      }),
-    },
+    }),
+    update: (table: never) => ({
+      set: (values: Record<string, unknown>) => {
+        writes.updated.push({ table: getTableName(table), values });
+        return { where: () => Promise.resolve() };
+      },
+    }),
+    // One connection is all a fake needs: the transaction is the db itself.
+    transaction: (fn: (tx: unknown) => unknown) => fn(db),
   };
+  return { db };
 });
 
 import { POST } from "@/app/api/chat/route";

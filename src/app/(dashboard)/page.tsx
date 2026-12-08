@@ -12,7 +12,7 @@ export async function generateMetadata() {
 }
 
 /** Home is the person's main conversation, created on first visit. */
-export default async function MainConversationPage() {
+export default async function MainConversationPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   // The layout's own redirects do not stop this page from rendering (Next.js renders
   // segments in parallel), so it repeats them before creating anything: a fresh
   // install goes to /setup, a parked account to its screen with no main made for it.
@@ -23,5 +23,5 @@ export default async function MainConversationPage() {
   if (status === "pending" || status === "suspended") redirect(`/${status}`);
   const main = await ensureMainConversation(session.user.id, null);
   if (!main) notFound();
-  return <ChatView chatId={main.id} home />;
+  return <ChatView chatId={main.id} home m={(await searchParams).m} />;
 }

@@ -1,9 +1,9 @@
 import { streamText, convertToModelMessages, stepCountIs } from "ai";
 import type { JSONValue, ModelMessage, ToolResultPart, UserModelMessage } from "ai";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
-import { chats, messages, users } from "@/lib/db/schema";
+import { chats, messages, telegramLinks, users } from "@/lib/db/schema";
 import { publishTaskEvent } from "./events";
 import { stripNul } from "./sanitize";
 import { makeDeliverySink, type TaskOrigin, type StreamStatus } from "./delivery";
@@ -292,6 +292,29 @@ export function userMessage(msgs: ModelMessage[], note: ModelMessage | null): Us
 }
 
 /**
+ * Where a turn with no origin channel still reaches Telegram: a turn in a main
+ * conversation that the owner's Telegram link is pinned to ("one conversation, two
+ * windows"). Only what BLOCKS the conversation is delivered there, an approval or a
+ * question, so it can be answered from either side. A finished reply is not: it is
+ * visible in the window it was asked in, and copying every one to the phone would
+ * notify a person who is reading it on the web.
+ *
+ * `fromTelegram`: the reply also answers a message typed in Telegram (folded into or
+ * absorbed by this turn), so it goes there in full, wherever the link points now.
+ */
+export async function mainConversationOrigin(chatId: string, userId: string, fromTelegram = false): Promise<TaskOrigin | undefined> {
+  const [link] = await db
+    .select({ telegramChatId: telegramLinks.telegramUserId, locale: users.locale })
+    .from(telegramLinks)
+    .innerJoin(chats, eq(chats.id, telegramLinks.activeChatId))
+    .innerJoin(users, eq(users.id, telegramLinks.userId))
+    .where(and(eq(telegramLinks.userId, userId), fromTelegram ? undefined : and(eq(telegramLinks.activeChatId, chatId), eq(chats.kind, "main"))))
+    .limit(1);
+  // A private chat's id is the person's Telegram user id.
+  return link ? { platform: "telegram", telegramChatId: link.telegramChatId, locale: link.locale ?? undefined, promptsOnly: !fromTelegram } : undefined;
+}
+
+/**
  * Run an agent task to completion. Invoked by the worker for a claimed task
  * row — independent of any HTTP request, so it keeps running with the user's
  * tab closed. Streams via Postgres realtime, renews its lease via heartbeat,
@@ -480,10 +503,12 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
   // realtime. Created up front so the catch path can still finalize it. We track
   // the live activity + tool count so the channel can show a status header while
   // streaming and a collapsed "✅ N tools · Ts" log once done.
-  const sink = makeDeliverySink(payload.origin, taskId, payload.notifyMode);
+  // Re-chosen once the reply's parent is known: see `fromTelegram` below.
+  let origin = payload.origin ?? await mainConversationOrigin(chatId, userId).catch(() => undefined);
+  let sink = makeDeliverySink(origin, taskId, payload.notifyMode);
   // Same human-readable step labels the web UI uses ("Running a command…"),
   // localized to the originating channel's language.
-  const stepsT = getTranslator(payload.origin?.locale, "steps");
+  const stepsT = getTranslator(origin?.locale, "steps");
   const startedAt = Date.now();
   // When the first answer token lands — the reasoning/tool phase ends here, so
   // `firstTextAt - startedAt` is the "reasoned for …" duration the UI shows
@@ -634,7 +659,9 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       replyParentId = resumeMessageId;
     }
     const { model, provider, modelId, modelInput, isShared, configId, tools: rawTools, viewFileBridge, closeMcp: close, prompt, contextLength, adminCap, toolSearch, profile, thinkAmount, modelEfforts, modelCannotReason, sourceCounter, userSpaceId, projectSpaceId, userTurnText, taint, quiet } =
-      await prepareRun(userId, sessionKey, payload, chatId, msgId, taskId);
+      // With the origin resolved above, so an MCP elicitation reaches the same window
+      // an approval or a question does.
+      await prepareRun(userId, sessionKey, { ...payload, origin }, chatId, msgId, taskId);
     // `taint` — has this turn read anything it did not author? — is CONSTRUCTED in
     // prepareRun and arrives here, rather than being built here from a seed: the vault's
     // tool factory needs the same object, it runs inside prepareRun, and a turn with two
@@ -741,32 +768,59 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       // attachments along. Guarded to a USER leaf: a regenerate/edit leaves the
       // active leaf on an assistant reply, and that reply must hang off the
       // payload's user message instead, so we skip the override there.
-      const [row] = await db.select({ leaf: chats.activeLeafId }).from(chats).where(eq(chats.id, chatId)).limit(1);
-      const leaf = row?.leaf ?? null;
-      const leafRole = leaf
-        ? (await db.select({ role: messages.role }).from(messages).where(eq(messages.id, leaf)).limit(1))[0]?.role
-        : undefined;
-      if (leaf && leafRole === "user") {
-        replyParentId = leaf;
-        const absorbed = await absorbQueuedTasks(chatId, taskId);
-        extraAttachedFiles = absorbed.flatMap((t) => (t.payload as TaskPayload | null)?.attachedFiles ?? []);
-        // Each absorbed follow-up reserved its own budget hold at enqueue; this
-        // turn now answers them all and reconciles only its OWN hold to the real
-        // cost, so release the absorbed ones — otherwise they leak as pending
-        // holds and erode the user's budget until the 30-day window rolls.
-        for (const t of absorbed) await releaseHold(t.id);
-      }
-      await db.insert(messages).values({
-        id: msgId,
-        chatId,
-        parentId: replyParentId,
-        role: "assistant",
-        content: "",
-        platform: payload.origin?.platform ?? "web",
-        metadata: { taskId, status: "running", parts: [], streamSeq: 0 },
+      // Read the leaf, hang the reply on it and point the chat at the reply under the
+      // chat row's lock (chat row first, then messages: the order a send takes), so a
+      // send landing in between chains onto the reply instead of becoming a hidden
+      // sibling of it.
+      // Whether a message this reply answers was typed in Telegram: a web turn's
+      // reply then goes there in full, not as prompts only (see mainConversationOrigin).
+      let fromTelegram = false;
+      const absorbed = await db.transaction(async (tx) => {
+        const [row] = await tx.select({ leaf: chats.activeLeafId }).from(chats).where(eq(chats.id, chatId)).for("no key update");
+        const leaf = row?.leaf ?? null;
+        const leafRole = leaf
+          ? (await tx.select({ role: messages.role }).from(messages).where(eq(messages.id, leaf)).limit(1))[0]?.role
+          : undefined;
+        let taken: Awaited<ReturnType<typeof absorbQueuedTasks>> = [];
+        if (leaf && leafRole === "user") {
+          replyParentId = leaf;
+          taken = await absorbQueuedTasks(chatId, taskId, tx);
+          // The user messages since the last reply on this branch.
+          const { rows } = await tx.execute(sql`
+            WITH RECURSIVE up AS (
+              SELECT id, parent_id, role, platform FROM messages WHERE id = ${leaf}
+              UNION ALL
+              SELECT m.id, m.parent_id, m.role, m.platform FROM messages m JOIN up ON m.id = up.parent_id WHERE up.role = 'user'
+            ) SELECT coalesce(bool_or(role = 'user' AND platform = 'telegram'), false) AS tg FROM up`);
+          fromTelegram = (rows[0] as { tg: boolean }).tg;
+        }
+        await tx.insert(messages).values({
+          id: msgId,
+          chatId,
+          parentId: replyParentId,
+          role: "assistant",
+          content: "",
+          platform: payload.origin?.platform ?? "web",
+          metadata: { taskId, status: "running", parts: [], streamSeq: 0 },
+        });
+        await tx.update(chats).set({ activeLeafId: msgId }).where(eq(chats.id, chatId));
+        return taken;
       });
       messageInserted = true;
-      await db.update(chats).set({ activeLeafId: msgId }).where(eq(chats.id, chatId));
+      extraAttachedFiles = absorbed.flatMap((t) => (t.payload as TaskPayload | null)?.attachedFiles ?? []);
+      // Each absorbed follow-up reserved its own budget hold at enqueue; this
+      // turn now answers them all and reconciles only its OWN hold to the real
+      // cost, so release the absorbed ones — otherwise they leak as pending
+      // holds and erode the user's budget until the 30-day window rolls.
+      for (const t of absorbed) await releaseHold(t.id);
+      if (fromTelegram && (!origin || origin.promptsOnly)) {
+        const full = await mainConversationOrigin(chatId, userId, true).catch(() => undefined);
+        if (full) {
+          sink.dispose?.();
+          origin = full;
+          sink = makeDeliverySink(origin, taskId, payload.notifyMode);
+        }
+      }
       // "Continue" after a part-way failure arrives here, not on the resume path: it
       // sends an ordinary user message, so this reply is a NEW row and the ledger it
       // must not re-run belongs to the reply above it. Detected from that reply's own
@@ -2769,7 +2823,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // Build the Telegram approval payload (buttons + preview) only on an origin
     // channel — the web card fetches its own preview, so this query is skipped there.
     let telegramApproval: { messageId: string; toolCallId: string; title: string; tool?: string; before: string; after: string; impact?: string; body?: string; items?: string[]; truncated?: boolean } | undefined;
-    if (awaitingApproval && payload.origin) {
+    if (awaitingApproval && origin) {
       // The preview must describe the SAME call the tap will decide. A step can
       // suspend several gated calls at once, and a decision that arrives without a
       // toolCallId resolves to the FIRST undecided one (authed.ts) — so the card is
@@ -2819,7 +2873,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     }
     // A suspended `ask` on an origin channel starts a sequential field-by-field
     // collection there (the web card fills the same role in the browser).
-    const telegramAsk = awaitingAnswer && payload.origin
+    const telegramAsk = awaitingAnswer && origin
       ? { messageId: msgId, form: awaitingAnswer.form, userId }
       : undefined;
     // The same resolved subset the message metadata carries (`citedLean`) —

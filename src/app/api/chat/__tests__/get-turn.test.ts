@@ -107,6 +107,26 @@ describe("GET /api/chat with messageId", () => {
   });
 });
 
+describe("GET /api/chat with before / around", () => {
+  it("before= answers the stretch above that row, read in full alone, its last row moved past", async () => {
+    const msgs = await get("chatId=c1&before=u2");
+
+    expect(msgs.map((m) => m.id)).toEqual(["u1", "a1"]);
+    expect(fullReads.ids[0].filter((p) => p !== "c1").sort()).toEqual(["a1", "u1"]);
+    // Sibling positions still come from the whole tree: u1 has none, a1's child u2 does.
+    expect(msgs[0].metadata).toMatchObject({ siblingIndex: 0, siblingCount: 1, parentId: null });
+  });
+
+  it("before= a row off the branch, or its first row, answers empty", async () => {
+    expect(await get("chatId=c1&before=u2b")).toEqual([]);
+    expect(await get("chatId=c1&before=u1")).toEqual([]);
+  });
+
+  it("around= a row on a branch shorter than the window answers the whole branch, as without it", async () => {
+    expect((await get("chatId=c1&around=a1")).map((m) => m.id)).toEqual(["u1", "a1", "u2", "a2"]);
+  });
+});
+
 describe("the chat page's first paint", () => {
   it("is the same answer GET /api/chat gives, from the same loader", async () => {
     const viaRoute = await get("chatId=c1");

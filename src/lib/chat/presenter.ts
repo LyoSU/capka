@@ -65,7 +65,11 @@ export function toUIMessages(rows: {
   /** Position among siblings (0-based) — drives the "‹ i/N ›" version switcher. */
   siblingIndex?: number;
   siblingCount?: number;
-}[], memoryWrites: Record<string, TurnWrite[]> = {}, { isAdmin = false }: { isAdmin?: boolean } = {}) {
+}[], memoryWrites: Record<string, TurnWrite[]> = {}, { isAdmin = false, continues = false }: {
+  isAdmin?: boolean;
+  /** The conversation goes on past the last row given (an earlier stretch of it). */
+  continues?: boolean;
+} = {}) {
   return rows.map((m, i) => {
     const meta = m.metadata as MessageMeta | null;
     // Regenerate re-answers the user message a reply hangs off — the chat route
@@ -77,7 +81,7 @@ export function toUIMessages(rows: {
     // A card only waits on the last message. One the chat already went past reads the
     // way a new turn settles it (settleMovedPast) — a row stored before that existed,
     // or that a turn went past without settling, renders the same and offers no buttons.
-    const movedPast = i < rows.length - 1;
+    const movedPast = continues || i < rows.length - 1;
     const parts: unknown[] = [];
 
     if (meta?.parts) {

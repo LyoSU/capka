@@ -272,6 +272,8 @@ const api = {
 vi.mock("@/lib/telegram/bot", () => ({
   getBot: vi.fn().mockResolvedValue({ api }),
 }));
+const startAskCollection = vi.fn(async () => {});
+vi.mock("@/lib/telegram/ask-collect", () => ({ startAskCollection: (...a: unknown[]) => startAskCollection(...(a as [])) }));
 
 describe("TelegramSink streaming", () => {
   beforeEach(() => {
@@ -626,5 +628,57 @@ describe("TelegramSink for a quiet-capable run", () => {
     sink.push("", "Working", { kind: "thinking" });
     await vi.advanceTimersByTimeAsync(900);
     expect(api.sendRichMessageDraft).toHaveBeenCalledTimes(1);
+  });
+});
+
+// A web turn in a main conversation the person also reaches from Telegram: the DM
+// gets what blocks the conversation (an approval or a question) and nothing else.
+describe("TelegramSink for a web turn in a main conversation (promptsOnly)", () => {
+  const origin = { platform: "telegram" as const, telegramChatId: 90, locale: "en", promptsOnly: true };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    api.sendRichMessageDraft.mockClear();
+    api.sendRichMessage.mockClear();
+    api.sendMessage.mockClear();
+    startAskCollection.mockClear();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("delivers nothing for a finished reply, a failure or a stop, and streams no draft", async () => {
+    for (const status of ["completed", "failed", "cancelled"] as const) {
+      const sink = makeDeliverySink(origin, "task-p");
+      sink.push("an answer", "thinking", { kind: "thinking" });
+      await vi.advanceTimersByTimeAsync(30_000);
+      await sink.finish({ status, text: "an answer", error: "boom", toolCount: 2, elapsedMs: 900 });
+      await sink.sendFiles([{ name: "a.txt", data: Buffer.from("x") }]);
+    }
+    expect(api.sendRichMessageDraft).not.toHaveBeenCalled();
+    expect(api.sendRichMessage).not.toHaveBeenCalled();
+    expect(api.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("delivers an approval as the preview and its buttons only, without the reply text", async () => {
+    const sink = makeDeliverySink(origin, "task-p");
+    await sink.finish({
+      status: "completed", text: "Here is my long explanation", toolCount: 3, elapsedMs: 900,
+      blindModalities: ["audio"],
+      approval: { messageId: "msg9", title: "Sandbox network", before: "Isolated", after: "Network access" },
+    });
+    expect(api.sendRichMessage).toHaveBeenCalledOnce();
+    const [chatId, { markdown }, opts] = api.sendRichMessage.mock.calls[0];
+    expect(chatId).toBe(90);
+    expect(markdown).toContain("Isolated → Network access");
+    expect(markdown).not.toContain("long explanation");
+    expect(markdown).not.toContain("✅");
+    expect(opts.reply_markup.inline_keyboard[0][0].callback_data).toBe("ma:msg9");
+  });
+
+  it("starts the question on Telegram without sending the reply text", async () => {
+    const sink = makeDeliverySink(origin, "task-p");
+    const form = { fields: [{ id: "q", label: "Which file?", kind: "text" as const }] };
+    await sink.finish({ status: "completed", text: "Before I go on:", toolCount: 1, elapsedMs: 900, ask: { messageId: "msg9", form, userId: "u1" } });
+    expect(api.sendRichMessage).not.toHaveBeenCalled();
+    expect(startAskCollection).toHaveBeenCalledOnce();
+    expect((startAskCollection.mock.calls[0] as unknown[])[1]).toBe(90);
   });
 });

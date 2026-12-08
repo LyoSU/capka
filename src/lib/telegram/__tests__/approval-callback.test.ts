@@ -97,7 +97,10 @@ describe("telegram approval callback", () => {
   it("says Done for a decision that went through", async () => {
     approveManageForUser.mockResolvedValue("applied");
     const ctx = await tap("ma:m1:#abc");
-    expect(approveManageForUser).toHaveBeenCalledWith("u1", { messageId: "m1", toolCallId: "#abc", approved: true });
+    // Decided in Telegram, so the rest of the reply goes there (see ApprovalDecision).
+    expect(approveManageForUser).toHaveBeenCalledWith("u1", {
+      messageId: "m1", toolCallId: "#abc", approved: true, origin: { platform: "telegram", telegramChatId: 7, locale: "en" },
+    });
     expect(ctx.answerCallbackQuery).toHaveBeenCalledWith({ text: en.telegram.confirmApplied });
   });
 

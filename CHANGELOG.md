@@ -17,9 +17,12 @@ All notable changes to Capka are documented here. Format follows
 - Upgrading to this release: stop the old platform container before starting the new one; an old container on the same database can rename or delete a main conversation.
 - Telegram messages now go to each person's main conversation (shown at `/`), which can also be answered from the web; a linked user's current Telegram chat becomes their main. `/new` returns to it instead of opening a new chat.
 - `/` opens the main conversation; `/branches` lists branches by state; the sidebar no longer lists chats.
+- A conversation opens on its latest 40 messages, with "Show earlier messages" above them; `GET /api/chat` takes `before=` and `around=<messageId>`.
+- An approval or question raised by a web turn in a main conversation is also sent to the person's linked Telegram chat and can be answered from either side; finished web replies are not sent to Telegram.
 
 ### Fixed
 - A malformed JSON request body is answered with 400 instead of a logged 500.
+- Two messages sent to one conversation at the same moment (web and Telegram, or two tabs) are chained instead of one being hidden as a second version.
 - `PUT /api/admin/billing` rejects a negative or non-numeric spend cap with 400.
 - Deleting a marketplace uninstalls the plugins it provided; deleting a project or a user also drops their connectors' cached tool schemas.
 - "Forget everything" in memory settings also removes saved notes.

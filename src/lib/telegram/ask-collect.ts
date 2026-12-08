@@ -1,4 +1,7 @@
 import { InlineKeyboard, type Bot } from "grammy";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { messages, pendingElicitations } from "@/lib/db/schema";
 import { getTranslator } from "@/lib/i18n/translator";
 import { BudgetExceededError, isAppError } from "@/lib/errors";
 import type { AskForm, AskField, AskAnswer } from "@/lib/ask/types";
@@ -97,7 +100,10 @@ export async function startAskCollection(
 async function finish(bot: Bot, chatId: number, c: Collection, action: AskAnswer["action"]): Promise<void> {
   collections.delete(chatId);
   const t = getTranslator(c.locale, "chat.ask");
-  const d = { messageId: c.messageId, action, values: action === "submit" ? c.collected : {} };
+  const d = {
+    messageId: c.messageId, action, values: action === "submit" ? c.collected : {},
+    origin: { platform: "telegram" as const, telegramChatId: chatId, locale: c.locale },
+  };
   const { answerAskForUser, answerElicitationForUser } = await import("@/lib/ask/authed");
   const outcome = c.kind === "elicitation"
     ? ((await answerElicitationForUser(c.userId, d)) ? "applied" : "gone")
@@ -169,6 +175,22 @@ export async function onAskText(bot: Bot, chatId: number, senderUserId: string, 
   if (!c || c.userId !== senderUserId) return false;
   const field = c.form.fields[c.cursor];
   if (field.kind !== "text" && field.kind !== "number") return false; // a choice field ignores stray text
+  // The same question can be answered on the web (a main conversation is one chat in
+  // two windows). Once it has been, this text is a new message, not a late answer.
+  // Read as the answer paths read it: the status flips only at the continuation's
+  // first snapshot, the answer itself at once.
+  const [open] = c.kind === "ask"
+    ? await db.select({ id: messages.id }).from(messages).where(and(
+        eq(messages.id, c.messageId),
+        sql`${messages.metadata} @? ${'$.parts[*] ? (exists(@.answer.form) && !exists(@.answer.value))'}::jsonpath`,
+      )).limit(1)
+    : await db.select({ id: pendingElicitations.id }).from(pendingElicitations)
+        .where(and(eq(pendingElicitations.messageId, c.messageId), isNull(pendingElicitations.answer))).limit(1);
+  if (!open) {
+    // Unless a newer question took this chat during the read.
+    if (collections.get(chatId) === c) collections.delete(chatId);
+    return false;
+  }
   c.collected[field.id] = text;
   await advance(bot, chatId, c);
   return true;

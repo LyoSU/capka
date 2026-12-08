@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 
 /**
  * A hard crash never reaches the runner's finalize, so the zombie reconciler — not
@@ -176,7 +178,8 @@ describe("a lost lease or a reaped task still settles what it owes", () => {
 describe("absorbQueuedTasks", () => {
   it("never absorbs an approval/ask continuation", async () => {
     const { absorbQueuedTasks } = await import("../queue");
-    await absorbQueuedTasks("c1", "t1");
-    expect(String(query.mock.calls[0][0])).toContain("payload->>'resumeMessageId' IS NULL");
+    const execute = vi.fn(async () => ({ rows: [] }));
+    await absorbQueuedTasks("c1", "t1", { execute } as never);
+    expect(new PgDialect().sqlToQuery((execute.mock.calls[0] as unknown as [SQL])[0]).sql).toContain("payload->>'resumeMessageId' IS NULL");
   });
 });

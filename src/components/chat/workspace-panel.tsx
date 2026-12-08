@@ -177,21 +177,20 @@ export function WorkspacePanel({
       className={cn(
         // Two different things wear one component. On a phone it's a sheet that
         // covers the chat, so it takes the `overlay` rung and has to read as ON TOP.
-        // On desktop it docks and PUSHES the chat aside, sharing the plane — a
-        // shadow there would claim a depth it doesn't have, so the seam is a
-        // hairline instead. But it was `--border`, the quiet in-surface divider,
-        // which left the pane looking like nothing had opened; `--border-strong` is
-        // the token for an edge that has to hold against the page.
-        "z-40 flex h-full shrink-0 justify-end overflow-hidden border-l bg-card shadow-overlay transition-[width,transform] duration-300 ease-out",
+        // On desktop it PUSHES the chat aside but floats like the sidebar and the
+        // branches panel: inset, rounded, on the `panel` rung. Paper, not glass —
+        // it holds content. Its left border stays, transparent, as the resize
+        // handle's line.
+        "z-40 flex h-full shrink-0 justify-end overflow-hidden border-l bg-card shadow-overlay transition-[width,transform,margin] duration-300 ease-out",
         // `md:relative`, stated on purpose: the resize handle is an absolute child and
         // needs this box as its containing block. A bare `relative` beside `fixed`
         // is dropped by the class merger (they conflict), and the handle then only
         // held its place because `translate-x-0` happens to create a containing
         // block too — a side effect of the slide animation, not a decision.
-        "fixed inset-y-0 right-0 w-full md:relative md:z-auto md:w-(--workspace-w) md:border-l-border-strong md:shadow-none",
+        "fixed inset-y-0 right-0 w-full md:relative md:z-auto md:h-auto md:w-(--workspace-w) md:my-3 md:mr-3 md:rounded-[28px] md:border-l-transparent md:shadow-panel",
         open
           ? "translate-x-0"
-          : "pointer-events-none translate-x-full md:w-0 md:translate-x-0 md:border-l-0",
+          : "pointer-events-none translate-x-full md:m-0 md:w-0 md:translate-x-0 md:border-l-0 md:shadow-none",
         // Chasing the pointer 300ms late reads as a broken drag, not a smooth one.
         resize.dragging && "transition-none",
         // The border IS the handle's line: brighter under the pointer, brand

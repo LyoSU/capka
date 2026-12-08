@@ -213,6 +213,21 @@ describe("approveManageForUser — atomic single-use approval", () => {
     }));
   });
 
+  it("carries the window the decision was made in to a web turn's continuation and failure", async () => {
+    const tg = { platform: "telegram" as const, telegramChatId: 7, locale: "uk" };
+    rows.msg = pendingApproval();
+    rows.task = { payload: { requestModel: "m", origin: undefined } };
+    rows.updateReturn = [{ id: "m1" }];
+    await approveManageForUser("u1", { messageId: "m1", approved: true, origin: tg });
+    expect(enqueueTask.mock.calls[0][0].payload.origin).toEqual(tg);
+
+    rows.msg = pendingApproval();
+    rows.task = { payload: { requestModel: "gone-cfg:m", origin: undefined } };
+    resolveUserModelInfo.mockRejectedValue(new ValidationError("This chat's model is no longer available — its connection was removed."));
+    await approveManageForUser("u1", { messageId: "m1", approved: true, origin: tg });
+    expect(makeDeliverySink).toHaveBeenCalledWith(tg);
+  });
+
   it("still surfaces an unexpected model-resolution error rather than settling the turn", async () => {
     rows.msg = pendingApproval();
     rows.task = { payload: {} };

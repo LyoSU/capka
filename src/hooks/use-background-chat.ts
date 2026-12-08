@@ -105,6 +105,25 @@ export function resetReply<M extends { id: string; parts: unknown[] }>(msgs: M[]
   return next;
 }
 
+const parentOf = (m: { metadata?: unknown } | undefined) => (m?.metadata as { parentId?: string | null } | undefined)?.parentId ?? null;
+
+/** A freshly read stretch running to the end of the branch, over what is held. The
+ *  transcript arrives as the branch's last rows, so what this tab holds is always a
+ *  contiguous run ending at the leaf; when the new stretch starts on a row we hold,
+ *  everything above that row is still this branch (a row's ancestors never change)
+ *  and stays. Otherwise — a version switched above it, a pile of turns from elsewhere
+ *  — the new stretch replaces it. */
+export function spliceTail<M extends { id: string }>(held: M[], tail: M[]): M[] {
+  const at = held.findIndex((m) => m.id === tail[0]?.id);
+  return at > 0 ? [...held.slice(0, at), ...tail] : tail;
+}
+
+/** Rows read from above the first one held, put in front of it — only if they lead
+ *  straight into it; a branch switched meanwhile leaves the held rows alone. */
+export function prependEarlier<M extends { id: string; metadata?: unknown }>(held: M[], earlier: M[]): M[] {
+  return earlier.length > 0 && parentOf(held[0]) === earlier[earlier.length - 1].id ? [...earlier, ...held] : held;
+}
+
 // ── Hook ─────────────────────────────────────────────────────
 
 export function useBackgroundChat({
@@ -200,8 +219,9 @@ export function useBackgroundChat({
   // ── Load history from DB ───────────────────────────────────
   // Returns the in-flight load so the reconcile path can replay the events it
   // held back the moment the snapshot lands (see createStreamRecovery below).
-  const loadHistory = useCallback(() => {
-    return fetch(`/api/chat?chatId=${chatId}`)
+  // `around` reaches the read back to that message (a deep link, a switched version).
+  const fetchHistory = useCallback((around?: string | null) => {
+    return fetch(`/api/chat?chatId=${chatId}${around ? `&around=${encodeURIComponent(around)}` : ""}`)
       .then((r) => {
         if (r.status === 404) return []; // new chat — no history yet
         if (!r.ok) throw new Error(`Failed to load chat (${r.status})`);
@@ -213,14 +233,14 @@ export function useBackgroundChat({
           // those, then keep re-appending the ones still mid-flight so a queued
           // message never blinks out between turns.
           pendingRef.current = pendingStillUnknown(history, pendingRef.current);
-          const next = mergePendingMessages(history, pendingRef.current);
           const preload = preloadRef.current;
           preloadRef.current = null;
           // The first load usually answers exactly what the page already drew;
           // keep that array then, rather than re-render every message for nothing.
-          setMessages((prev) =>
-            preload && prev === preload.messages && JSON.stringify(next) === (preload.json ??= JSON.stringify(prev)) ? prev : next,
-          );
+          setMessages((prev) => {
+            const next = mergePendingMessages(spliceTail(prev, history), pendingRef.current);
+            return preload && prev === preload.messages && JSON.stringify(next) === (preload.json ??= JSON.stringify(prev)) ? prev : next;
+          });
         }
         setError(null);
         setHistoryLoaded(true);
@@ -267,8 +287,27 @@ export function useBackgroundChat({
         setHistoryLoaded(true);
       });
   }, [chatId, t]);
+  const loadHistory = useCallback(() => fetchHistory(), [fetchHistory]);
 
   useEffect(() => { loadHistory(); }, [loadHistory]);
+
+  // ── Earlier messages ───────────────────────────────────────
+  // The first row held has a parent: there is more conversation above it. `noEarlier`
+  // only covers a parent the server cannot walk to (a malformed chain), so the control
+  // doesn't stay up offering nothing.
+  const [noEarlier, setNoEarlier] = useState<string | null>(null);
+  const hasEarlier = parentOf(messages[0]) != null && noEarlier !== messages[0].id;
+  const loadEarlier = useCallback(() => {
+    const first = msgRef.current[0];
+    if (!first) return Promise.resolve();
+    return fetch(`/api/chat?chatId=${chatId}&before=${encodeURIComponent(first.id)}`)
+      .then((r) => (r.ok ? (r.json() as Promise<Message[]>) : Promise.reject(new Error(`Failed to load chat (${r.status})`))))
+      .then((earlier) => {
+        if (earlier.length === 0) setNoEarlier(first.id);
+        else setMessages((prev) => prependEarlier(prev, earlier));
+      })
+      .catch((e) => console.error("[chat] loadEarlier failed:", e));
+  }, [chatId]);
 
   // ── Catch up on one finished turn ──────────────────────────
   // A finished turn only changes its own rows (plus whatever got queued behind it),
@@ -972,8 +1011,9 @@ export function useBackgroundChat({
     // The edited message is a sibling of the original, so its parent is whatever
     // preceded the original in the visible path (null = the original was the
     // first message). Passed explicitly so the server branches instead of
-    // appending to the current leaf.
-    const parentId = history[history.length - 1]?.id ?? null;
+    // appending to the current leaf. The first row held may have earlier ones
+    // above it that were never loaded, so it names its own.
+    const parentId = history[history.length - 1]?.id ?? parentOf(msgs[idx]);
     await rerun([...history, edited], sent, edited.id, attachedFiles, model, parentId);
   }, [rerun, t]);
 
@@ -986,8 +1026,10 @@ export function useBackgroundChat({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chatId, messageId, direction }),
     }).catch(() => {});
-    loadHistory();
-  }, [chatId, loadHistory]);
+    // From the switched message's parent down: that row is on both versions, so the
+    // stretch above it stays put while everything below is the new version.
+    fetchHistory(parentOf(msgRef.current.find((m) => m.id === messageId)));
+  }, [chatId, fetchHistory]);
 
   // ── Fork from a message into a new independent chat ─────────
   const forkChat = useCallback(async (fromMessageId: string): Promise<string | null> => {
@@ -1037,6 +1079,7 @@ export function useBackgroundChat({
 
   return {
     messages: hydrated ? messages : NO_MESSAGES, status, error, historyLoaded, sendMessage, regenerate, editMessage, switchBranch,
+    hasEarlier: hydrated && hasEarlier, loadEarlier, seekMessage: fetchHistory,
     forkChat, stop, ensureChat, reload: loadHistory, isLoading: status === "running",
     awaitingInput, settling: settling > 0, taskInfo,
     // Never our OWN in-flight turn. A direct send from this tab is queued for the

@@ -233,13 +233,11 @@ export async function claimNextTask(workerId: string): Promise<TaskRow | null> {
  * continuation is not a follow-up: deleting it would leave its suspended row
  * waiting on a task that no longer exists.
  */
-export async function absorbQueuedTasks(chatId: string, exceptId: string): Promise<TaskRow[]> {
-  const { rows } = await pool.query<TaskRow>(
-    `DELETE FROM tasks WHERE chat_id = $1 AND status = 'queued' AND id <> $2
-       AND payload->>'resumeMessageId' IS NULL RETURNING *`,
-    [chatId, exceptId],
-  );
-  return rows;
+export async function absorbQueuedTasks(chatId: string, exceptId: string, tx: QueueTx = db): Promise<TaskRow[]> {
+  const { rows } = await tx.execute(sql`
+    DELETE FROM tasks WHERE chat_id = ${chatId} AND status = 'queued' AND id <> ${exceptId}
+       AND payload->>'resumeMessageId' IS NULL RETURNING *`);
+  return rows as unknown as TaskRow[];
 }
 
 /**

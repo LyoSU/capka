@@ -5,11 +5,8 @@ import { resolveActiveChat } from "../bot";
 // Opt-in: RUN_INTEGRATION=1 DATABASE_URL=... npx vitest run active-leaf-status.integration
 const run = process.env.RUN_INTEGRATION ? describe : describe.skip;
 
-// A Telegram message chained onto a leaf still waiting on a card settles that card, and
-// the bot learns the leaf's status from a hand-written correlated subquery in the same
-// select that loads the chat. ingest-hold.test.ts answers that select with a canned row,
-// so a typo in the subquery (the column, the JSON key) would send every Telegram message
-// down the plain-write path with every unit test green. This runs the real statement.
+// Which chat a Telegram message lands in, against the real tables: the link's pinned
+// chat while it exists, else the person's main conversation, pinned on first use.
 const U = "tg-leaf-user";
 const TG = 990_100_001;
 const LINK = "tg-leaf-link";
@@ -24,7 +21,7 @@ async function seedChat(suffix: string, leaf?: Record<string, unknown>) {
 }
 const link = (activeChatId: string | null) => ({ id: LINK, userId: U, activeChatId });
 
-run("resolveActiveChat: the leaf's status", () => {
+run("resolveActiveChat", () => {
   const clean = async () => {
     await pool.query(`DELETE FROM telegram_links WHERE id = $1`, [LINK]);
     await pool.query(`UPDATE chats SET active_leaf_id = NULL WHERE user_id = $1`, [U]);
@@ -35,8 +32,6 @@ run("resolveActiveChat: the leaf's status", () => {
     await pool.query(`INSERT INTO "user" (id, name, email) VALUES ($1,'T','tg-leaf@test.local') ON CONFLICT (id) DO NOTHING`, [U]);
     await clean();
     await pool.query(`INSERT INTO telegram_links (id, user_id, telegram_user_id) VALUES ($1,$2,$3)`, [LINK, U, TG]);
-    await seedChat("await", { status: "awaiting_approval", parts: [] });
-    await seedChat("answer", { status: "awaiting_answer", parts: [] });
     await seedChat("done", { status: "completed", parts: [] });
     await seedChat("empty");
   });
@@ -45,19 +40,14 @@ run("resolveActiveChat: the leaf's status", () => {
     await pool.query(`DELETE FROM "user" WHERE id = $1`, [U]);
   });
 
-  it("reads the status of the pinned chat's active leaf", async () => {
-    expect(await resolveActiveChat(link(chat("await")))).toMatchObject({ id: chat("await"), leafStatus: "awaiting_approval" });
-    expect(await resolveActiveChat(link(chat("answer")))).toMatchObject({ id: chat("answer"), leafStatus: "awaiting_answer" });
-    expect(await resolveActiveChat(link(chat("done")))).toMatchObject({ id: chat("done"), leafStatus: "completed" });
-  });
-
-  it("reads null for a chat with no leaf yet", async () => {
-    expect(await resolveActiveChat(link(chat("empty")))).toMatchObject({ id: chat("empty"), leafStatus: null });
+  it("resolves the pinned chat while it exists", async () => {
+    expect(await resolveActiveChat(link(chat("done")))).toMatchObject({ id: chat("done"), activeLeafId: "tg-leaf-msg-done" });
+    expect(await resolveActiveChat(link(chat("empty")))).toMatchObject({ id: chat("empty"), activeLeafId: null });
   });
 
   it("falls back to the main conversation and pins it", async () => {
     const [a, b] = await Promise.all([resolveActiveChat(link(null)), resolveActiveChat(link(null))]);
-    expect(a).toMatchObject({ kind: "main", title: null, projectId: null, leafStatus: null });
+    expect(a).toMatchObject({ kind: "main", title: null, projectId: null, activeLeafId: null });
     // Two back-to-back messages land on the same row, not two.
     expect(b.id).toBe(a.id);
     const [pinned] = (await pool.query(`SELECT active_chat_id FROM telegram_links WHERE id = $1`, [LINK])).rows;

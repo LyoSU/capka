@@ -181,6 +181,21 @@ describe("answerAskForUser", () => {
     }));
   });
 
+  it("carries the window the answer was given in to a web turn's continuation and failure", async () => {
+    const tg = { platform: "telegram" as const, telegramChatId: 7, locale: "uk" };
+    rows.msg = pendingAsk();
+    rows.task = { payload: { requestModel: "m", origin: undefined } };
+    rows.updateReturn = [{ id: "m1" }];
+    await answerAskForUser("u1", { messageId: "m1", action: "submit", values: { q: "Kyiv" }, origin: tg });
+    expect(enqueueTask.mock.calls[0][0].payload.origin).toEqual(tg);
+
+    rows.msg = pendingAsk();
+    rows.task = { payload: { requestModel: "gone-cfg:m", origin: undefined } };
+    resolveUserModelInfo.mockRejectedValue(new ValidationError("This chat's model is no longer available — its connection was removed."));
+    await answerAskForUser("u1", { messageId: "m1", action: "submit", values: { q: "Kyiv" }, origin: tg });
+    expect(makeDeliverySink).toHaveBeenCalledWith(tg);
+  });
+
   it("still surfaces an unexpected model-resolution error rather than settling the turn", async () => {
     rows.msg = pendingAsk();
     rows.task = { payload: {} };

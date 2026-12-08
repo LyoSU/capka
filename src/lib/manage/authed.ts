@@ -10,7 +10,7 @@ import { AppError, BudgetExceededError, ValidationError } from "@/lib/errors";
 import { take } from "@/lib/rate-limit";
 import { classifyLLMError } from "@/lib/errors/friendly";
 import { publishTaskEvent } from "@/lib/tasks/events";
-import { makeDeliverySink } from "@/lib/tasks/delivery";
+import { makeDeliverySink, type TaskOrigin } from "@/lib/tasks/delivery";
 import { log } from "@/lib/log";
 import type { MessageMeta, StoredPart } from "@/lib/chat/contracts";
 import type { TaskPayload } from "@/lib/tasks/runner";
@@ -89,7 +89,9 @@ export async function previewManageForUser(
   return preview(buildRegistry(), await identity(userId, over), mi);
 }
 
-export type ApprovalDecision = { messageId: string; toolCallId?: string; approved: boolean; reason?: string };
+/** `origin`: the window the decision was made in (Telegram), which the rest of the
+ *  reply then reaches even when the turn itself was asked on the web. */
+export type ApprovalDecision = { messageId: string; toolCallId?: string; approved: boolean; reason?: string; origin?: TaskOrigin };
 
 /**
  * Record the user's decision on a suspended `manage` tool call and enqueue the
@@ -150,6 +152,7 @@ export async function approveManageForUser(userId: string, d: ApprovalDecision):
   const orig = meta.taskId
     ? ((await db.select({ payload: tasks.payload }).from(tasks).where(eq(tasks.id, meta.taskId)).limit(1))[0]?.payload as TaskPayload | null)
     : null;
+  const origin = d.origin ?? orig?.origin;
   // The continuation runs the model again — approved or denied — so it is a paid
   // turn and passes the same shared-key budget gate as a send, resolved the way the
   // runner will resolve it. Reserved before anything is written: a refusal records
@@ -229,7 +232,7 @@ export async function approveManageForUser(userId: string, d: ApprovalDecision):
           resumeMessageId: d.messageId,
           requestModel: orig?.requestModel,
           projectId: msg.projectId ?? undefined,
-          origin: orig?.origin,
+          origin,
         } satisfies TaskPayload,
       }, tx);
       if (!created) {
@@ -251,7 +254,6 @@ export async function approveManageForUser(userId: string, d: ApprovalDecision):
       await publishTaskEvent(userId, {
         type: "task:finish", taskId, chatId: msg.chatId, messageId: d.messageId, status: "failed", error: failure.userMessage,
       }).catch(() => {});
-      const origin = orig?.origin;
       if (origin) {
         await identity(userId).then(({ isAdmin }) => makeDeliverySink(origin).finish({
           status: "failed", text: "", error: failure.userMessage, errorDetail: failure.adminDetail, errorCategory: failure.category,

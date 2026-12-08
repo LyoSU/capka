@@ -56,7 +56,8 @@ export async function ChatView({ chatId, qsProjectId, home, m }: {
   const userRowPromise = db.select({ role: users.role }).from(users).where(eq(users.id, session.user.id)).limit(1).then((r) => r[0]);
   const leafId = existingChat?.activeLeafId;
   const transcript = leafId
-    ? userRowPromise.then((u) => loadTranscript(chatId, session.user.id, u?.role === "admin", leafId)).catch(() => undefined)
+    // Reaching back to `?m=` so a jump from search finds its message on the page.
+    ? userRowPromise.then((u) => loadTranscript(chatId, session.user.id, u?.role === "admin", leafId, undefined, { around: m })).catch(() => undefined)
     : undefined;
 
   const project = projectId

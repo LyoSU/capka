@@ -126,12 +126,11 @@ export const POST = apiHandler(async (req: Request) => {
     return Response.json({ error: "Nothing to send.", code: "NOTHING_TO_SEND" }, { status: 400 });
   }
   // Parent linkage is server-authoritative — the client sends no history at all.
-  // A normal send (parentId absent) anchors to the chat's own leaf; an edit passes
-  // the sibling parent it computed from loaded history (null = first-message
-  // edit); a regenerate names the user message its new reply answers.
-  const parentId = text
-    ? (body.parentId !== undefined ? body.parentId : (existingChat?.activeLeafId ?? null))
-    : (body.parentId ?? null);
+  // A normal send (parentId absent) anchors to the chat's own leaf, read under the
+  // chat row's lock when it is saved below; an edit passes the sibling parent it
+  // computed from loaded history (null = first-message edit); a regenerate names the
+  // user message its new reply answers.
+  let parentId: string | null = body.parentId ?? null;
   // The parent must be a real message *in this chat* — otherwise a stale or
   // tampered client would 500 on the FK, or (with a real id from another chat)
   // silently graft this turn onto a foreign branch. A regenerate that names no
@@ -230,6 +229,22 @@ export const POST = apiHandler(async (req: Request) => {
     // active_leaf_id can reference it (FK), so these can't run in parallel.
     // False when the id is some other row's.
     const save = async (exec: QueueTx) => {
+      // Two plain sends at once (two tabs, or the web and Telegram writing one main
+      // conversation) both read the same leaf above, and chained onto it they would
+      // become two versions of one parent, one of them hidden. Lock the chat row and
+      // re-read its leaf, so the later send waits and chains onto the earlier one. An
+      // edit names its own parent and keeps it.
+      // NO KEY UPDATE still serializes two sends (it conflicts with itself) but not the
+      // KEY SHARE an insert into `messages` takes on this row for its foreign key.
+      if (body.parentId === undefined) {
+        const [locked] = await exec.select({ leaf: chats.activeLeafId }).from(chats).where(eq(chats.id, chatId)).for("no key update");
+        parentId = locked?.leaf ?? null;
+        const [leaf] = parentId
+          ? await exec.select({ role: messages.role, status: sql<string | null>`${messages.metadata}->>'status'` }).from(messages).where(eq(messages.id, parentId)).limit(1)
+          : [];
+        parentWaits = leaf?.status === "awaiting_approval" || leaf?.status === "awaiting_answer";
+        parentIsReply = leaf?.role === "assistant";
+      }
       const [inserted] = await exec.insert(messages).values({
         // Reuse the client's optimistic id so the rendered bubble keeps a stable
         // React key when history reloads — otherwise it remounts and flashes.
@@ -254,14 +269,16 @@ export const POST = apiHandler(async (req: Request) => {
       }).onConflictDoNothing().returning({ id: messages.id });
       // A conflict is this same send retried (another tab, a resend) — or an id that
       // is already some other row, which must not become this chat's leaf and reply
-      // parent. handedOff stays false → the finally below releases the hold.
+      // parent. handedOff stays false → the finally below releases the hold. A retry
+      // leaves the chat where it is: its first attempt already moved the leaf, and the
+      // conversation may have gone on since.
       if (!inserted) {
         const [own] = await exec
           .select({ id: messages.id })
           .from(messages)
           .where(and(eq(messages.id, newUserId), eq(messages.chatId, chatId), eq(messages.role, "user")))
           .limit(1);
-        if (!own) return false;
+        return Boolean(own);
       }
       await exec.update(chats).set({
         ...(isNewChat ? { title: text.trim().split("\n", 1)[0].slice(0, 100) } : {}),
@@ -271,18 +288,12 @@ export const POST = apiHandler(async (req: Request) => {
         activeLeafId: newUserId,
         updatedAt: new Date(),
       }).where(eq(chats.id, chatId));
+      // Going past a reply that still waits on the user settles it in the same
+      // transaction, so its card never outlives the message that skipped it.
+      if (parentWaits) await settleMovedPast(parentId!, exec);
       return true;
     };
-    // Going past a reply that still waits on the user settles it in the same
-    // transaction, so its card never outlives the message that skipped it. Only then:
-    // an ordinary send stays the two plain statements it always was.
-    const saved = parentWaits
-      ? await db.transaction(async (tx) => {
-          if (!(await save(tx))) return false;
-          await settleMovedPast(parentId!, tx);
-          return true;
-        })
-      : await save(db);
+    const saved = await db.transaction(save);
     if (!saved) return Response.json({ error: "Message id already in use.", code: "MESSAGE_ID_IN_USE" }, { status: 409 });
     // Every open tab, this one included, still holds that reply with a live card, and
     // a finished turn re-reads only its own rows: reload them, as a Telegram message does.
@@ -334,7 +345,9 @@ export const GET = apiHandler(async (req: Request) => {
   const chat = await requireOwned(chats, chatId, userId, "Chat");
 
   // The visible conversation is the active branch (root → active leaf), with
-  // each node carrying its "‹ i/N ›" sibling position for the version switcher.
+  // each node carrying its "‹ i/N ›" sibling position for the version switcher —
+  // its latest stretch, reaching back to `around`, or the stretch above `before`
+  // (see loadTranscript).
   // `messageId` asks for one finished turn onward instead of the whole branch — what
   // a client already holding the rest needs after `task:finish`. An empty answer
   // means that message is not on the active branch, and the client reloads in full.
@@ -344,6 +357,7 @@ export const GET = apiHandler(async (req: Request) => {
     role === "admin",
     (chat.activeLeafId as string | null) ?? null,
     searchParams.get("messageId") ?? undefined,
+    { before: searchParams.get("before") ?? undefined, around: searchParams.get("around") ?? undefined },
   ));
 });
 

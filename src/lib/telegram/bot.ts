@@ -1,12 +1,12 @@
 import { Bot, InlineKeyboard, type Context } from "grammy";
 import type { PoolClient } from "pg";
 import { nanoid } from "nanoid";
-import { eq, and, ne, desc, getTableColumns, sql } from "drizzle-orm";
+import { eq, and, ne, desc, getTableColumns } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
 import { telegramLinks, linkCodes, chats, messages, users, accounts, tasks } from "@/lib/db/schema";
 import { getSetting, setSetting } from "@/lib/settings";
 import { publishTaskEvent } from "@/lib/tasks/events";
-import { enqueueTask, requestCancel, cancelQueuedTurn, settleMovedPast, ORPHAN_HOLD_AGE_MS, type QueueTx } from "@/lib/tasks/queue";
+import { enqueueTask, requestCancel, cancelQueuedTurn, settleMovedPast, ORPHAN_HOLD_AGE_MS } from "@/lib/tasks/queue";
 import { resolveUserModelInfo } from "@/lib/providers/resolve";
 import { reserveBudget, releaseHold } from "@/lib/billing/limits";
 import { BudgetExceededError, isAppError } from "@/lib/errors";
@@ -318,11 +318,18 @@ async function ingest(ctx: Context, text: string, files: TgFile[]): Promise<void
   // placeholder title: name it from its first real message, like the web does.
   // A main conversation has no title by design and is never named.
   const needsTitle = chat.kind === "branch" && (!chat.title || chat.title === "Telegram Chat") && Boolean(text.trim());
-  const save = async (exec: QueueTx) => {
-    await exec.insert(messages).values({
+  // The leaf is re-read under the chat row's lock, not taken from the read above: a
+  // web send into the same main conversation can land in between, and chaining onto
+  // the stale leaf would make the two messages sibling versions, one of them hidden.
+  // Typing instead of tapping the card the leaf waits on goes past it, so that card
+  // is settled with this message (a no-op for a leaf that waits on nothing).
+  await db.transaction(async (tx) => {
+    const [locked] = await tx.select({ leaf: chats.activeLeafId }).from(chats).where(eq(chats.id, chat.id)).for("no key update");
+    const leaf = locked?.leaf ?? null;
+    await tx.insert(messages).values({
       id: tgUserId,
       chatId: chat.id,
-      parentId: chat.activeLeafId ?? null,
+      parentId: leaf,
       role: "user",
       content: text,
       platform: "telegram",
@@ -332,25 +339,13 @@ async function ingest(ctx: Context, text: string, files: TgFile[]): Promise<void
       // a file sent from the web chat.
       metadata: attachedFiles.length ? { attachedFiles } : null,
     });
-    await exec.update(chats).set({
+    await tx.update(chats).set({
       activeLeafId: tgUserId,
       updatedAt: new Date(),
       ...(needsTitle ? { title: text.slice(0, 100) } : {}),
     }).where(eq(chats.id, chat.id));
-  };
-  // Typing instead of tapping the card the reply is waiting on goes past it: the
-  // card is settled with this message, never left live behind it. Only then: an
-  // ordinary message stays the two plain statements it always was. A reply that
-  // reached its card after the chat was read is settled by the turn that goes past it.
-  const leaf = chat.activeLeafId;
-  if (leaf && (chat.leafStatus === "awaiting_approval" || chat.leafStatus === "awaiting_answer")) {
-    await db.transaction(async (tx) => {
-      await save(tx);
-      await settleMovedPast(leaf, tx);
-    });
-  } else {
-    await save(db);
-  }
+    if (leaf) await settleMovedPast(leaf, tx);
+  });
   await publishTaskEvent(link.userId, { type: "new_message", chatId: chat.id });
 
     // Answer the message we just added; the runner rebuilds the branch above it.
@@ -563,7 +558,10 @@ async function buildBot(): Promise<Bot | null> {
       // the whole gate, as on the web (requireActive) — see /api/manage/approve.
       if (link.status !== "active") { await ctx.answerCallbackQuery({ text: t("accountNotActive") }); return; }
       const { approveManageForUser } = await import("@/lib/manage/authed");
-      const outcome = await approveManageForUser(link.userId, { messageId: ctx.match![1], toolCallId: ctx.match![2] || undefined, approved })
+      const outcome = await approveManageForUser(link.userId, {
+        messageId: ctx.match![1], toolCallId: ctx.match![2] || undefined, approved,
+        origin: { platform: "telegram", telegramChatId: ctx.chat!.id, locale: ctx.from?.language_code },
+      })
         .catch((e) => {
           if (e instanceof BudgetExceededError) return "budget" as const;
           if (isAppError(e) && e.code === "RATE_LIMITED") return "limited" as const;
@@ -685,14 +683,6 @@ async function buildBot(): Promise<Bot | null> {
   return bot;
 }
 
-// A chat row, plus the status of its leaf in the same statement: a message chained
-// onto a leaf still waiting on a card settles that card.
-const chatWithLeaf = {
-  ...getTableColumns(chats),
-  // Spelled out: drizzle leaves columns unqualified in a one-table select.
-  leafStatus: sql<string | null>`(SELECT metadata->>'status' FROM messages WHERE id = chats.active_leaf_id)`,
-};
-
 /**
  * Resolve the chat Telegram messages belong to: the link's pinned chat if it still
  * exists, otherwise the person's main conversation, which is then pinned. No lock:
@@ -700,7 +690,7 @@ const chatWithLeaf = {
  */
 export async function resolveActiveChat(link: { id: string; userId: string; activeChatId: string | null }) {
   const load = async (id: string) =>
-    (await db.select(chatWithLeaf).from(chats).where(and(eq(chats.id, id), eq(chats.userId, link.userId))).limit(1))[0];
+    (await db.select().from(chats).where(and(eq(chats.id, id), eq(chats.userId, link.userId))).limit(1))[0];
   const pinned = link.activeChatId ? await load(link.activeChatId) : undefined;
   if (pinned) return pinned;
   const main = await ensureMainConversation(link.userId, null);
