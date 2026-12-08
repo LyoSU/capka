@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
-  Plus, Trash2, FolderKanban, Cpu, Globe, FileText, MessageSquare, Loader2, RefreshCw, Check, ChevronLeft,
+  Plus, Trash2, FolderKanban, Cpu, Globe, FileText, MessageSquare, RefreshCw, Check, ChevronLeft,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,8 +27,9 @@ import { projectTarget, targetQuery } from "@/lib/workspace-target";
 import { displayModelName } from "@/lib/providers/registry";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BranchGroups } from "@/components/branches/branch-list";
+import { useBranchList, type BranchItem } from "@/hooks/use-branch-list";
 
-type ChatRow = { id: string; title: string | null; updatedAt: string | null };
 export type HubTab = "conversation" | "overview" | "files" | "chats" | "settings";
 
 /** One panel swapped between four tabs, so one id — every tab's `aria-controls`
@@ -36,28 +37,6 @@ export type HubTab = "conversation" | "overview" | "files" | "chats" | "settings
 const HUB_PANEL_ID = "hub-tabpanel";
 
 const noop = async () => {};
-
-/**
- * One chat row link — shared by the overview's recent list and the Chats tab.
- *
- * No border of its own: the rows live inside `ChatList`'s single card, hairline-
- * separated. Six individually bordered rows read as six unrelated objects, and it
- * was a third card style on a page that already had two.
- */
-function ChatRowLink({ chat, locale, fallback }: { chat: ChatRow; locale: string; fallback: string }) {
-  return (
-    // Same row treatment as the home screen's recent list: no repeated leading
-    // glyph (identical on every row, so it distinguishes nothing and only indents
-    // the title), and a press that darkens rather than scales — inside
-    // `ChatList`'s clipped card a scale pulls the fill clear of the frame.
-    <Link href={`/chat/${chat.id}`} className="flex items-center gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-hover active:bg-hover-strong">
-      <span className="min-w-0 flex-1 truncate">{chat.title || fallback}</span>
-      <span className="shrink-0 text-xs text-muted-foreground">
-        {chat.updatedAt ? new Date(chat.updatedAt).toLocaleDateString(locale, { month: "short", day: "numeric" }) : ""}
-      </span>
-    </Link>
-  );
-}
 
 export function ProjectHub({
   project: initial,
@@ -82,7 +61,6 @@ export function ProjectHub({
   const tp = useTranslations("projects");
   const tConv = useTranslations("conversation");
   const router = useRouter();
-  const locale = useLocale();
   const [project, setProject] = useState<Project>(initial);
   const [tab, setTabState] = useState<HubTab>(initialTab ?? "overview");
   const tablistRef = useRef<HTMLDivElement>(null);
@@ -114,7 +92,7 @@ export function ProjectHub({
   );
 
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [chats, setChats] = useState<ChatRow[] | null>(null);
+  const [chats, setChats] = useState<BranchItem[] | null>(null);
   // Root workspace entries — fetched ONCE here (for the overview file count) and
   // handed to WorkspaceBrowser as its seed so the Files tab doesn't re-fetch the
   // same listing; WorkspaceBrowser reports back via onLoaded to keep the count fresh.
@@ -128,17 +106,21 @@ export function ProjectHub({
   const loadChats = useCallback(() => {
     fetch(`/api/chats?projectId=${encodeURIComponent(project.id)}`)
       .then((r) => (r.ok ? r.json() : []))
-      .then((rows: ChatRow[]) => setChats(rows))
+      .then((rows: BranchItem[]) => setChats(rows))
       .catch(() => setChats([]));
   }, [project.id]);
 
+  // Re-read whenever the global list moves (as BranchesPanel does): its event stream
+  // is what keeps state badges live, and a row's menu reloads only that list.
+  const { chats: allBranches } = useBranchList();
+  useEffect(() => loadChats(), [loadChats, allBranches]);
+
   useEffect(() => {
-    loadChats();
     fetch(`/api/sandbox/files?${targetQuery(target)}`)
       .then((r) => (r.ok ? r.json() : { entries: [] }))
       .then((d: { entries?: FileEntry[] }) => setEntries(d.entries ?? []))
       .catch(() => setEntries([]));
-  }, [target, loadChats]);
+  }, [target]);
 
   const onEntriesLoaded = useCallback((e: FileEntry[]) => setEntries(e), []);
 
@@ -182,12 +164,12 @@ export function ProjectHub({
             identity and the page's navigation ran together as one dense block. */}
         <div className="mb-6">
           <div className="flex items-center gap-1">
-            <SidebarTrigger className="-ml-1 size-9 shrink-0 md:hidden" />
+            <SidebarTrigger className="-ml-1 shrink-0 md:hidden" />
             <Link
               href="/projects"
-              className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+              className="-ml-3 inline-flex h-11 items-center gap-1 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
             >
-              <ChevronLeft className="size-3.5" />
+              <ChevronLeft className="size-4" />
               {tp("title")}
             </Link>
           </div>
@@ -199,12 +181,12 @@ export function ProjectHub({
                   five things at one level. A settings page can sit at 20px because
                   its title is a category; this one names the object everything else
                   on the page is about. */}
-              <h1 className="truncate text-2xl font-semibold tracking-tight">{project.name}</h1>
+              <h1 className="break-words text-3xl font-semibold tracking-tight md:text-4xl">{project.name}</h1>
               {project.description && (
                 <p className="mt-1 text-sm text-muted-foreground text-pretty">{project.description}</p>
               )}
             </div>
-            <Button size="sm" className="shrink-0" nativeButton={false} render={<Link href={newChatHref} />}>
+            <Button size="pill" className="shrink-0" nativeButton={false} render={<Link href={newChatHref} />}>
               <Plus />
               {t("newChat")}
             </Button>
@@ -251,7 +233,7 @@ export function ProjectHub({
           ref={tablistRef}
           role="tablist"
           aria-label={t("tabsLabel")}
-          className="mb-4 flex gap-1 border-b"
+          className="mb-6 flex flex-wrap gap-1"
           onKeyDown={(e) => {
             const i = tabs.findIndex((x) => x.key === tab);
             const next =
@@ -282,10 +264,10 @@ export function ProjectHub({
               tabIndex={tab === tb.key ? 0 : -1}
               onClick={() => setTab(tb.key)}
               className={cn(
-                "-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors",
+                "h-11 shrink-0 rounded-full px-4 text-[15px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 tab === tb.key
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-hover hover:text-foreground",
               )}
             >
               {tb.label}
@@ -309,7 +291,6 @@ export function ProjectHub({
               fileCount={fileCount}
               folderCount={folderSync.folders.length}
               syncing={folderSync.phase === "syncing"}
-              locale={locale}
               onOpenFiles={() => setTab("files")}
               onAllChats={() => setTab("chats")}
             />
@@ -324,7 +305,7 @@ export function ProjectHub({
                something to tell the user. A plain fraction of the viewport subtracts
                no chrome it has to keep guessing at, and the page scrolls to reveal
                the rest. min-h keeps it usable on a short laptop window. */
-            <div className="h-[60dvh] min-h-80 overflow-hidden rounded-xl bg-card shadow-hairline">
+            <div className="h-[60dvh] min-h-80 overflow-hidden rounded-[22px] bg-card shadow-hairline">
               <WorkspaceBrowser
                 target={target}
                 folderSync={folderSync}
@@ -334,7 +315,15 @@ export function ProjectHub({
             </div>
           )}
 
-          {tab === "chats" && <ChatsList chats={chats} locale={locale} emptyLabel={t("noChats")} />}
+          {tab === "chats" && (
+            chats === null ? (
+              <Skeleton className="h-16 rounded-3xl" aria-hidden />
+            ) : chats.length === 0 ? (
+              <EmptyState icon={MessageSquare} title={t("noChats")} className="rounded-[22px] bg-card shadow-hairline" />
+            ) : (
+              <div className="space-y-6 pb-6"><BranchGroups chats={chats} showProject={false} /></div>
+            )
+          )}
 
           {tab === "settings" && (
             <SettingsTab
@@ -364,19 +353,17 @@ export function ProjectHub({
 }
 
 function OverviewTab({
-  project, chats, fileCount, folderCount, syncing, locale, onOpenFiles, onAllChats,
+  project, chats, fileCount, folderCount, syncing, onOpenFiles, onAllChats,
 }: {
   project: Project;
-  chats: ChatRow[] | null;
+  chats: BranchItem[] | null;
   fileCount: number | null;
   folderCount: number;
   syncing: boolean;
-  locale: string;
   onOpenFiles: () => void;
   onAllChats: () => void;
 }) {
   const t = useTranslations("projects.hub");
-  const recent = (chats ?? []).slice(0, 6);
   const empty = chats !== null && chats.length === 0;
 
   return (
@@ -386,9 +373,9 @@ function OverviewTab({
           icon={FolderKanban}
           title={t("empty")}
           hint={t("emptyExplainer")}
-          className="rounded-xl border border-dashed"
+          className="rounded-[22px] bg-card shadow-hairline"
         >
-          <Button size="sm" nativeButton={false} render={<Link href={`/chat?projectId=${project.id}`} />}>
+          <Button size="pill" nativeButton={false} render={<Link href={`/chat?projectId=${project.id}`} />}>
             <Plus />
             {t("newChat")}
           </Button>
@@ -399,15 +386,11 @@ function OverviewTab({
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-medium">{t("recentChats")}</h2>
-            <button onClick={onAllChats} className="text-xs text-muted-foreground transition-colors hover:text-foreground">
+            <button onClick={onAllChats} className="-mr-3 h-11 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground">
               {t("allChats")}
             </button>
           </div>
-          <ChatList>
-            {recent.map((c) => (
-              <ChatRowLink key={c.id} chat={c} locale={locale} fallback={t("untitledChat")} />
-            ))}
-          </ChatList>
+          {chats === null ? <Skeleton className="h-16 rounded-3xl" aria-hidden /> : <BranchGroups chats={chats} showProject={false} doneLimit={3} />}
         </section>
       )}
 
@@ -421,20 +404,18 @@ function OverviewTab({
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-medium">{t("workspace")}</h2>
-          <button onClick={onOpenFiles} className="text-xs text-muted-foreground transition-colors hover:text-foreground">
+          <button onClick={onOpenFiles} className="-mr-3 h-11 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground">
             {t("openFiles")}
           </button>
         </div>
-        {/* Deliberately the same row geometry as ChatRowLink — icon, text, meta
-            right — so the overview is two instances of one card, not two designs. */}
-        <div className="flex items-center gap-2 rounded-xl bg-card px-4 py-2.5 text-sm shadow-hairline">
+        <div className="flex items-center gap-2 rounded-[22px] bg-card px-4 py-2.5 text-sm shadow-hairline">
           <FolderKanban className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1">{fileCount === null ? "…" : t("fileCount", { n: fileCount })}</span>
           {folderCount > 0 && (
             <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
               {syncing
                 ? <RefreshCw className="size-3 animate-spin" />
-                : <Check className="size-3 text-success" />}
+                : <Check className="size-3 text-state-done" />}
               {t("folderCount", { n: folderCount })}
             </span>
           )}
@@ -647,7 +628,7 @@ function SettingsTab({
           settings, which is the first place anyone looks. The confirmation dialog,
           not a hidden button, is what protects this. */}
       <SettingsSection title={th("dangerTitle")} description={th("dangerHint")}>
-        <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={onDelete}>
+        <Button variant="destructive" size="pill" onClick={onDelete}>
           <Trash2 />
           {th("delete")}
         </Button>
@@ -662,16 +643,19 @@ function SettingsTab({
            keystroke, and a bar that materialises under your hands reads as the
            page glitching. 150ms is under the reduced-motion global kill switch in
            globals.css, so it simply appears for anyone who asked for that. */
-        <div className="sticky bottom-0 flex items-center gap-3 border-t bg-background/85 py-3 backdrop-blur animate-in fade-in-0 slide-in-from-bottom-2 duration-150">
-          {/* role="status" on the sentence, NOT the bar: a live region containing
-              Save and Discard would re-announce the buttons on every change. */}
-          <span role="status" className="mr-auto text-xs text-muted-foreground">{th("unsaved")}</span>
-          {/* "Discard", not "Cancel": next to Save, "Cancel" reads as cancelling
-              the save rather than throwing the edits away. */}
-          <Button variant="ghost" size="sm" onClick={reset} disabled={saving}>{tc("discard")}</Button>
-          <Button size="sm" onClick={save} disabled={saving}>
-            {saving ? tc("saving") : tc("save")}
-          </Button>
+        <div className="sticky bottom-0 animate-in fade-in-0 slide-in-from-bottom-2 duration-150">
+          <div aria-hidden className="edge-fade-b" />
+          <div className="glass relative mx-auto mb-3 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-full py-2 pl-5 pr-2">
+            {/* role="status" on the sentence, NOT the bar: a live region containing
+                Save and Discard would re-announce the buttons on every change. */}
+            <span role="status" className="mr-auto text-sm text-muted-foreground">{th("unsaved")}</span>
+            {/* "Discard", not "Cancel": next to Save, "Cancel" reads as cancelling
+                the save rather than throwing the edits away. */}
+            <Button variant="ghost" size="pill" onClick={reset} disabled={saving}>{tc("discard")}</Button>
+            <Button size="pill" onClick={save} disabled={saving}>
+              {saving ? tc("saving") : tc("save")}
+            </Button>
+          </div>
         </div>
       )}
     </div>
@@ -714,34 +698,4 @@ function MemoryEditor({ projectId }: { projectId: string }) {
       )}
     </div>
   );
-}
-
-function ChatsList({ chats, locale, emptyLabel }: { chats: ChatRow[] | null; locale: string; emptyLabel: string }) {
-  const t = useTranslations("projects.hub");
-  if (chats === null) {
-    return <div className="flex justify-center py-10"><Loader2 className="size-5 animate-spin text-muted-foreground/40" /></div>;
-  }
-  if (chats.length === 0) {
-    return <EmptyState icon={MessageSquare} title={emptyLabel} />;
-  }
-  return (
-    <ChatList>
-      {chats.map((c) => (
-        <ChatRowLink key={c.id} chat={c} locale={locale} fallback={t("untitledChat")} />
-      ))}
-    </ChatList>
-  );
-}
-
-/** The card the chat rows sit in.
- *
- *  shadow-hairline, not shadow-panel: a card that groups rows sits IN the page, it
- *  doesn't float above it, and `--elev-panel` adds two soft drop-shadow layers on
- *  top of the ring for a lift this container hasn't earned — three of them stacked
- *  down the overview read as a card grid. The ring is what was doing the work
- *  anyway: `--card` measures 1.07:1 against the page, so the boundary is the
- *  hairline, not the shadow. Depth stays reserved for things that genuinely cover
- *  other content (`--elev-overlay`). */
-function ChatList({ children }: { children: React.ReactNode }) {
-  return <div className="divide-y overflow-hidden rounded-xl bg-card shadow-hairline">{children}</div>;
 }

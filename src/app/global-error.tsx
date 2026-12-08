@@ -44,18 +44,18 @@ export default function GlobalError({
   return (
     <html lang={lang}>
       <body
-        style={{ background: "oklch(1 0 0)", color: "oklch(0.21 0.006 285.885)" }}
+        style={{ background: "#F3F5F8", color: "#16161A" }}
         className="bg-background text-foreground"
       >
         <div className="flex min-h-[100dvh] w-full flex-col items-center justify-center gap-5 p-6 text-center">
           <div className="space-y-1.5">
             <h1 className="text-lg font-semibold">{t.title}</h1>
-            <p className="mx-auto max-w-sm text-sm opacity-70">{t.message}</p>
+            <p className="mx-auto max-w-sm text-sm" style={{ color: "#55555E" }}>{t.message}</p>
           </div>
           <button
             type="button"
             onClick={retry}
-            className="inline-flex h-9 items-center justify-center rounded-lg bg-foreground px-4 text-sm font-medium text-background"
+            className="inline-flex h-11 items-center justify-center rounded-full bg-foreground px-5 text-[15px] font-semibold text-background"
           >
             {t.retry}
           </button>

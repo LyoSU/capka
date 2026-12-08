@@ -80,8 +80,8 @@ export const metadata: Metadata = {
 // <head> tags (Next dedupes it) to tint the mobile browser chrome per scheme.
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f0ede8" },
-    { media: "(prefers-color-scheme: dark)", color: "#1f1e1d" },
+    { media: "(prefers-color-scheme: light)", color: "#F3F5F8" },
+    { media: "(prefers-color-scheme: dark)", color: "#07080B" },
   ],
   viewportFit: "cover",
   // The on-screen keyboard shrinks the layout viewport (so `dvh` and a

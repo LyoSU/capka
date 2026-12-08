@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Segmented } from "@/components/settings/segmented";
 import { useIsAdmin } from "@/hooks/use-is-admin";
-import { SettingsEmpty, SettingsSkeleton } from "@/components/settings/shell";
+import { SettingsEmpty, SettingsGroup, SettingsSkeleton } from "@/components/settings/shell";
 
 interface Server { id: string; name: string; url: string | null; scope: "system" | "user" | "project"; enabled: boolean; authKind: "token" | "oauth"; transport: "http" | "sse" | "stdio"; orphaned?: boolean }
 type ProbeStatus = "ok" | "unauthorized" | "unreachable" | "needs_login";
@@ -65,8 +65,8 @@ function nameFromCommand(raw: string): string {
  *  self-hosted, privacy-positioned product. `url` is kept for call-site stability. */
 function ConnectorIcon() {
   return (
-    <div className="flex size-6 shrink-0 items-center justify-center rounded bg-muted">
-      <Plug className="size-3.5 text-muted-foreground" />
+    <div className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-muted">
+      <Plug className="size-5 text-muted-foreground" />
     </div>
   );
 }
@@ -102,10 +102,10 @@ function HealthLine({ h, loading, t }: { h?: Health; loading: boolean; t: Return
     );
   }
   return (
-    <span className="flex flex-col gap-0.5 text-xs text-destructive">
+    <span className="flex flex-col gap-0.5 text-xs text-state-err">
       <span className="flex items-center gap-1"><XCircle className="size-3" />{t("health.unreachable")}</span>
       {h.detail && (
-        <code className="block max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-destructive/5 px-1.5 py-1 font-mono text-xs leading-snug text-destructive/80">
+        <code className="block max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-state-err-surface px-1.5 py-1 font-mono text-xs leading-snug text-state-err">
           {h.detail}
         </code>
       )}
@@ -344,7 +344,7 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
         aria-invalid={nameError}
       />
       {nameError ? (
-        <p className="text-xs text-destructive">{t("nameRequired")}</p>
+        <p className="text-xs text-state-err">{t("nameRequired")}</p>
       ) : name.trim() && slug && slug !== name.trim() ? (
         <p className="text-xs text-muted-foreground">{t("nameHint", { slug })}</p>
       ) : null}
@@ -370,7 +370,7 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
       )}
 
       {showForm && (
-        <div className="space-y-3 rounded-xl border p-4">
+        <div className="space-y-3 rounded-[22px] bg-card p-4 shadow-hairline">
           {/* Remote (URL) vs Local (sandbox command) — local is admin-only. */}
           {isAdmin && (
             <Segmented
@@ -469,7 +469,7 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
                   ? <span className="flex items-center gap-1 text-xs text-warning-text"><LogIn className="size-3" />{t("testOauth")}</span>
                   : testResult.status === "unauthorized"
                     ? <span className="flex items-center gap-1 text-xs text-warning-text"><AlertTriangle className="size-3" />{t("health.unauthorized")}</span>
-                    : <span className="flex items-center gap-1 text-xs text-destructive"><XCircle className="size-3" />{t("health.unreachable")}</span>}
+                    : <span className="flex items-center gap-1 text-xs text-state-err"><XCircle className="size-3" />{t("health.unreachable")}</span>}
             </div>
           )}
 
@@ -497,16 +497,17 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
       {!loading && servers.length === 0 && (
         <SettingsEmpty icon={Plug} title={t("empty")} hint={t("emptyHint")} />
       )}
-      {!loading && servers.map((s) => {
+      {!loading && servers.length > 0 && <SettingsGroup>{servers.map((s) => {
         const h = health[s.id];
         const isOauth = s.authKind === "oauth";
         return (
-          <div key={s.id} className="flex items-start justify-between gap-4 border-t py-4">
-            <div className="flex flex-1 items-start gap-3">
+          // Wraps instead of squeezing: on a phone the actions drop under the name.
+          <div key={s.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-4">
+            <div className="flex min-w-0 flex-1 basis-60 items-start gap-3">
               <ConnectorIcon />
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium">{s.name}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="break-words text-base font-medium">{s.name}</span>
                   <Badge variant="secondary">{scopeLabel[s.scope]}</Badge>
                   {s.transport === "stdio" && <Badge variant="outline">{t("localBadge")}</Badge>}
                   {/* Its plugin is gone, so this row does nothing at all — it is listed only
@@ -553,7 +554,7 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
               />
               {canManage(s) && (
                 <Hint label={t("delete")}>
-                  <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-destructive" onClick={() => remove(s)}>
+                  <Button variant="ghost" size="icon-pill" className="text-muted-foreground hover:text-destructive-text" aria-label={t("delete")} onClick={() => remove(s)}>
                     <Trash2 />
                   </Button>
                 </Hint>
@@ -561,7 +562,7 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
             </div>
           </div>
         );
-      })}
+      })}</SettingsGroup>}
     </div>
   );
 }

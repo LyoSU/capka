@@ -16,7 +16,7 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Hint } from "@/components/ui/tooltip";
 import { useIsAdmin } from "@/hooks/use-is-admin";
-import { SettingsEmpty } from "@/components/settings/shell";
+import { SettingsEmpty, SettingsGroup } from "@/components/settings/shell";
 import { cn } from "@/lib/utils";
 
 interface Item { id: string; name: string; enabled: boolean }
@@ -250,7 +250,7 @@ export default function InstalledPlugins() {
   };
 
   return (
-    <div className="divide-y">
+    <SettingsGroup>
       {plugins.map((p) => {
         const title = p.displayName || p.pluginName;
         const unfinished = p.applyState?.status === "failed";
@@ -261,7 +261,7 @@ export default function InstalledPlugins() {
                 plugin whose apply did not finish is hidden from every run, and a user
                 staring at a connector that stopped answering has no other way to learn why. */}
             {unfinished && (
-              <div className="rounded-lg bg-destructive/10 p-3 text-xs text-destructive-text">
+              <div className="rounded-[14px] bg-state-err-surface p-3 text-xs text-state-err">
                 <p className="font-medium">{tState("needsAttention")}</p>
                 <p className="mt-1">{tState("needsAttentionBody")}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -277,7 +277,7 @@ export default function InstalledPlugins() {
               </div>
             )}
             {inFlight && (
-              <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
+              <div className="flex items-start gap-2 rounded-[14px] bg-muted p-3 text-xs text-muted-foreground">
                 <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin" />
                 <div>
                   <p className="font-medium text-foreground">
@@ -287,11 +287,12 @@ export default function InstalledPlugins() {
                 </div>
               </div>
             )}
-            <div className="flex items-start gap-3">
+            {/* Wraps instead of squeezing: on a phone the actions drop under the name. */}
+            <div className="flex flex-wrap items-start gap-3">
               <PluginIcon name={title} />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-48">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate font-medium">{title}</span>
+                  <span className="break-words text-base font-medium">{title}</span>
                   {p.version && <span className="text-xs text-muted-foreground">v{p.version}</span>}
                   {p.commitSha && (
                     <Hint label={p.commitDate ? `${p.commitSha} · ${new Date(p.commitDate).toLocaleString()}` : p.commitSha}>
@@ -306,7 +307,7 @@ export default function InstalledPlugins() {
                       whether a plugin came from the admin or was their own install. */}
                   <Badge
                     variant="secondary"
-                    className={cn("font-normal", p.scope === "system" ? "bg-success/10 text-success" : "text-muted-foreground")}
+                    className="font-normal text-muted-foreground"
                   >
                     {p.scope === "system" ? tReach("reach.shared") : tReach("reach.personal")}
                   </Badge>
@@ -321,17 +322,17 @@ export default function InstalledPlugins() {
                   read-only card + per-user sign-in on the connectors. */}
               {(isAdmin || p.mine) && (
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button size="sm" variant="ghost" disabled={busy === p.id} onClick={() => toggle(p)}>
+                  <Button size="pill" variant="ghost" disabled={busy === p.id} onClick={() => toggle(p)}>
                     {p.enabledState === "on" ? t("disable") : t("enable")}
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={busy === p.id} onClick={() => checkUpdate(p)} aria-label={t("update")}>
+                  <Button size="icon-pill" variant="ghost" disabled={busy === p.id} onClick={() => checkUpdate(p)} aria-label={t("update")}>
                     {busy === p.id ? <Loader2 className="animate-spin" /> : <RefreshCw />}
                   </Button>
                   <AlertDialog>
                     <AlertDialogTrigger
                       render={
-                        <Button size="sm" variant="ghost" disabled={busy === p.id} aria-label={t("uninstall")}>
-                          <Trash2 className="text-destructive" />
+                        <Button size="icon-pill" variant="ghost" disabled={busy === p.id} aria-label={t("uninstall")}>
+                          <Trash2 className="text-destructive-text" />
                         </Button>
                       }
                     />
@@ -342,7 +343,7 @@ export default function InstalledPlugins() {
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => uninstall(p)}>{t("uninstall")}</AlertDialogAction>
+                        <AlertDialogAction variant="destructive-solid" onClick={() => uninstall(p)}>{t("uninstall")}</AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
@@ -450,7 +451,7 @@ export default function InstalledPlugins() {
                   onDisposition={(key, value) => setDispositions((d) => ({ ...d, [key]: value }))}
                 />
               ) : review.preview.touchesConnectors ? (
-                <p className="flex items-start gap-1.5 rounded-lg bg-warning/10 p-2 text-xs text-warning-text">
+                <p className="flex items-start gap-1.5 rounded-[14px] bg-state-need-surface p-2 text-xs text-state-need">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   {t("reviewConnectorsWarning")}
                 </p>
@@ -504,7 +505,7 @@ export default function InstalledPlugins() {
           )}
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </SettingsGroup>
   );
 }
 

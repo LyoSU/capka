@@ -1,8 +1,8 @@
 import { type UIMessage } from "ai";
 import {
   Send, Download, Copy, RotateCcw, Pencil,
-  ChevronDown, ChevronLeft, ChevronRight, GitBranch, X,
-  MoreHorizontal, ArrowRight, Clock, BookMarked, CornerDownRight, BellOff,
+  ChevronDown, ChevronLeft, ChevronRight, GitBranch,
+  ArrowRight, Clock, BookMarked, CornerDownRight, BellOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -174,14 +174,14 @@ function StepFileChip({ path, name, chatId, settled }: { path: string; name: str
   // is over, since a step that writes the file has not made it yet. An agent often
   // deletes its scratch files afterwards; a link to one only opens "no such file".
   const status = useFileStatus(file, settled);
-  if (status === "gone") return <span className="relative z-10 min-w-0 truncate font-mono text-sm">{name}</span>;
+  if (status === "gone") return <span className="relative z-10 min-w-0 truncate text-sm">{name}</span>;
   return (
     <button
       type="button"
       onClick={() => open([file], 0)}
       title={t("openFile", { name })}
       aria-label={t("openFile", { name })}
-      className="relative z-10 flex min-w-0 items-center gap-1.5 rounded-sm font-mono text-sm underline decoration-border-strong underline-offset-2 transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+      className="relative z-10 flex min-w-0 items-center gap-1.5 rounded-sm text-sm underline decoration-border-strong underline-offset-2 transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <FileThumb file={file} className="size-4 shrink-0 overflow-hidden rounded-sm" />
       <span className="truncate">{name}</span>
@@ -227,8 +227,8 @@ function EditStatMeta({ stat }: { stat?: EditStat }) {
   return (
     <span className="font-mono">
       {" · "}
-      <span className="text-success">+{stat.added}</span>
-      {stat.removed > 0 && <span className="text-destructive"> −{stat.removed}</span>}
+      <span className="text-state-done">+{stat.added}</span>
+      {stat.removed > 0 && <span className="text-state-err"> −{stat.removed}</span>}
     </span>
   );
 }
@@ -590,7 +590,7 @@ function StepRow({ part, chatId, isAdmin, connect, stagger }: { part: ToolPart; 
   const row = (
     <div
       className={`${i < 0 ? "" : "animate-fade-up "}group/step relative flex min-h-8 w-fit max-w-full items-center gap-2.5 py-1 transition-micro ${
-        isError ? "text-destructive" : ranFailed ? "text-destructive/70" : "text-muted-foreground has-[button:hover]:text-foreground"
+        isError || ranFailed ? "text-state-err" : "text-muted-foreground has-[button:hover]:text-foreground"
       }`}
       style={{ "--i": i } as React.CSSProperties}
     >
@@ -635,12 +635,12 @@ function StepRow({ part, chatId, isAdmin, connect, stagger }: { part: ToolPart; 
         {isError ? ` · ${t("failed")}` : ""}
       </span>
       {/* The literal thing acted on — a filename, a command — follows the sentence
-          in mono, on the same baseline, no chip: the typeface change alone says
-          "machine detail" and lets the eye take the sentence in its own language.
+          on the same baseline, no chip; a command in mono (the typeface change alone
+          says "machine detail"), a file name in the sentence's own face.
           When we know WHICH file it is, it gets a thumbnail and opens the file. */}
       {fileChip ??
         ((d.detail ?? (isAdmin ? d.adminDetail : undefined)) && (
-          <span className="pointer-events-none relative z-10 min-w-0 truncate font-mono text-sm">
+          <span className={`pointer-events-none relative z-10 min-w-0 truncate text-sm ${d.file ? "" : "font-mono"}`}>
             {d.detail ?? d.adminDetail}
           </span>
         ))}
@@ -1088,26 +1088,18 @@ export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, c
       <div className="flex items-start gap-2.5 text-sm">
         {/* The badge is the whole tone of the notice, so it carries the one
             distinction that matters here: did the turn lose everything, or did it
-            stop part-way with work still standing? A red ✕ on a turn that wrote
+            stop part-way with work still standing? A red mark on a turn that wrote
             five files says "nothing happened" and pushes the reader toward
             regenerating, which would redo it all. The part-way state gets the
-            warning tone and an ellipsis — cut off mid-sentence, not broken — and
-            so does a calm one (a deleted project: this step didn't run, nothing to
-            redo). It keeps a border, because the amber surface is too light to read
-            as a disc against the card on its own. */}
+            "needs you" dot instead, and so does a calm one (a deleted project: this
+            step didn't run, nothing to redo). The same state glyphs as a branch row. */}
         {partial || calm ? (
-          <span
-            aria-hidden
-            className="animate-step-in mt-px grid size-5 shrink-0 place-items-center rounded-full border border-warning-border bg-warning-surface text-warning-text"
-          >
-            <MoreHorizontal className="size-3" strokeWidth={3} />
+          <span aria-hidden className="animate-step-in mt-px grid size-5 shrink-0 place-items-center text-state-need">
+            <span className="size-2.5 rounded-full bg-current" />
           </span>
         ) : (
-          <span
-            aria-hidden
-            className="animate-step-in mt-px grid size-5 shrink-0 place-items-center rounded-full bg-destructive text-destructive-foreground"
-          >
-            <X className="size-3" strokeWidth={3.5} />
+          <span aria-hidden className="animate-step-in mt-px grid size-5 shrink-0 place-items-center rounded-full border-2 border-current text-xs font-bold text-state-err">
+            !
           </span>
         )}
         <span className="flex-1 leading-relaxed text-foreground">{message}</span>
@@ -1451,9 +1443,9 @@ function UserBubble({
                     type="button"
                     onClick={(e) => openEditor(e.currentTarget)}
                     disabled={actionsDisabled}
-                    className="flex items-center rounded-md px-1.5 py-1 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+                    className={ACTION_BTN}
                   >
-                    <Pencil className="size-3.5" />
+                    <Pencil className="size-4" />
                   </button>
                 </Hint>
               </span>
@@ -1480,7 +1472,7 @@ function UserBubble({
 function TimestampRow({ timestamp, isTelegram }: { timestamp: string; isTelegram: boolean }) {
   const t = useTranslations("chat.message");
   return (
-    <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground opacity-60 sm:opacity-0 transition-opacity duration-200 sm:group-hover/msg:opacity-100">
+    <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground sm:opacity-0 transition-opacity duration-200 sm:group-hover/msg:opacity-100">
       {/* A status marker, not a control — so it carries its own role: the Hint
           puts the label on the span, and a bare <svg> would expose nothing. */}
       {isTelegram && (
@@ -1545,13 +1537,12 @@ function CompactionDivider({ summary }: { summary: string }) {
     <Collapsible className="my-4 px-4 md:px-6" onOpenChange={(_, d) => anchorDisclosure(d)}>
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
         <div className="h-px flex-1 bg-border" />
-        <CollapsibleTrigger className="flex items-center gap-1.5 rounded-full border px-3 py-1 transition-colors hover:bg-hover">
-          <span aria-hidden>📋</span>
-          <span>{t("compacted")}</span>
+        <CollapsibleTrigger className="h-9 rounded-full bg-muted px-3.5 text-sm transition-colors hover:bg-hover-strong pointer-coarse:h-11">
+          {t("compacted")}
         </CollapsibleTrigger>
         <div className="h-px flex-1 bg-border" />
       </div>
-      <CollapsibleContent className="mt-2 rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
+      <CollapsibleContent className="mt-2 rounded-[20px] bg-card px-4 py-3 text-sm text-muted-foreground shadow-hairline">
         <Markdown>{summary}</Markdown>
       </CollapsibleContent>
     </Collapsible>

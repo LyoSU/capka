@@ -8,8 +8,8 @@ import { useBilling, type WindowStatus } from "@/hooks/use-billing";
 // Bar colour escalates with pressure: calm under 75%, amber approaching, red at
 // the cap. Purely informational — enforcement happens server-side.
 function barColor(pct: number): string {
-  if (pct >= 100) return "bg-destructive";
-  if (pct >= 75) return "bg-warning-text";
+  if (pct >= 100) return "bg-state-err";
+  if (pct >= 75) return "bg-state-need";
   return "bg-primary";
 }
 
@@ -50,7 +50,7 @@ export function UsageLimitCard() {
   const capped = billing.limits?.windows.filter((w) => w.limit !== null) ?? [];
   if (capped.length === 0) {
     return (
-      <div className="flex items-center gap-2 border-y py-4">
+      <div className="flex items-center gap-2 rounded-[22px] bg-card p-4 shadow-hairline">
         <Gauge className="size-4 shrink-0 text-muted-foreground" />
         <p className="text-sm text-muted-foreground">
           {t("turns30d", { turns: billing.turns30d })}
@@ -71,13 +71,13 @@ export function UsageLimitCard() {
         <Gauge className="size-4 text-muted-foreground" />
         <h3 className="text-base font-semibold tracking-tight">{t("title")}</h3>
         {billing.limits?.blocked && (
-          <span className="ml-auto rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive-text">
+          <span className="ml-auto rounded-full bg-state-err-surface px-2 py-0.5 text-xs font-medium text-state-err">
             {t("reached")}
           </span>
         )}
       </div>
 
-      <div className="space-y-3 border-y py-4">
+      <div className="space-y-3 rounded-[22px] bg-card p-4 shadow-hairline">
         {capped.map((w) => {
           const committedPct = w.limit ? Math.min(999, Math.round((w.committed / w.limit) * 100)) : 0;
           const reservedPct = w.limit ? Math.round((w.reserved / w.limit) * 100) : 0;

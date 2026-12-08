@@ -43,19 +43,19 @@ export default function PendingPage() {
       title={t("title")}
       description={t("description")}
       footer={
-        <button onClick={signOut} className="font-medium text-foreground hover:underline">
+        <button onClick={signOut} className="min-h-11 font-medium text-foreground underline underline-offset-2">
           {t("signOut")}
         </button>
       }
     >
-      <div className="flex flex-col items-center gap-3 rounded-xl border bg-muted/30 px-6 py-8 text-center">
-        <div className="flex size-12 items-center justify-center rounded-full border border-warning-border bg-warning-surface">
-          <Clock className="size-6 text-warning-text" />
+      <div className="flex flex-col items-center gap-4 text-center">
+        <div className="flex size-11 items-center justify-center rounded-full bg-state-need-surface text-state-need">
+          <Clock className="size-5" />
         </div>
         <p className="text-sm text-muted-foreground">{t("hint")}</p>
         <Button
           variant="outline"
-          size="sm"
+          size="pill"
           disabled={checking}
           onClick={() => {
             asked.current = true;

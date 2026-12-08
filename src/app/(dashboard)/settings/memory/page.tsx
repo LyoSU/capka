@@ -191,7 +191,7 @@ function ForgetEverything({ facts, onChanged }: { facts: number; onChanged: () =
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={forgetAll}>{t("reset")}</AlertDialogAction>
+            <AlertDialogAction variant="destructive-solid" onClick={forgetAll}>{t("reset")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

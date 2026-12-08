@@ -185,7 +185,7 @@ export function ConnectionRow({
             <Button
               variant="ghost"
               size="sm"
-              className="text-muted-foreground hover:text-destructive"
+              className="text-muted-foreground hover:text-destructive-text"
               onClick={onDelete}
             >
               <Trash2 />

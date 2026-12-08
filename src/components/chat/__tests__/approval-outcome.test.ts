@@ -199,8 +199,8 @@ describe("ErrorNotice — project_deleted", () => {
     }));
 
   it("reads as a calm notice, not the red failure badge", () => {
-    expect(render(true)).not.toContain("bg-destructive");
-    expect(render(false)).toContain("bg-destructive");
+    expect(render(true)).not.toContain("text-state-err");
+    expect(render(false)).toContain("text-state-err");
   });
 });
 
@@ -224,13 +224,13 @@ describe("ChatMessage — a turn stopped by a deleted project", () => {
   it("reads as a calm notice and offers no regenerate", () => {
     const html = render("project_deleted");
     expect(html).toContain("project was deleted");
-    expect(html).not.toContain("bg-destructive");
+    expect(html).not.toContain("text-state-err");
     expect(html).not.toContain("lucide-rotate-ccw");
   });
 
   it("any other failure keeps the red badge and the regenerate button", () => {
     const html = render("unknown");
-    expect(html).toContain("bg-destructive");
+    expect(html).toContain("text-state-err");
     expect(html).toContain("lucide-rotate-ccw");
   });
 });

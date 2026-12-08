@@ -5,14 +5,11 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { copyToClipboard } from "@/lib/clipboard";
 
-/** Every control under a finished answer: one 32px square, one 16px glyph.
- *  The row used to be five hand-written class strings at three different sizes
- *  (px-1.5 py-1 buttons beside p-0.5 chevrons), so the icons sat on no shared
- *  baseline and the hit targets ranged from 20px to 28px. Quiet at rest — no
- *  edge, no fill; the wash and full-strength ink arrive on hover — but the
- *  square is always there to aim at. */
+/** Every control under a message: one 36px circle (44px on touch), one 16px glyph.
+ *  Quiet at rest — no edge, no fill; the wash and full-strength ink arrive on
+ *  hover — but the circle is always there to aim at. */
 export const ACTION_BTN =
-  "inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-micro outline-none hover:bg-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] active:bg-hover-strong disabled:pointer-events-none disabled:opacity-40";
+  "grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-micro outline-none pointer-coarse:size-11 hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] active:bg-hover-strong disabled:pointer-events-none disabled:opacity-40";
 /** Hover-revealed "copy" action for an assistant reply. Swaps to a check for a
  *  beat on success and fires a light haptic — quiet until the user reaches for it. */
 export function CopyButton({ text }: { text: string }) {
@@ -33,7 +30,7 @@ export function CopyButton({ text }: { text: string }) {
         onClick={onCopy}
         className={ACTION_BTN}
       >
-        {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
+        {copied ? <Check className="size-4 text-state-done" /> : <Copy className="size-4" />}
       </button>
     </Hint>
   );

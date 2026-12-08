@@ -138,19 +138,19 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
       {pending.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-sm font-medium">
-            <Clock className="size-4 text-warning-text" />
+            <Clock className="size-4 text-state-need" />
             {t("pendingTitle")}
             <Badge variant="secondary" className="text-xs">{pending.length}</Badge>
           </div>
-          <div className="overflow-hidden rounded-xl border border-warning-border bg-warning-surface/40 divide-y divide-warning-border/50">
+          <div className="overflow-hidden rounded-[22px] bg-state-need-surface divide-y divide-state-need/15">
             {pending.map((u) => (
-              <div key={u.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{u.name || u.email}</p>
-                  <p className="truncate text-xs text-muted-foreground">{u.email}</p>
+              <div key={u.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="break-words text-base font-medium">{u.name || u.email}</p>
+                  <p className="break-all text-sm text-muted-foreground">{u.email}</p>
                 </div>
                 <div className="flex shrink-0 gap-1">
-                  <Button size="sm" onClick={() => approve(u.id)} disabled={updating === u.id}>
+                  <Button size="pill" onClick={() => approve(u.id)} disabled={updating === u.id}>
                     <UserCheck />{t("approve")}
                   </Button>
                   {/* Reject deletes the account outright (same endpoint as Remove in
@@ -159,7 +159,7 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
                   <AlertDialog>
                     <AlertDialogTrigger
                       render={
-                        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" disabled={updating === u.id}>
+                        <Button variant="ghost" size="pill" className="text-muted-foreground hover:text-destructive-text" disabled={updating === u.id}>
                           <UserX />{t("reject")}
                         </Button>
                       }
@@ -171,7 +171,7 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => reject(u.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                        <AlertDialogAction variant="destructive-solid" onClick={() => reject(u.id)}>
                           {t("reject")}
                         </AlertDialogAction>
                       </AlertDialogFooter>

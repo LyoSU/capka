@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PluginIcon } from "@/components/plugin-icon";
 import { PluginInstallDialog } from "@/components/settings/plugin-install-dialog";
-import { SettingsEmpty } from "@/components/settings/shell";
+import { SettingsEmpty, SettingsGroup } from "@/components/settings/shell";
 
 interface Marketplace { id: string; name: string; owner: string | null }
 interface CatalogItem {
@@ -97,24 +97,24 @@ export default function MemberPluginBrowser() {
       {catalogLoading ? (
         <div className="flex justify-center py-8"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>
       ) : (
-        <div className="divide-y">
+        <SettingsGroup>
           {filtered.map((c) => (
-            <div key={c.name} className="flex items-center gap-3 py-3">
+            <div key={c.name} className="flex flex-wrap items-center gap-3 py-3">
               <PluginIcon name={c.name} size={36} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate font-medium">{c.name}</span>
-                  {c.author && <span className="truncate text-xs text-muted-foreground">{t("by", { author: c.author })}</span>}
+              <div className="min-w-0 flex-1 basis-48">
+                <div className="flex flex-wrap items-center gap-x-2">
+                  <span className="break-words text-base font-medium">{c.name}</span>
+                  {c.author && <span className="text-xs text-muted-foreground">{t("by", { author: c.author })}</span>}
                 </div>
-                {c.description && <p className="truncate text-xs text-muted-foreground">{c.description}</p>}
+                {c.description && <p className="text-xs text-muted-foreground">{c.description}</p>}
               </div>
               {c.installed ? (
-                <span className="flex shrink-0 items-center gap-1 text-xs text-success">
+                <span className="flex shrink-0 items-center gap-1 text-xs text-state-done">
                   <Check className="size-3.5" />{t("installedLabel")}
                 </span>
               ) : (
                 <Button
-                  size="sm"
+                  size="pill"
                   variant="outline"
                   disabled={!c.installable}
                   onClick={() => selected && setPendingInstall({ marketplaceId: selected, pluginName: c.name })}
@@ -126,7 +126,7 @@ export default function MemberPluginBrowser() {
             </div>
           ))}
           {filtered.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t("noMatches", { query })}</p>}
-        </div>
+        </SettingsGroup>
       )}
 
       <PluginInstallDialog

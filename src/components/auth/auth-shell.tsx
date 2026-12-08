@@ -7,13 +7,9 @@ import { ClawMark } from "@/components/brand/claw-mark";
 
 const REPO_URL = "https://github.com/LyoSU/capka";
 
-/** Shared field styling for auth/setup forms — filled, rounded, calm. */
-export const AUTH_FIELD =
-  "h-11 rounded-xl border-transparent bg-muted/60 px-3.5 text-base focus-visible:border-ring focus-visible:bg-card";
-
 /**
  * The first-run / sign-in chrome: a calm claw monogram far behind, an opaque
- * centered card with the brand mark, a serif title, and a soft entrance morph.
+ * centered card with the brand mark, a plain title, and a soft entrance morph.
  * Shared by login, register, and (in spirit) the setup wizard so every
  * pre-app surface reads as one product.
  */
@@ -34,7 +30,7 @@ export function AuthShell({
       <ClawMark className="pointer-events-none absolute left-1/2 top-1/2 h-[165vmin] w-[165vmin] -translate-x-1/2 -translate-y-1/2 text-foreground opacity-[0.03]" />
 
       <div className="relative flex min-h-dvh items-center justify-center px-5 py-12">
-        <div className="animate-card-morph w-full max-w-md rounded-4xl border border-border bg-card p-7 shadow-[0_1px_2px_oklch(0_0_0/0.05),0_28px_60px_-32px_oklch(0.2_0.01_60/0.28)] sm:p-8">
+        <div className="animate-card-morph w-full max-w-md rounded-[28px] bg-card p-7 shadow-raised sm:p-8">
           <div className="flex flex-col items-center gap-3 text-center">
             <span className="flex size-16 items-center justify-center rounded-3xl bg-primary text-primary-foreground shadow-sm">
               <ClawMark animated className="size-9" />
@@ -44,7 +40,7 @@ export function AuthShell({
 
           <div className="animate-blur-rise mt-7 space-y-6">
             <div className="space-y-1.5">
-              <h1 className="font-display text-[1.75rem] leading-tight tracking-tight text-balance">{title}</h1>
+              <h1 className="text-3xl font-semibold tracking-tight text-balance">{title}</h1>
               {description && (
                 <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{description}</p>
               )}
@@ -63,7 +59,7 @@ export function AuthShell({
             // Full-strength muted, not /70: at 12px the dimmed variant composited
             // to roughly 3:1 on the card in both themes, under the 4.5:1 that text
             // this small needs. Hover already carries the emphasis.
-            className="mt-7 inline-flex w-full items-center justify-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
             <Github className="size-3.5" />
             {t("openSourceShort")}

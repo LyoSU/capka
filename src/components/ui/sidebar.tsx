@@ -141,7 +141,7 @@ function SidebarProvider({
           } as React.CSSProperties
         }
         className={cn(
-          "group/sidebar-wrapper flex h-dvh w-full has-data-[variant=inset]:bg-sidebar",
+          "group/sidebar-wrapper flex h-dvh w-full",
           className
         )}
         {...props}
@@ -164,7 +164,7 @@ function Sidebar({
   ...props
 }: React.ComponentProps<"div"> & {
   side?: "left" | "right"
-  variant?: "sidebar" | "floating" | "inset"
+  variant?: "sidebar" | "floating"
   collapsible?: "offcanvas" | "icon" | "none"
   /** The expanded width, when the host lets the user drag it (e.g. "312px").
    *  Overrides the default for this subtree only, so the gap and the fixed
@@ -225,7 +225,7 @@ function Sidebar({
             render={
               <Button
                 variant="ghost"
-                size="icon-sm"
+                size="icon-pill"
                 className="absolute top-3 right-3 z-10"
               />
             }
@@ -258,7 +258,7 @@ function Sidebar({
           "group-data-[resizing=true]:transition-none",
           "group-data-[collapsible=offcanvas]:w-0",
           "group-data-[side=right]:rotate-180",
-          variant === "floating" || variant === "inset"
+          variant === "floating"
             ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(6))+2px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
         )}
@@ -269,12 +269,12 @@ function Sidebar({
         className={cn(
           "group-data-[resizing=true]:transition-none",
           "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-strong data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
-          // Floating and inset stand 12px off the window edge. Collapsed, the
+          // Floating stands 12px off the window edge. Collapsed, the
           // panel is the icon width plus 2px, because the glass's 1px edge sits
           // INSIDE its box and the 44px rows need the full icon width within it;
           // the gap above reserves the same sum, so the page also starts 12px
           // past the panel.
-          variant === "floating" || variant === "inset"
+          variant === "floating"
             ? "p-3 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(6))+2px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
           className
@@ -317,8 +317,8 @@ function SidebarTrigger({
         data-sidebar="trigger"
         data-slot="sidebar-trigger"
         variant="ghost"
-        size="icon-sm"
-        className={cn(className)}
+        size="icon-pill"
+        className={cn("text-muted-foreground [&_svg]:stroke-[1.7]", className)}
         onClick={(event) => {
           onClick?.(event)
           toggleSidebar()
@@ -336,7 +336,7 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
     <main
       data-slot="sidebar-inset"
       className={cn(
-        "relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-panel md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2",
+        "relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-background",
         className
       )}
       {...props}
@@ -407,7 +407,7 @@ function SidebarGroupLabel({
     props: mergeProps<"div">(
       {
         className: cn(
-          "flex h-8 shrink-0 items-center rounded-md px-3 text-xs font-medium text-muted-foreground ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-strong group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+          "flex h-9 shrink-0 items-center rounded-[14px] px-3 text-sm font-medium text-muted-foreground ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-strong group-data-[collapsible=icon]:-mt-9 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
           className
         ),
       },
@@ -481,11 +481,9 @@ const sidebarMenuButtonVariants = cva(
           "bg-background shadow-btn hover:bg-hover hover:text-foreground",
       },
       // The navigation rung: 44px by default — a full touch target, above the
-      // menus' 40. `sm` is the control ladder's small step so a dense nav and a
-      // dense form agree; `lg` stays a 48px header row.
+      // menus' 40. `lg` stays a 48px header row.
       size: {
         default: "h-11 text-[15px]",
-        sm: "h-8 text-sm",
         lg: "h-12 text-sm group-data-[collapsible=icon]:p-0!",
       },
     },

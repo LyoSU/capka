@@ -416,7 +416,7 @@ function DeleteFact({ fact, onChanged }: { fact: FactView; onChanged: () => void
         "relative mt-0.5 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-md",
         // A 28px icon inside a 40px touch target — the row is denser than a finger.
         "before:absolute before:-inset-1.5 before:content-['']",
-        "text-muted-foreground hover:bg-hover hover:text-destructive",
+        "text-muted-foreground hover:bg-hover hover:text-destructive-text",
         "opacity-0 transition-opacity motion-reduce:transition-none",
         "focus:opacity-100 group-hover/fact:opacity-100 pointer-coarse:opacity-100",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -495,7 +495,7 @@ function FactLines({ facts, total, onChanged }: { facts: FactView[]; total: numb
   const sourceText = useSourceText();
   return (
     <div className="space-y-2">
-      <div className="divide-y">
+      <div className="divide-y overflow-hidden rounded-[22px] bg-card shadow-hairline">
         {groupBySource(facts, (f) => sourceText(f.source)).map((run) => (
           <div key={`${run.source}:${run.items[0].id}`} className="pb-1.5">
             {/* A run shares one source SENTENCE, so it shares the conversation the
@@ -599,7 +599,7 @@ function TopicRow({ topic, onOpen }: { topic: TopicView; onOpen: () => void }) {
                 date: formatDay(topic.updatedAt, locale),
               })
         }
-        className="group/topic -mx-3 grid w-[calc(100%+1.5rem)] grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] items-center gap-x-4 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto] sm:gap-x-6"
+        className="group/topic -mx-3 grid w-[calc(100%+1.5rem)] grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] items-center gap-x-4 rounded-[14px] px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto] sm:gap-x-6"
       >
         {/* Through `Statement`, like every other stored string on this page: a title is
             text somebody or something wrote, and `sensitive` has exactly one reader. As a

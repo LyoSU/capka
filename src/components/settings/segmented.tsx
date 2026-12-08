@@ -15,11 +15,10 @@ import { cn } from "@/lib/utils";
  * picks a value. Those are different promises and the control has to make the
  * right one, even though they look alike.
  *
- * Depth carries the state (`bg-muted` recesses the track, `shadow-btn` lifts the
- * selection) rather than colour alone — the same material logic as the thinking
- * slider's knob. `bg-muted`, not `bg-field`: the field token is the page's
- * WHITEST value now, so a track painted with it was a white pill with a white
- * knob in it, and the knob had nothing to rise from.
+ * Pill segments on a `bg-muted` track; the selection is a solid ink pill, the
+ * same fill as the active sidebar row. A `tone` option keeps a raised white knob
+ * instead, because its state colour has no contrast on ink. Segments grow to
+ * 44px on touch.
  */
 export function Segmented<K extends string>({
   value,
@@ -53,11 +52,11 @@ export function Segmented<K extends string>({
 }) {
   if (options.length < 2) return null;
   const tabs = as === "tablist";
-  const pad = size === "sm" ? "p-0.5" : "p-1";
-  const cell = size === "sm" ? "rounded px-2.5 py-1 text-sm" : "rounded-md px-3 py-1.5 text-sm";
+  const cell = cn("rounded-full text-sm pointer-coarse:h-11", size === "sm" ? "h-8 px-3" : "h-9 px-4");
+  const chosen = "bg-primary font-medium text-primary-foreground";
 
   return (
-    <div role={as} aria-label={label} className={cn("inline-flex rounded-lg bg-muted", pad)}>
+    <div role={as} aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-full bg-muted p-1">
       {options.map((option) => {
         const on = value === option.key;
         return (
@@ -68,9 +67,9 @@ export function Segmented<K extends string>({
             {...(tabs ? { "aria-selected": on } : { "aria-checked": on })}
             onClick={() => onChange(option.key)}
             className={cn(
-              "flex items-center gap-1.5 transition-micro",
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap transition-micro",
               cell,
-              on ? cn("bg-card font-medium shadow-btn", option.tone) : "text-muted-foreground hover:text-foreground",
+              !on ? "text-muted-foreground hover:text-foreground" : option.tone ? cn("bg-card font-medium shadow-btn", option.tone) : chosen,
             )}
           >
             {option.icon && <option.icon className="size-4" />}
@@ -83,7 +82,7 @@ export function Segmented<K extends string>({
           role={tabs ? "tab" : "radio"}
           {...(tabs ? { "aria-selected": true } : { "aria-checked": true })}
           aria-disabled="true"
-          className={cn("font-medium bg-card shadow-btn", cell)}
+          className={cn("flex shrink-0 items-center whitespace-nowrap", chosen, cell)}
         >
           {readout}
         </span>

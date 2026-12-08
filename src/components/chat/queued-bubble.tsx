@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { MessageEditor } from "./message-editor";
 import type { FileRef } from "@/lib/constants";
 import { MessageAttachments } from "./message";
+import { ACTION_BTN } from "./action-button";
 
 /**
  * A message the user has typed but that hasn't been sent yet — it's waiting for
@@ -66,7 +67,7 @@ export function QueuedBubble({
             <button
               type="button"
               onClick={onSteer}
-              className="shrink-0 rounded-full p-1.5 text-muted-foreground opacity-0 transition hover:bg-hover hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/queued:opacity-100 pointer-coarse:opacity-100"
+              className={`${ACTION_BTN} opacity-0 focus-visible:opacity-100 group-hover/queued:opacity-100 pointer-coarse:opacity-100`}
             >
               <CornerDownRight className="size-4" />
             </button>
@@ -77,7 +78,7 @@ export function QueuedBubble({
             <button
               type="button"
               onClick={() => onEditingChange?.(true)}
-              className="shrink-0 rounded-full p-1.5 text-muted-foreground opacity-0 transition hover:bg-hover hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/queued:opacity-100 pointer-coarse:opacity-100"
+              className={`${ACTION_BTN} opacity-0 focus-visible:opacity-100 group-hover/queued:opacity-100 pointer-coarse:opacity-100`}
             >
               <Pencil className="size-4" />
             </button>
@@ -90,7 +91,7 @@ export function QueuedBubble({
               onClick={onCancel}
               // Hover is the desktop affordance; touch has no hover, so coarse
               // pointers get it permanently rather than hiding the only way out.
-              className="shrink-0 rounded-full p-1.5 text-muted-foreground opacity-0 transition hover:bg-hover hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/queued:opacity-100 pointer-coarse:opacity-100"
+              className={`${ACTION_BTN} opacity-0 focus-visible:opacity-100 group-hover/queued:opacity-100 pointer-coarse:opacity-100`}
             >
               <X className="size-4" />
             </button>
@@ -159,7 +160,7 @@ export function QueuedCaption({
           type="button"
           onClick={onSendNow}
           title={t("queuedSendNowTitle")}
-          className="rounded-md px-1.5 underline decoration-dotted underline-offset-4 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="rounded-md px-1.5 underline decoration-dotted underline-offset-4 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("queuedSendNow")}
         </button>
@@ -168,7 +169,7 @@ export function QueuedCaption({
         <button
           type="button"
           onClick={onDrop}
-          className="rounded-md px-1.5 underline decoration-dotted underline-offset-4 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="rounded-md px-1.5 underline decoration-dotted underline-offset-4 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("serverQueuedDrop")}
         </button>

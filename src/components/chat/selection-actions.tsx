@@ -198,15 +198,15 @@ export function SelectionActions({
       // Selecting inside the bar itself must not tear the selection down.
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <div role="toolbar" aria-label={t("label")} className="animate-pop-in flex h-9 items-center gap-0.5 rounded-full bg-popover p-1 text-popover-foreground shadow-overlay">
+      <div role="toolbar" aria-label={t("label")} className="animate-pop-in glass flex h-11 items-center gap-0.5 rounded-full p-1 text-popover-foreground">
         {actions.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => run(item)}
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs text-foreground transition-micro hover:bg-hover active:scale-[0.96]"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm text-foreground transition-micro hover:bg-hover active:scale-[0.96]"
           >
-            <item.Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            <item.Icon className="size-4 text-muted-foreground" aria-hidden="true" />
             {item.label}
           </button>
         ))}

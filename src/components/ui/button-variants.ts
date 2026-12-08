@@ -10,7 +10,7 @@ import { cva, type VariantProps } from "class-variance-authority"
  * the RSC boundary.
  */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-micro outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-micro outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -26,8 +26,13 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground hover:bg-hover-strong aria-expanded:bg-hover-strong aria-expanded:text-secondary-foreground",
         ghost:
           "hover:bg-hover hover:text-foreground aria-expanded:bg-hover-strong aria-expanded:text-foreground",
+        // Tinted: red text on the notice surface (5.09:1 light, 6.00:1 dark). The
+        // hover tint differs by theme because it has to go DARKER in light and
+        // LIGHTER in dark while the text keeps AA (≥4.55:1 light, ≥5.05:1 dark).
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+          "bg-destructive-surface text-destructive-text hover:bg-destructive-text/12 dark:hover:bg-destructive-text/20 focus-visible:border-destructive-text focus-visible:ring-destructive-text",
+        // Solid: the confirm in a delete dialog (5.45:1 light, 8.77:1 dark).
+        "destructive-solid": "bg-state-err text-background hover:bg-state-err/90",
         link: "text-primary underline-offset-4 hover:underline",
       },
       // The control rungs of the app-wide scale (globals.css). The old sm/xs
@@ -48,6 +53,9 @@ const buttonVariants = cva(
           "size-6 rounded-md in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3.5",
         "icon-sm": "size-8 rounded-md in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-10",
+        // The page-level rung (globals.css "One UI scale"): 44px pills.
+        pill: "h-11 gap-2 rounded-full px-5 text-[15px] font-semibold",
+        "icon-pill": "size-11 rounded-full [&_svg:not([class*='size-'])]:size-5",
       },
     },
     defaultVariants: {

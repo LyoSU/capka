@@ -15,9 +15,9 @@ export function ShareGate() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
       <ClawMark className="mb-6 size-12 text-muted-foreground" />
-      <h1 className="text-lg font-medium">{t("gateTitle")}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-balance">{t("gateTitle")}</h1>
       <p className="mt-2 max-w-sm text-sm text-muted-foreground">{t("gateDescription")}</p>
-      <Link href="/login" className={cn(buttonVariants(), "mt-6")}>
+      <Link href="/login" className={cn(buttonVariants({ size: "pill" }), "mt-6")}>
         {t("signIn")}
       </Link>
     </div>

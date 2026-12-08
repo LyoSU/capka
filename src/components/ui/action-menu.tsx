@@ -165,7 +165,7 @@ function ActionSheet({
       side="bottom"
       showCloseButton={false}
       aria-label={ariaLabel}
-      className="gap-0 rounded-t-xl p-0 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
+      className="gap-0 rounded-t-[28px] p-0 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
     >
       <SheetTitle className="sr-only">{ariaLabel}</SheetTitle>
       <div
@@ -177,7 +177,7 @@ function ActionSheet({
           // transition at all.
           dragY
             ? "transition-none"
-            : "transition-transform duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+            : "transition-transform duration-200 ease-out motion-reduce:transition-none",
         )}
       >
         {/* Grab strip — the drag gesture lives only here so taps on the action
@@ -212,9 +212,9 @@ function ActionSheet({
                     it.onSelect();
                   }}
                   className={cn(
-                    "flex min-h-12 items-center gap-3 rounded-md px-3 text-sm leading-5 outline-none transition-colors focus-visible:bg-hover active:bg-accent disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-5 [&_svg]:shrink-0",
+                    "flex min-h-12 items-center gap-3 rounded-[14px] px-3 text-sm leading-5 outline-none transition-colors focus-visible:bg-hover active:bg-hover-strong disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-5 [&_svg]:shrink-0",
                     it.variant === "destructive"
-                      ? "text-destructive [&_svg]:text-destructive"
+                      ? "text-destructive-text [&_svg]:text-destructive-text"
                       : "text-foreground [&_svg]:text-muted-foreground",
                   )}
                 >

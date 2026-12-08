@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 
 /**
  * The one look for every admin heads-up strip stacked at the top of the app
- * (updates, provider health, org changes). Deliberately quiet — a muted bar, not
+ * (updates, provider health, org changes). Deliberately quiet — a sheet of paper, not
  * a coloured alarm — because these are ambient notices, not blocking errors. The
  * only per-notice signal is the icon the caller passes (e.g. a warning-tinted
  * glyph for something that matters more); the chrome stays the same.
@@ -37,7 +37,7 @@ export function TopBanner({
     // right edge holds the close button.
     <div
       role="status"
-      className="relative flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 border-b border-border bg-muted/40 py-2 pl-4 pr-10 text-sm text-foreground sm:pl-10"
+      className="relative mx-3 mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-[22px] bg-card py-3 pl-4 pr-14 text-sm text-foreground shadow-panel sm:pl-14"
     >
       {icon}
       <span>{children}</span>
@@ -54,7 +54,7 @@ export function TopBanner({
           type="button"
           onClick={onDismiss}
           aria-label={dismissLabel}
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-opacity hover:opacity-70"
+          className="absolute right-1 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
         >
           <X className="size-4" />
         </button>

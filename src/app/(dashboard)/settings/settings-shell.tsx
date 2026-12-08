@@ -76,30 +76,31 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
             single row). No search here: the app sidebar's search button opens the
             command palette, which indexes every setting — a second field on this
             screen was the same index behind a second door. */}
-        <nav className="flex gap-1 overflow-x-auto border-b px-3 py-2 md:hidden">
+        <nav className="flex gap-1 overflow-x-auto px-3 py-2 md:hidden">
           {flatItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               className={cn(
-                "flex h-9 shrink-0 items-center gap-2 rounded-md px-3 text-sm transition-micro",
+                "flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[15px] font-medium transition-micro",
                 isActiveItem(item.href)
-                  ? "bg-hover-strong font-medium text-foreground"
+                  ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-hover hover:text-foreground"
               )}
             >
-              <item.icon className="size-4" />
+              <item.icon className="size-5 stroke-[1.7]" />
               {t(`nav.${item.key}`)}
             </Link>
           ))}
         </nav>
-        {/* Desktop: vertical list, grouped by section. Same row height, radius and
-            type size as the app sidebar — it IS a sidebar, one level in, and two
-            navigation scales side by side read as two different products. */}
-        <nav className="hidden w-60 shrink-0 flex-col gap-5 overflow-y-auto border-r p-3 md:flex">
+        {/* Desktop: vertical list, grouped by section. Same row height, radius, type
+            size and solid active fill as the app sidebar's menu buttons — it IS a
+            sidebar, one level in, and two navigation scales side by side read as two
+            different products. */}
+        <nav className="hidden w-60 shrink-0 flex-col gap-5 overflow-y-auto p-3 md:flex">
           {visibleSections.map((section) => (
             <div key={section.titleKey} className="flex flex-col gap-0.5">
-              <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">
+              <p className="px-3 pb-1.5 text-sm font-medium text-muted-foreground">
                 {t(`nav.sections.${section.titleKey}`)}
               </p>
               {section.items.map((item) => {
@@ -110,13 +111,13 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex h-9 items-center gap-2 rounded-md px-3 text-sm transition-micro active:scale-[0.99]",
+                      "flex h-11 items-center gap-3 rounded-[14px] px-3 text-[15px] font-medium transition-micro active:scale-[0.99]",
                       active
-                        ? "bg-hover-strong font-medium text-foreground"
+                        ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:bg-hover hover:text-foreground"
                     )}
                   >
-                    <item.icon className="size-4 shrink-0" />
+                    <item.icon className="size-5 shrink-0 stroke-[1.7]" />
                     {t(`nav.${item.key}`)}
                   </Link>
                 );

@@ -122,7 +122,7 @@ export function PluginReviewPanel({
           meant for a solid button, and on a 10% tint it measures 3.98:1 — below AA. The
           -text token exists for exactly this pairing (see usage-limit-card.tsx). */}
       {review.gate === "cannot_apply" && (
-        <div className="rounded-lg bg-destructive/10 p-3 text-xs text-destructive-text">
+        <div className="rounded-[14px] bg-state-err-surface p-3 text-xs text-state-err">
           <p className="font-medium">{t("cannotApply")}</p>
           <p className="mt-1">{t("cannotApplyBody")}</p>
         </div>
@@ -131,7 +131,7 @@ export function PluginReviewPanel({
       {/* Above the list, not as a diff row: it is true of the plugin as a whole, and a row
           would let it scroll out of sight among the changes. */}
       {runsCode && (
-        <div className="flex items-start gap-2 rounded-lg bg-warning/10 p-3 text-xs text-warning-text">
+        <div className="flex items-start gap-2 rounded-[14px] bg-state-need-surface p-3 text-xs text-state-need">
           <Terminal className="mt-0.5 size-3.5 shrink-0" />
           <div className="space-y-1">
             <p className="font-medium">{t("sandboxTitle")}</p>

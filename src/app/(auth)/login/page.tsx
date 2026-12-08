@@ -9,7 +9,7 @@ import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AuthShell, AUTH_FIELD } from "@/components/auth/auth-shell";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { TelegramSignIn, AuthDivider } from "@/components/auth/telegram-sign-in";
 import { authErrorKey } from "@/lib/auth/client-error";
 import { toast } from "sonner";
@@ -86,7 +86,7 @@ export default function LoginPage() {
         registrationEnabled ? (
           <>
             {t("login.noAccount")}{" "}
-            <Link href="/register" className="font-medium text-foreground hover:underline">
+            <Link href="/register" className="font-medium text-foreground underline underline-offset-2">
               {t("login.createOne")}
             </Link>
           </>
@@ -114,7 +114,7 @@ export default function LoginPage() {
             autoFocus
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "signin-error" : undefined}
-            className={AUTH_FIELD}
+            data-size="page"
           />
         </div>
         <div className="space-y-1.5">
@@ -129,7 +129,7 @@ export default function LoginPage() {
             disabled={loading}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "signin-error" : undefined}
-            className={AUTH_FIELD}
+            data-size="page"
           />
         </div>
         {error && (
@@ -137,7 +137,7 @@ export default function LoginPage() {
             {error}
           </p>
         )}
-        <Button type="submit" disabled={loading} className="h-11 w-full rounded-xl text-base">
+        <Button type="submit" size="pill" disabled={loading} className="w-full">
           {loading ? t("login.submitting") : t("login.submit")}
         </Button>
       </form>

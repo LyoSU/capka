@@ -178,7 +178,7 @@ export function FiltersControl({
     <Popover>
       <PopoverTrigger
         className={cn(
-          "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm shadow-btn transition-micro hover:bg-hover disabled:opacity-50",
+          "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm shadow-btn transition-micro hover:bg-hover disabled:opacity-50 pointer-coarse:h-11",
           activeCount > 0 && "bg-hover-strong",
         )}
         disabled={!opts}
@@ -308,10 +308,10 @@ export function AttentionBlock({
   };
   return (
     <section
-      className="space-y-1.5 rounded-lg border border-warning-border bg-warning-surface p-3.5"
+      className="space-y-1.5 rounded-[22px] bg-state-need-surface p-4"
       role="status"
     >
-      <div className="flex items-center gap-1.5 text-sm font-medium text-warning-text">
+      <div className="flex items-center gap-1.5 text-sm font-medium text-state-need">
         <AlertTriangle className="size-3.5" />
         {t("attn.title")}
       </div>
@@ -528,7 +528,7 @@ export function DailyChart({
           hover meant aiming at a 4px column on a 90-day window, and the browser's
           own <title> tooltip took a second to appear and could not be styled. */}
       <div
-        className="relative rounded-xl border p-3"
+        className="relative rounded-[22px] bg-card p-3 shadow-hairline"
         onPointerMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           const ratio = (e.clientX - box.left - 12) / (box.width - 24);

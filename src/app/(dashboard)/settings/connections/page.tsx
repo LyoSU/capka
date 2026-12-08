@@ -301,7 +301,10 @@ export default function ConnectionsPage() {
         title={t("listTitle")}
         action={<AddProviderDialog isAdmin={isAdmin} onAdded={fetchConfigs} />}
       >
-        <div className="divide-y">
+        {!loading && configs.length === 0 ? (
+          <SettingsEmpty icon={Unplug} title={t("empty")} hint={t("emptyHint")} />
+        ) : (
+        <SettingsGroup>
           {loading &&
             Array.from({ length: 2 }).map((_, i) => (
               <div key={i} className="flex items-center gap-2 py-3.5">
@@ -310,10 +313,6 @@ export default function ConnectionsPage() {
                 <Skeleton className="ml-auto h-4 w-16" />
               </div>
             ))}
-
-          {!loading && configs.length === 0 && (
-            <SettingsEmpty icon={Unplug} title={t("empty")} hint={t("emptyHint")} />
-          )}
 
           {!loading &&
             configs.map((c) => (
@@ -344,7 +343,8 @@ export default function ConnectionsPage() {
                 onEdit={() => setEditing(c)}
               />
             ))}
-        </div>
+        </SettingsGroup>
+        )}
       </SettingsSection>
 
       {/* Model filter — global governance, admin only. Lives here because it

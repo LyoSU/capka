@@ -48,7 +48,7 @@ export function ImportCard({
 
   return (
     <div className="mx-auto mb-2 max-w-3xl px-4 md:px-6 lg:max-w-4xl">
-      <div className="rounded-2xl bg-card/70 px-4 py-3 shadow-panel">
+      <div className="rounded-2xl bg-card px-4 py-3 shadow-panel">
         {state.phase === "idle" && (
           <div className="flex flex-col gap-2.5">
             <div className="flex items-start gap-3">
@@ -56,10 +56,10 @@ export function ImportCard({
               <span className="min-w-0 flex-1 text-sm text-foreground">{t("offer", { service })}</span>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={onDismiss}>
+              <Button variant="ghost" size="pill" onClick={onDismiss}>
                 {t("dismiss")}
               </Button>
-              <Button size="sm" onClick={onImport}>
+              <Button size="pill" onClick={onImport}>
                 <Download />
                 {t("import")}
               </Button>
@@ -93,10 +93,10 @@ export function ImportCard({
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={onDismiss}>
+              <Button variant="ghost" size="pill" onClick={onDismiss}>
                 {t("cancel")}
               </Button>
-              <Button size="sm" onClick={onConfirm}>
+              <Button size="pill" onClick={onConfirm}>
                 {t("confirm")}
                 <ArrowRight />
               </Button>
@@ -111,11 +111,11 @@ export function ImportCard({
               <span className="min-w-0 flex-1 text-sm text-foreground">{errorText(t, state.code, service)}</span>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={onDismiss}>
+              <Button variant="ghost" size="pill" onClick={onDismiss}>
                 {t("cancel")}
               </Button>
               {retryable(state.code) && (
-                <Button variant="outline" size="sm" onClick={onRetry}>
+                <Button variant="outline" size="pill" onClick={onRetry}>
                   {t("retry")}
                 </Button>
               )}

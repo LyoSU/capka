@@ -280,7 +280,7 @@ export default function SkillLibrary({ chrome = true }: { chrome?: boolean }) {
       {loading && (
         <div className="space-y-2">
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[4.25rem] rounded-lg" />
+            <Skeleton key={i} className="h-[4.25rem] rounded-[22px]" />
           ))}
         </div>
       )}
@@ -325,8 +325,8 @@ export default function SkillLibrary({ chrome = true }: { chrome?: boolean }) {
 function GroupAvatar({ group }: { group: Group }) {
   const Icon = group.kind === "personal" ? UserRound : Users;
   return (
-    <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
-      <Icon className="size-4 text-muted-foreground" />
+    <div className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-muted">
+      <Icon className="size-5 text-muted-foreground" />
     </div>
   );
 }
@@ -350,18 +350,15 @@ function SkillGroup({
     <Collapsible defaultOpen={defaultOpen} className="space-y-2">
       <CollapsibleTrigger
         render={
-          <button className="flex w-full items-center gap-3 rounded-lg px-1 py-1 text-left transition-colors hover:bg-hover [&[data-panel-open]_.chevron]:rotate-180">
+          <button className="flex w-full items-center gap-3 rounded-[14px] p-1 text-left transition-colors hover:bg-hover [&[data-panel-open]_.chevron]:rotate-180">
             <GroupAvatar group={group} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="truncate text-sm font-medium">{group.title}</span>
+                <span className="min-w-0 break-words text-base font-medium">{group.title}</span>
                 <span className="text-xs text-muted-foreground">{group.skills.length}</span>
                 <Badge
                   variant="secondary"
-                  className={cn(
-                    "ml-auto font-normal",
-                    group.kind === "personal" ? "text-muted-foreground" : "bg-success/10 text-success",
-                  )}
+                  className="ml-auto font-normal text-muted-foreground"
                 >
                   {group.kind === "personal" ? t("reach.personal") : t("reach.shared")}
                 </Badge>
@@ -372,7 +369,7 @@ function SkillGroup({
           </button>
         }
       />
-      <CollapsibleContent className="divide-y overflow-hidden">
+      <CollapsibleContent className="divide-y overflow-hidden rounded-[22px] bg-card px-4 shadow-hairline">
         {group.skills.map((s) => (
           <SkillRow key={s.id} skill={s} canDelete={s.mine || isAdmin} onToggle={onToggle} onRemove={onRemove} t={t} />
         ))}
@@ -397,12 +394,12 @@ function SkillRow({
   const noDescription = !skill.description?.trim();
   return (
     <div className="flex items-start gap-3 py-4">
-      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted/70">
-        <Puzzle className="size-3.5 text-muted-foreground" />
+      <div className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-muted">
+        <Puzzle className="size-5 text-muted-foreground" />
       </div>
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-sm font-medium">{skill.name}</span>
+          <span className="break-words text-base font-medium">{skill.name}</span>
           {skill.orphaned && (
             <Badge variant="outline" className="gap-1 border-warning-border text-warning-text">
               <AlertTriangle className="size-3" /> {t("orphaned")}
@@ -432,7 +429,7 @@ function SkillRow({
             <Hint label={t("delete")}>
               <AlertDialogTrigger
                 render={
-                  <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" aria-label={t("deleteAria", { name: skill.name })}>
+                  <Button variant="ghost" size="icon-pill" className="text-muted-foreground hover:text-destructive-text" aria-label={t("deleteAria", { name: skill.name })}>
                     <Trash2 />
                   </Button>
                 }
@@ -449,10 +446,7 @@ function SkillRow({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={() => onRemove(skill)}
-                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                >
+                <AlertDialogAction variant="destructive-solid" onClick={() => onRemove(skill)}>
                   {t("delete")}
                 </AlertDialogAction>
               </AlertDialogFooter>

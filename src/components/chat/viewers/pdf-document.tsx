@@ -275,7 +275,7 @@ export default function PdfDocument({ data, selectionBar }: {
 
   const total = sizes.length;
   const btn =
-    "flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+    "flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11";
 
   return (
     <div className="flex h-full flex-col">
@@ -285,7 +285,7 @@ export default function PdfDocument({ data, selectionBar }: {
         </span>
         <Hint label={t("zoomOut")} side="bottom">
           <button type="button" className={btn} onClick={() => step(-1)} disabled={!doc || zoom <= ZOOMS[0]}>
-            <Minus className="h-4 w-4" />
+            <Minus className="size-4" />
           </button>
         </Hint>
         <Hint label={t("zoomFit")} side="bottom">
@@ -293,14 +293,14 @@ export default function PdfDocument({ data, selectionBar }: {
             type="button"
             onClick={() => zoomTo(1)}
             disabled={!doc}
-            className="h-7 min-w-12 rounded-md px-1.5 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="h-9 min-w-12 rounded-full px-2 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
           >
             {Math.round(zoom * 100)}%
           </button>
         </Hint>
         <Hint label={t("zoomIn")} side="bottom">
           <button type="button" className={btn} onClick={() => step(1)} disabled={!doc || zoom >= ZOOMS[ZOOMS.length - 1]}>
-            <Plus className="h-4 w-4" />
+            <Plus className="size-4" />
           </button>
         </Hint>
       </div>
@@ -439,7 +439,7 @@ function PdfPage({ doc, index, scale, width, height, near, register, onSize }: {
     <div
       ref={setBox}
       data-page={index}
-      className={cn(styles.page, "relative shrink-0 bg-white shadow-sm ring-1 ring-black/5 dark:brightness-[.92]", !drawn && "animate-pulse motion-reduce:animate-none")}
+      className={cn(styles.page, "relative shrink-0 bg-white shadow-panel dark:brightness-[.92]", !drawn && "animate-pulse motion-reduce:animate-none")}
       style={{ width: Math.floor(width * scale), height: Math.floor(height * scale), "--total-scale-factor": scale } as React.CSSProperties}
     >
       <div ref={hostRef} className="absolute inset-0" />

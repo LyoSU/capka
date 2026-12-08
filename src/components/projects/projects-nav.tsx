@@ -79,13 +79,13 @@ function ProjectRow({ project, active, needsYou }: { project: Project; active: b
         items={[
           {
             key: "new-chat",
-            icon: <MessageSquarePlus className="size-4" />,
+            icon: <MessageSquarePlus />,
             label: t("newChat"),
             onSelect: () => router.push(`/chat?projectId=${project.id}`),
           },
           {
             key: "settings",
-            icon: <Settings2 className="size-4" />,
+            icon: <Settings2 />,
             label: t("settings"),
             onSelect: () => router.push(`/projects/${project.id}?tab=settings`),
           },
@@ -127,8 +127,8 @@ function ProjectRow({ project, active, needsYou }: { project: Project; active: b
             // win and keep the button invisible while it holds keyboard focus.
             // On the active row (solid ink) the muted/accent pair has no
             // contrast, so it takes the row's own foreground instead.
-            "absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground outline-hidden transition-colors before:absolute before:-inset-2.5 before:content-[''] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground/70 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:text-primary-foreground pointer-coarse:hidden sm:opacity-0 sm:group-hover/menu-item:opacity-100 sm:focus-visible:opacity-100",
-            menuOpen && "bg-sidebar-accent text-sidebar-accent-foreground sm:opacity-100 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground",
+            "absolute right-1 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:bg-hover-strong hover:text-foreground group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground/70 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:text-primary-foreground pointer-coarse:hidden sm:opacity-0 sm:group-hover/menu-item:opacity-100 sm:focus-visible:opacity-100",
+            menuOpen && "bg-hover-strong text-foreground sm:opacity-100 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground",
           )}
         >
           <MoreVertical className="size-4" />
@@ -173,7 +173,7 @@ export function ProjectsNav() {
           affordance that looked like it should take you there did nothing. */}
       <SidebarGroupLabel
         render={<Link href="/projects" />}
-        className="w-fit underline-offset-2 transition-colors hover:text-sidebar-foreground hover:underline"
+        className="w-fit transition-colors hover:text-sidebar-foreground"
       >
         {t("title")}
       </SidebarGroupLabel>

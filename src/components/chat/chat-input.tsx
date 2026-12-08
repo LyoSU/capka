@@ -418,7 +418,7 @@ export function ChatInput({
           {notice && (
             <div
               role="status"
-              className="animate-message-in mx-2.5 mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-warning-border/60 bg-warning-surface px-3 py-2 text-xs text-foreground"
+              className="animate-message-in mx-2.5 mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[18px] bg-state-need-surface px-3 py-2 text-xs text-foreground"
             >
               {notice}
             </div>
@@ -448,7 +448,7 @@ export function ChatInput({
                       brightest stroke on the screen. A muted disc says "control"
                       without competing with the text field. Not a Button because
                       ComposerMenu renders this span as its own trigger. */}
-                  <span className="inline-flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground transition-micro outline-none hover:bg-hover-strong hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97]">
+                  <span className="inline-flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground transition-micro outline-none hover:bg-hover-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]">
                     <Plus className="size-4" />
                   </span>
                 </Hint>

@@ -100,7 +100,7 @@ export function ChatMenuButton({
 
   return (
     <>
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="glass pointer-events-auto flex min-h-[52px] min-w-0 items-center gap-1 rounded-[26px] px-1.5">
         {start}
         <button
           ref={titleRef}
@@ -109,28 +109,26 @@ export function ChatMenuButton({
           aria-expanded={menuOpen}
           aria-label={`${name} — ${t("menu.options")}`}
           onClick={() => show("menu")}
-          className="pointer-events-auto flex min-w-0 items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-medium text-foreground hover:bg-hover"
+          className="flex h-11 min-w-0 items-center gap-1 rounded-full px-3.5 text-[17px] font-semibold text-foreground hover:bg-hover aria-expanded:bg-hover-strong"
         >
           <span className="truncate">{name}</span>
-          <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
-        {end}
-        {!main && (
-          <Hint label={t("menu.share")}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="pointer-events-auto hidden h-8 w-8 shrink-0 sm:inline-flex"
-              aria-label={t("menu.share")}
-              onClick={() => show("share")}
-            >
-              <Share2 className="h-4 w-4" />
-            </Button>
-          </Hint>
-        )}
-      </div>
+      {/* No pill at all when it would hold nothing: a main whose files are open, or
+          a branch on a phone (Share lives in the title menu there). */}
+      {(end || !main) && (
+        <div className={`glass pointer-events-auto flex min-h-[52px] shrink-0 items-center gap-1 rounded-[26px] px-1.5 ${end ? "" : "max-sm:hidden"}`}>
+          {end}
+          {!main && (
+            <Hint label={t("menu.share")}>
+              <Button variant="ghost" size="icon-pill" className="hidden text-muted-foreground sm:inline-flex" aria-label={t("menu.share")} onClick={() => show("share")}>
+                <Share2 />
+              </Button>
+            </Hint>
+          )}
+        </div>
+      )}
       {chat && (
         <ChatContextMenu
           chat={chat}

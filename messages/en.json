@@ -44,7 +44,7 @@
       "rate_limited": "The assistant is busy right now. Please try again in a few moments.",
       "model_unavailable": "The selected AI model isn't available right now. Try a different model, or ask your administrator.",
       "context_too_long": "This conversation got too long for the model. Start a new branch or shorten your message and try again.",
-      "content_blocked": "The AI provider wouldn't answer this one for content-safety reasons. Try rephrasing it, or switch to a different model.",
+      "content_blocked": "The AI service wouldn't answer this one for safety reasons. Try rephrasing it, or switch to a different model.",
       "network": "Couldn't reach the AI service. Please try again in a moment.",
       "timed_out": "This task took too long and was stopped. Please try again, or break it into smaller steps.",
       "timed_out_partial": "This task ran out of time and stopped part-way. What's above is kept — ask it to continue.",
@@ -569,6 +569,10 @@
       "exitFullscreen": "Exit fullscreen",
       "copy": "Copy",
       "copied": "Copied",
+      "copyTable": "Copy table",
+      "copyTableAs": "Copy table as {format}",
+      "downloadTable": "Download table",
+      "downloadTableAs": "Download table as {format}",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "zoomReset": "Actual size",
@@ -920,6 +924,7 @@
     },
     "status": {
       "needsYou": "Waiting for your answer",
+      "failed": "The reply failed",
       "working": "Working on it",
       "done": "Done"
     },
@@ -928,7 +933,7 @@
       "body": "Everything Capka works on for you appears here.",
       "cta": "New branch"
     },
-    "projectEmpty": "This project’s branches will appear here.",
+    "projectEmpty": "This project's branches will appear here.",
     "showMore": "Show more",
     "pinned": "Pinned",
     "search": "Search branches…",
@@ -970,7 +975,7 @@
         "label": "Agent mode",
         "preset": {
           "assistant": "Assistant",
-          "raw": "Raw prompt",
+          "raw": "Instructions only",
           "custom": "Custom"
         },
         "hint": {
@@ -978,7 +983,7 @@
           "raw": "Nothing but your instructions — no tools, no memory, no built-in persona.",
           "custom": "Your own combination of capabilities."
         },
-        "rawEmpty": "System instructions are empty, so the model will receive no system prompt at all.",
+        "rawEmpty": "There are no instructions, so the assistant will get no guidance at all.",
         "advanced": "Advanced",
         "advancedNote": "Turning a capability off also removes the instructions that describe it, so the model is never told about a tool it doesn't have.",
         "cap": {
@@ -1061,12 +1066,12 @@
     },
     "move": {
       "title": "Move to project",
-      "subtitle": "Choose where to move this conversation.",
+      "subtitle": "Choose where to move this branch.",
       "removeFromProject": "Remove from project",
       "noProjects": "No projects yet.",
-      "toNone": "The conversation will get a fresh, empty workspace.",
+      "toNone": "The branch will get a fresh, empty workspace.",
       "fromNone": "This branch's files will be copied into “{name}”'s workspace.",
-      "betweenProjects": "The conversation will move to “{to}” and work with its files and context. “{from}”'s shared files stay in “{from}”.",
+      "betweenProjects": "The branch will move to “{to}” and work with its files. “{from}”'s shared files stay in “{from}”.",
       "blockedTask": "This branch is still working. Wait for the reply to finish.",
       "error": "Could not move the branch.",
       "moved": "Branch moved",
@@ -1245,8 +1250,8 @@
       "emptyTitle": "Nothing saved yet",
       "empty": "Tell the assistant something worth remembering.",
       "showingSome": "Showing {shown} of {total, plural, one {# fact} other {# facts}}.",
-      "fromChat": "from the conversation \"{chat}\", {date}",
-      "fromChats": "from {count} conversations, most recently \"{chat}\", {date}",
+      "fromChat": "from the conversation “{chat}”, {date}",
+      "fromChats": "from {count} conversations, most recently “{chat}”, {date}",
       "fromLegacy": "carried over from your earlier notes",
       "fromUnknown": "the conversation is no longer available",
       "untitledChat": "untitled",
@@ -1744,6 +1749,7 @@
       "openLastRun": "Open last run",
       "toggleAria": "Toggle {name}",
       "toggleFailed": "Couldn't update the automation",
+      "menuAria": "Actions for {name}",
       "deleteAria": "Delete {name}",
       "deleteTitle": "Delete “{name}”?",
       "deleteWarn": "This stops future runs and removes the automation. This can't be undone.",
@@ -1752,7 +1758,6 @@
       "cancel": "Cancel",
       "delete": "Delete",
       "edit": "Edit",
-      "editAria": "Edit “{name}”",
       "editTitle": "Edit automation",
       "nameLabel": "Name",
       "promptLabel": "What to do",
@@ -1798,7 +1803,6 @@
       "saved": "Changes saved",
       "saveFailed": "Could not save the changes",
       "runNow": "Run now",
-      "runAria": "Run “{name}” now",
       "runStarted": "Run started",
       "runBusy": "The previous run is still going — try again shortly",
       "runBudget": "You've reached your spending limit, so this can't run right now",
@@ -1837,8 +1841,8 @@
       "threadMode": {
         "fresh": "A new branch each run",
         "single": "One ongoing branch",
-        "freshHint": "Every run starts a fresh conversation.",
-        "singleHint": "Every run is added to the same conversation, so the assistant can refer back to earlier runs."
+        "freshHint": "Every run starts a fresh branch.",
+        "singleHint": "Every run is added to the same branch, so the assistant can refer back to earlier runs."
       },
       "maxRunsLabel": "Daily run limit",
       "maxRunsPlaceholder": "No limit",
@@ -2400,6 +2404,7 @@
   "commandPalette": {
     "search": "Type a command or search…",
     "noResults": "No results found",
+    "suggestions": "Suggestions",
     "title": "Quick search",
     "description": "Search branches and settings, or run a command",
     "groups": {
@@ -2482,7 +2487,7 @@
     },
     "suspended": {
       "title": "Your access is suspended",
-      "description": "An administrator has paused your access to this workspace",
+      "description": "An administrator has paused your access",
       "hint": "Your conversations and files are kept. Contact your administrator to have your access restored — you'll be able to sign in again as soon as they do.",
       "recheck": "Check again",
       "signOut": "Sign out",
@@ -2520,7 +2525,7 @@
     "setupIncomplete": "Capka isn't set up yet. Ask your administrator to finish the initial setup, then message me again.",
     "accountConflict": "I couldn't connect this Telegram account. Ask your administrator to check your account, then message me again.",
     "accountNotActive": "Your account isn't active. If you think this is a mistake, ask your administrator.",
-    "readOnly": "Your account can read chats but not send messages. Ask your admin if you need more access.",
+    "readOnly": "Your account can read conversations but not send messages. Ask your admin if you need more access.",
     "modelUnavailable": "This model isn't available right now. Pick another one with /model, or ask your admin.",
     "capabilityNotice": "⚠️ The current model can't process this attachment ({modalities}). Use /model to pick one that supports it.",
     "modality": {
@@ -2531,7 +2536,7 @@
     },
     "modelPrompt": "🧠 Pick a model for this conversation:",
     "modelSet": "✅ Now using *{model}* in this conversation.",
-    "modelEmpty": "No models available yet. Add a provider in Capka settings.",
+    "modelEmpty": "No models available yet. An administrator can add them in Capka settings.",
     "modelStale": "That list is out of date — send /model again.",
     "approveTool": "Allow this action? {tool}",
     "sourcesHeader": "Sources:",
@@ -2545,7 +2550,7 @@
     "confirmBusy": "I'm still finishing the previous reply — tap again in a moment.",
     "confirmStopped": "Your choice was saved, but the assistant couldn't continue.",
     "confirmDetails": "Details",
-    "automationPaused": "I paused the automation \"{title}\": three runs in a row failed. Check the last run and re-enable it when ready."
+    "automationPaused": "I paused the automation “{title}”: three runs in a row failed. Check the last run and re-enable it when ready."
   },
   "updateBanner": {
     "message": "Capka {version} is available",

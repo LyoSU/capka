@@ -28,10 +28,9 @@ function DialogOverlay({
         // popup's (longer) exit animation ends, so once the backdrop's own
         // fade-out finishes it must hold opacity 0 — without it the backdrop
         // reverts to the tinted backdrop for the gap and visibly flashes back on close.
-        // 20%, not 50%: a dialog dims the page to FOCUS it, not to hide it — at half
-        // black the page behind the ⌘K palette went mid-grey and the palette read
-        // as an interruption. The blur does the separating; the tint only settles it.
-        "fixed inset-0 isolate z-50 bg-black/20 duration-150 fill-mode-forwards supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        // `--scrim` dims the page to FOCUS it, not to hide it; the blur does the
+        // separating. One token for every overlay (dialog, alert, sheet).
+        "fixed inset-0 isolate z-50 bg-scrim duration-150 fill-mode-forwards supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -54,7 +53,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-background p-4 text-sm shadow-overlay duration-200 fill-mode-forwards ease-out outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[28px] bg-background p-6 text-sm shadow-overlay duration-200 fill-mode-forwards ease-out outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
@@ -66,8 +65,8 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-2 right-2"
-                size="icon-sm"
+                className="absolute top-3 right-3"
+                size="icon-pill"
               />
             }
           >
@@ -103,14 +102,14 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end",
         className
       )}
       {...props}
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" />}>
+        <DialogPrimitive.Close render={<Button variant="outline" size="pill" />}>
           Close
         </DialogPrimitive.Close>
       )}
@@ -123,7 +122,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "font-heading text-base font-medium",
+        "font-heading text-xl font-semibold tracking-tight",
         className
       )}
       {...props}

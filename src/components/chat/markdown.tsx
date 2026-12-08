@@ -125,16 +125,30 @@ function readyOf(need: string): string {
 }
 
 export function Markdown({ children, isStreaming, chatId, sources }: { children: string; isStreaming?: boolean; chatId?: string; sources?: NumberedSource[] }) {
-  // Streamdown titles its own copy/download buttons, in English, from a defaults
-  // object — so the two controls in every code block were the last untranslated
-  // words in the transcript. `chat.preview` already carries exactly these three
-  // strings for the Quick Look copy button, in both locales. Memoized because
+  // Streamdown titles its own copy/download/fullscreen buttons, in English, from a
+  // defaults object — the controls on every code block and table. The format names
+  // (Markdown, CSV, TSV) stay as Streamdown spells them. Memoized because
   // Streamdown compares this prop by reference.
   const tPreview = useTranslations("chat.preview");
-  const translations = useMemo(
-    () => ({ copyCode: tPreview("copy"), copied: tPreview("copied"), downloadFile: tPreview("download") }),
-    [tPreview],
-  );
+  const translations = useMemo(() => {
+    const copyAs = (format: string) => tPreview("copyTableAs", { format });
+    const downloadAs = (format: string) => tPreview("downloadTableAs", { format });
+    return {
+      copyCode: tPreview("copy"),
+      copied: tPreview("copied"),
+      downloadFile: tPreview("download"),
+      viewFullscreen: tPreview("fullscreen"),
+      exitFullscreen: tPreview("exitFullscreen"),
+      copyTable: tPreview("copyTable"),
+      copyTableAsMarkdown: copyAs("Markdown"),
+      copyTableAsCsv: copyAs("CSV"),
+      copyTableAsTsv: copyAs("TSV"),
+      downloadTable: tPreview("downloadTable"),
+      downloadTableAsMarkdown: downloadAs("Markdown"),
+      downloadTableAsCsv: downloadAs("CSV"),
+      close: tPreview("close"),
+    };
+  }, [tPreview]);
 
   const need = neededPlugins(children);
   // Read from what is already downloaded on every render, not seeded once into

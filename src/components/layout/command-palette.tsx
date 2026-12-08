@@ -45,6 +45,8 @@ import { useTheme } from "@/components/providers";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { useBilling } from "@/hooks/use-billing";
 import { useShortcutLabel } from "@/hooks/use-shortcut-label";
+import { useBranchList } from "@/hooks/use-branch-list";
+import { BranchStateBadge } from "@/components/branches/branch-list";
 import { SETTINGS_DIRECTORY, visibleSettings } from "@/lib/settings-directory";
 import { DRAFT_PREFIX } from "@/components/chat/use-chat-draft";
 
@@ -91,7 +93,7 @@ const MIN_SEARCH = 2;
 function highlightSnippet(snippet: string) {
   return snippet.split(/<<(.*?)>>/g).map((part, i) =>
     i % 2 === 1 ? (
-      <mark key={i} className="rounded-sm bg-brand/15 px-0.5 text-foreground">
+      <mark key={i} className="rounded-sm bg-brand-soft px-0.5 text-foreground">
         {part}
       </mark>
     ) : (
@@ -126,6 +128,9 @@ export function CommandPalette() {
   const { toggleSidebar } = useSidebar();
   const { theme, setTheme } = useTheme();
   const key = useShortcutLabel();
+  // The live list's state, not the result's: /api/search does not carry one, so a
+  // branch the list does not hold keeps the plain glyph rather than a false "done".
+  const live = new Map(useBranchList().chats.map((b) => [b.id, b]));
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -264,7 +269,7 @@ export function CommandPalette() {
           startChatWithQuery();
         }}
       />
-      <CommandList>
+      <CommandList label={t("suggestions")}>
         {/* cmdk counts only the rows it owns, and the message rows are force-mounted
             — so it has to be told when the list is not actually empty. And when the
             search itself has a sentence to say, two "nothing here" lines for one
@@ -291,7 +296,7 @@ export function CommandPalette() {
                 value={`${c.title ?? ""} ${c.id}`}
                 onSelect={() => run(() => router.push(`/chat/${c.id}`))}
               >
-                <MessageSquare />
+                {live.has(c.id) ? <BranchStateBadge chat={live.get(c.id)!} className="size-5" /> : <MessageSquare />}
                 <span className="truncate">{c.title || tRoot("nav.newBranch")}</span>
                 {/* What tells two same-titled chats apart: the project it lives in,
                     or failing that the day it was last touched — the same slot the

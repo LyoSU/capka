@@ -8,7 +8,7 @@ import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AuthShell, AUTH_FIELD } from "@/components/auth/auth-shell";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { TelegramSignIn, AuthDivider } from "@/components/auth/telegram-sign-in";
 import { authErrorKey } from "@/lib/auth/client-error";
 import { Loader2 } from "lucide-react";
@@ -76,7 +76,7 @@ export default function RegisterPage() {
         title={telegramEnabled ? t("register.title") : t("register.disabledTitle")}
         description={telegramEnabled ? t("telegram.registerHint") : t("register.disabledDescription")}
         footer={
-          <Link href="/login" className="font-medium text-foreground hover:underline">
+          <Link href="/login" className="font-medium text-foreground underline underline-offset-2">
             {t("register.backToSignIn")}
           </Link>
         }
@@ -86,7 +86,7 @@ export default function RegisterPage() {
         {telegramEnabled ? (
           <TelegramSignIn enabled={telegramEnabled} />
         ) : (
-          <p className="rounded-xl bg-muted/60 px-4 py-3 text-sm leading-relaxed text-muted-foreground">
+          <p className="rounded-[14px] bg-muted px-4 py-3 text-sm leading-relaxed text-muted-foreground">
             {t("register.disabledAskAdmin")}
           </p>
         )}
@@ -101,7 +101,7 @@ export default function RegisterPage() {
       footer={
         <>
           {t("register.haveAccount")}{" "}
-          <Link href="/login" className="font-medium text-foreground hover:underline">
+          <Link href="/login" className="font-medium text-foreground underline underline-offset-2">
             {t("register.signIn")}
           </Link>
         </>
@@ -125,7 +125,7 @@ export default function RegisterPage() {
             required
             disabled={loading}
             autoFocus
-            className={AUTH_FIELD}
+            data-size="page"
           />
         </div>
         <div className="space-y-1.5">
@@ -141,7 +141,7 @@ export default function RegisterPage() {
             disabled={loading}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "signup-error" : undefined}
-            className={AUTH_FIELD}
+            data-size="page"
           />
         </div>
         <div className="space-y-1.5">
@@ -157,7 +157,7 @@ export default function RegisterPage() {
             minLength={8}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "signup-error" : undefined}
-            className={AUTH_FIELD}
+            data-size="page"
           />
         </div>
         {error && (
@@ -165,7 +165,7 @@ export default function RegisterPage() {
             {error}
           </p>
         )}
-        <Button type="submit" disabled={loading} className="h-11 w-full rounded-xl text-base">
+        <Button type="submit" size="pill" disabled={loading} className="w-full">
           {loading ? t("register.submitting") : t("register.submit")}
         </Button>
       </form>

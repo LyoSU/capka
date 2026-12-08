@@ -15,24 +15,28 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f0ede8" />
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f1e1d" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3F5F8" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#07080B" />
   <title>Capka</title>
   <style>
     :root {
-      --bg: #f0ede8;
-      --ink: #1f1e1d;
-      --muted: #6b6862;
-      --line: rgba(31, 30, 29, 0.14);
-      --line-strong: rgba(31, 30, 29, 0.5);
+      --bg: #F3F5F8;
+      --ink: #16161A;
+      --muted: #55555E;
+      --card: #FFFFFF;
+      --line: rgba(22, 22, 26, 0.14);
+      --line-strong: rgba(22, 22, 26, 0.5);
+      --ring: #2459E6;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #1f1e1d;
-        --ink: #f0ede8;
-        --muted: #a3a097;
-        --line: rgba(240, 237, 232, 0.16);
-        --line-strong: rgba(240, 237, 232, 0.55);
+        --bg: #07080B;
+        --ink: #F4F4F6;
+        --muted: #B4B4BE;
+        --card: #14161C;
+        --line: rgba(244, 244, 246, 0.16);
+        --line-strong: rgba(244, 244, 246, 0.55);
+        --ring: #8FB0FF;
       }
     }
     * { box-sizing: border-box; }
@@ -72,18 +76,19 @@
       margin-top: 28px;
       appearance: none;
       border: 1px solid var(--line);
-      background: transparent;
+      background: var(--card);
       color: var(--ink);
       font: inherit;
-      font-size: 0.875rem;
-      font-weight: 500;
-      padding: 9px 18px;
-      border-radius: 9px;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 999px;
       cursor: pointer;
       transition: border-color 0.15s ease, opacity 0.15s ease;
     }
     button:hover { border-color: var(--line-strong); }
-    button:focus-visible { outline: 2px solid var(--line-strong); outline-offset: 2px; }
+    button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
     button:disabled { opacity: 0.45; cursor: default; }
   </style>
 </head>

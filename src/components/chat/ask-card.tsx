@@ -160,7 +160,7 @@ export function AskCard({
           <div className="flex flex-wrap items-center gap-2">
             {paged && <Pager page={page} total={form.fields.length} onGo={setPage} disabled={submitting} />}
             {onLastPage ? (
-              <Button size="sm" onClick={() => send("submit")} disabled={submitting || !complete}>
+              <Button size="pill" onClick={() => send("submit")} disabled={submitting || !complete}>
                 {/* The spinner lives INSIDE the button that caused it, not beside the
                     row: one locus of feedback for one action. A question that is no
                     longer current has nothing left in progress, so no spinner. */}
@@ -171,9 +171,9 @@ export function AskCard({
               // Paging is not committing, so this is never disabled: a user is
               // allowed to read ahead, and an optional question they skipped past
               // is still answerable on the way back.
-              <Button size="sm" onClick={() => setPage((p) => p + 1)} disabled={submitting}>{t("next")}</Button>
+              <Button size="pill" onClick={() => setPage((p) => p + 1)} disabled={submitting}>{t("next")}</Button>
             )}
-            <Button size="sm" variant="ghost" onClick={() => send("skip")} disabled={submitting}>{t("skip")}</Button>
+            <Button size="pill" variant="ghost" onClick={() => send("skip")} disabled={submitting}>{t("skip")}</Button>
             {/* Never disable a primary action without saying why — a dead button
                 with no explanation reads as a broken interface, not as a rule. */}
             {onLastPage && !complete && !submitting && (
@@ -185,7 +185,7 @@ export function AskCard({
                 element adds no space under the card. */}
             <span role="status" className="text-xs text-muted-foreground">{note === "gone" ? refusal : null}</span>
           </div>
-          {refusal && note !== "gone" && <div role="alert" className="text-xs text-destructive">{refusal}</div>}
+          {refusal && note !== "gone" && <div role="alert" className="text-xs text-state-err">{refusal}</div>}
         </>
       ) : (
         // Settled: each question reads as a quiet label and its answer as a
@@ -207,7 +207,7 @@ export function AskCard({
           {value?.action === "skip" && <div className="text-sm text-muted-foreground">{t("skipped")}</div>}
           {/* Settled answers alone would read as the turn carrying on. `stopped` holds
               across a reload; the reply's own note covers the moment before it. */}
-          {(stopped || note === "stopped") && <div role="alert" className="text-xs text-destructive">{t("stopped")}</div>}
+          {(stopped || note === "stopped") && <div role="alert" className="text-xs text-state-err">{t("stopped")}</div>}
         </div>
       )}
     </div>
@@ -236,7 +236,7 @@ function Pager({ page, total, onGo, disabled }: {
   page: number; total: number; onGo: (i: number) => void; disabled?: boolean;
 }) {
   const t = useTranslations("chat.ask");
-  const arrow = "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-micro enabled:hover:bg-hover enabled:hover:text-foreground disabled:opacity-35";
+  const arrow = "flex size-11 items-center justify-center rounded-full text-muted-foreground transition-micro enabled:hover:bg-hover enabled:hover:text-foreground disabled:opacity-35";
   return (
     <div className="flex items-center gap-1.5" role="group" aria-label={t("progress", { current: page + 1, total })}>
       <button type="button" aria-label={t("prev")} disabled={disabled || page === 0} onClick={() => onGo(page - 1)} className={arrow}>
@@ -283,14 +283,12 @@ function Pager({ page, total, onGo, disabled }: {
  *  - The selected state is a SOLID fill, not the 10% wash it used to be. This is a
  *    blocking decision that resumes suspended work, so "did my tap register?" must
  *    have no ambiguity; a faint tint on a pale surface leaves room for doubt.
- *  - `min-h-10 sm:min-h-9`: the old `py-1` chip stood ~26px tall. That clears the
- *    WCAG 2.1 AA floor but is a genuinely uncomfortable target for the single most
- *    consequential tap in the product, so touch gets a 40px row and the pointer
- *    case sits on the app's control rung.
+ *  - `min-h-11`: the single most consequential tap in the product gets the app's
+ *    44px rung everywhere, not a 26px chip that merely clears the WCAG floor.
  */
 const chipClass = (active: boolean, filled: boolean) =>
   [
-    "relative inline-flex min-h-10 items-center rounded-full px-3.5 text-sm transition-micro sm:min-h-9",
+    "relative inline-flex min-h-11 items-center rounded-full px-3.5 text-sm transition-micro",
     active
       ? // A multi-select fills each chip itself (bg-primary): several can be on at
         // once, and one glider cannot mark three. A single choice leaves the chip
@@ -385,7 +383,8 @@ function Field({ field, value, onSet, onToggle, onEnter }: {
       ) : (
         <Input
           type={field.kind === "number" ? "number" : "text"}
-          className="mt-2 h-10 sm:h-9"
+          data-size="page"
+          className="mt-2"
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onSet(field.id, e.target.value)}
           onKeyDown={(e) => {

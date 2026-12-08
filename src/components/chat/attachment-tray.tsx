@@ -134,7 +134,7 @@ export function AttachmentTray({
                   // 20px, under the 24px minimum target: `before:-inset-2` grows the
                   // hit area without moving the dot (WCAG 2.5.8 counts the target).
                   // On a mouse it waits for hover or focus; on touch it is always there.
-                  className="absolute -right-1.5 -top-1.5 z-[3] flex size-5 items-center justify-center rounded-full bg-background text-muted-foreground shadow-sm ring-1 ring-border transition before:absolute before:-inset-2 before:content-[''] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-fine:opacity-0 pointer-fine:group-hover/chip:opacity-100 pointer-fine:group-focus-within/chip:opacity-100"
+                  className="absolute -right-1.5 -top-1.5 z-[3] flex size-5 items-center justify-center rounded-full bg-background text-muted-foreground shadow-hairline transition before:absolute before:-inset-2 before:content-[''] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-fine:opacity-0 pointer-fine:group-hover/chip:opacity-100 pointer-fine:group-focus-within/chip:opacity-100"
                   aria-label={t("remove", { name: af.name })}
                 >
                   <X className="size-3" />

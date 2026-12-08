@@ -5,8 +5,7 @@ import { useTranslations, useLocale } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarClock, ExternalLink, Pencil, Play, Plus, Trash2, Webhook } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Check, CalendarClock, ExternalLink, MoreVertical, Pencil, Play, Plus, Trash2, Webhook } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -18,12 +17,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { SettingsEmpty, SettingsError } from "@/components/settings/shell";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { SettingsEmpty, SettingsError, SettingsGroup } from "@/components/settings/shell";
 import type { AutomationTrigger } from "@/lib/automations/schedule";
 import { Skeleton } from "@/components/ui/skeleton";
 import { relTime } from "../users/format";
+import { cn } from "@/lib/utils";
 import { AutomationEditor } from "./automation-editor";
 
 interface Automation {
@@ -83,6 +84,8 @@ export default function AutomationsList() {
   const [editing, setEditing] = useState<Automation | null>(null);
   const [creating, setCreating] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Automation | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -186,7 +189,7 @@ export default function AutomationsList() {
     return (
       <div className="space-y-2">
         {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-[4.5rem] rounded-lg" />
+          <Skeleton key={i} className="h-[4.5rem] rounded-[22px]" />
         ))}
       </div>
     );
@@ -228,41 +231,38 @@ export default function AutomationsList() {
           <Plus />{t("create")}
         </Button>
       </div>
+      <SettingsGroup>
       {automations.map((a) => {
         const status = statusOf(a);
+        // Overdue outranks "active": a row that says Active over a stopped worker
+        // is the one reading this list must not give.
+        const shown = status === "active" && isOverdue(a) ? "overdue" : status;
         return (
-          <div key={a.id} className="flex items-start gap-3 border-t py-4">
-            <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted/70">
+          <div key={a.id} className="flex items-start gap-3 py-4">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-muted">
               {/* The icon carries the trigger kind, so a list of both reads at a
                   glance without every row spelling it out in words. */}
               {a.trigger.kind === "webhook"
-                ? <Webhook className="size-3.5 text-muted-foreground" />
-                : <CalendarClock className="size-3.5 text-muted-foreground" />}
+                ? <Webhook className="size-5 text-muted-foreground" />
+                : <CalendarClock className="size-5 text-muted-foreground" />}
             </div>
             <div className="min-w-0 flex-1 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="text-sm font-medium">{a.title}</span>
-                {status === "active" && (
-                  <Badge variant="secondary" className="bg-success/10 font-normal text-success">
-                    {t("status.active")}
-                  </Badge>
+              <p className="break-words text-base font-medium">{a.title}</p>
+              {/* Status as glyph + word, never colour alone: a check for running,
+                  an amber dot for anything that needs the reader. */}
+              <p
+                className={cn(
+                  "flex items-center gap-1.5 text-sm",
+                  shown === "active" ? "text-state-done" : shown === "paused" ? "text-muted-foreground" : "text-state-need",
                 )}
-                {status === "paused" && (
-                  <Badge variant="secondary" className="font-normal text-muted-foreground">
-                    {t("status.paused")}
-                  </Badge>
-                )}
-                {status === "autoPaused" && (
-                  <Badge variant="outline" className="gap-1 border-warning-border font-normal text-warning-text">
-                    <AlertTriangle className="size-3" /> {t("status.autoPaused")}
-                  </Badge>
-                )}
-                {status === "active" && isOverdue(a) && (
-                  <Badge variant="outline" className="gap-1 border-warning-border font-normal text-warning-text">
-                    <AlertTriangle className="size-3" /> {t("status.overdue")}
-                  </Badge>
-                )}
-              </div>
+              >
+                {shown === "active" ? (
+                  <Check className="size-4 shrink-0" aria-hidden />
+                ) : shown !== "paused" ? (
+                  <span className="size-2 shrink-0 rounded-full bg-current" aria-hidden />
+                ) : null}
+                {t(`status.${shown}`)}
+              </p>
               <p className="truncate text-sm text-muted-foreground">{a.prompt}</p>
               {/* The condition belongs in the subtitle, next to the instruction:
                   a row that reads "runs daily" while quietly refusing most of its
@@ -271,7 +271,7 @@ export default function AutomationsList() {
                 <p className="truncate text-xs text-muted-foreground">{t("runWhen.rowLabel", { condition: a.runWhen })}</p>
               )}
               {isOverdue(a) ? (
-                <p className="text-xs text-warning-text">{t("overdueHint")}</p>
+                <p className="text-xs text-state-need">{t("overdueHint")}</p>
               ) : (nextRunText(a) || lastRunText(a)) ? (
                 <p className="text-xs text-muted-foreground">{nextRunText(a) ?? lastRunText(a)}</p>
               ) : null}
@@ -279,7 +279,7 @@ export default function AutomationsList() {
                   to do about it — a grey badge over a dead switch leaves the user
                   guessing whether to flip it back or fix something first. */}
               {status === "autoPaused" && (
-                <p className="text-xs text-warning-text">{t("autoPausedHint")}</p>
+                <p className="text-xs text-state-need">{t("autoPausedHint")}</p>
               )}
               {/* A cap that refused runs today has to SAY so. Silently skipping
                   is indistinguishable from a worker that stopped firing, which is
@@ -307,54 +307,54 @@ export default function AutomationsList() {
                 </p>
               )}
               {a.lastChatId && (
-                <Link href={`/chat/${a.lastChatId}`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline">
+                <Link href={`/chat/${a.lastChatId}`} className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
                   <ExternalLink className="size-3" /> {a.threadMode === "single" ? t("openThread") : t("openLastRun")}
                 </Link>
               )}
             </div>
+            {/* The switch stays on the row — it is what someone does TO an
+                automation; everything else is in the menu, so the title keeps
+                the width. */}
             <div className="flex shrink-0 items-center gap-1">
-              {/* Run and edit sit before the switch: they are what someone came to
-                  do with an automation, while the switch is what they do to it. */}
-              <Button
-                variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground"
-                onClick={() => runNow(a)} disabled={running === a.id}
-                aria-label={t("runAria", { name: a.title })} title={t("runNow")}
-              >
-                <Play />
-              </Button>
-              <Button
-                variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground"
-                onClick={() => setEditing(a)}
-                aria-label={t("editAria", { name: a.title })} title={t("edit")}
-              >
-                <Pencil />
-              </Button>
               <Switch checked={a.enabled} onCheckedChange={(v) => toggle(a, v)} aria-label={t("toggleAria", { name: a.title })} />
-              <AlertDialog>
-                <AlertDialogTrigger
-                  render={
-                    <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" aria-label={t("deleteAria", { name: a.title })}>
-                      <Trash2 />
-                    </Button>
-                  }
-                />
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t("deleteTitle", { name: a.title })}</AlertDialogTitle>
-                    <AlertDialogDescription>{t("deleteWarn")}</AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => remove(a)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                      {t("delete")}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+              <ActionMenu
+                open={menuFor === a.id}
+                onOpenChange={(o) => setMenuFor(o ? a.id : null)}
+                title={a.title}
+                ariaLabel={t("menuAria", { name: a.title })}
+                contentProps={{ align: "end" }}
+                items={[
+                  { key: "run", icon: <Play />, label: t("runNow"), onSelect: () => runNow(a), disabled: running === a.id },
+                  { key: "edit", icon: <Pencil />, label: t("edit"), onSelect: () => setEditing(a) },
+                  { key: "delete", icon: <Trash2 />, label: t("delete"), onSelect: () => setDeleting(a), variant: "destructive" },
+                ]}
+              >
+                <DropdownMenuTrigger
+                  render={<Button variant="ghost" size="icon-pill" className="text-muted-foreground" aria-label={t("menuAria", { name: a.title })} />}
+                >
+                  <MoreVertical />
+                </DropdownMenuTrigger>
+              </ActionMenu>
             </div>
           </div>
         );
       })}
+      </SettingsGroup>
+
+      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deleteTitle", { name: deleting?.title ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteWarn")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive-solid" onClick={() => { if (deleting) remove(deleting); setDeleting(null); }}>
+              {t("delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {editor}
     </div>

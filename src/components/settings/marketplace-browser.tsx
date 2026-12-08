@@ -16,7 +16,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { PluginInstallDialog } from "@/components/settings/plugin-install-dialog";
 import MembersInstallToggle from "@/components/settings/members-install-toggle";
 import GithubTokenField from "@/components/settings/github-token-field";
-import { SettingsEmpty } from "@/components/settings/shell";
+import { SettingsEmpty, SettingsGroup } from "@/components/settings/shell";
 
 interface Marketplace {
   id: string;
@@ -223,7 +223,7 @@ export function MarketplaceBrowser() {
                 </button>
               </Hint>
               <Hint label={t("remove")}>
-                <button onClick={() => setPendingRemove(m)} className="text-muted-foreground hover:text-destructive">
+                <button onClick={() => setPendingRemove(m)} className="text-muted-foreground hover:text-destructive-text">
                   <Trash2 className="size-3" />
                 </button>
               </Hint>
@@ -251,14 +251,14 @@ export function MarketplaceBrowser() {
         sections.map(({ cat, items }) => (
           <div key={cat} className="space-y-1">
             <p className="text-sm font-medium text-muted-foreground">{cat}</p>
-            <div className="divide-y">
+            <SettingsGroup>
             {items.map((c) => (
-              <div key={c.name} className="flex items-start justify-between gap-4 py-4">
-                <div className="flex flex-1 items-start gap-3">
+              <div key={c.name} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-4">
+                <div className="flex min-w-0 flex-1 basis-60 items-start gap-3">
                   <PluginIcon name={c.name} size={40} />
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium">{c.name}</span>
+                      <span className="break-words text-base font-medium">{c.name}</span>
                       {c.author && <span className="text-xs text-muted-foreground">{t("by", { author: c.author })}</span>}
                     </div>
                     {c.description && <p className="line-clamp-2 text-xs text-muted-foreground">{c.description}</p>}
@@ -273,8 +273,8 @@ export function MarketplaceBrowser() {
                     <AlertDialog>
                       <AlertDialogTrigger
                         render={
-                          <Button variant="ghost" size="sm" disabled={busy === c.name}>
-                            <Check className="text-success" />
+                          <Button variant="ghost" size="pill" disabled={busy === c.name}>
+                            <Check className="text-state-done" />
                             {t("installedLabel")}
                           </Button>
                         }
@@ -286,13 +286,13 @@ export function MarketplaceBrowser() {
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                           <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => uninstall(c.name)}>{t("uninstall")}</AlertDialogAction>
+                          <AlertDialogAction variant="destructive-solid" onClick={() => uninstall(c.name)}>{t("uninstall")}</AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
                   ) : (
                     <Button
-                      size="sm"
+                      size="pill"
                       disabled={!c.installable || busy === c.name}
                       onClick={() => selected && setPendingInstall({ marketplaceId: selected, pluginName: c.name })}
                     >
@@ -303,7 +303,7 @@ export function MarketplaceBrowser() {
                 </div>
               </div>
             ))}
-            </div>
+            </SettingsGroup>
           </div>
         ))}
       {!catalogLoading && selected && catalog.length > 0 && sections.length === 0 && (

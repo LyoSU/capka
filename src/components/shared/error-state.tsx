@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, ChevronRight, Home, RotateCw } from "lucide-react";
+import { ChevronRight, CircleAlert, Home, RotateCw } from "lucide-react";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -40,8 +40,8 @@ export function ErrorState({ error, retry }: ErrorStateProps) {
 
   return (
     <div className="flex min-h-[60dvh] w-full flex-col items-center justify-center gap-5 p-6 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full border border-destructive-border bg-destructive-surface text-destructive-text">
-        <AlertTriangle className="size-6" />
+      <div className="flex size-11 items-center justify-center rounded-full bg-state-err-surface text-state-err">
+        <CircleAlert className="size-6" />
       </div>
       <div className="space-y-1.5">
         <h1 className="text-lg font-semibold text-foreground">{t("title")}</h1>
@@ -49,12 +49,12 @@ export function ErrorState({ error, retry }: ErrorStateProps) {
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {retry && (
-          <Button onClick={retry}>
+          <Button size="pill" onClick={retry}>
             <RotateCw />
             {tCommon("retry")}
           </Button>
         )}
-        <Link href="/" className={cn(buttonVariants({ variant: "outline" }))}>
+        <Link href="/" className={cn(buttonVariants({ variant: "outline", size: "pill" }))}>
           <Home />
           {t("home")}
         </Link>

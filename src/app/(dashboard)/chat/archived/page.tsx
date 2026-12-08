@@ -3,11 +3,12 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
-import { Archive, ArrowLeft, Trash2, RotateCcw, RotateCw, Loader2 } from "lucide-react";
+import { Archive, ArrowLeft, Trash2, RotateCcw, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Header } from "@/components/layout/header";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+import { MenuRow } from "@/components/layout/menu-row";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 
@@ -80,87 +81,60 @@ export default function ArchivedChatsPage() {
 
   return (
     <>
-      <Header title={t("archived.title")} />
-      <div className="flex-1 overflow-y-auto p-6 [scrollbar-gutter:stable]">
-        <div className="mx-auto max-w-2xl">
-          <Link
-            href="/branches"
-            className="mb-4 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" />
-            {t("archived.back")}
-          </Link>
+      <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+        <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 md:py-10">
+          <div>
+            <Link
+              href="/branches"
+              className="-ml-3 inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            >
+              <ArrowLeft className="size-4" />
+              {t("archived.back")}
+            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <SidebarTrigger className="-ml-1 shrink-0 md:hidden" />
+              <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{t("archived.title")}</h1>
+            </div>
+          </div>
 
           {state === "loading" ? (
-            <div className="divide-y overflow-hidden rounded-xl border bg-card" aria-hidden>
+            <div className="space-y-1 rounded-3xl bg-card p-1.5 shadow-hairline" aria-hidden>
               {Array.from({ length: 4 }, (_, i) => (
-                <div key={i} className="space-y-2 px-4 py-3.5">
+                <div key={i} className="space-y-2 px-3 py-3">
                   <Skeleton className="h-4 w-48" />
                   <Skeleton className="h-3 w-20" />
                 </div>
               ))}
             </div>
           ) : state === "error" ? (
-            <EmptyState icon={Archive} title={t("archived.loadError")} hint={t("archived.loadErrorHint")} className="py-16">
-              <Button variant="outline" size="sm" onClick={() => { setState("loading"); fetchArchived(); }}>
+            <EmptyState icon={Archive} title={t("archived.loadError")} hint={t("archived.loadErrorHint")} className="rounded-3xl bg-card py-16 shadow-hairline">
+              <Button variant="outline" size="pill" onClick={() => { setState("loading"); fetchArchived(); }}>
                 <RotateCw />
                 {tc("retry")}
               </Button>
             </EmptyState>
           ) : chats.length === 0 ? (
-            <EmptyState icon={Archive} title={t("archived.empty")} hint={t("archived.emptyHint")} className="py-16">
-              <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/branches" />}>
+            <EmptyState icon={Archive} title={t("archived.empty")} hint={t("archived.emptyHint")} className="rounded-3xl bg-card py-16 shadow-hairline">
+              <Button variant="outline" size="pill" nativeButton={false} render={<Link href="/branches" />}>
                 {t("archived.back")}
               </Button>
             </EmptyState>
           ) : (
-            /* One grouped card with hairlines, like the projects list — eight
-               separately bordered rows read as eight unrelated things. */
-            <div className="divide-y overflow-hidden rounded-xl border bg-card">
+            <ul className="rounded-3xl bg-card p-1.5 shadow-hairline">
               {chats.map((chat) => (
-                <div
+                <MenuRow
                   key={chat.id}
-                  className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-hover"
-                >
-                  <Link href={`/chat/${chat.id}`} className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
-                      {chat.title || t("untitled")}
-                    </p>
-                    {chat.updatedAt && (
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(chat.updatedAt).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" })}
-                      </p>
-                    )}
-                  </Link>
-                  {/* focus-within is load-bearing, not decoration: without it a
-                      keyboard user tabbed into two fully invisible buttons, one of
-                      which deletes the chat for good. */}
-                  <div className="flex shrink-0 gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={busyId === chat.id}
-                      onClick={() => unarchive(chat.id)}
-                      aria-label={t("archived.restore")}
-                      title={t("archived.restore")}
-                    >
-                      {busyId === chat.id ? <Loader2 className="animate-spin" /> : <RotateCcw />}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-destructive"
-                      disabled={busyId === chat.id}
-                      onClick={() => setDeleteId(chat.id)}
-                      aria-label={t("archived.delete")}
-                      title={t("archived.delete")}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </div>
-                </div>
+                  href={`/chat/${chat.id}`}
+                  title={chat.title || t("untitled")}
+                  meta={chat.updatedAt && new Date(chat.updatedAt).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" })}
+                  menuLabel={t("menu.options")}
+                  items={[
+                    { key: "restore", icon: <RotateCcw />, label: t("archived.restore"), disabled: busyId === chat.id, onSelect: () => unarchive(chat.id) },
+                    { key: "delete", icon: <Trash2 />, label: t("archived.delete"), variant: "destructive", disabled: busyId === chat.id, onSelect: () => setDeleteId(chat.id) },
+                  ]}
+                />
               ))}
-            </div>
+            </ul>
           )}
         </div>
       </div>

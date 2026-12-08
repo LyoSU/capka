@@ -382,7 +382,7 @@ export function DockedPreview({
     <div ref={paneRef} tabIndex={-1} className={cn("flex h-full min-w-0 flex-col bg-card outline-none", className)}>
       <div className="flex items-center gap-1 border-b px-2 py-2">
         <HeaderButton onClick={onBack} label={tw("backToFiles")}>
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="size-4" />
         </HeaderButton>
         <p className="min-w-0 flex-1 truncate text-sm font-medium" title={file.name}>
           {file.name}
@@ -392,29 +392,29 @@ export function DockedPreview({
             <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
               {index + 1}/{files.length}
             </span>
-            <HeaderButton onClick={() => go(-1)} label={t("prev")}><ChevronLeft className="h-4 w-4" /></HeaderButton>
-            <HeaderButton onClick={() => go(1)} label={t("next")}><ChevronRight className="h-4 w-4" /></HeaderButton>
+            <HeaderButton onClick={() => go(-1)} label={t("prev")}><ChevronLeft className="size-4" /></HeaderButton>
+            <HeaderButton onClick={() => go(1)} label={t("next")}><ChevronRight className="size-4" /></HeaderButton>
           </>
         )}
         {opensInTab && (
           <HeaderButton href={inlineUrl(file)} target="_blank" label={t("openInNewTab")}>
-            <ExternalLink className="h-4 w-4" />
+            <ExternalLink className="size-4" />
           </HeaderButton>
         )}
         <HeaderButton href={downloadUrl(file)} download={file.name} label={t("download")}>
-          <Download className="h-4 w-4" />
+          <Download className="size-4" />
         </HeaderButton>
         {/* Grows the file to the whole window without leaving the app: a tab
             hands the file to the browser, this keeps Markdown rendered and the
             file set pageable. */}
         {onMaximize && (
           <HeaderButton onClick={onMaximize} label={t("fullscreen")}>
-            <Maximize2 className="h-4 w-4" />
+            <Maximize2 className="size-4" />
           </HeaderButton>
         )}
         <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
         <HeaderButton onClick={onClose} label={t("close")}>
-          <X className="h-4 w-4" />
+          <X className="size-4" />
         </HeaderButton>
       </div>
       <div className="min-h-0 flex-1 overflow-auto bg-muted/10">
@@ -502,25 +502,25 @@ function FilePreview({
             </p>
           </div>
           {many && (
-            <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
-              <HeaderButton onClick={() => go(-1)} label={t("prev")}><ChevronLeft className="h-4 w-4" /></HeaderButton>
-              <HeaderButton onClick={() => go(1)} label={t("next")}><ChevronRight className="h-4 w-4" /></HeaderButton>
+            <div className="flex items-center gap-0.5 rounded-full border border-border p-0.5">
+              <HeaderButton onClick={() => go(-1)} label={t("prev")}><ChevronLeft className="size-4" /></HeaderButton>
+              <HeaderButton onClick={() => go(1)} label={t("next")}><ChevronRight className="size-4" /></HeaderButton>
             </div>
           )}
           {!isMobile && (
             <HeaderButton onClick={onRestore ?? (() => setWide((f) => !f))} label={fullscreen ? t("exitFullscreen") : t("fullscreen")}>
-              {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
             </HeaderButton>
           )}
           <HeaderButton href={downloadUrl(file)} download={file.name} label={t("download")}>
-            <Download className="h-4 w-4" />
+            <Download className="size-4" />
           </HeaderButton>
           {/* Close is separated on purpose: it sat flush against Download as a
               fifth identical glyph, so the one irreversible-feeling action in the
               row was the easiest one to hit by accident. */}
           <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
           <HeaderButton onClick={onClose} label={t("close")}>
-            <X className="h-4 w-4" />
+            <X className="size-4" />
           </HeaderButton>
         </div>
 
@@ -533,7 +533,7 @@ function FilePreview({
   );
 }
 
-/** One 28px ghost control in the Quick Look header — a button, or a link when
+/** One round ghost control in the Quick Look header (36px, 44px on touch) — a button, or a link when
  *  `href` is set. Five copies of the same class string lived here inline, which is
  *  how Download and Close drifted into looking identical. */
 function HeaderButton({
@@ -547,7 +547,7 @@ function HeaderButton({
   target?: string;
 }) {
   const cls =
-    "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+    "flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11";
   return (
     <Hint label={label} side="bottom">
       {href ? (
@@ -653,12 +653,12 @@ function UnsupportedViewer({ file, onClose }: { file: PreviewFile; onClose: () =
         {/* A native <a download>, styled as the primary button — the repo's way of
             making a real link look like one (base-ui's Button has no `asChild`). */}
         <a href={downloadUrl(file)} download={file.name} className={cn(buttonVariants({ size: "sm" }))}>
-          <Download className="h-4 w-4" />
+          <Download className="size-4" />
           {t("download")}
         </a>
         {file.chatId && (
           <Button variant="outline" size="sm" onClick={askConvert}>
-            <Sparkles className="h-4 w-4" />
+            <Sparkles className="size-4" />
             {t("askConvert")}
           </Button>
         )}
@@ -1074,18 +1074,18 @@ function ImageViewer({ file, onPage }: { file: PreviewFile; onPage?: (delta: num
           )}
         />
       </div>
-      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border bg-background/90 p-0.5 backdrop-blur">
-        <HeaderButton onClick={() => step(1 / 1.4)} label={t("zoomOut")}><ZoomOut className="h-4 w-4" /></HeaderButton>
+      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 glass rounded-full p-1">
+        <HeaderButton onClick={() => step(1 / 1.4)} label={t("zoomOut")}><ZoomOut className="size-4" /></HeaderButton>
         <Hint label={t("zoomReset")} side="top">
           <button
             type="button"
             onClick={() => apply(() => 1, ORIGIN, ORIGIN, true)}
-            className="min-w-11 rounded-md px-1.5 py-1 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            className="h-9 min-w-11 rounded-full px-2 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
           >
             {Math.round(view.scale * 100)}%
           </button>
         </Hint>
-        <HeaderButton onClick={() => step(1.4)} label={t("zoomIn")}><ZoomIn className="h-4 w-4" /></HeaderButton>
+        <HeaderButton onClick={() => step(1.4)} label={t("zoomIn")}><ZoomIn className="size-4" /></HeaderButton>
       </div>
     </div>
   );
@@ -1190,7 +1190,7 @@ function OfficeViewer({ file, selectionBar }: { file: PreviewFile; selectionBar?
   if (bytes.state === "loading")
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-        <div className="relative flex aspect-[4/3] w-56 max-w-[70%] items-center justify-center overflow-hidden rounded-md bg-card shadow-sm ring-1 ring-black/10 dark:ring-white/10">
+        <div className="relative flex aspect-[4/3] w-56 max-w-[70%] items-center justify-center overflow-hidden rounded-md bg-card shadow-hairline">
           <BinaryFileThumb name={file.name} className="absolute inset-0 bg-transparent" />
           {thumb && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -1203,7 +1203,7 @@ function OfficeViewer({ file, selectionBar }: { file: PreviewFile; selectionBar?
           )}
         </div>
         <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />
+          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
           {t("preparing")}
         </p>
       </div>
@@ -1220,12 +1220,12 @@ function OfficeViewer({ file, selectionBar }: { file: PreviewFile; selectionBar?
       {isAdmin && reason && <p className="max-w-sm text-xs text-muted-foreground/80">{t("adminReason", { reason })}</p>}
       <div className="flex flex-wrap items-center justify-center gap-2">
         <a href={downloadUrl(file)} download={file.name} className={cn(buttonVariants({ size: "sm" }))}>
-          <Download className="h-4 w-4" />
+          <Download className="size-4" />
           {t("download")}
         </a>
         {retry && (
           <Button variant="outline" size="sm" onClick={() => setAttempt((a) => a + 1)}>
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className="size-4" />
             {t("tryAgain")}
           </Button>
         )}
@@ -1277,7 +1277,7 @@ function UnavailableNotice({ state, file }: { state: "gone" | "temporary" | "err
       <p className="max-w-xs text-sm text-muted-foreground">{msg}</p>
       {state === "too-large" && file && (
         <a href={downloadUrl(file)} download={file.name} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-          <Download className="h-4 w-4" />
+          <Download className="size-4" />
           {t("download")}
         </a>
       )}
@@ -1514,9 +1514,9 @@ function CopyButton({ text }: { text: string }) {
       <button
         type="button"
         onClick={() => void copyToClipboard(text).then((ok) => ok && setDone(true))}
-        className="absolute right-3 top-3 z-10 flex h-7 w-7 items-center justify-center rounded-md border bg-background/90 text-muted-foreground backdrop-blur transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="glass absolute right-3 top-3 z-10 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {done ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
+        {done ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
       </button>
     </Hint>
   );
@@ -1788,7 +1788,7 @@ function DocThumb({ file, className }: { file: PreviewFile; className?: string }
       {shown === "failed" ? <BinaryFileThumb name={file.name} className="absolute inset-0" /> : (
       <div
         className={cn(
-          "absolute overflow-hidden bg-card ring-1 ring-black/10 shadow-[0_1px_3px_oklch(0_0_0/0.08)] dark:ring-white/10",
+          "absolute overflow-hidden bg-card shadow-hairline",
           // A slide is a whole object, centred; a page is cut by the well's floor.
           slide ? "inset-x-0 top-2.5 mx-auto aspect-video h-[56px] rounded-[4px]" : "inset-x-2.5 top-2.5 -bottom-px rounded-t-[4px]",
           // A sheet goes on to the right as well: its edge fades into the well.

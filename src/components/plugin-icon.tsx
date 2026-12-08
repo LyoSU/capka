@@ -26,16 +26,16 @@ export function PluginIcon({
   return (
     <div
       aria-hidden
-      className="flex shrink-0 items-center justify-center border font-medium"
+      // The hue rides in a custom property so the tint can follow the theme: a
+      // light-only pastel read as a pale slab on the dark page.
+      className="flex shrink-0 items-center justify-center border border-[oklch(0.86_0.05_var(--h))] bg-[oklch(0.93_0.04_var(--h))] font-medium text-[oklch(0.42_0.09_var(--h))] dark:border-[oklch(0.38_0.05_var(--h))] dark:bg-[oklch(0.30_0.05_var(--h))] dark:text-[oklch(0.86_0.08_var(--h))]"
       style={{
         width: px,
         height: px,
         borderRadius: radius,
         fontSize: size * 0.42,
-        background: `oklch(0.93 0.04 ${hue})`,
-        color: `oklch(0.42 0.09 ${hue})`,
-        borderColor: `oklch(0.86 0.05 ${hue})`,
-      }}
+        "--h": hue,
+      } as React.CSSProperties}
     >
       {letter}
     </div>

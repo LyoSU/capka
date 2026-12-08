@@ -63,7 +63,7 @@ export default function GithubTokenField() {
   if (!loaded) return null;
 
   return (
-    <div className="space-y-2 rounded-xl border p-4">
+    <div className="space-y-2 rounded-[22px] bg-card p-4 shadow-hairline">
       <div className="flex items-center gap-2">
         <p className="text-sm font-medium">{t("tokenTitle")}</p>
         {configured && (

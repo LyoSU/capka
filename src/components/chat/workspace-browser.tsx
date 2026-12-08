@@ -293,9 +293,9 @@ export function WorkspaceBrowser({
   const statusIcon = (entry: FileEntry) => {
     const s = fileStatus(entry);
     if (!s) return null;
-    if (s === "syncing") return <Loader2 className="h-3 w-3 shrink-0 animate-spin text-muted-foreground" aria-label={t("statusSyncing")} />;
-    if (s === "synced") return <Check className="h-3 w-3 shrink-0 text-success" aria-label={t("statusSynced")} />;
-    return <Cloud className="h-3 w-3 shrink-0 text-muted-foreground/70" aria-label={t("statusPending")} />;
+    if (s === "syncing") return <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" aria-label={t("statusSyncing")} />;
+    if (s === "synced") return <Check className="size-3 shrink-0 text-success" aria-label={t("statusSynced")} />;
+    return <Cloud className="size-3 shrink-0 text-muted-foreground/70" aria-label={t("statusPending")} />;
   };
 
   const downloadUrl = (p: string) =>
@@ -362,9 +362,9 @@ export function WorkspaceBrowser({
   const folderRow = (entry: FileEntry) => {
     const { Icon, color, bg } = fileKind(entry.name, true);
     return (
-      <div key={entry.path} className="group flex items-center gap-3 rounded-lg px-1 py-1 transition-colors hover:bg-hover">
-        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${bg}`}>
-          <Icon className={`h-4 w-4 ${color}`} />
+      <div key={entry.path} className="group flex items-center gap-3 rounded-lg px-1 py-1 transition-colors hover:bg-hover pointer-coarse:min-h-11">
+        <div className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${bg}`}>
+          <Icon className={`size-4 ${color}`} />
         </div>
         <button type="button" onClick={() => setPath(entry.path)} className="min-w-0 flex-1 text-left">
           <p className="truncate text-sm font-medium">{entry.name}</p>
@@ -372,7 +372,7 @@ export function WorkspaceBrowser({
         {isSyncedFolder(entry) && (
           <Hint label={t("syncedFolder")}>
             <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
-              {syncingNow ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+              {syncingNow ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
               {syncingNow && folderSync?.progress && folderSync.progress.total > 0
                 ? `${folderSync.progress.done}/${folderSync.progress.total}`
                 : t("synced")}
@@ -387,14 +387,14 @@ export function WorkspaceBrowser({
     const file = fileFor(entry.path, entry.name);
     const canView = previewKind(entry.name) !== null;
     return (
-      <div key={entry.path} className="group flex items-center gap-3 rounded-lg px-1 py-1 transition-colors hover:bg-hover">
+      <div key={entry.path} className="group flex items-center gap-3 rounded-lg px-1 py-1 transition-colors hover:bg-hover pointer-coarse:min-h-11">
         <button
           type="button"
           disabled={!canView}
           onClick={() => openPreview(viewable, viewable.findIndex((v) => v.path === entry.path))}
           className="flex min-w-0 flex-1 items-center gap-3 text-left enabled:cursor-pointer"
         >
-          <FileThumb file={file} className="h-9 w-9 shrink-0 rounded-lg" />
+          <FileThumb file={file} className="size-9 shrink-0 rounded-lg" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <span className="min-w-0 truncate text-sm text-foreground">{entry.name}</span>
@@ -410,8 +410,8 @@ export function WorkspaceBrowser({
         </button>
         <Hint label={t("download", { name: entry.name })}>
           <a href={downloadUrl(entry.path)} download={entry.name}
-            className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-[opacity,color,background-color] hover:bg-hover hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100">
-            <Download className="h-3.5 w-3.5" />
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[opacity,color,background-color] hover:bg-hover hover:text-foreground focus-visible:opacity-100 pointer-coarse:size-11 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100">
+            <Download className="size-3.5" />
           </a>
         </Hint>
         {/* The hint says "Delete"; the button keeps the longer name-bearing label,
@@ -421,9 +421,9 @@ export function WorkspaceBrowser({
             type="button"
             onClick={() => setPendingDelete(entry)}
             aria-label={t("deleteTitle", { name: entry.name })}
-            className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-[opacity,color,background-color] hover:bg-destructive/10 hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[opacity,color,background-color] hover:bg-destructive/10 hover:text-destructive-text focus-visible:opacity-100 pointer-coarse:size-11 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="size-3.5" />
           </button>
         </Hint>
       </div>
@@ -571,15 +571,15 @@ export function WorkspaceBrowser({
       }}
     >
       {dropping && (
-        <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/50 bg-background/85 text-center">
-          <Upload className="h-6 w-6 text-primary" aria-hidden />
+        <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-[28px] border-2 border-dashed border-border-strong bg-card text-center">
+          <Upload className="size-6 text-primary" aria-hidden />
           <p className="text-sm font-medium">{t("dropHere")}</p>
         </div>
       )}
 
       <div className="flex items-center gap-2 border-b border-border bg-muted/20 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3">
         <h3 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold tracking-tight">
-          <Folder className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Folder className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate">{shared ? t("sharedTitle") : t("title")}</span>
           {entryCount > 0 && (
             <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">{entryCount}</span>
@@ -603,26 +603,26 @@ export function WorkspaceBrowser({
         {!shared && <Hint label={t("upload")} side="bottom">
           <label
             htmlFor={uploadId}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50"
+            className="flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring pointer-coarse:size-11"
           >
             {uploading ? (
               <span className="spinner-ring h-3.5 w-3.5 animate-spin rounded-full" aria-hidden="true" />
             ) : (
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              <Upload className="size-3.5" aria-hidden="true" />
             )}
           </label>
         </Hint>}
         {!shared && canDownloadAll(folders.length, fileCount) && (
           <Hint label={t("downloadAll")} side="bottom">
-            <button onClick={downloadAll} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground">
-              <Download className="h-3.5 w-3.5" />
+            <button onClick={downloadAll} className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11">
+              <Download className="size-3.5" />
             </button>
           </Hint>
         )}
         {onClose && (
           <Hint label={t("close")} side="bottom">
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground" onClick={onClose}>
-              <X className="h-3.5 w-3.5" />
+            <Button variant="ghost" size="icon" className="size-9 rounded-full text-muted-foreground hover:text-foreground pointer-coarse:size-11" onClick={onClose}>
+              <X className="size-3.5" />
             </Button>
           </Hint>
         )}
@@ -637,7 +637,7 @@ export function WorkspaceBrowser({
             disabled={fileCount === 0}
             className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[popup-open]:bg-accent data-[popup-open]:text-foreground"
           >
-            <ArrowDownUp className="h-3.5 w-3.5" />
+            <ArrowDownUp className="size-3.5" />
             {sortLabel}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-48">
@@ -666,12 +666,12 @@ export function WorkspaceBrowser({
         >
           <Hint label={t("viewList")}>
             <ToggleGroupItem value="list" className="h-6 w-6">
-              <List className="h-3.5 w-3.5" />
+              <List className="size-3.5" />
             </ToggleGroupItem>
           </Hint>
           <Hint label={t("viewGrid")}>
             <ToggleGroupItem value="grid" className="h-6 w-6">
-              <LayoutGrid className="h-3.5 w-3.5" />
+              <LayoutGrid className="size-3.5" />
             </ToggleGroupItem>
           </Hint>
         </ToggleGroup>
@@ -685,23 +685,23 @@ export function WorkspaceBrowser({
           <button
             type="button"
             onClick={() => enterScope("shared")}
-            className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-hover"
+            className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-hover pointer-coarse:min-h-11"
           >
-            <FolderSymlink className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            <FolderSymlink className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm">{t("sharedTitle")}</span>
               <span className="block truncate text-xs text-muted-foreground">{t("sharedHint")}</span>
             </span>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-50" aria-hidden />
+            <ChevronRight className="size-3.5 shrink-0 opacity-50" aria-hidden />
           </button>
         )}
         {shared && (
           <button
             type="button"
             onClick={() => enterScope("workspace")}
-            className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground pointer-coarse:min-h-11"
           >
-            <ChevronLeft className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
+            <ChevronLeft className="size-3.5 shrink-0 opacity-70" aria-hidden />
             <span className="truncate">{t("backToFiles")}</span>
           </button>
         )}
@@ -716,7 +716,7 @@ export function WorkspaceBrowser({
             </button>
             {crumbs.length < segments.length && (
               <>
-                <ChevronRight className="h-3 w-3 shrink-0 opacity-50" aria-hidden />
+                <ChevronRight className="size-3 shrink-0 opacity-50" aria-hidden />
                 <span className="shrink-0 px-0.5" aria-hidden>…</span>
               </>
             )}
@@ -725,7 +725,7 @@ export function WorkspaceBrowser({
               const isLast = depth === segments.length - 1;
               return (
                 <span key={depth} className="flex min-w-0 items-center gap-0.5">
-                  <ChevronRight className="h-3 w-3 shrink-0 opacity-50" aria-hidden />
+                  <ChevronRight className="size-3 shrink-0 opacity-50" aria-hidden />
                   {isLast ? (
                     <span className="truncate px-1 py-0.5 font-medium text-foreground" aria-current="page">{seg}</span>
                   ) : (
@@ -788,7 +788,7 @@ export function WorkspaceBrowser({
                 the label names it — a display:none input can't be tabbed to. */}
             <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), "cursor-pointer focus-within:ring-2 focus-within:ring-ring")}>
               <input type="file" multiple className="sr-only" onChange={(e) => e.target.files && upload(e.target.files)} />
-              <Upload className="h-3.5 w-3.5" aria-hidden />
+              <Upload className="size-3.5" aria-hidden />
               {t("upload")}
             </label>
           </EmptyState>
@@ -805,8 +805,8 @@ export function WorkspaceBrowser({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>{tc("cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={confirmDelete} disabled={deleting}>
-              {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+            <AlertDialogAction variant="destructive-solid" onClick={confirmDelete} disabled={deleting}>
+              {deleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
               {t("delete")}
             </AlertDialogAction>
           </AlertDialogFooter>

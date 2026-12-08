@@ -268,7 +268,7 @@ export default function UsagePage() {
 
               {/* Technical detail — token counts and per-million rates. Collapsed by
                   default: engineer metrics, not what an admin acts on day to day. */}
-              <details className="group rounded-xl border">
+              <details className="group rounded-[22px] bg-card shadow-hairline">
                 <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-sm font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
                   {t("technicalDetails")}
                   <span className="text-xs text-muted-foreground group-open:hidden">{t("tokensSummary", { tokens: compact(totalTok) })}</span>

@@ -27,11 +27,11 @@ export function PlanChecklist({ steps, live }: { steps: PlanStep[]; live?: boole
           <span className="sr-only">{t(`planStep.${s.status}`, { title: s.title })}</span>
           <span aria-hidden className="relative mt-0.5 grid size-4 shrink-0 place-items-center">
             {s.status === "done" ? (
-              <span key="done" className="animate-step-in grid size-4 place-items-center rounded-full bg-brand text-white">
+              <span key="done" className="animate-step-in grid size-4 place-items-center rounded-full bg-state-done text-background">
                 <Check className="size-2.5" strokeWidth={3} />
               </span>
             ) : s.status === "current" && live ? (
-              <span key="current" className="spinner-ring size-3.5 animate-spin rounded-full text-brand" />
+              <span key="current" className="spinner-ring size-3.5 animate-spin rounded-full text-state-work" />
             ) : (
               <span key="pending" className="size-3.5 rounded-full border border-muted-foreground/40" />
             )}

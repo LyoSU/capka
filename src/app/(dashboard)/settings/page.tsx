@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Github } from "lucide-react";
-import { SettingsPage, SettingsSection } from "@/components/settings/shell";
+import { SettingsGroup, SettingsPage, SettingsRow, SettingsSection } from "@/components/settings/shell";
 
 const REPO_URL = "https://github.com/LyoSU/capka";
 import { Input } from "@/components/ui/input";
@@ -49,27 +49,26 @@ function AccountSection() {
 
   return (
     <SettingsSection title={t("account")} description={t("accountDesc")}>
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium">{t("name")}</label>
-        <div className="flex items-center gap-2">
-          <Input
-            value={value}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t("namePlaceholder")}
-            disabled={isPending}
-            className="max-w-xs"
-          />
-          {dirty && (
-            <Button size="sm" onClick={save} disabled={saving}>{tc("save")}</Button>
-          )}
-        </div>
-      </div>
-      {user?.email && (
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium">{t("email")}</label>
-          <Input value={user.email} disabled className="max-w-xs" />
-        </div>
-      )}
+      <SettingsGroup>
+        <SettingsRow title={t("name")} labelFor="account-name">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              id="account-name"
+              data-size="page"
+              value={value}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t("namePlaceholder")}
+              disabled={isPending}
+              className="max-w-xs"
+            />
+            {dirty && (
+              <Button size="pill" onClick={save} disabled={saving}>{tc("save")}</Button>
+            )}
+          </div>
+        </SettingsRow>
+        {/* Read-only, so a sentence rather than a greyed-out field that looks broken. */}
+        {user?.email && <SettingsRow title={t("email")} hint={<span className="break-all">{user.email}</span>} />}
+      </SettingsGroup>
     </SettingsSection>
   );
 }
@@ -94,14 +93,10 @@ export default function GeneralSettingsPage() {
       <AccountSection />
 
       <SettingsSection title={t("appearance")} description={t("appearanceDesc")}>
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium">{t("theme")}</label>
-          <ThemeSwitcher />
-        </div>
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium">{tLang("label")}</label>
-          <LanguageSwitcher />
-        </div>
+        <SettingsGroup>
+          <SettingsRow title={t("theme")} control={<ThemeSwitcher />} />
+          <SettingsRow title={tLang("label")} control={<LanguageSwitcher />} />
+        </SettingsGroup>
       </SettingsSection>
 
       {/* Personal budget status — renders itself away when there is nothing to
@@ -123,7 +118,7 @@ export default function GeneralSettingsPage() {
                 href={`${REPO_URL}/blob/master/LICENSE`}
                 target="_blank"
                 rel="noreferrer"
-                className="font-medium text-foreground underline-offset-4 hover:underline"
+                className="font-medium text-foreground underline underline-offset-4"
               >
                 {chunks}
               </a>
@@ -137,7 +132,7 @@ export default function GeneralSettingsPage() {
                 href="https://github.com/LyoSU"
                 target="_blank"
                 rel="noreferrer"
-                className="font-medium text-foreground underline-offset-4 hover:underline"
+                className="font-medium text-foreground underline underline-offset-4"
               >
                 {chunks}
               </a>
@@ -148,7 +143,7 @@ export default function GeneralSettingsPage() {
           href={REPO_URL}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-2 font-medium text-foreground underline-offset-4 hover:underline"
+          className="inline-flex items-center gap-2 font-medium text-foreground underline underline-offset-4"
         >
           <Github className="size-4" />
           {t("sourceCode")}

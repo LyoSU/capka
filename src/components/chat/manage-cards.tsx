@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Check, Undo2, AlertTriangle, SlidersHorizontal, ShieldQuestion, ExternalLink, Stethoscope, Plug, Trash2, Power, Loader2, RefreshCw, ArrowUpRight, FilePen, FolderPlus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { haptic } from "@/lib/haptics";
 import { FOLDER_MAX_FILES, FOLDER_MAX_TOTAL_MB } from "@/lib/folder-bridge/filter";
 import { formatSize } from "@/lib/constants";
@@ -133,9 +133,9 @@ function ConnectLink({ action, onConnected }: { action: RequiredAction; onConnec
     <a
       href={action.url}
       onClick={onClick}
-      className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+      className={buttonVariants({ size: "pill" })}
     >
-      <Plug className="size-3.5" />
+      <Plug />
       {action.label}
     </a>
   );
@@ -178,11 +178,11 @@ function PickFolderButton({ chatId, action, onPicked }: { chatId?: string; actio
   };
   return (
     <div>
-      <Button size="sm" onClick={onClick} disabled={busy} className="gap-1.5">
+      <Button size="pill" onClick={onClick} disabled={busy} className="gap-1.5">
         {busy ? <Loader2 className="animate-spin" /> : <FolderPlus />}
         {action.label}
       </Button>
-      {err && <div className="mt-1.5 text-xs text-destructive">{err}</div>}
+      {err && <div className="mt-1.5 text-xs text-state-err">{err}</div>}
     </div>
   );
 }
@@ -230,8 +230,8 @@ type T = ReturnType<typeof useTranslations>;
  *  the confirm & setting cards collapse to after the user acts. */
 function Outcome({ kind, text }: { kind: "done" | "expired" | "cancelled" | "error"; text: string }) {
   const tone =
-    kind === "done" ? "text-success"
-    : kind === "error" ? "text-destructive"
+    kind === "done" ? "text-state-done"
+    : kind === "error" ? "text-state-err"
     : "text-muted-foreground";
   const Icon = kind === "done" ? Check : kind === "error" ? AlertTriangle : Undo2;
   return (
@@ -331,15 +331,15 @@ function ConfirmCard({ o, t, onSend, chatId }: { o: ManageOutput; t: T; onSend?:
         </details>
       )}
       {impact && (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-warning-border bg-warning-surface p-2.5 text-xs text-warning-text">
+        <div className="mt-3 flex items-start gap-2 rounded-[14px] bg-state-need-surface p-2.5 text-xs text-state-need">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           <span>{impact}</span>
         </div>
       )}
       {phase === "idle" && (
         <div className="mt-3 flex gap-2">
-          <Button size="sm" onClick={confirm}>{t("apply")}</Button>
-          <Button size="sm" variant="ghost" onClick={cancel}>{t("cancel")}</Button>
+          <Button size="pill" onClick={confirm}>{t("apply")}</Button>
+          <Button size="pill" variant="ghost" onClick={cancel}>{t("cancel")}</Button>
         </div>
       )}
       {phase === "applying" && (
@@ -542,8 +542,8 @@ export function ApprovalCard({
           {/* The skill's only argument IS the label, so a details fold would repeat it. */}
           {toolName !== "skill" && <GatedArgsFold input={input} label={ta("showArgs")} />}
           <div className="mt-3 flex gap-2">
-            <Button size="sm" onClick={() => decide(true)} disabled={submitting}>{ta("allow")}</Button>
-            <Button size="sm" variant="ghost" onClick={() => decide(false)} disabled={submitting}>{ta("decline")}</Button>
+            <Button size="pill" onClick={() => decide(true)} disabled={submitting}>{ta("allow")}</Button>
+            <Button size="pill" variant="ghost" onClick={() => decide(false)} disabled={submitting}>{ta("decline")}</Button>
           </div>
         </>
       )}
@@ -572,7 +572,7 @@ export function ApprovalCard({
                 </details>
               )}
               {preview.impact && (
-                <div className="mt-3 flex items-start gap-2 rounded-lg border border-warning-border bg-warning-surface p-2.5 text-xs text-warning-text">
+                <div className="mt-3 flex items-start gap-2 rounded-[14px] bg-state-need-surface p-2.5 text-xs text-state-need">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   <span>{preview.impact}</span>
                 </div>
@@ -584,8 +584,8 @@ export function ApprovalCard({
             </div>
           )}
           <div className="mt-3 flex gap-2">
-            <Button size="sm" onClick={() => decide(true)} disabled={submitting}>{t("apply")}</Button>
-            <Button size="sm" variant="ghost" onClick={() => decide(false)} disabled={submitting}>{t("cancel")}</Button>
+            <Button size="pill" onClick={() => decide(true)} disabled={submitting}>{t("apply")}</Button>
+            <Button size="pill" variant="ghost" onClick={() => decide(false)} disabled={submitting}>{t("cancel")}</Button>
           </div>
         </>
       )}
@@ -593,7 +593,7 @@ export function ApprovalCard({
       {/* The status region is mounted empty and filled later: one inserted already
           filled is often not announced. */}
       {awaiting && <div role="status" className={note === "gone" ? "mt-1.5 text-xs text-muted-foreground" : undefined}>{note === "gone" ? refusal : null}</div>}
-      {awaiting && refusal && note !== "gone" && <div role="alert" className="mt-1.5 text-xs text-destructive">{refusal}</div>}
+      {awaiting && refusal && note !== "gone" && <div role="alert" className="mt-1.5 text-xs text-state-err">{refusal}</div>}
 
       {/* Resolved states — the agent's follow-up text carries the details, so the
           card settles into a quiet confirmation. Approved-but-still-running shows a
@@ -673,14 +673,14 @@ function SettingCard({ o, t }: { o: ManageOutput; t: T }) {
   return (
     <CardShell>
       <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-        <Check className="size-4 text-success" />
+        <Check className="size-4 text-state-done" />
         {t("settingTitle")}
       </div>
       <div className="mt-2 text-sm text-muted-foreground">{title}</div>
       <Diff before={before} after={after} />
       {undoPendingId && phase === "idle" && (
         <div className="mt-3">
-          <Button size="sm" variant="ghost" onClick={undo}>
+          <Button size="pill" variant="ghost" onClick={undo}>
             <Undo2 />
             {t("undo")}
           </Button>
@@ -799,7 +799,7 @@ export function ManageCard({ output, onSend, chatId }: { output: unknown; onSend
           {t("debugTitle")}: {itemTitle}
         </div>
         <div className="mt-2 text-sm">
-          <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{o.data.state}</span>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{o.data.state}</span>
         </div>
         {o.data.detail && <div className="mt-2 text-sm text-muted-foreground">{o.data.detail}</div>}
         {o.data.hint && <div className="mt-1 text-sm text-muted-foreground">{o.data.hint}</div>}
@@ -814,7 +814,7 @@ export function ManageCard({ output, onSend, chatId }: { output: unknown; onSend
         {/* Close the OAuth loop: one tap re-runs the live probe via the agent. */}
         {onSend && itemTitle && (
           <div className="mt-3">
-            <Button size="sm" variant="ghost" onClick={() => onSend(t("recheckMsg", { name: itemTitle }))}>
+            <Button size="pill" variant="ghost" onClick={() => onSend(t("recheckMsg", { name: itemTitle }))}>
               <RefreshCw />
               {t("recheck")}
             </Button>

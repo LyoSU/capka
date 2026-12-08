@@ -25,9 +25,6 @@ import { authErrorKey } from "@/lib/auth/client-error";
 
 const STEPS = SETUP_STEPS;
 
-const INPUT_CLASS =
-  "h-11 rounded-xl border-transparent bg-muted/60 px-3.5 text-base focus-visible:border-ring focus-visible:bg-card";
-
 /** Minimal 2-step progress: a pair of bars that fill as the admin advances. */
 function StepBars({ current, label }: { current: number; label: string }) {
   return (
@@ -39,7 +36,7 @@ function StepBars({ current, label }: { current: number; label: string }) {
       {STEPS.map((label, i) => (
         <span
           key={label}
-          className={`h-1 flex-1 rounded-full transition-colors duration-500 ${i <= current ? "bg-primary" : "bg-border"}`}
+          className={`h-1 flex-1 rounded-full transition-colors ${i <= current ? "bg-primary" : "bg-border"}`}
         />
       ))}
       </span>
@@ -261,7 +258,7 @@ export function SetupWizard({
       <ClawMark className="pointer-events-none absolute left-1/2 top-1/2 h-[165vmin] w-[165vmin] -translate-x-1/2 -translate-y-1/2 text-foreground opacity-[0.03]" />
 
       <div className="relative flex min-h-dvh items-center justify-center px-5 py-12">
-        <div className="animate-card-morph w-full max-w-md rounded-4xl border border-border bg-card p-7 shadow-[0_1px_2px_oklch(0_0_0/0.05),0_28px_60px_-32px_oklch(0.2_0.01_60/0.28)] sm:p-8">
+        <div className="animate-card-morph w-full max-w-md rounded-[28px] bg-card p-7 shadow-raised sm:p-8">
           <div className="flex flex-col items-center gap-2.5 text-center">
             <span className="flex size-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
               <ClawMark className="h-[22px] w-[22px]" />
@@ -277,7 +274,7 @@ export function SetupWizard({
 
             <div key={step} className="animate-blur-rise mt-6 space-y-6">
               <div className="space-y-1.5">
-                <h1 className="font-display text-[1.75rem] leading-tight tracking-tight text-balance">
+                <h1 className="text-3xl font-semibold tracking-tight text-balance">
                   {bootstrapBlocked
                     ? t("blocked.title")
                     : step === 0 ? (signedIn ? t("account.claimTitle") : t("account.title")) : t("provider.title")}
@@ -293,7 +290,7 @@ export function SetupWizard({
                   pressing Enter in any of them used to do nothing at all. */}
               {bootstrapBlocked && (
                 <div className="space-y-4">
-                  <div className="rounded-2xl border border-border bg-muted/40 p-4">
+                  <div className="rounded-[18px] bg-muted p-4">
                     <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{t("blocked.why")}</p>
                   </div>
                   <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
@@ -318,7 +315,7 @@ export function SetupWizard({
                           placeholder={t("account.namePlaceholder")}
                           autoComplete="name"
                           required
-                          className={INPUT_CLASS}
+                          data-size="page"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -331,7 +328,7 @@ export function SetupWizard({
                           placeholder={t("account.emailPlaceholder")}
                           autoComplete="email"
                           required
-                          className={INPUT_CLASS}
+                          data-size="page"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -345,7 +342,7 @@ export function SetupWizard({
                           autoComplete="new-password"
                           required
                           minLength={8}
-                          className={INPUT_CLASS}
+                          data-size="page"
                         />
                       </div>
                     </>
@@ -358,14 +355,14 @@ export function SetupWizard({
                         value={setupToken}
                         onChange={(e) => setSetupToken(e.target.value)}
                         placeholder={t("account.setupTokenPlaceholder")}
-                        className={INPUT_CLASS}
+                        data-size="page"
                         autoComplete="off"
                         spellCheck={false}
                       />
                       <p className="text-xs leading-snug text-muted-foreground">{t("account.setupTokenHint")}</p>
                     </div>
                   )}
-                  <Button type="submit" className="h-11 w-full rounded-xl text-base" disabled={loading}>
+                  <Button type="submit" size="pill" className="w-full" disabled={loading}>
                     {loading ? t("account.submitting") : t("account.submit")}
                   </Button>
                 </form>
@@ -391,7 +388,7 @@ export function SetupWizard({
                         })
                       )}
                     >
-                      <SelectTrigger id="provider" className="h-11 w-full rounded-xl border-transparent bg-muted/60 px-3.5 text-base">
+                      <SelectTrigger id="provider" size="page" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
               <SelectContent>
@@ -428,13 +425,14 @@ export function SetupWizard({
                           value={apiKey}
                           onChange={(e) => setApiKey(e.target.value)}
                           placeholder={t("provider.apiKeyPlaceholder")}
-                          className={`${INPUT_CLASS} pr-10`}
+                          data-size="page"
+                          className="pr-12"
                         />
                         <button
                           type="button"
                           onClick={() => setShowApiKey((v) => !v)}
                           aria-label={showApiKey ? t("provider.hideKey") : t("provider.showKey")}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[14px] text-muted-foreground hover:text-foreground"
                         >
                           {showApiKey ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
@@ -450,7 +448,7 @@ export function SetupWizard({
                         value={baseUrl}
                         onChange={(e) => setBaseUrl(e.target.value)}
                         placeholder={meta.baseUrlPlaceholder}
-                        className={INPUT_CLASS}
+                        data-size="page"
                       />
                     </div>
                   )}
@@ -460,11 +458,9 @@ export function SetupWizard({
                     <ModelPicker
                       variant="field"
                       isAdmin
-                      // The wizard runs a larger field scale (h-11/rounded-xl)
-                      // than the rest of the app; without this the picker keeps
-                      // the standard control rung and sits short of the inputs
-                      // stacked directly above it.
-                      className={INPUT_CLASS}
+                      // The page-field rung, matching the inputs stacked above;
+                      // the picker's own trigger is the standard h-9 control.
+                      className="h-11 rounded-[14px] border-input bg-field px-4 text-base"
                       value={defaultModel}
                       onChange={setDefaultModel}
                       provider={provider}
@@ -477,11 +473,11 @@ export function SetupWizard({
 
                   <div className="flex gap-2">
                     {!signedIn && (
-                      <Button variant="ghost" className="h-11 rounded-xl" onClick={() => setStep(0)} disabled={loading}>
+                      <Button variant="ghost" size="pill" onClick={() => setStep(0)} disabled={loading}>
                         {t("back")}
                       </Button>
                     )}
-                    <Button type="submit" className="h-11 flex-1 rounded-xl text-base" disabled={loading}>
+                    <Button type="submit" size="pill" className="flex-1" disabled={loading}>
                       {loading ? t("provider.submitting") : t("provider.submit")}
                     </Button>
                   </div>

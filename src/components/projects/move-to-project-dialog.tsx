@@ -118,8 +118,8 @@ export function MoveToProjectDialog({
               type="button"
               onClick={() => setChoice(null)}
               className={cn(
-                "flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left text-sm transition-colors",
-                choice === null ? "border-primary bg-hover-strong" : "border-border hover:bg-hover",
+                "flex min-h-11 w-full items-center gap-3 rounded-[14px] px-3 py-2 text-left text-[15px] transition-colors",
+                choice === null ? "bg-hover-strong" : "hover:bg-hover",
               )}
             >
               <MinusCircle className="size-4 shrink-0 text-muted-foreground" />
@@ -138,8 +138,8 @@ export function MoveToProjectDialog({
                 type="button"
                 onClick={() => setChoice(p.id)}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left text-sm transition-colors",
-                  choice === p.id ? "border-primary bg-hover-strong" : "border-border hover:bg-hover",
+                  "flex min-h-11 w-full items-center gap-3 rounded-[14px] px-3 py-2 text-left text-[15px] transition-colors",
+                  choice === p.id ? "bg-hover-strong" : "hover:bg-hover",
                 )}
               >
                 <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
@@ -150,11 +150,11 @@ export function MoveToProjectDialog({
           )}
         </div>
 
-        {message && <p className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground text-pretty">{message}</p>}
+        {message && <p className="rounded-[14px] bg-muted px-3 py-2 text-sm text-muted-foreground text-pretty">{message}</p>}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={moving}>{tc("cancel")}</Button>
-          <Button onClick={move} disabled={moving || choice === undefined}>
+          <Button variant="outline" size="pill" onClick={() => onOpenChange(false)} disabled={moving}>{tc("cancel")}</Button>
+          <Button size="pill" onClick={move} disabled={moving || choice === undefined}>
             {moving ? <Loader2 className="animate-spin" /> : null}
             {t("moveButton")}
           </Button>

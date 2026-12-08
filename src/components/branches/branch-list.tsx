@@ -17,13 +17,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
 /** Per state: the i18n leaf, the tint of the round badge and its glyph — a ring that
- *  turns while working, a dot that waits for you, a check once done. */
+ *  turns while working, a dot that waits for you, a check once done. `failed` is not
+ *  a group of its own: a failed reply waits in "needs you", only its badge differs. */
 const STATE = {
   needs_you: {
     key: "needsYou",
     surface: "bg-state-need-surface",
     text: "text-state-need",
     glyph: <span className="size-2.5 rounded-full bg-current" />,
+  },
+  failed: {
+    key: "failed",
+    surface: "bg-state-err-surface",
+    text: "text-state-err",
+    glyph: <span className="flex size-[18px] items-center justify-center rounded-full border-2 border-current text-xs font-bold leading-none">!</span>,
   },
   working: {
     key: "working",
@@ -37,7 +44,19 @@ const STATE = {
     text: "text-state-done",
     glyph: <Check className="size-4" strokeWidth={2.6} />,
   },
-} as const satisfies Record<BranchState, unknown>;
+} as const satisfies Record<BranchState | "failed", unknown>;
+
+/** The round state badge; `className` sizes it (44px in a row, 20px in the palette). */
+export function BranchStateBadge({ chat, className }: { chat: BranchItem; className?: string }) {
+  const t = useTranslations("branches");
+  const s = branchState(chat);
+  const state = STATE[s === "needs_you" && chat.attention?.kind === "failed" ? "failed" : s];
+  return (
+    <span role="img" aria-label={t(`status.${state.key}`)} className={cn("flex shrink-0 items-center justify-center rounded-full", state.surface, state.text, className)}>
+      {state.glyph}
+    </span>
+  );
+}
 
 /** One branch. The row a chat had in the sidebar, moved here: long-press opens the
  *  menu on touch, double-click or F2 renames in place, ⋮ on hover. */
@@ -55,7 +74,6 @@ function BranchRow({ chat, showProject, onUpdate }: { chat: BranchItem; showProj
     setMenuOpen(true);
     haptic("tap");
   });
-  const state = STATE[branchState(chat)];
 
   const when = (iso: string) => {
     const at = new Date(iso);
@@ -103,14 +121,12 @@ function BranchRow({ chat, showProject, onUpdate }: { chat: BranchItem; showProj
         inlineRename={editing}
         onInlineRenameDone={() => setEditing(false)}
       >
-        {/* pr-10 keeps the ⋮ (absolute, right) off the text at all times. */}
+        {/* pr-14 keeps the 44px ⋮ (absolute, right) off the text at all times. */}
         <Link
           href={`/chat/${chat.id}`}
-          className="flex min-h-16 items-center gap-3 rounded-2xl py-2.5 pl-3 pr-10 outline-hidden transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring active:bg-hover-strong motion-reduce:transition-none"
+          className="flex min-h-16 items-center gap-3 rounded-2xl py-2.5 pl-3 pr-14 outline-hidden transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring active:bg-hover-strong motion-reduce:transition-none"
         >
-          <span role="img" aria-label={t(`status.${state.key}`)} className={cn("flex size-11 shrink-0 items-center justify-center rounded-full", state.surface, state.text)}>
-            {state.glyph}
-          </span>
+          <BranchStateBadge chat={chat} className="size-11" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
               <span className="truncate text-base font-semibold text-foreground">{chat.title || tn("newBranch")}</span>
@@ -137,7 +153,7 @@ function BranchRow({ chat, showProject, onUpdate }: { chat: BranchItem; showProj
 
 /** Branches grouped by state, in BRANCH_STATES order; an empty group is not shown.
  *  `doneLimit` caps the done group (the panel beside a main shows three). */
-function BranchGroups({ chats, showProject, doneLimit }: { chats: BranchItem[]; showProject: boolean; doneLimit?: number }) {
+export function BranchGroups({ chats, showProject, doneLimit }: { chats: BranchItem[]; showProject: boolean; doneLimit?: number }) {
   const t = useTranslations("branches.groups");
   const { reload } = useBranchList();
   return BRANCH_STATES.map((s) => {
@@ -209,9 +225,9 @@ export function BranchList() {
     <div className="h-full overflow-y-auto [scrollbar-gutter:stable]">
       <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 md:py-10">
         <div className="flex flex-wrap items-center gap-3">
-          <SidebarTrigger className="-ml-1 size-11 shrink-0 md:hidden" />
+          <SidebarTrigger className="-ml-1 shrink-0 md:hidden" />
           <h1 className="mr-auto text-3xl font-semibold tracking-tight md:text-4xl">{t("title")}</h1>
-          <Link href="/chat" className={cn(buttonVariants(), "h-11 rounded-full px-5")}>
+          <Link href="/chat" className={buttonVariants({ size: "pill" })}>
             <Plus />
             {tn("newBranch")}
           </Link>
@@ -236,7 +252,7 @@ export function BranchList() {
             <p role="status" className="px-3 text-muted-foreground">{tp("noResults")}</p>
           ) : (
             <EmptyState icon={Rows2} title={t("empty.title")} hint={t("empty.body")} size="page" className="min-h-0 rounded-3xl bg-card py-12 shadow-hairline">
-              <Link href="/chat" className={cn(buttonVariants(), "h-11 rounded-full px-5")}>
+              <Link href="/chat" className={buttonVariants({ size: "pill" })}>
                 {t("empty.cta")}
               </Link>
             </EmptyState>
@@ -247,7 +263,7 @@ export function BranchList() {
 
         {!q && nextCursor && (
           <div className="flex justify-center">
-            <Button variant="ghost" className="h-11 rounded-full px-5" onClick={loadMore} disabled={loadingMore}>
+            <Button variant="ghost" size="pill" onClick={loadMore} disabled={loadingMore}>
               {t("showMore")}
             </Button>
           </div>
@@ -287,11 +303,11 @@ export function BranchesPanel({ projectId }: { projectId?: string }) {
         <Link
           href={projectId ? `/chat?projectId=${projectId}` : "/chat"}
           aria-label={tn("newBranch")}
-          className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-11 rounded-full")}
+          className={buttonVariants({ variant: "ghost", size: "icon-pill" })}
         >
           <Plus className="size-5" />
         </Link>
-        <Link href="/branches" aria-label={t("all")} className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-11 rounded-full")}>
+        <Link href="/branches" aria-label={t("all")} className={buttonVariants({ variant: "ghost", size: "icon-pill" })}>
           <ChevronRight className="size-5" />
         </Link>
       </div>

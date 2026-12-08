@@ -133,7 +133,7 @@ export function ComposerMenu({
                     <Folder className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="flex-1 truncate">{f.name}</span>
                     {lapsed && (
-                      <button type="button" onClick={() => reconnect(f.id, f.name)} className="inline-flex items-center gap-0.5 text-xs text-amber-600 hover:underline dark:text-amber-500">
+                      <button type="button" onClick={() => reconnect(f.id, f.name)} className="inline-flex items-center gap-0.5 text-xs text-state-need hover:underline">
                         {folders.reconnectKind[f.id] === "gone" ? (
                           <>
                             <FolderOpen className="size-3" />
@@ -168,13 +168,13 @@ export function ComposerMenu({
                       )}
                     </>
                   ) : folders.phase === "error" ? (
-                    <span className="text-destructive">{t("syncFailed")}</span>
+                    <span className="text-destructive-text">{t("syncFailed")}</span>
                   ) : folders.phase === "busy-elsewhere" ? (
                     t("busyElsewhere")
                   ) : folders.needReconnect.length > 0 ? (
                     // Honest before flattering: a folder waiting to be reconnected did
                     // not sync, so the last-synced time must not stand in for it.
-                    <span className="text-amber-600 dark:text-amber-500">{t("reconnectNeeded", { n: folders.needReconnect.length })}</span>
+                    <span className="text-state-need">{t("reconnectNeeded", { n: folders.needReconnect.length })}</span>
                   ) : folders.lastSyncedAt ? t("syncedAgo", { ago: rel(folders.lastSyncedAt, locale, t) }) : ""}
                   {folders.conflicts > 0 && <span className="text-warning-text"> · {t("conflicts", { n: folders.conflicts })}</span>}
                   {folders.phase !== "syncing" && folders.skipped > 0 && <span className="block text-muted-foreground">{t("skipped", { n: folders.skipped })}</span>}
@@ -215,7 +215,7 @@ export function ComposerMenu({
           </button>
         )}
 
-        {err && <div className="px-3 pt-1 text-xs text-destructive">{err}</div>}
+        {err && <div className="px-3 pt-1 text-xs text-destructive-text">{err}</div>}
 
         <div className="my-1.5 border-t border-border" />
 

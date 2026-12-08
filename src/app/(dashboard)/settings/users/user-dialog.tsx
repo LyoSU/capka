@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Loader2, ChevronRight, Trash2 } from "lucide-react";
+import { Check, Loader2, ChevronRight, Trash2 } from "lucide-react";
 import { explainPolicy } from "@/lib/governance/matcher";
 import type { PolicyInfo, CapabilityType } from "@/lib/governance/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -415,7 +415,7 @@ export function UserDialog({
               )}
 
               <AlertDialog>
-                <AlertDialogTrigger render={<Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" disabled={busy}><Trash2 />{t("remove")}</Button>} />
+                <AlertDialogTrigger render={<Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive-text" disabled={busy}><Trash2 />{t("remove")}</Button>} />
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>{t("removeTitle", { name: shown.name || shown.email })}</AlertDialogTitle>
@@ -423,7 +423,7 @@ export function UserDialog({
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={remove} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">{t("remove")}</AlertDialogAction>
+                    <AlertDialogAction variant="destructive-solid" onClick={remove}>{t("remove")}</AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
@@ -536,15 +536,20 @@ function Bar({ pct }: { pct: number }) {
   );
 }
 
-// A dot and a word, not a pill: status is a VALUE in a column of values, and the
-// one row wearing a border read as the one control in it. The dot carries the
-// colour so the word can stay ink like its neighbours.
+// A glyph and a word, not a pill: status is a VALUE in a column of values. The
+// glyph's SHAPE carries the state (check / "!" / dot), so it never rests on colour
+// alone, and the word stays ink like its neighbours.
 function StatusBadge({ status, t }: { status: string; t: ReturnType<typeof useTranslations> }) {
   const known = status === "active" || status === "pending" || status === "suspended" || status === "rejected";
-  const dot = status === "active" ? "bg-success" : status === "suspended" ? "bg-destructive-text" : status === "pending" ? "bg-warning-text" : "bg-muted-foreground";
   return (
     <span className="flex items-center gap-2 text-sm">
-      <span className={cn("size-2 shrink-0 rounded-full", dot)} aria-hidden />
+      {status === "active" ? (
+        <Check className="size-4 shrink-0 text-state-done" aria-hidden />
+      ) : status === "suspended" ? (
+        <span className="grid size-4 shrink-0 place-items-center rounded-full bg-state-err text-[11px] font-bold leading-none text-background" aria-hidden>!</span>
+      ) : (
+        <span className={cn("size-2 shrink-0 rounded-full", status === "pending" ? "bg-state-need" : "bg-muted-foreground")} aria-hidden />
+      )}
       {known ? t(`statuses.${status}`) : status}
     </span>
   );

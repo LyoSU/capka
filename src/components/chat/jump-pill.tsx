@@ -19,7 +19,7 @@ import type { JumpTone } from "./use-chat-scroll";
  * screen to it would be the wrong answer to "something happened". So the pill grows
  * exactly as much as the situation earns:
  *
- *   idle  ·  a 36px circle with an arrow
+ *   idle  ·  a 44px circle with an arrow
  *   live  ·  the same circle, plus one small pulsing dot
  *   new   ·  a labelled pill, because "new message" is a sentence, not an icon
  */
@@ -79,14 +79,10 @@ export function JumpPill({
         // dismissing it is as considered as its arrival. Scale + 2px is the `pop-in`
         // register the artifact tiles use — an object arriving, not a panel sliding —
         // and `--ease-out` is the app's single entrance curve. The global
-        // reduced-motion reset flattens all of it to instant.
-        //
-        // `before:` is the touch target, not the visible shape: the circle reads
-        // best at 36px, and a 36px tap target is under the 44px floor every mobile
-        // guideline sets. The pseudo-element grows the hit area without growing the
-        // object — the standard way to keep those two independent.
-        className={`relative inline-flex items-center gap-1.5 rounded-full bg-card text-sm text-foreground shadow-raised ring-1 ring-border/60 transition-[opacity,transform,box-shadow] duration-200 ease-out before:absolute before:left-1/2 before:top-1/2 before:size-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] [@media(hover:hover)]:hover:ring-border ${
-          isNew ? "h-9 px-3.5" : "size-9 justify-center"
+        // reduced-motion reset flattens all of it to instant. Glass: a control
+        // floating over the transcript, on the app's 44px rung.
+        className={`glass relative inline-flex items-center gap-1.5 rounded-full text-sm text-foreground transition-[opacity,transform] duration-200 ease-out ${
+          isNew ? "h-11 px-4" : "size-11 justify-center"
         } ${show ? "pointer-events-auto scale-100 opacity-100" : "translate-y-0.5 scale-90 opacity-0"}`}
       >
         {isNew && <span className="whitespace-nowrap font-medium">{newLabel}</span>}

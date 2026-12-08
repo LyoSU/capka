@@ -170,7 +170,7 @@ export function AppSidebar() {
             <Hint label={sidebarState === "collapsed" && t("expandSidebar")} side="right">
               <button
                 onClick={sidebarState === "collapsed" ? toggleSidebar : undefined}
-                className={cn("shrink-0 rounded-md transition-opacity", sidebarState === "collapsed" && "hover:opacity-70 cursor-pointer")}
+                className={cn("shrink-0 rounded-[9px] transition-opacity", sidebarState === "collapsed" && "hover:opacity-70 cursor-pointer")}
               >
                 <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground" aria-label="Capka">
                   <ClawMark className="size-4" />
@@ -189,12 +189,12 @@ export function AppSidebar() {
                 type="button"
                 aria-label={t("search")}
                 onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
-                className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-11 rounded-full text-muted-foreground hover:bg-hover hover:text-foreground")}
+                className={cn(buttonVariants({ variant: "ghost", size: "icon-pill" }), "text-muted-foreground hover:bg-hover hover:text-foreground")}
               >
                 <Search className="size-5" strokeWidth={1.7} />
               </button>
             </Hint>
-            <SidebarTrigger className="size-11 rounded-full text-muted-foreground hover:bg-hover hover:text-foreground [&_svg]:size-5 [&_svg]:stroke-[1.7]" />
+            <SidebarTrigger className="text-muted-foreground hover:bg-hover hover:text-foreground [&_svg]:stroke-[1.7]" />
           </div>
         </div>
       </SidebarHeader>
@@ -286,25 +286,25 @@ export function AppSidebar() {
             <DropdownMenuItem
               onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
             >
-              <Search className="size-4" />
+              <Search />
               {t("search")}
               <DropdownMenuShortcut>{shortcut("K")}</DropdownMenuShortcut>
             </DropdownMenuItem>
             {/* No Projects link here: the sidebar has a Projects section two
                 inches up, with the same "all projects" link inside it. */}
             <DropdownMenuItem render={<Link href="/chat/archived" />}>
-              <Archive className="size-4" />
+              <Archive />
               {t("archived")}
             </DropdownMenuItem>
 
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
                 {theme === "light" ? (
-                  <Sun className="size-4" />
+                  <Sun />
                 ) : theme === "dark" ? (
-                  <Moon className="size-4" />
+                  <Moon />
                 ) : (
-                  <Monitor className="size-4" />
+                  <Monitor />
                 )}
                 {t("theme")}
               </DropdownMenuSubTrigger>
@@ -314,15 +314,15 @@ export function AppSidebar() {
                   onValueChange={(value) => setTheme(value as "light" | "dark" | "system")}
                 >
                   <DropdownMenuRadioItem value="system">
-                    <Monitor className="size-4" />
+                    <Monitor />
                     {tTheme("system")}
                   </DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="light">
-                    <Sun className="size-4" />
+                    <Sun />
                     {tTheme("light")}
                   </DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="dark">
-                    <Moon className="size-4" />
+                    <Moon />
                     {tTheme("dark")}
                   </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
@@ -332,11 +332,11 @@ export function AppSidebar() {
             <DropdownMenuSeparator />
 
             <DropdownMenuItem render={<Link href="/settings" />}>
-              <Settings className="size-4" />
+              <Settings />
               {t("settings")}
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onClick={signOut}>
-              <LogOut className="size-4" />
+              <LogOut />
               {t("signOut")}
             </DropdownMenuItem>
           </DropdownMenuContent>

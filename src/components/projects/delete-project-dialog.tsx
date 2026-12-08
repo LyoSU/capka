@@ -117,10 +117,10 @@ export function DeleteProjectDialog({
         </a>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={deleting}>
+          <Button variant="outline" size="pill" onClick={() => onOpenChange(false)} disabled={deleting}>
             {tc("cancel")}
           </Button>
-          <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
+          <Button variant="destructive" size="pill" onClick={handleDelete} disabled={deleting}>
             {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
             {t("confirm")}
           </Button>

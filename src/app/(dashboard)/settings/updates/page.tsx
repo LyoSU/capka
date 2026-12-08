@@ -99,7 +99,7 @@ export default function UpdatesSettingsPage() {
           short sha, never for the "development build" sentence. */}
       <SettingsGroup>
         <div className="py-4">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="min-w-0 space-y-0.5">
             <p className="text-base">{t("running")}</p>
             <p className={isDev ? "text-sm text-muted-foreground" : "font-mono text-sm text-muted-foreground"}>
@@ -108,7 +108,7 @@ export default function UpdatesSettingsPage() {
             </p>
           </div>
           {status?.updateAvailable ? (
-            <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-warning-surface px-2.5 py-1 text-xs font-medium text-warning-text">
+            <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-state-need-surface px-2.5 py-1 text-xs font-medium text-state-need">
               <ArrowUpCircle className="size-3.5" />
               {t("updateAvailable", { version: status.latest! })}
             </span>
@@ -117,7 +117,7 @@ export default function UpdatesSettingsPage() {
           ) : status?.error ? (
             <span className="shrink-0 text-xs text-muted-foreground">{t("checkFailed")}</span>
           ) : status?.latest ? (
-            <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-success">
+            <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-state-done">
               <CheckCircle2 className="size-3.5" />
               {t("upToDate")}
             </span>
@@ -143,7 +143,7 @@ export default function UpdatesSettingsPage() {
                 href={status.releaseUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"
+                className="mt-2 inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4"
               >
                 {t("viewChangelog")}
                 <ExternalLink className="size-3" />

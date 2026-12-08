@@ -53,13 +53,13 @@ export function FolderChips({ folders }: { folders: FolderSync }) {
           <div
             key={f.id}
             className={`group/folder flex h-8 max-w-full items-center gap-1.5 rounded-lg border pl-2 pr-1 text-sm ${
-              lapsed ? "border-amber-500/40 bg-amber-500/5" : "border-border bg-muted/40"
+              lapsed ? "border-transparent bg-state-need-surface" : "border-border bg-muted/40"
             }`}
           >
             {folders.phase === "syncing" && !lapsed ? (
               <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden />
             ) : lapsed ? (
-              <AlertCircle className="size-3.5 shrink-0 text-amber-600 dark:text-amber-500" aria-hidden />
+              <AlertCircle className="size-3.5 shrink-0 text-state-need" aria-hidden />
             ) : (
               <Folder className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             )}
@@ -72,7 +72,7 @@ export function FolderChips({ folders }: { folders: FolderSync }) {
               <button
                 type="button"
                 onClick={() => reconnect(f.id, f.name)}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-md px-1 text-xs text-amber-600 hover:underline dark:text-amber-500"
+                className="inline-flex shrink-0 items-center gap-0.5 rounded-md px-1 text-xs text-state-need hover:underline"
               >
                 {folders.reconnectKind[f.id] === "gone" ? (
                   <>

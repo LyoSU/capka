@@ -12,7 +12,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ClawMark } from "@/components/brand/claw-mark";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { cn } from "@/lib/utils";
 
 /**
  * Read-only render of a published conversation. Reuses ChatMessage with no
@@ -56,27 +55,29 @@ export function SharedChatView({
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-background/80 px-4 py-3 backdrop-blur">
-        <Link href="/" aria-label="Capka" className="shrink-0 text-foreground">
+      <header className="glass sticky top-3 z-10 mx-3 flex min-h-[52px] items-center gap-2 rounded-[26px] px-2">
+        <Link href="/" aria-label="Capka" className="flex size-11 shrink-0 items-center justify-center rounded-full text-foreground">
           <ClawMark className="size-6" />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-sm font-medium">{title || tc("untitled")}</h1>
+          <h1 className="truncate text-[17px] font-semibold">{title || tc("untitled")}</h1>
           <p className="text-xs text-muted-foreground">{t("readOnly")}</p>
         </div>
         {canClone ? (
-          <Button size="sm" onClick={clone} disabled={cloning}>
+          <Button size="pill" onClick={clone} disabled={cloning}>
             {cloning ? t("cloning") : t("clone")}
           </Button>
         ) : (
-          <Link href="/login" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-            {t("signInToClone")}
+          <Link href="/login" className={buttonVariants({ variant: "outline", size: "pill" })}>
+            {/* The full label does not fit beside a title on a phone. */}
+            <span className="sm:hidden">{t("signIn")}</span>
+            <span className="max-sm:hidden">{t("signInToClone")}</span>
           </Link>
         )}
       </header>
 
       <main className="flex-1 overflow-y-auto pb-24 pt-6 [scrollbar-gutter:stable_both-edges]">
-        <div className="mx-auto max-w-3xl px-2 md:px-4 lg:max-w-4xl">
+        <div className="mx-auto max-w-3xl lg:max-w-4xl">
           {/* A conversation can be published before anything is said in it, and
               the header alone over blank space reads as a page that failed. */}
           {messages.length === 0 && <EmptyState icon={MessagesSquare} title={t("noMessages")} />}

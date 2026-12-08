@@ -292,20 +292,17 @@ export function useBackgroundChat({
   useEffect(() => { loadHistory(); }, [loadHistory]);
 
   // ── Earlier messages ───────────────────────────────────────
-  // The first row held has a parent: there is more conversation above it. `noEarlier`
-  // only covers a parent the server cannot walk to (a malformed chain), so the control
-  // doesn't stay up offering nothing.
-  const [noEarlier, setNoEarlier] = useState<string | null>(null);
-  const hasEarlier = parentOf(messages[0]) != null && noEarlier !== messages[0].id;
+  // The first row held has a parent: there is more conversation above it (the parent
+  // is a cascading foreign key, so it always exists). An empty answer only means that
+  // row is not on the server's path YET — an optimistic edit, a version switched in
+  // another tab — and its id (client-made) becomes readable once the turn settles.
+  const hasEarlier = parentOf(messages[0]) != null;
   const loadEarlier = useCallback(() => {
     const first = msgRef.current[0];
     if (!first) return Promise.resolve();
     return fetch(`/api/chat?chatId=${chatId}&before=${encodeURIComponent(first.id)}`)
       .then((r) => (r.ok ? (r.json() as Promise<Message[]>) : Promise.reject(new Error(`Failed to load chat (${r.status})`))))
-      .then((earlier) => {
-        if (earlier.length === 0) setNoEarlier(first.id);
-        else setMessages((prev) => prependEarlier(prev, earlier));
-      })
+      .then((earlier) => setMessages((prev) => prependEarlier(prev, earlier)))
       .catch((e) => console.error("[chat] loadEarlier failed:", e));
   }, [chatId]);
 
@@ -1002,18 +999,19 @@ export function useBackgroundChat({
     // userMessage is how a regenerate says "save no user row", so the edit would
     // be dropped and the reply re-run off whatever preceded it.
     const sent = text || t("processFiles");
-    const edited: Message = {
-      id: nanoid(),
-      role: "user",
-      parts: [{ type: "text", text: sent }],
-      metadata: attachedFiles?.length ? { attachedFiles } : undefined,
-    };
     // The edited message is a sibling of the original, so its parent is whatever
     // preceded the original in the visible path (null = the original was the
     // first message). Passed explicitly so the server branches instead of
     // appending to the current leaf. The first row held may have earlier ones
-    // above it that were never loaded, so it names its own.
+    // above it that were never loaded, so it names its own — and the optimistic
+    // row carries it too, or "Show earlier" would vanish until the turn settles.
     const parentId = history[history.length - 1]?.id ?? parentOf(msgs[idx]);
+    const edited: Message = {
+      id: nanoid(),
+      role: "user",
+      parts: [{ type: "text", text: sent }],
+      metadata: { parentId, ...(attachedFiles?.length ? { attachedFiles } : {}) },
+    };
     await rerun([...history, edited], sent, edited.id, attachedFiles, model, parentId);
   }, [rerun, t]);
 
@@ -1027,8 +1025,11 @@ export function useBackgroundChat({
       body: JSON.stringify({ chatId, messageId, direction }),
     }).catch(() => {});
     // From the switched message's parent down: that row is on both versions, so the
-    // stretch above it stays put while everything below is the new version.
-    fetchHistory(parentOf(msgRef.current.find((m) => m.id === messageId)));
+    // stretch above it stays put while everything below is the new version. Only a
+    // parent we hold: reaching back to one above the window would read the whole
+    // conversation from there, where a plain tail read simply replaces what is held.
+    const parent = parentOf(msgRef.current.find((m) => m.id === messageId));
+    fetchHistory(msgRef.current.some((m) => m.id === parent) ? parent : null);
   }, [chatId, fetchHistory]);
 
   // ── Fork from a message into a new independent chat ─────────

@@ -28,13 +28,10 @@ export function EffectBadge({
   label: string;
   className?: string;
 }) {
-  // `--destructive` is a button FILL (globals.css: white text needs that
-  // lightness); `--destructive-text` is the token tuned for red TEXT and clears
-  // contrast on the pale background, which the fill colour only just did.
   const tone: Record<PolicyEffect, string> = {
-    allow: "text-success",
-    ask: "text-warning-text",
-    deny: "text-destructive-text",
+    allow: "text-state-done",
+    ask: "text-state-need",
+    deny: "text-state-err",
   };
   const known = effect === "allow" || effect === "ask" || effect === "deny";
   return (

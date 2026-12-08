@@ -40,7 +40,7 @@ export function SettingsPage({
   return (
     <div className={cn("space-y-12", wide ? "max-w-5xl" : "max-w-3xl")}>
       <div className="space-y-1.5">
-        <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+        <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
         {description && <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>}
       </div>
       {children}
@@ -143,7 +143,7 @@ export function SettingsChoice<K extends string>({
               <span className={cn("size-2 rounded-full bg-foreground transition-micro", on ? "scale-100" : "scale-0")} />
             </span>
             <span className="min-w-0 space-y-0.5">
-              <span className="block text-sm font-medium">{o.label}</span>
+              <span className="block text-base font-medium">{o.label}</span>
               {o.hint && <span className="block text-sm leading-relaxed text-muted-foreground">{o.hint}</span>}
             </span>
           </button>
@@ -230,7 +230,7 @@ export function SettingsEmpty({
   action?: React.ReactNode;
 }) {
   return (
-    <EmptyState icon={icon} title={title} hint={hint} className="rounded-xl border border-dashed">
+    <EmptyState icon={icon} title={title} hint={hint} className="rounded-[22px] bg-card shadow-hairline">
       {action}
     </EmptyState>
   );
@@ -249,10 +249,10 @@ export function SettingsError({ message, action }: { message: string; action?: R
     // Same grammar as the chat's ErrorNotice: a calm panel carrying one saturated
     // 20px mark, rather than a tinted slab that shouts before it's been read.
     // Two error looks for one product is one too many.
-    <div role="alert" className="flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm">
+    <div role="alert" className="flex items-start gap-2.5 rounded-[22px] bg-card px-4 py-3 text-sm shadow-hairline">
       <span
         aria-hidden
-        className="mt-px grid size-5 shrink-0 place-items-center rounded-full bg-destructive text-destructive-foreground"
+        className="mt-px grid size-5 shrink-0 place-items-center rounded-full bg-state-err text-background"
       >
         <X className="size-3" strokeWidth={3.5} />
       </span>
@@ -263,14 +263,10 @@ export function SettingsError({ message, action }: { message: string; action?: R
 }
 
 /**
- * Several rows separated by hairlines, laid straight on the page — no box.
- *
- * Two generations of this component: first one card per row (a wall of boxes),
- * then one card per group. The card is gone now too. With a near-white page a
- * white card on top of it reads as a second surface for no reason, and the
- * rows' own hairlines already say "these belong together" — which is how the
- * reference settings screens (claude.ai, macOS) draw a list. The whole settings
- * area goes through this one component, so the skin lives here alone.
+ * Several rows separated by hairlines on one paper group — the design's settings
+ * surface (`rounded-[22px] bg-card shadow-hairline`, see the scale in globals.css).
+ * The whole settings area goes through this one component, so the skin lives
+ * here alone: a page never draws its own card around a group.
  */
 export function SettingsGroup({
   children,
@@ -278,7 +274,7 @@ export function SettingsGroup({
   ...rest
 }: { children: React.ReactNode; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("divide-y", className)} {...rest}>
+    <div className={cn("divide-y overflow-hidden rounded-[22px] bg-card px-4 shadow-hairline", className)} {...rest}>
       {children}
     </div>
   );
@@ -301,7 +297,7 @@ export function SettingsNote({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm leading-relaxed", className)}>
+    <div className={cn("flex items-start gap-2.5 rounded-[22px] bg-muted px-4 py-3 text-sm leading-relaxed", className)}>
       {Icon && <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />}
       <div className="min-w-0 flex-1">{children}</div>
     </div>
@@ -368,9 +364,8 @@ export function SettingsRow({
         "py-4 outline-none transition-colors",
         // scroll-mt clears the sticky page header when jumped to from search.
         id && "scroll-mt-24",
-        // The jump-target tint bleeds 12px past the text column on each side, so
-        // it reads as a spotlight on the row rather than a bar exactly its width.
-        highlighted && "-mx-3 rounded-lg bg-brand-soft px-3",
+        // The jump-target tint fills the row edge to edge inside its paper group.
+        highlighted && "-mx-4 bg-brand-soft px-4",
       )}
     >
       <div className={cn("flex items-center justify-between gap-4", disabled && "opacity-60")}>
@@ -378,13 +373,11 @@ export function SettingsRow({
           className={cn("min-w-0 space-y-0.5", onLabelClick && !disabled && "cursor-pointer select-none")}
           onClick={onLabelClick && !disabled ? onLabelClick : undefined}
         >
-          {/* Regular weight, 15px: on a flat page the label IS the row, and a
-              bold label on every row makes a page of thirty bold lines. Weight is
-              kept for the section title above them. */}
+          {/* 16px, the design's row size, over a 14px hint. */}
           {labelFor ? (
-            <label htmlFor={labelFor} className="block text-sm font-medium">{title}</label>
+            <label htmlFor={labelFor} className="block text-base font-medium">{title}</label>
           ) : (
-            <p className="text-sm font-medium">{title}</p>
+            <p className="text-base font-medium">{title}</p>
           )}
           {/* 14px, not 12: the hint is the sentence a non-technical reader
               actually decides by, and it was the smallest text on the page. */}

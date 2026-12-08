@@ -80,7 +80,7 @@ export function MessageEditor({
 
   return (
     <div className="w-full">
-      <div className="overflow-hidden rounded-2xl bg-card shadow-panel focus-within:ring-2 focus-within:ring-primary/40">
+      <div className="overflow-hidden rounded-2xl bg-card shadow-panel focus-within:ring-2 focus-within:ring-ring">
         <AttachmentTray
           files={attachments.files}
           chatId={chatId}
@@ -142,19 +142,21 @@ export function MessageEditor({
             optional step, saving is the one being confirmed. */}
         <Button
           variant="ghost"
+          size={isMobile ? "icon-pill" : "pill"}
           className="mr-auto"
           onClick={() => fileInputRef.current?.click()}
         >
           <Paperclip />
           <span className={isMobile ? "sr-only" : undefined}>{t("input.attach")}</span>
         </Button>
-        <Button variant="ghost" onClick={onCancel}>
+        <Button variant="ghost" size="pill" onClick={onCancel}>
           {tCommon("cancel")}
         </Button>
         {/* Held while a file is still in flight, exactly like the composer's send:
             saving now would point the message at a file the sandbox doesn't have
             yet, and the model would be handed a name with nothing behind it. */}
         <Button
+          size="pill"
           onClick={save}
           disabled={attachments.hasUploading}
           title={attachments.hasUploading ? t("input.uploadingWait") : undefined}

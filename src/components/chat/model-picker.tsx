@@ -142,7 +142,7 @@ function PriceMeter({ model, isAdmin }: { model: ModelInfo; isAdmin: boolean }) 
   // that read as "cheapest/unknown". Render the word, tinted like the meter.
   if (isFreeModel(model)) {
     return (
-      <span className="shrink-0 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+      <span className="shrink-0 text-xs font-medium text-state-done">
         {t("price.free")}
       </span>
     );
@@ -173,12 +173,12 @@ function PriceMeter({ model, isAdmin }: { model: ModelInfo; isAdmin: boolean }) 
       <span className="inline-flex shrink-0 items-center font-medium tabular-nums">
         {[0, 1, 2].map((i) =>
           i < filled ? (
-            <span key={i} className="text-emerald-500">$</span>
+            <span key={i} className="text-state-done">$</span>
           ) : (
             <span key={i} className="text-muted-foreground/40">·</span>
           ),
         )}
-        {tier >= 4 && <span className="text-emerald-500">+</span>}
+        {tier >= 4 && <span className="text-state-done">+</span>}
       </span>
     </Hint>
   );
@@ -896,8 +896,8 @@ function ModelList({
   const right = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {currentMissing && (
-        <div className="flex items-center gap-2 border-b border-warning-border bg-warning-surface px-3 py-2 text-xs text-foreground">
-          <AlertCircle className="size-3.5 shrink-0 text-warning-text" />
+        <div className="mx-2 mt-2 flex items-center gap-2 rounded-[14px] bg-state-need-surface px-3 py-2 text-xs text-foreground">
+          <AlertCircle className="size-3.5 shrink-0 text-state-need" />
           <span>{t("currentUnavailable")}</span>
         </div>
       )}
@@ -992,10 +992,10 @@ function ModelList({
         {sections.map(({ key, group, icon, rows: groupModels }) => (
           <div key={key}>
             {showHeaders && (
-              <div className="sticky top-0 z-10 flex items-center gap-2 bg-popover/95 backdrop-blur-sm px-3 py-1.5 border-b border-border">
+              <div className="sticky top-0 z-10 flex items-center gap-2 bg-popover px-3 pt-3 pb-1.5 text-sm font-medium text-muted-foreground">
                 <BrandIcon slug={icon} size={12} />
-                <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{group}</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{groupModels.length}</span>
+                <span>{group}</span>
+                <span className="text-xs font-normal tabular-nums">{groupModels.length}</span>
               </div>
             )}
 
@@ -1030,7 +1030,7 @@ function ModelList({
                     {variant === null && (searching ? (
                       <BrandIcon slug={model.icon} size={14} className="shrink-0 text-muted-foreground" />
                     ) : (
-                      model.featured && <Star className="size-3.5 shrink-0 fill-amber-400 text-amber-400" />
+                      model.featured && <Star className="size-3.5 shrink-0 fill-current text-state-need" />
                     ))}
                     {variant === null ? (
                       <span className="min-w-0 truncate text-sm">{stripGroup(model.name, group)}</span>
@@ -1047,7 +1047,7 @@ function ModelList({
                         rather than in the right-hand meta cluster, which reveals on
                         hover — a badge you have to hover to see announces nothing. */}
                     {model.isNew && (
-                      <span className="shrink-0 rounded-full bg-brand-soft px-1.5 text-xs font-medium tracking-wide text-foreground">
+                      <span className="shrink-0 rounded-full bg-brand-soft px-1.5 text-xs font-medium text-foreground">
                         {t("newBadge")}
                       </span>
                     )}

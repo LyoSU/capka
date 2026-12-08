@@ -13,15 +13,15 @@ export default function ChatLoading() {
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
       <div className="flex items-center justify-between px-6 py-3">
-        <Skeleton className="h-8 w-40 rounded-full" />
-        <Skeleton className="size-8 rounded-lg" />
+        <Skeleton className="h-11 w-48 rounded-full" />
+        <Skeleton className="size-11 rounded-full" />
       </div>
 
       <div className="flex-1" />
 
       <div className="absolute inset-x-0 bottom-0 pt-6">
         <div className="mx-auto max-w-3xl px-4 pb-4 md:px-6 lg:max-w-4xl">
-          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="h-[104px] w-full rounded-(--radius-composer)" />
         </div>
       </div>
     </div>

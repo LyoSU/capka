@@ -299,7 +299,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   useEffect(() => {
     if (!targetMessageId) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const marks = still ? ["rounded-xl", "bg-brand/10"] : ["rounded-xl", "bg-brand/10", "transition-colors", "duration-700"];
+    const marks = still ? ["rounded-[20px]", "bg-hover-strong"] : ["rounded-[20px]", "bg-hover-strong", "transition-colors", "duration-700"];
     const deadline = Date.now() + 5000;
     let frame = 0;
     let unmark = 0;
@@ -431,7 +431,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
 
   // Provenance: an imported chat marks every row `import:<source>`. Read it off
   // the root message so the transcript can show a single quiet "Imported from …"
-  // pill at the top (not per message).
+  // pill at the top (not per message). The first row held is the root only once
+  // nothing earlier is left to load, which is where the pill is drawn.
   const importedFrom = (() => {
     const p = (messages[0]?.metadata as { platform?: string } | undefined)?.platform;
     return p?.startsWith("import:") ? (p.slice("import:".length) as ImportSource) : null;
@@ -771,15 +772,6 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
 
   const [filesOpen, setFilesOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
-  // How many files this conversation has brought in or produced — what the header's
-  // files button counts. By name: an attachment and the tool that later edits it
-  // name the same file by different paths.
-  const fileCount = new Set(
-    messages.flatMap((m) => {
-      const meta = m.metadata as { touchedFiles?: string[]; attachedFiles?: { name: string }[] } | undefined;
-      return [...(meta?.touchedFiles ?? []), ...(meta?.attachedFiles ?? []).map((f) => f.name)].map((p) => p.split("/").pop());
-    }),
-  ).size;
 
   // A monotonically-rising count of completed tool calls across the whole thread.
   // It ticks up the moment a tool finishes — exactly when the agent may have
@@ -916,7 +908,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
       notice={
         modelGone ? (
           <>
-            <AlertCircle className="size-3.5 shrink-0 text-warning-text" aria-hidden="true" />
+            <AlertCircle className="size-3.5 shrink-0 text-state-need" aria-hidden="true" />
             <span className="min-w-0 flex-1">
               {connectionDown ? t("panel.connectionDownBody") : t("panel.modelGoneBody")}
             </span>
@@ -1070,7 +1062,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
           {/* No header in the greeting state, so the sidebar handle lives in the
               top-left corner on mobile. Pinned outside the scroll area so it
               stays put while the greeting scrolls under it on short screens. */}
-          <SidebarTrigger className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 size-9 rounded-full bg-card shadow-raised md:hidden" />
+          <SidebarTrigger className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 bg-card shadow-raised md:hidden" />
           {/* Scroll wrapper: the inner block centers when it fits (min-h-full +
               justify-center) and scrolls when the greeting is taller than the
               viewport — otherwise centering clips the logo off the top with no
@@ -1090,8 +1082,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                 logo is the single most generic thing an AI product can wear. The
                 mark holds the eye on its own. */}
             <div className="mb-8 flex flex-col items-center px-6">
-              <ClawMark animated className="h-12 w-12 text-foreground md:h-14 md:w-14" />
-              <h1 className="animate-claw-greet mt-5 font-display text-balance text-center text-fluid-display font-medium tracking-tight text-foreground">
+              <ClawMark animated className="size-12 text-foreground md:size-14" />
+              <h1 className="animate-claw-greet mt-5 text-balance text-center text-3xl font-semibold tracking-tight text-foreground">
                 {greeting ?? t("panel.greeting")}
               </h1>
               {/* Where this chat will live. The greeting state has no header, so
@@ -1102,7 +1094,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   href={main ? `/projects/${projectId}?tab=overview` : `/projects/${projectId}`}
                   className="animate-claw-greet mt-4 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <FolderOpen className="size-3.5 shrink-0" aria-hidden />
                   <span className="truncate">{main ? tConv("placeholderProject", { name: projectName }) : t("panel.newChatInProject", { name: projectName })}</span>
                 </Link>
               )}
@@ -1191,9 +1183,9 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                 its own: every row carries the composer's `px-4 md:px-6`, so the
                 answer's text and the composer share one left and right edge. */}
             <div className="mx-auto max-w-3xl lg:max-w-4xl md:[--table-wide:max(0px,calc((100cqw_-_48rem)_/_2_-_1rem))] lg:[--table-wide:max(0px,calc((100cqw_-_56rem)_/_2_-_1rem))]">
-              {importedFrom && (
+              {importedFrom && !hasEarlier && (
                 <div className="flex justify-center pb-2 pt-1">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border bg-card/60 px-3 py-1 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1 text-xs text-muted-foreground shadow-hairline">
                     <SourceGlyph source={importedFrom} size={12} />
                     {t("panel.importedFrom", { service: sourceLabel(importedFrom) })}
                   </span>
@@ -1346,26 +1338,26 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
           </div>
 
           {/* Floating header: the chat's name at the left (and the way into its
-              menu), files and share at the right. On desktop it fades to
-              transparent so messages scroll up behind it; a phone has no room for
-              a fade that tall, so there it is a frosted bar that clears the notch.
-              pointer-events-none lets scroll-over pass through; only the controls
-              themselves are interactive. */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] max-md:bg-background/80 max-md:backdrop-blur-md md:bg-gradient-to-b md:from-background md:via-background md:to-transparent md:px-6 md:pb-8">
+              menu), files and share at the right, each end a glass pill over a
+              fade the transcript dissolves into. pointer-events-none lets
+              scroll-over pass through; only the pills are interactive. No file
+              count: the transcript is windowed, so the rows held cannot say it. */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-6">
+            <div aria-hidden className="edge-fade-t -z-10" />
             <ChatMenuButton
               chatId={chatId}
               initialTitle={title}
               main={main}
               start={
                 <>
-                  <SidebarTrigger className="pointer-events-auto size-9 shrink-0 rounded-full md:hidden" />
+                  <SidebarTrigger className="md:hidden" />
                   {projectId && projectName && (
                     <Hint label={projectName} side="bottom">
                       <Link
                         href={main ? `/projects/${projectId}?tab=overview` : `/projects/${projectId}`}
-                        className="pointer-events-auto hidden max-w-[16rem] shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground sm:inline-flex"
+                        className="hidden h-11 max-w-[16rem] shrink-0 items-center gap-1 rounded-full px-3 text-[15px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground sm:inline-flex"
                       >
-                        <FolderOpen className="h-3.5 w-3.5 shrink-0" />
+                        <FolderOpen className="size-4 shrink-0" />
                         <span className="truncate">{projectName}</span>
                         <span aria-hidden className="pl-1 text-muted-foreground/70">/</span>
                       </Link>
@@ -1374,24 +1366,13 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                 </>
               }
               end={
-                <Hint label={t("panel.workspaceFiles")}>
-                  <Button
-                    variant="ghost"
-                    size={fileCount ? "sm" : "icon"}
-                    aria-label={fileCount ? `${t("panel.workspaceFiles")}: ${fileCount}` : t("panel.workspaceFiles")}
-                    // `shrink-0`: a fixed width is still shrinkable in flex, so under
-                    // width pressure this button squashed before the title gave way.
-                    className={`h-8 shrink-0 gap-1.5 text-muted-foreground transition-[transform,opacity] duration-200 hover:text-foreground ${fileCount ? "px-2" : "w-8"} ${
-                      filesOpen ? "pointer-events-none scale-90 opacity-0" : "pointer-events-auto opacity-100"
-                    }`}
-                    onClick={() => setFilesOpen(true)}
-                    aria-hidden={filesOpen}
-                    tabIndex={filesOpen ? -1 : 0}
-                  >
-                    <FolderOpen className="h-4 w-4" />
-                    {fileCount > 0 && <span className="tabular-nums">{fileCount}</span>}
-                  </Button>
-                </Hint>
+                !filesOpen && (
+                  <Hint label={t("panel.workspaceFiles")}>
+                    <Button variant="ghost" size="icon-pill" className="text-muted-foreground" aria-label={t("panel.workspaceFiles")} onClick={() => setFilesOpen(true)}>
+                      <FolderOpen />
+                    </Button>
+                  </Hint>
+                )
               }
             />
           </div>
@@ -1435,11 +1416,11 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   jump, so it reads as the panel speaking, not the page failing. */}
               {error && !lastFailed && (
                 <div className="mx-auto flex max-w-3xl justify-center px-4 pb-2 md:px-6 lg:max-w-4xl">
-                  <div role="alert" className="animate-pop-in flex max-w-full items-center gap-2 rounded-full bg-card py-1 pl-3 pr-1 text-sm text-foreground shadow-raised">
-                    <AlertCircle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="min-w-0 truncate">{error}</span>
-                    <Button variant="ghost" size="sm" className="shrink-0 rounded-full text-muted-foreground hover:text-foreground" onClick={reload}>
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <div role="alert" className="glass animate-pop-in flex max-w-full items-center gap-2 rounded-[26px] py-1 pl-4 pr-1 text-sm text-foreground">
+                    <AlertCircle className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="min-w-0 py-1.5">{error}</span>
+                    <Button variant="ghost" size="pill" className="px-4 text-muted-foreground hover:text-foreground" onClick={reload}>
+                      <RefreshCw aria-hidden="true" />
                       {t("panel.retry")}
                     </Button>
                   </div>

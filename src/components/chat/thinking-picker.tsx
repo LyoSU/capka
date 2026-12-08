@@ -107,7 +107,9 @@ export function ThinkingPicker({ value, onChange, provider, reasoning, efforts, 
           can't be transitioned, so it TELEPORTS while the fill glides, and the
           two visibly desync on a click-to-jump. One shared easing on both, and
           they move as a single object. */}
-      <div className="group/track relative mt-2 h-7">
+      {/* The box is taller than the drawn track so the range input filling it is a
+          40px (44px on touch) target; the track and knob stay centred in it. */}
+      <div className="group/track relative mt-0.5 h-10 pointer-coarse:h-11">
         <div className="absolute inset-x-0 top-1/2 h-7 -translate-y-1/2 rounded-full bg-muted" />
         {/* Fill runs under the knob (see fillTo) so there's no seam between them.
             Deepest stop deepens it — the one bit of emphasis, no accent colour:
@@ -153,7 +155,7 @@ export function ThinkingPicker({ value, onChange, provider, reasoning, efforts, 
           // The native thumb is kept at the drawn knob's exact size but made
           // invisible: its size is what sets the track's end insets, so the two
           // must agree or the drag lands off the knob.
-          className="absolute inset-0 h-7 w-full cursor-grab appearance-none rounded-full bg-transparent outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover [&::-moz-range-thumb]:size-7 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-transparent [&::-webkit-slider-thumb]:size-7 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:bg-transparent"
+          className="absolute inset-0 h-full w-full cursor-grab appearance-none rounded-full bg-transparent outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover [&::-moz-range-thumb]:size-7 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-transparent [&::-webkit-slider-thumb]:size-7 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:bg-transparent"
         />
       </div>
 

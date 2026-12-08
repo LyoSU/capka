@@ -50,7 +50,9 @@ export function TelegramSignIn({ enabled, callbackURL = "/" }: { enabled: boolea
       type="button"
       onClick={start}
       disabled={loading}
-      className="h-11 w-full rounded-xl bg-[#229ED9] text-base text-white hover:bg-[#1c8dc2]"
+      size="pill"
+      // Telegram's hue, darkened: white on the stock #229ED9 is 3.02:1.
+      className="w-full bg-[#1A72A8] text-white hover:bg-[#176FA3]"
     >
       {loading ? <Loader2 className="animate-spin" /> : <TelegramGlyph />}
       {t("telegram.signIn")}
@@ -63,7 +65,7 @@ export function AuthDivider({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3">
       <div className="h-px flex-1 bg-border" />
-      <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-sm text-muted-foreground">{label}</span>
       <div className="h-px flex-1 bg-border" />
     </div>
   );

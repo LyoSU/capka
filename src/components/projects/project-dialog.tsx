@@ -164,10 +164,10 @@ export function ProjectDialog({ open, onOpenChange, onSaved }: ProjectDialogProp
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+            <Button type="button" variant="outline" size="pill" onClick={() => onOpenChange(false)} disabled={saving}>
               {tc("cancel")}
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" size="pill" disabled={saving}>
               {saving ? tc("saving") : tc("create")}
             </Button>
           </DialogFooter>
