@@ -88,9 +88,31 @@ export class PostgresSessionStore {
 
   /** Reclaim compute: the container is gone, but the workspace row (and its disk)
    *  survive. `lastActivity` is intentionally left untouched so the workspace-TTL
-   *  reaper keeps counting from the last real use. */
-  async setStopped(sessionId) {
-    await this.pool.query("UPDATE sandbox_sessions SET handle = NULL WHERE session_id = $1", [sessionId]);
+   *  reaper keeps counting from the last real use.
+   *
+   *  Pass the `handle` that was actually destroyed: callers work from a snapshot
+   *  and await a slow destroy, so a rebuild may have written a NEWER handle in the
+   *  meantime — nulling that one would strand a running container outside the idle
+   *  sweep and the per-user cap. */
+  async setStopped(sessionId, handle) {
+    await this.pool.query(
+      "UPDATE sandbox_sessions SET handle = NULL WHERE session_id = $1 AND ($2::text IS NULL OR handle = $2)",
+      [sessionId, handle ?? null],
+    );
+  }
+
+  /** Give a workspace that has files but never had a container a stopped row, so
+   *  the TTL reaper owns it — with no row the orphan GC would delete the user's
+   *  files after its grace window. Never touches an existing row: a concurrent
+   *  create's live handle must win. A later create overwrites this via upsert. */
+  async insertStopped({ sessionId, userId }) {
+    const now = Date.now();
+    await this.pool.query(
+      `INSERT INTO sandbox_sessions (session_id, user_id, handle, network_mode, mounts, last_activity, created_at)
+       VALUES ($1,$2,NULL,'none','[]',$3,$3)
+       ON CONFLICT (session_id) DO NOTHING`,
+      [sessionId, userId, now],
+    );
   }
 
   async listByUser(userId) {

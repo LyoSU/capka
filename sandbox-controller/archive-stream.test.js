@@ -7,6 +7,8 @@ function fakeChild() {
   const child = new EventEmitter();
   child.stdout = new PassThrough();
   child.stderr = new PassThrough();
+  child.killed = false;
+  child.kill = () => { child.killed = true; return true; };
   return child;
 }
 
@@ -38,6 +40,18 @@ describe("streamArchive", () => {
     await tick();
     expect(res._ended).toBe(true);
     expect(res._destroyedErr).toBeNull(); // clean end, no error-destroy
+    expect(child.killed).toBe(false);
+  });
+
+  it("kills the archiver when the client hangs up mid-download", async () => {
+    // Nobody drains its stdout any more, so zip would block on a full pipe forever.
+    const child = fakeChild();
+    const res = fakeRes();
+    streamArchive(child, res, () => {});
+    child.stdout.write(Buffer.from([0x50, 0x4b]));
+    res.destroy();
+    await tick();
+    expect(child.killed).toBe(true);
   });
 
   it("destroys the response on a non-zero tar exit (truncated, never a clean archive)", async () => {

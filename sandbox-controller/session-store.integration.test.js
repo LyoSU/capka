@@ -82,6 +82,25 @@ d("PostgresSessionStore", () => {
     await store.delete("stop");
   });
 
+  it("setStopped(id, handle) leaves a NEWER handle alone", async () => {
+    // The idle sweep destroyed c1 from a snapshot; a rebuild wrote c2 meanwhile.
+    await store.upsert({ sessionId: "race", userId: "u1", handle: "c2", networkMode: "none", lastActivity: 1, createdAt: 1 });
+    await store.setStopped("race", "c1");
+    expect((await store.get("race")).handle).toBe("c2");
+    await store.setStopped("race", "c2");
+    expect((await store.get("race")).handle).toBeNull();
+    await store.delete("race");
+  });
+
+  it("insertStopped() claims a row-less workspace but never clobbers an existing row", async () => {
+    await store.insertStopped({ sessionId: "claim", userId: "u1" });
+    expect(await store.get("claim")).toMatchObject({ userId: "u1", handle: null, networkMode: "none" });
+    await store.upsert({ sessionId: "claim", userId: "u1", handle: "c5", networkMode: "bridge", lastActivity: 3, createdAt: 3 });
+    await store.insertStopped({ sessionId: "claim", userId: "u1" });
+    expect(await store.get("claim")).toMatchObject({ handle: "c5", networkMode: "bridge" });
+    await store.delete("claim");
+  });
+
   it("withSessionLock serializes the critical section for one session", async () => {
     const order = [];
     const slow = (tag) => store.withSessionLock("lk", async () => {

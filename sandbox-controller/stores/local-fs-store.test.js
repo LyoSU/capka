@@ -184,6 +184,62 @@ describe("LocalFsStore symlink containment on write", () => {
   });
 });
 
+describe("LocalFsStore.delete on symlinks and the root", () => {
+  const withStore = async (fn) => {
+    const dataRoot = join(TMP, `ws-del-${Math.random().toString(36).slice(2)}`);
+    const store = new LocalFsStore({ dataRoot, uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000 });
+    try {
+      await fn(store, (await store.ensure("u1", "s1")).wsHostPath);
+    } finally {
+      await rm(dataRoot, { recursive: true, force: true });
+    }
+  };
+
+  it("removes a symlink to an in-workspace directory, not the directory it points at", async () => {
+    await withStore(async (store, ws) => {
+      await mkdir(join(ws, "real"));
+      await writeFile(join(ws, "real", "keep.txt"), "x");
+      await symlink(join(ws, "real"), join(ws, "link"));
+      for (const p of ["link", "link/", "link/."]) {
+        await symlink(join(ws, "real"), join(ws, "link")).catch(() => {});
+        await store.delete("u1", "s1", p);
+        expect(existsSync(join(ws, "link"))).toBe(false);
+        expect(await readFile(join(ws, "real", "keep.txt"), "utf8")).toBe("x");
+      }
+    });
+  });
+
+  it("removes a symlink to an in-workspace file, not the file", async () => {
+    await withStore(async (store, ws) => {
+      await writeFile(join(ws, "target.txt"), "x");
+      await symlink(join(ws, "target.txt"), join(ws, "alias.txt"));
+      await store.delete("u1", "s1", "alias.txt");
+      expect(existsSync(join(ws, "alias.txt"))).toBe(false);
+      expect(await readFile(join(ws, "target.txt"), "utf8")).toBe("x");
+    });
+  });
+
+  it("refuses to delete the workspace root itself", async () => {
+    await withStore(async (store, ws) => {
+      await writeFile(join(ws, "keep.txt"), "x");
+      for (const p of [".", "", "./", "sub/..", "/"]) {
+        await expect(store.delete("u1", "s1", p)).rejects.toThrow();
+      }
+      expect(await readFile(join(ws, "keep.txt"), "utf8")).toBe("x");
+      // The shared store is the same code path.
+      const shared = (await store.ensure("u1", "s1")).sharedHostPath;
+      await expect(store.sharedDelete("u1", ".")).rejects.toThrow(/whole folder/);
+      expect(existsSync(shared)).toBe(true);
+    });
+  });
+
+  it("still refuses a path that escapes the workspace", async () => {
+    await withStore(async (store) => {
+      await expect(store.delete("u1", "s1", "../../other")).rejects.toThrow(/traversal/);
+    });
+  });
+});
+
 describe("LocalFsStore.archive symlink handling", () => {
   it("stores a symlink as a link instead of archiving the outside file it points at", async () => {
     // `tar` never follows symlinks. `zip` follows them BY DEFAULT, reading the

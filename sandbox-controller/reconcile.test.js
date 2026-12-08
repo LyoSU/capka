@@ -139,6 +139,27 @@ describe("reconcile (compute vs. workspace lifecycle)", () => {
     expect(destroy).toHaveBeenCalledWith("c9");
   });
 
+  // A row already stopped while its container survived (a destroy that failed
+  // silently): keeping it would strand a running container outside the idle sweep
+  // and the per-user cap, because nothing points at it any more.
+  it("destroys a running container the row's handle does not name", async () => {
+    const store = fakeStore([{ sessionId: "s1", handle: null }, { sessionId: "s2", handle: "c2" }]);
+    const destroy = vi.fn();
+    const backend = {
+      list: async () => [
+        { sessionId: "s1", handle: "c1", running: true },
+        { sessionId: "s2", handle: "c2-old", running: true },
+      ],
+      destroy,
+    };
+    const out = await reconcile({ store, backend });
+    expect(destroy).toHaveBeenCalledWith("c1");
+    expect(destroy).toHaveBeenCalledWith("c2-old");
+    expect(out.kept).toEqual([]);
+    expect(store._m.get("s1")).toBeTruthy();       // rows survive
+    expect(store._m.get("s2").handle).toBeNull(); // its own container is gone
+  });
+
   it("propagates backend.list() failure (no record touched on transient error)", async () => {
     const store = fakeStore([{ sessionId: "s1", handle: "c1" }]);
     const backend = { list: async () => { throw new Error("daemon down"); }, destroy: vi.fn() };

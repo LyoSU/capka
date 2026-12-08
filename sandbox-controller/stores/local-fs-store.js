@@ -1,10 +1,10 @@
 import { createReadStream, constants as FS } from "node:fs";
 import { readdir, stat, lstat, mkdir, chown, rm, open, cp } from "node:fs/promises";
-import { join, resolve, dirname } from "node:path";
+import { join, resolve, dirname, basename, relative } from "node:path";
 import { createHash } from "node:crypto";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { sanitize, safeRealPath, assertNoSymlinkEscape } from "../path-safety.js";
+import { sanitize, safeJoin, safeRealPath, assertNoSymlinkEscape } from "../path-safety.js";
 
 const execFileP = promisify(execFile);
 
@@ -364,7 +364,15 @@ export class LocalFsStore {
   }
 
   async #deleteAt(base, relPath) {
-    const full = await safeRealPath(base, relPath);
+    // Lexical guard on the whole path, normalized so `a/.` or `a/` can't smuggle a
+    // symlinked `a` into the parent below.
+    const rel = relative(base, safeJoin(base, relPath));
+    // The root is bind-mounted into live containers: removing it breaks every file
+    // creation in them until they are rebuilt.
+    if (!rel) throw new Error("Cannot delete the whole folder — name a file or folder inside it");
+    // Resolve only the PARENT: resolving the leaf would turn a symlink into its
+    // target, and the rm below would delete what the link points at.
+    const full = join(await safeRealPath(base, dirname(rel)), basename(rel));
     // rm has no O_NOFOLLOW equivalent, so re-walk the ancestor chain right before
     // removing: a symlink swapped into an intermediate component since safeRealPath
     // ran (TOCTOU) must not let the rm escape the workspace.
@@ -372,7 +380,7 @@ export class LocalFsStore {
     const s = await lstat(full).catch(() => null);
     if (!s) return;
     // A symlink leaf: remove the link itself, never recurse through it.
-    await rm(full, { recursive: s.isDirectory() && !s.isSymbolicLink(), force: true });
+    await rm(full, { recursive: s.isDirectory(), force: true });
   }
 }
 

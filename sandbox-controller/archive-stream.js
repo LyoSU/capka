@@ -20,6 +20,9 @@ export function streamArchive(child, res, log) {
     }
   });
   child.stdout.pipe(res, { end: false });
+  // The client hung up: nobody drains the pipe any more, so `zip` would block on a
+  // full stdout forever, holding its process and the workspace's fds.
+  res.on("close", () => { if (!res.writableFinished) child.kill(); });
   child.on("close", (code) => {
     if (code === 0) { res.end(); return; }
     log?.("archive.failed", { code, stderr: stderr.slice(0, 500) }, "warn");

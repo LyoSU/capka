@@ -153,7 +153,7 @@ d("controller HTTP API (lifecycle)", () => {
     expect((await store.get("s1")).handle).not.toBeNull();
   });
 
-  it("invalidates the record when exec hits a STOPPED-but-present container (e.g. entrypoint died on startup)", async () => {
+  it("marks the workspace stopped when exec hits a STOPPED-but-present container (e.g. entrypoint died on startup)", async () => {
     expect((await post("sdead", "udead")).status).toBe(201);
     const orig = backend.exec;
     // Docker's 409 when the container EXISTS but its PID 1 has exited — distinct
@@ -165,7 +165,11 @@ d("controller HTTP API (lifecycle)", () => {
       expect(r.status).toBe(409);
       // The stale handle must be dropped so the platform's ensureSession recreates
       // a fresh container against the same files instead of looping on the dead one.
-      expect(await store.get("sdead")).toBeNull();
+      // The ROW stays: without it the orphan GC would delete the workspace's files
+      // if that recreate never happens.
+      const row = await store.get("sdead");
+      expect(row).not.toBeNull();
+      expect(row.handle).toBeNull();
     } finally {
       backend.exec = orig;
     }
@@ -237,6 +241,10 @@ d("controller HTTP API (lifecycle)", () => {
     expect(r.status).toBe(200);
     const inside = (await ws.list("ucopy", "wdst", "From chat")).entries.map((e) => e.name);
     expect(inside).toContain("carry.txt");
+    // The destination never had a container; a stopped row hands it to the TTL
+    // reaper instead of leaving it an orphan the GC would delete.
+    const row = await store.get("wdst");
+    expect(row).toMatchObject({ userId: "ucopy", handle: null });
     // Bad source token → 403.
     const bad = await fetch(`${base}/sessions/wdst/copy-from?${q}`, {
       method: "POST", headers: auth,

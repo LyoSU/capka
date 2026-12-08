@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { PassThrough } from "node:stream";
 import { createMcpBridge, sanitizeEnv } from "./mcp-bridge.js";
 
@@ -75,5 +75,103 @@ describe("mcp-bridge teardown", () => {
     expect(env.TOKEN).toBe("keep-me"); // the connector's own secrets still pass
     // And it really is a login shell, which is why the above has to hold.
     expect(docker.execOpts[0].Cmd[1]).toContain("-l");
+  });
+});
+
+// A Docker stub with a scriptable server: each exec gets its own stdin stream and
+// stdout pipe, so a test can read what the bridge sent and answer as the server.
+function scriptedDocker() {
+  const procs = []; // { stdin, stdout, sent: parsed frames }
+  return {
+    procs,
+    modem: { demuxStream: (stream, stdout) => { procs.find((p) => p.stdin === stream).stdout = stdout; } },
+    getContainer: () => ({
+      exec: async () => ({
+        start: async () => {
+          const stdin = new PassThrough();
+          const proc = { stdin, stdout: null, sent: [] };
+          stdin.on("data", (b) => { for (const l of String(b).split("\n").filter(Boolean)) proc.sent.push(JSON.parse(l)); });
+          procs.push(proc);
+          return stdin;
+        },
+      }),
+    }),
+  };
+}
+const reply = (proc, msg) => proc.stdout.write(JSON.stringify(msg) + "\n");
+
+describe("mcp-bridge request routing", () => {
+  it("routes concurrent calls that reuse the same caller id to the right caller", async () => {
+    const docker = scriptedDocker();
+    const bridge = createMcpBridge(docker);
+    await bridge.start("h1", "srv", { command: "server" });
+    const proc = docker.procs[0];
+
+    // Two MCP clients (two turns in one project) both number their first call 0.
+    const a = bridge.rpc("h1", "srv", { jsonrpc: "2.0", id: 0, method: "tools/call", params: { who: "a" } });
+    const b = bridge.rpc("h1", "srv", { jsonrpc: "2.0", id: 0, method: "tools/call", params: { who: "b" } });
+    await vi.waitFor(() => expect(proc.sent).toHaveLength(2));
+    const [sa, sb] = proc.sent;
+    expect(sa.id).not.toBe(sb.id); // distinct on the wire
+
+    // Answer out of order.
+    reply(proc, { jsonrpc: "2.0", id: sb.id, result: sb.params.who });
+    reply(proc, { jsonrpc: "2.0", id: sa.id, result: sa.params.who });
+    expect(await a).toEqual({ jsonrpc: "2.0", id: 0, result: "a" });
+    expect(await b).toEqual({ jsonrpc: "2.0", id: 0, result: "b" });
+  });
+
+  it("does not mistake a server-initiated request for the response to a call", async () => {
+    const docker = scriptedDocker();
+    const bridge = createMcpBridge(docker);
+    await bridge.start("h1", "srv", { command: "server" });
+    const proc = docker.procs[0];
+    const call = bridge.rpc("h1", "srv", { jsonrpc: "2.0", id: 7, method: "tools/list" });
+    await vi.waitFor(() => expect(proc.sent).toHaveLength(1));
+    const wireId = proc.sent[0].id;
+    reply(proc, { jsonrpc: "2.0", id: wireId, method: "roots/list" }); // same id, but a request
+    reply(proc, { jsonrpc: "2.0", id: wireId, result: { tools: [] } });
+    expect(await call).toEqual({ jsonrpc: "2.0", id: 7, result: { tools: [] } });
+  });
+
+  it("passes a notification through without waiting for an answer", async () => {
+    const docker = scriptedDocker();
+    const bridge = createMcpBridge(docker);
+    await bridge.start("h1", "srv", { command: "server" });
+    expect(await bridge.rpc("h1", "srv", { jsonrpc: "2.0", method: "notifications/initialized" })).toBeNull();
+    await vi.waitFor(() => expect(docker.procs[0].sent).toEqual([{ jsonrpc: "2.0", method: "notifications/initialized" }]));
+  });
+
+  it("two simultaneous starts spawn one process", async () => {
+    const docker = scriptedDocker();
+    const bridge = createMcpBridge(docker);
+    await Promise.all([bridge.start("h1", "srv", { command: "server" }), bridge.start("h1", "srv", { command: "server" })]);
+    expect(docker.procs).toHaveLength(1);
+  });
+
+  it("a replaced process closing late does not tear down its replacement", async () => {
+    const docker = scriptedDocker();
+    const bridge = createMcpBridge(docker);
+    await bridge.start("h1", "srv", { command: "server" });
+    const old = docker.procs[0];
+    bridge.stopAll("h1");
+    await bridge.start("h1", "srv", { command: "server" });
+    old.stdin.emit("close"); // the first exec's stream finally reports closing
+
+    const call = bridge.rpc("h1", "srv", { jsonrpc: "2.0", id: 1, method: "ping" });
+    const proc = docker.procs[1];
+    await vi.waitFor(() => expect(proc.sent).toHaveLength(1));
+    reply(proc, { jsonrpc: "2.0", id: proc.sent[0].id, result: {} });
+    expect(await call).toEqual({ jsonrpc: "2.0", id: 1, result: {} });
+  });
+
+  it("closes the server when it sends an unbounded line", async () => {
+    const docker = scriptedDocker();
+    const bridge = createMcpBridge(docker);
+    await bridge.start("h1", "srv", { command: "server" });
+    const call = bridge.rpc("h1", "srv", { jsonrpc: "2.0", id: 1, method: "tools/list" });
+    docker.procs[0].stdout.write("x".repeat(17 * 1024 * 1024)); // no newline, ever
+    await expect(call).rejects.toThrow(/oversized/);
+    await expect(bridge.rpc("h1", "srv", { id: 2 })).rejects.toThrow(/not started/);
   });
 });

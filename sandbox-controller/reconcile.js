@@ -26,14 +26,17 @@
  *  That is the shape of a stale-posture hole rather than a drift one — an admin
  *  turning egress off, or turning an allowlist on, changes which network a sandbox
  *  belongs to, and a self-consistent old container would keep the old one. */
-export async function reconcile({ store, backend, destroy, markStopped, currentSpec, desiredMode }) {
-  const doDestroy = destroy || ((handle) => backend.destroy(handle));
-  const doStop = markStopped || ((id) => store.setStopped(id));
+export async function reconcile({ store, backend, currentSpec, desiredMode }) {
   const records = await store.all();
   const live = await backend.list(); // may throw — intentional (see above)
 
-  const bySession = new Map(live.map((r) => [r.sessionId, r]));
-  const recordIds = new Set(records.map((r) => r.sessionId));
+  // A row owns only the container its handle names. Any other container for the
+  // session (a row already stopped while its container survived a failed destroy)
+  // is outside the idle sweep and the per-user cap, so it goes with the orphans.
+  // Safe at boot: no request is served until reconcile finishes, so nothing here
+  // can be a container still being created.
+  const handleOf = new Map(records.map((r) => [r.sessionId, r.handle]));
+  const bySession = new Map(live.filter((b) => b.handle === handleOf.get(b.sessionId)).map((b) => [b.sessionId, b]));
 
   const kept = [];
   const stopped = [];
@@ -58,16 +61,16 @@ export async function reconcile({ store, backend, destroy, markStopped, currentS
       // No live container for this workspace (or one we won't keep). Tear down a
       // stopped/dead/outdated container if one lingers, then mark the workspace
       // stopped (handle → null). Row stays.
-      if (b) await doDestroy(b.handle);
-      if (rec.handle != null) await doStop(rec.sessionId);
+      if (b) await backend.destroy(b.handle);
+      if (rec.handle != null) await store.setStopped(rec.sessionId, rec.handle);
       (stale ? outdated : stopped).push(rec.sessionId);
     }
   }
 
-  // Backend-driven rows: containers with no DB record → orphans
+  // Backend-driven rows: containers no DB record owns → orphans
   for (const b of live) {
-    if (!recordIds.has(b.sessionId)) {
-      await doDestroy(b.handle);
+    if (b.handle !== handleOf.get(b.sessionId)) {
+      await backend.destroy(b.handle);
       destroyedOrphans.push(b.sessionId);
     }
   }

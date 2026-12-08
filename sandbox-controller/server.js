@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { pipeline } from "node:stream";
 import { hostname } from "node:os";
 import Docker from "dockerode";
 import pg from "pg";
@@ -257,7 +258,6 @@ let workspace;
 let backend;
 let hostDataRoot; // real host path of DATA_ROOT, resolved at boot; used by mount validation
 let ready = false;
-let liveCount = 0;
 const maintenanceTimers = new Set();
 
 // App-level disk-quota guard. The `size` closure reads the module-level
@@ -323,6 +323,25 @@ function jsonRes(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+async function sendDownload(res, filePath, open) {
+  let stream;
+  try {
+    stream = await open();
+  } catch {
+    return jsonRes(res, 404, { error: "File not found" });
+  }
+  const rawName = filePath.split("/").pop() || "download";
+  const safeName = rawName.replace(/[^\x20-\x7E]/g, "_");
+  res.writeHead(200, {
+    "Content-Type": "application/octet-stream",
+    "Content-Disposition": `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(rawName)}`,
+  });
+  // pipeline, not pipe: a client that disconnects mid-download must close the file
+  // too, or every aborted download leaks an fd until the controller hits EMFILE.
+  // A read error after the 200 head destroys the response, so it never looks complete.
+  pipeline(stream, res, () => {});
+}
+
 // --- HTTP API ---
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
@@ -333,7 +352,7 @@ const server = createServer(async (req, res) => {
     // `allowNetwork` lets the platform's admin UI tell the truth about egress:
     // the in-app toggle only sets intent, but THIS deployment-level kill-switch
     // decides whether a bridge request actually gets network (see /sessions).
-    return jsonRes(res, ready ? 200 : 503, { ok: true, ready, sessions: liveCount, allowNetwork: ALLOW_NETWORK });
+    return jsonRes(res, ready ? 200 : 503, { ok: true, ready, allowNetwork: ALLOW_NETWORK });
   }
 
   // Boot-gate: 503 everything until reconcile finished.
@@ -431,8 +450,7 @@ const server = createServer(async (req, res) => {
           // exactly the stale-posture gap the capka.spec fingerprint closes for the
           // rest of the container's shape.
           await backend.destroy(existing.handle).catch(() => {});
-          await store.setStopped(sid);
-          liveCount = Math.max(0, liveCount - 1);
+          await store.setStopped(sid, existing.handle);
           log("session.spec.changed", {
             sessionId: sid, userId: uid,
             mounts: mountKey(existing.mounts || []) !== reqKey,
@@ -445,8 +463,7 @@ const server = createServer(async (req, res) => {
         const victim = pickLruVictim(await store.listByUser(uid), MAX_SESSIONS_PER_USER, sid);
         if (victim) {
           await backend.destroy(victim.handle).catch(() => {});
-          await store.setStopped(victim.sessionId);
-          liveCount = Math.max(0, liveCount - 1);
+          await store.setStopped(victim.sessionId, victim.handle);
           log("session.evict", { sessionId: victim.sessionId, userId: uid });
         }
 
@@ -461,7 +478,6 @@ const server = createServer(async (req, res) => {
         });
         const now = Date.now();
         await store.upsert({ sessionId: sid, userId: uid, handle, networkMode: net, mounts: reqMounts, lastActivity: now, createdAt: existing?.createdAt ?? now });
-        liveCount++;
         log(existing ? "session.resume" : "session.create", { sessionId: sid, userId: uid, handle, image: SANDBOX_IMAGE });
         return { code: 201, body: { sessionId: sid, status: existing ? "resumed" : "created" } };
       });
@@ -551,10 +567,11 @@ const server = createServer(async (req, res) => {
           // Mid-op invalidation: the container is gone (removed → "no such
           // container") OR present-but-stopped (its PID 1 exited → Docker 409
           // "container is not running", e.g. the entrypoint died at startup).
-          // Both mean the handle is dead — drop the stale record so the platform's
-          // ensureSession recreates a fresh container against the same files.
-          await store.delete(session.sessionId);
-          liveCount = Math.max(0, liveCount - 1);
+          // Both mean the handle is dead — mark the workspace stopped so the
+          // platform's ensureSession recreates a fresh container against the same
+          // files. Never delete the row: if that recreate fails, a row-less
+          // workspace is an orphan to the GC, which would wipe the user's files.
+          await store.setStopped(session.sessionId, session.handle);
           log("session.invalidate", { sessionId: session.sessionId }, "warn");
           return jsonRes(res, 409, { error: SANDBOX_GONE_MESSAGE, code: "SANDBOX_GONE" });
         }
@@ -702,21 +719,7 @@ const server = createServer(async (req, res) => {
       if (r.forbidden) return jsonRes(res, 403, { error: "Invalid or missing shared token" });
       const filePath = url.searchParams.get("path");
       if (!filePath) return jsonRes(res, 400, { error: "Missing path" });
-      let stream;
-      try {
-        stream = await workspace.sharedRead(r.userId, filePath);
-      } catch {
-        return jsonRes(res, 404, { error: "File not found" });
-      }
-      const rawName = filePath.split("/").pop() || "download";
-      const safeName = rawName.replace(/[^\x20-\x7E]/g, "_");
-      res.writeHead(200, {
-        "Content-Type": "application/octet-stream",
-        "Content-Disposition": `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(rawName)}`,
-      });
-      stream.on("error", () => { if (!res.headersSent) jsonRes(res, 500, { error: "Read failed" }); else res.destroy(); });
-      stream.pipe(res);
-      return;
+      return sendDownload(res, filePath, () => workspace.sharedRead(r.userId, filePath));
     }
 
     // GET /sessions/:id/download
@@ -728,23 +731,7 @@ const server = createServer(async (req, res) => {
       const filePath = url.searchParams.get("path");
       if (!filePath) return jsonRes(res, 400, { error: "Missing path" });
       store.touch(r.sessionId);
-
-      let stream;
-      try {
-        stream = await workspace.read(r.userId, r.sessionId, filePath);
-      } catch {
-        return jsonRes(res, 404, { error: "File not found" });
-      }
-      const rawName = filePath.split("/").pop() || "download";
-      const safeName = rawName.replace(/[^\x20-\x7E]/g, "_");
-      const encodedName = encodeURIComponent(rawName);
-      res.writeHead(200, {
-        "Content-Type": "application/octet-stream",
-        "Content-Disposition": `attachment; filename="${safeName}"; filename*=UTF-8''${encodedName}`,
-      });
-      stream.on("error", () => { if (!res.headersSent) jsonRes(res, 500, { error: "Read failed" }); else res.destroy(); });
-      stream.pipe(res);
-      return;
+      return sendDownload(res, filePath, () => workspace.read(r.userId, r.sessionId, filePath));
     }
 
     // GET /sessions/:id/archive — stream the WHOLE workspace as a zip,
@@ -785,7 +772,11 @@ const server = createServer(async (req, res) => {
       // caller can't copy out of a workspace they don't own.
       const srcR = await resolveOwner(sanitize(srcSessionId), destR.userId, srcToken);
       if (srcR.forbidden || srcR.missing) return jsonRes(res, 403, { error: "Invalid or missing source token" });
+      if (destR.sessionId === "_global") return jsonRes(res, 400, { error: "Reserved sessionId" });
       store.touch(destR.sessionId);
+      // Before any file lands: a workspace with files and no row is an orphan to
+      // the GC, which would delete them once the grace window passes.
+      await store.insertStopped({ sessionId: destR.sessionId, userId: destR.userId });
       try {
         const out = await workspace.copyInto(destR.userId, srcR.sessionId, destR.sessionId, subdir, {
           limitBytes: WORKSPACE_LIMIT_BYTES || undefined,
@@ -830,6 +821,11 @@ const server = createServer(async (req, res) => {
         return jsonRes(res, 413, { error: `Workspace quota exceeded (max ${MAX_WORKSPACE_MB}MB)` });
       }
       const relPath = targetPath === "." ? fileName : `${targetPath}/${fileName}`;
+      // `_global` is the shared store's dir; a row for it would hand the shared
+      // store to the TTL reaper. Otherwise claim the workspace before writing (see
+      // copy-from): an upload can precede the session's first container.
+      if (r.sessionId === "_global") return jsonRes(res, 400, { error: "Reserved sessionId" });
+      await store.insertStopped({ sessionId: r.sessionId, userId: r.userId });
       await workspace.write(r.userId, r.sessionId, relPath, file.data);
       return jsonRes(res, 200, { ok: true, path: relPath, name: fileName });
     }
@@ -845,15 +841,14 @@ const server = createServer(async (req, res) => {
       const s = await store.get(r.sessionId);
       // Explicit teardown: kill the container (if any) AND wipe the workspace. The
       // workspace wipe must run even with NO session row — a workspace can exist on
-      // disk with no row (files uploaded before the first session was created, or
-      // after an invalidation). Leaving `remove` under `if (s)` orphaned those dirs
+      // disk with no row (left by an older controller, which neither claimed a row
+      // on upload nor kept one on invalidation). Leaving `remove` under `if (s)` orphaned those dirs
       // forever, since the orphan GC only sweeps dirs with no row AFTER a grace
       // window and the project delete flow needs the files gone now.
       if (s) {
         if (s.handle != null) {
           mcpBridge.stopAll(s.handle);
           await backend.destroy(s.handle).catch(() => {});
-          liveCount = Math.max(0, liveCount - 1);
         }
         await store.delete(s.sessionId);
       }
@@ -898,8 +893,7 @@ async function idleSweep() {
         // Reclaim the container, KEEP the workspace (files + row survive). The dir
         // is only deleted later by the TTL reaper if it stays unused for 30d.
         await backend.destroy(s.handle).catch(() => {});
-        await store.setStopped(s.sessionId);
-        liveCount = Math.max(0, liveCount - 1);
+        await store.setStopped(s.sessionId, s.handle);
         log("session.idle", { sessionId: s.sessionId });
       }
     }
@@ -1007,7 +1001,6 @@ async function boot() {
       desiredMode: (recorded) => (recorded === "none" ? "none" : egressNetworkFor(ALLOW_NETWORK ? "bridge" : "none")),
     }),
     { attempts: 5, baseMs: 3000, label: "recover", log });
-  liveCount = summary.kept.length;
   log("recover", summary);
 
   ready = true;
@@ -1071,7 +1064,6 @@ export function __setTestState(s = {}) {
   if (s.workspace !== undefined) workspace = s.workspace;
   if (s.backend !== undefined) backend = s.backend;
   if (s.ready !== undefined) ready = s.ready;
-  if (s.liveCount !== undefined) liveCount = s.liveCount;
 }
 
 if (!process.env.CONTROLLER_NO_BOOT) {
