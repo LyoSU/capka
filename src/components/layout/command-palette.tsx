@@ -76,6 +76,7 @@ type MessageHit = {
   chatId: string;
   chatTitle: string | null;
   chatKind: string;
+  projectId: string | null;
   projectName: string | null;
   role: string;
   createdAt: string;
@@ -323,7 +324,15 @@ export function CommandPalette() {
                 forceMount
                 value={h.messageId}
                 className="h-auto items-start py-2"
-                onSelect={() => run(() => router.push(`/chat/${h.chatId}?m=${h.messageId}`))}
+                // A main conversation lives at `/` or its project's page; `/chat/<mainId>`
+                // would only redirect there after a blank loading state.
+                onSelect={() =>
+                  run(() =>
+                    router.push(
+                      `${h.chatKind === "main" ? (h.projectId ? `/projects/${h.projectId}` : "/") : `/chat/${h.chatId}`}?m=${h.messageId}`,
+                    ),
+                  )
+                }
               >
                 {h.role === "user" ? <User className="mt-0.5" /> : <Bot className="mt-0.5" />}
                 <span className="min-w-0 flex-1">

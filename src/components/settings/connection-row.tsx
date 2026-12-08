@@ -83,15 +83,18 @@ export function ConnectionRow({
             <button
               type="button"
               {...dragHandleProps}
-              className="flex h-7 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/50 outline-none hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing"
+              className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/50 outline-none hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing pointer-coarse:h-11"
             >
               <GripVertical className="size-4" />
             </button>
           </Hint>
 
-          <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&[data-panel-open]_.chevron]:rotate-180">
+          <CollapsibleTrigger className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[14px] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring [&[data-panel-open]_.chevron]:rotate-180">
             <ProviderGlyph slug={c.iconSlug || meta?.iconSlug} size={16} className="shrink-0 text-muted-foreground" />
-            <span className="truncate text-sm font-medium">{name}</span>
+            {/* Name and badges wrap together: on a phone the badges drop below the
+                name instead of squeezing it to a letter. */}
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
             {c.label?.trim() && (
               <span className="shrink-0 text-xs text-muted-foreground">{providerLabel(c.provider)}</span>
             )}
@@ -104,7 +107,8 @@ export function ConnectionRow({
             {!c.isActive && (
               <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">{t("disabled")}</Badge>
             )}
-            <span className="ml-auto hidden truncate text-xs text-muted-foreground sm:inline">
+            </span>
+            <span className="ml-auto hidden max-w-[45%] shrink-0 truncate text-xs text-muted-foreground sm:inline">
               {c.defaultModel ? prettyName(c.defaultModel) : t("noModel")}
             </span>
             <ChevronDown className="chevron size-4 shrink-0 text-muted-foreground transition-transform" />
@@ -128,7 +132,7 @@ export function ConnectionRow({
           {/* OpenAI transport — Responses API by default; flip to Chat
               Completions if a setup needs the classic endpoint. */}
           {c.provider === "openai" && (
-            <div className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2">
+            <div className="flex items-center justify-between gap-3 rounded-[14px] bg-muted/40 px-3 py-2">
               <div className="min-w-0">
                 <p className="text-sm font-medium">{t("chatCompletions")}</p>
                 <p className="text-xs text-muted-foreground">{t("chatCompletionsHint")}</p>
@@ -144,7 +148,7 @@ export function ConnectionRow({
           {/* Sharing is an admin-only property: whether this key backs other
               users on the shared pool, or stays private to the admin. */}
           {isAdmin && (
-            <div className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2">
+            <div className="flex items-center justify-between gap-3 rounded-[14px] bg-muted/40 px-3 py-2">
               <div className="min-w-0">
                 <p className="text-sm font-medium">{t("shareWithUsers")}</p>
                 <p className="text-xs text-muted-foreground">{t("shareWithUsersHint")}</p>

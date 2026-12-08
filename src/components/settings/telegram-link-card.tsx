@@ -134,7 +134,7 @@ export function TelegramLinkCard() {
       ) : (
         <div className="space-y-3">
           {linkCode ? (
-            <div className="space-y-3 rounded-[22px] bg-card p-4 shadow-hairline">
+            <div className="space-y-3 rounded-3xl bg-card p-4 shadow-hairline">
               {botUsername ? (
                 <>
                   <p className="text-sm text-muted-foreground">{t("link.openBotHint")}</p>

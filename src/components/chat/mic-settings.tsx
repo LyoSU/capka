@@ -107,7 +107,7 @@ export function MicSettings({ lang, onLangChange }: { lang: string; onLangChange
       <Hint label={triggerLabel}>
         <PopoverTrigger
           aria-label={triggerLabel}
-          className="inline-flex h-10 items-center rounded-full px-2 text-xs font-medium text-muted-foreground transition-micro outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-hover-strong data-popup-open:text-foreground active:scale-[0.97] sm:h-9"
+          className="inline-flex h-9 pointer-coarse:h-11 pointer-coarse:min-w-11 items-center justify-center rounded-full px-2 text-xs font-medium text-muted-foreground transition-micro outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-hover-strong data-popup-open:text-foreground active:scale-[0.97]"
         >
           {speechLangCode(lang)}
         </PopoverTrigger>

@@ -448,7 +448,7 @@ export function ChatInput({
                       brightest stroke on the screen. A muted disc says "control"
                       without competing with the text field. Not a Button because
                       ComposerMenu renders this span as its own trigger. */}
-                  <span className="inline-flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground transition-micro outline-none hover:bg-hover-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]">
+                  <span className="inline-flex size-10 pointer-coarse:size-11 items-center justify-center rounded-full bg-muted text-muted-foreground transition-micro outline-none hover:bg-hover-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]">
                     <Plus className="size-4" />
                   </span>
                 </Hint>
@@ -490,7 +490,7 @@ export function ChatInput({
                       size="icon"
                       variant="ghost"
                       aria-label={t("dictation.start")}
-                      className="size-10 shrink-0 rounded-full text-muted-foreground hover:bg-hover hover:text-foreground active:bg-hover-strong"
+                      className="size-10 pointer-coarse:size-11 shrink-0 rounded-full text-muted-foreground hover:bg-hover hover:text-foreground active:bg-hover-strong"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={dictation.start}
                     >
@@ -506,7 +506,7 @@ export function ChatInput({
                   over an empty box, and the dictation's own stop (tinted, pulsing)
                   while recording. The keyed child re-mounts on a swap and eases in
                   (140ms, none under reduced motion); the slot's size never changes. */}
-              <div className="relative size-10 shrink-0" onFocus={() => (slotHadFocus.current = true)} onBlur={(e) => { if (e.relatedTarget) slotHadFocus.current = false; }}>
+              <div className="relative size-10 pointer-coarse:size-11 shrink-0" onFocus={() => (slotHadFocus.current = true)} onBlur={(e) => { if (e.relatedTarget) slotHadFocus.current = false; }}>
               <div key={slot} className="animate-slot-swap size-full">
               {slot === "stop" ? (
                 <Hint label={t("stop")}>
@@ -514,7 +514,7 @@ export function ChatInput({
                     size="icon"
                     variant="outline"
                     aria-label={t("stop")}
-                    className="size-10 shrink-0 rounded-full"
+                    className="size-10 pointer-coarse:size-11 shrink-0 rounded-full"
                     // Keep the caret in the composer — a button click would otherwise
                     // steal focus (and close the mobile keyboard) on every send/stop.
                     onMouseDown={(e) => e.preventDefault()}
@@ -530,7 +530,7 @@ export function ChatInput({
                     variant="ghost"
                     aria-pressed
                     aria-label={t("dictation.stop")}
-                    className="size-10 shrink-0 rounded-full animate-pulse-fast bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
+                    className="size-10 pointer-coarse:size-11 shrink-0 rounded-full animate-pulse-fast bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={dictation.stop}
                   >
@@ -544,7 +544,7 @@ export function ChatInput({
                     variant="ghost"
                     aria-label={t("dictation.start")}
                     // Quiet at rest: a muted disc, not the filled send look.
-                    className="size-10 shrink-0 rounded-full bg-muted text-muted-foreground hover:bg-hover-strong hover:text-foreground"
+                    className="size-10 pointer-coarse:size-11 shrink-0 rounded-full bg-muted text-muted-foreground hover:bg-hover-strong hover:text-foreground"
                     // Keep the caret where the words are going.
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={dictation.start}
@@ -557,7 +557,7 @@ export function ChatInput({
                   <Button
                     size="icon"
                     aria-label={isLoading ? t("queue") : t("send")}
-                    className="group/send size-10 shrink-0 rounded-full"
+                    className="group/send size-10 pointer-coarse:size-11 shrink-0 rounded-full"
                     disabled={!canSend}
                     onMouseDown={(e) => e.preventDefault()}
                     // Ignore the click event React would pass as `opts`.

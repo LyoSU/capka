@@ -233,7 +233,7 @@ export function ProjectHub({
           ref={tablistRef}
           role="tablist"
           aria-label={t("tabsLabel")}
-          className="mb-6 flex flex-wrap gap-1"
+          className="-mx-4 -mt-1 mb-5 flex gap-1 overflow-x-auto px-4 py-1 [scrollbar-width:none]"
           onKeyDown={(e) => {
             const i = tabs.findIndex((x) => x.key === tab);
             const next =
@@ -264,7 +264,7 @@ export function ProjectHub({
               tabIndex={tab === tb.key ? 0 : -1}
               onClick={() => setTab(tb.key)}
               className={cn(
-                "h-11 shrink-0 rounded-full px-4 text-[15px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-[15px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 tab === tb.key
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-hover hover:text-foreground",
@@ -305,7 +305,7 @@ export function ProjectHub({
                something to tell the user. A plain fraction of the viewport subtracts
                no chrome it has to keep guessing at, and the page scrolls to reveal
                the rest. min-h keeps it usable on a short laptop window. */
-            <div className="h-[60dvh] min-h-80 overflow-hidden rounded-[22px] bg-card shadow-hairline">
+            <div className="h-[60dvh] min-h-80 overflow-hidden rounded-3xl bg-card shadow-hairline">
               <WorkspaceBrowser
                 target={target}
                 folderSync={folderSync}
@@ -319,7 +319,7 @@ export function ProjectHub({
             chats === null ? (
               <Skeleton className="h-16 rounded-3xl" aria-hidden />
             ) : chats.length === 0 ? (
-              <EmptyState icon={MessageSquare} title={t("noChats")} className="rounded-[22px] bg-card shadow-hairline" />
+              <EmptyState icon={MessageSquare} title={t("noChats")} className="rounded-3xl bg-card shadow-hairline" />
             ) : (
               <div className="space-y-6 pb-6"><BranchGroups chats={chats} showProject={false} /></div>
             )
@@ -373,7 +373,7 @@ function OverviewTab({
           icon={FolderKanban}
           title={t("empty")}
           hint={t("emptyExplainer")}
-          className="rounded-[22px] bg-card shadow-hairline"
+          className="rounded-3xl bg-card shadow-hairline"
         >
           <Button size="pill" nativeButton={false} render={<Link href={`/chat?projectId=${project.id}`} />}>
             <Plus />
@@ -408,7 +408,7 @@ function OverviewTab({
             {t("openFiles")}
           </button>
         </div>
-        <div className="flex items-center gap-2 rounded-[22px] bg-card px-4 py-2.5 text-sm shadow-hairline">
+        <div className="flex items-center gap-2 rounded-3xl bg-card px-4 py-2.5 text-sm shadow-hairline">
           <FolderKanban className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1">{fileCount === null ? "…" : t("fileCount", { n: fileCount })}</span>
           {folderCount > 0 && (

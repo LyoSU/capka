@@ -190,7 +190,7 @@ export function ThinkingPicker({ value, onChange, provider, reasoning, efforts, 
         <PopoverTrigger
           disabled={disabled}
           aria-label={`${t("label")}: ${t(`amount.${current}`)}`}
-          className="flex h-9 items-center rounded-full px-1.5 text-sm text-muted-foreground transition-micro hover:text-foreground disabled:opacity-50 data-popup-open:text-foreground"
+          className="flex h-9 pointer-coarse:h-11 items-center rounded-full px-1.5 text-sm text-muted-foreground transition-micro hover:text-foreground disabled:opacity-50 data-popup-open:text-foreground"
         >
           {/* All labels occupy ONE grid cell, so the slot is as wide as the longest
               one and the pill never changes width. Without this, dragging the

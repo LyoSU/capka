@@ -55,7 +55,7 @@ export function FileTypeSuggestions({ onPick }: { onPick: (text: string) => void
             // A standalone chip, not a row in the clipped list below — so this is
             // the one that keeps the project's `active:scale` press.
             aria-pressed={ty === type}
-            className={`rounded-full border px-3 py-1.5 text-sm transition-micro active:scale-[0.97] ${
+            className={`rounded-full border px-3 py-1.5 text-sm pointer-coarse:min-h-11 transition-micro active:scale-[0.97] ${
               ty === type
                 ? "border-transparent bg-foreground text-background"
                 : "border-transparent text-muted-foreground hover:bg-hover"

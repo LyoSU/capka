@@ -50,7 +50,7 @@ export function UsageLimitCard() {
   const capped = billing.limits?.windows.filter((w) => w.limit !== null) ?? [];
   if (capped.length === 0) {
     return (
-      <div className="flex items-center gap-2 rounded-[22px] bg-card p-4 shadow-hairline">
+      <div className="flex items-center gap-2 rounded-3xl bg-card p-4 shadow-hairline">
         <Gauge className="size-4 shrink-0 text-muted-foreground" />
         <p className="text-sm text-muted-foreground">
           {t("turns30d", { turns: billing.turns30d })}
@@ -77,7 +77,7 @@ export function UsageLimitCard() {
         )}
       </div>
 
-      <div className="space-y-3 rounded-[22px] bg-card p-4 shadow-hairline">
+      <div className="space-y-3 rounded-3xl bg-card p-4 shadow-hairline">
         {capped.map((w) => {
           const committedPct = w.limit ? Math.min(999, Math.round((w.committed / w.limit) * 100)) : 0;
           const reservedPct = w.limit ? Math.round((w.reserved / w.limit) * 100) : 0;

@@ -46,14 +46,13 @@ export function LanguageSwitcher() {
         if (values.length > 0) change(values[0] as Locale);
       }}
       variant="outline"
-      size="sm"
+      size="page"
     >
       {locales.map((loc) => (
         <ToggleGroupItem
           key={loc}
           value={loc}
           aria-label={localeNames[loc]}
-          className="px-3 text-xs"
         >
           {localeNames[loc]}
         </ToggleGroupItem>

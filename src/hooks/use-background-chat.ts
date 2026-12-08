@@ -223,7 +223,6 @@ export function useBackgroundChat({
   const fetchHistory = useCallback((around?: string | null) => {
     return fetch(`/api/chat?chatId=${chatId}${around ? `&around=${encodeURIComponent(around)}` : ""}`)
       .then((r) => {
-        if (r.status === 404) return []; // new chat — no history yet
         if (!r.ok) throw new Error(`Failed to load chat (${r.status})`);
         return r.json();
       })

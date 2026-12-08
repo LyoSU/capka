@@ -40,7 +40,7 @@ export function SettingsPage({
   return (
     <div className={cn("space-y-12", wide ? "max-w-5xl" : "max-w-3xl")}>
       <div className="space-y-1.5">
-        <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
+        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>}
       </div>
       {children}
@@ -230,7 +230,7 @@ export function SettingsEmpty({
   action?: React.ReactNode;
 }) {
   return (
-    <EmptyState icon={icon} title={title} hint={hint} className="rounded-[22px] bg-card shadow-hairline">
+    <EmptyState icon={icon} title={title} hint={hint} className="rounded-3xl bg-card shadow-hairline">
       {action}
     </EmptyState>
   );
@@ -249,7 +249,7 @@ export function SettingsError({ message, action }: { message: string; action?: R
     // Same grammar as the chat's ErrorNotice: a calm panel carrying one saturated
     // 20px mark, rather than a tinted slab that shouts before it's been read.
     // Two error looks for one product is one too many.
-    <div role="alert" className="flex items-start gap-2.5 rounded-[22px] bg-card px-4 py-3 text-sm shadow-hairline">
+    <div role="alert" className="flex items-start gap-2.5 rounded-3xl bg-card px-4 py-3 text-sm shadow-hairline">
       <span
         aria-hidden
         className="mt-px grid size-5 shrink-0 place-items-center rounded-full bg-state-err text-background"
@@ -264,7 +264,7 @@ export function SettingsError({ message, action }: { message: string; action?: R
 
 /**
  * Several rows separated by hairlines on one paper group — the design's settings
- * surface (`rounded-[22px] bg-card shadow-hairline`, see the scale in globals.css).
+ * surface (`rounded-3xl bg-card shadow-hairline`, see the scale in globals.css).
  * The whole settings area goes through this one component, so the skin lives
  * here alone: a page never draws its own card around a group.
  */
@@ -274,7 +274,7 @@ export function SettingsGroup({
   ...rest
 }: { children: React.ReactNode; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("divide-y overflow-hidden rounded-[22px] bg-card px-4 shadow-hairline", className)} {...rest}>
+    <div className={cn("divide-y overflow-hidden rounded-3xl bg-card px-4 shadow-hairline", className)} {...rest}>
       {children}
     </div>
   );
@@ -297,7 +297,7 @@ export function SettingsNote({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-start gap-2.5 rounded-[22px] bg-muted px-4 py-3 text-sm leading-relaxed", className)}>
+    <div className={cn("flex items-start gap-2.5 rounded-3xl bg-muted px-4 py-3 text-sm leading-relaxed", className)}>
       {Icon && <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />}
       <div className="min-w-0 flex-1">{children}</div>
     </div>

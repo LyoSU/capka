@@ -1092,7 +1092,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               {projectId && projectName && (
                 <Link
                   href={main ? `/projects/${projectId}?tab=overview` : `/projects/${projectId}`}
-                  className="animate-claw-greet mt-4 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  className="animate-claw-greet mt-4 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-sm pointer-coarse:min-h-11 text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <FolderOpen className="size-3.5 shrink-0" aria-hidden />
                   <span className="truncate">{main ? tConv("placeholderProject", { name: projectName }) : t("panel.newChatInProject", { name: projectName })}</span>

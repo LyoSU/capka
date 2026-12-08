@@ -19,7 +19,6 @@
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, monospace;
   --font-heading: var(--font-sans);
-  --font-display: var(--font-lora), Georgia, "Times New Roman", serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -101,10 +100,12 @@
 
      Surfaces — a row sits concentric inside its surface
        menu / select / popover   rounded-[20px], p-1.5 around rows
-       paper group (settings)    rounded-[22px] bg-card shadow-hairline
+       paper card                rounded-3xl (24px) bg-card shadow-hairline —
+                                 every list, settings group, hub card and notice
        dialog / palette / sheet  rounded-[28px] bg-background p-6
        sidebar panel             28px glass, 12px off the window edge
-       bubbles 20/22px with a 6px tail; composer `--radius-composer` (26px)
+       bubbles 20/22px with a 6px tail, and the cards inside a conversation
+       (ask, approval, error) rounded-2xl beside them; composer 26px
 
      Type: text-xs 12, text-sm 14, 15px for nav rows and pills, text-base 16
      for anything read at length, 17px for a header title, text-3xl for a page
@@ -177,8 +178,9 @@
      should keep its own scrolls clear of. One token drives the scroll container's
      padding-top, its `scroll-padding-block-start`, and — because the engine reads
      the padding back off the element — the reading line the whole state machine is
-     measured against. There is no second copy of this number anywhere. */
-  --reading-line: 4rem;
+     measured against. There is no second copy of this number anywhere. It clears
+     the floating header pill (12px inset + 52px) with 12px to spare. */
+  --reading-line: 4.75rem;
   /* A cool, lightly tinted canvas with pure-white paper on top of it. The page
      is where navigation floats (glass, see `.glass` below); content — a document,
      a card, a bubble — always sits on an opaque `--card`. That split is the whole
@@ -913,19 +915,6 @@
   [role="button"] {
     touch-action: manipulation;
   }
-}
-
-/* Fluid display heading: scales smoothly with the viewport instead of jumping at
-   a breakpoint. Spans the same range the hero greeting hand-codes today
-   (text-3xl 1.875rem at mobile → 2.75rem at md+) but interpolates continuously,
-   so the heading never sits awkwardly between the two fixed steps. clamp's middle
-   term mixes rem (respects user font scaling) with vw (tracks the viewport).
-   Apply by replacing the size+breakpoint utilities on a hero/greeting <h1>, e.g.
-   chat-panel's greeting (`text-3xl md:text-[2.75rem] md:leading-[1.1]`) or the
-   auth/setup titles (`text-[1.75rem]`). */
-.text-fluid-display {
-  font-size: clamp(1.625rem, 1.375rem + 1.2vw, 2.25rem);
-  line-height: 1.1;
 }
 
 /* Reading measure for assistant answers. Long prose past ~70ch tires the eye on

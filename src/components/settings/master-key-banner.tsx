@@ -86,7 +86,7 @@ export function MasterKeyBanner() {
   // Insecure: master key lives in the DB. Offer to promote it to the env.
   if (status.source === "db") {
     return section(
-      <div className="space-y-3 rounded-[22px] bg-state-need-surface p-4">
+      <div className="space-y-3 rounded-3xl bg-state-need-surface p-4">
         <div className="flex items-start gap-2.5">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-state-need" />
           <div className="space-y-1">
@@ -111,7 +111,7 @@ export function MasterKeyBanner() {
   // Secure via env, but a stale DB copy remains — offer to finish the cleanup.
   if (status.dbKeyPresent) {
     return section(
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] bg-state-need-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-state-need-surface p-4">
         <div className="flex items-start gap-2.5">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-state-need" />
           <p className="text-sm text-foreground">{t("secureLeftover")}</p>

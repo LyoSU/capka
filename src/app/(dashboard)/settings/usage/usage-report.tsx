@@ -308,7 +308,7 @@ export function AttentionBlock({
   };
   return (
     <section
-      className="space-y-1.5 rounded-[22px] bg-state-need-surface p-4"
+      className="space-y-1.5 rounded-3xl bg-state-need-surface p-4"
       role="status"
     >
       <div className="flex items-center gap-1.5 text-sm font-medium text-state-need">
@@ -353,7 +353,7 @@ export function Stat({ label, value, sub, delta }: { label: string; value: strin
         <p className="text-xl font-semibold tabular-nums tracking-tight">{value}</p>
         {delta}
       </div>
-      {sub ? <p className="mt-1 truncate text-xs text-muted-foreground">{sub}</p> : null}
+      {sub ? <p className="mt-1 text-xs text-muted-foreground">{sub}</p> : null}
     </div>
   );
 }
@@ -528,7 +528,7 @@ export function DailyChart({
           hover meant aiming at a 4px column on a 90-day window, and the browser's
           own <title> tooltip took a second to appear and could not be styled. */}
       <div
-        className="relative rounded-[22px] bg-card p-3 shadow-hairline"
+        className="relative rounded-3xl bg-card p-3 shadow-hairline"
         onPointerMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           const ratio = (e.clientX - box.left - 12) / (box.width - 24);

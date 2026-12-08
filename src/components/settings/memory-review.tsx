@@ -132,7 +132,7 @@ export function MemoryConflicts({ conflicts, onChanged }: { conflicts: ConflictV
 
   return (
     <SettingsSection title={t("conflictTitle")} description={t("conflictHint")}>
-      <div className="divide-y overflow-hidden rounded-[22px] bg-card shadow-hairline">
+      <div className="divide-y overflow-hidden rounded-3xl bg-card shadow-hairline">
         {conflicts.map((c) => (
           <Conflict key={c.claim.id} conflict={c} onChanged={onChanged} />
         ))}
@@ -235,7 +235,7 @@ export function MemoryArchive({ archive, expiresAt, onChanged }: {
       title={t("archiveTitle")}
       description={t("archiveHint", { date: formatDay(expiresAt, locale) })}
     >
-      <div className="divide-y overflow-hidden rounded-[22px] bg-card shadow-hairline">
+      <div className="divide-y overflow-hidden rounded-3xl bg-card shadow-hairline">
         {groupBySource(archive, (p) => sourceText(p.source)).map((run) => (
           <div key={`${run.source}:${run.items[0].id}`} className="pb-1.5">
             {/* A link, for the reader who does not recognise a suggestion and wants to go

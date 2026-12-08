@@ -370,7 +370,7 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
       )}
 
       {showForm && (
-        <div className="space-y-3 rounded-[22px] bg-card p-4 shadow-hairline">
+        <div className="space-y-3 rounded-3xl bg-card p-4 shadow-hairline">
           {/* Remote (URL) vs Local (sandbox command) — local is admin-only. */}
           {isAdmin && (
             <Segmented

@@ -1532,7 +1532,7 @@ export function ModelPicker({
           // CHROME sitting under a 15px text field, and at the field's own size
           // they competed with the words being typed. The name keeps `font-medium`
           // (below) so the step down in size is not also a step down in weight.
-          className={`group/pill flex h-9 min-w-0 items-center text-sm transition-micro ${
+          className={`group/pill flex h-9 pointer-coarse:h-11 min-w-0 items-center text-sm transition-micro ${
             compact ? "gap-1 px-1.5" : "gap-1.5 pl-2 pr-1"
           }`}
         >

@@ -189,7 +189,7 @@ export default function AutomationsList() {
     return (
       <div className="space-y-2">
         {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-[4.5rem] rounded-[22px]" />
+          <Skeleton key={i} className="h-[4.5rem] rounded-3xl" />
         ))}
       </div>
     );

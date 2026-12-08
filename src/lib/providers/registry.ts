@@ -48,7 +48,6 @@ export interface ProviderMeta {
   /** Human-facing name shown in dropdowns and provider cards. */
   label: string;
   /** One-liner shown under the option to explain when to pick it. */
-  blurb: string;
   /** Surface this as the suggested choice in setup. */
   recommended?: boolean;
   /** Slug for `iconForSlug()` — keeps brand icons consistent everywhere. */
@@ -94,7 +93,6 @@ export interface ProviderMeta {
 export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   litellm: {
     label: "OpenAI-compatible",
-    blurb: "Any OpenAI-style /v1 endpoint — LiteLLM, vLLM, a custom OpenAI endpoint, or your own gateway in front of any provider.",
     recommended: true,
     iconSlug: "litellm",
     requiresKey: true,
@@ -108,7 +106,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   },
   openrouter: {
     label: "OpenRouter",
-    blurb: "Hosted gateway to hundreds of models with one key.",
     iconSlug: "openrouter",
     requiresKey: true,
     requiresBaseUrl: false,
@@ -124,7 +121,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
     // First-party only. A custom OpenAI-compatible endpoint (gateway, proxy,
     // vLLM, …) belongs under the "OpenAI-compatible" provider above, which speaks
     // /chat/completions and works with tools out of the box.
-    blurb: "Connect directly to OpenAI (api.openai.com).",
     iconSlug: "openai",
     requiresKey: true,
     requiresBaseUrl: false,
@@ -139,7 +135,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
     // The model id is the DEPLOYMENT name. The data plane can't list
     // deployments, so the picker shows the resource's base models as
     // suggestions and accepts a typed deployment name.
-    blurb: "Connect to your Azure OpenAI resource (v1 API). The model is your deployment name — type it if it isn't listed.",
     iconSlug: "azure",
     requiresKey: true,
     requiresBaseUrl: true,
@@ -152,7 +147,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   },
   anthropic: {
     label: "Anthropic",
-    blurb: "Connect directly to Claude, or to an Anthropic-compatible endpoint (/v1/messages).",
     iconSlug: "anthropic",
     requiresKey: true,
     requiresBaseUrl: false,
@@ -167,7 +161,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   },
   google: {
     label: "Google Gemini",
-    blurb: "Connect directly to Gemini — the only provider with native video and audio.",
     iconSlug: "google",
     requiresKey: true,
     requiresBaseUrl: false,
@@ -178,7 +171,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   },
   vertex: {
     label: "Google Vertex AI",
-    blurb: "Gemini through your Google Cloud project — uses a Vertex AI express-mode API key.",
     iconSlug: "vertexai",
     requiresKey: true,
     requiresBaseUrl: false,
@@ -193,7 +185,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   },
   bedrock: {
     label: "Amazon Bedrock",
-    blurb: "Claude, Nova and open models on AWS — connect with a Bedrock API key and Region.",
     iconSlug: "bedrock",
     requiresKey: true,
     // The field takes a bare AWS Region ("eu-central-1") or a full runtime URL;
@@ -209,7 +200,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   },
   deepseek: {
     label: "DeepSeek",
-    blurb: "Connect directly to DeepSeek — low-cost chat and reasoning models.",
     iconSlug: "deepseek",
     requiresKey: true,
     requiresBaseUrl: false,
@@ -221,7 +211,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   },
   mistral: {
     label: "Mistral",
-    blurb: "Connect directly to Mistral — open-weight and frontier models from the EU.",
     iconSlug: "mistral",
     requiresKey: true,
     requiresBaseUrl: false,
@@ -231,7 +220,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   },
   xai: {
     label: "xAI (Grok)",
-    blurb: "Connect directly to xAI's Grok models.",
     iconSlug: "xai",
     requiresKey: true,
     requiresBaseUrl: false,
@@ -241,7 +229,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   },
   groq: {
     label: "Groq",
-    blurb: "Connect directly to Groq — very fast open-weights inference (Llama, Qwen, Kimi).",
     iconSlug: "groq",
     requiresKey: true,
     requiresBaseUrl: false,
@@ -251,7 +238,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   },
   zhipu: {
     label: "Z.AI (GLM)",
-    blurb: "Connect directly to Z.AI — the GLM model family.",
     iconSlug: "zhipu",
     requiresKey: true,
     requiresBaseUrl: false,
@@ -262,7 +248,6 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   },
   ollama: {
     label: "Ollama",
-    blurb: "Run open models locally.",
     iconSlug: "ollama",
     requiresKey: false,
     requiresBaseUrl: true,
@@ -274,17 +259,16 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   },
 };
 
-/** Convenience list for rendering provider options with labels + blurbs. */
+/** Convenience list for rendering provider options. Each one's blurb is the
+ *  `common.providerBlurb.<value>` message. */
 export const PROVIDER_OPTIONS: {
   value: ProviderName;
   label: string;
-  blurb: string;
   iconSlug: string;
   recommended: boolean;
 }[] = PROVIDERS.map((value) => ({
   value,
   label: PROVIDER_META[value].label,
-  blurb: PROVIDER_META[value].blurb,
   iconSlug: PROVIDER_META[value].iconSlug,
   recommended: !!PROVIDER_META[value].recommended,
 }));

@@ -391,7 +391,7 @@ export default function ConnectionsPage() {
                 <ModelPicker
                   variant="field"
                   isAdmin
-                  className="w-56"
+                  className="w-64"
                   value={auxModel.value}
                   onChange={saveAuxModel}
                   placeholder={t("auxModelSame")}

@@ -495,7 +495,7 @@ function FactLines({ facts, total, onChanged }: { facts: FactView[]; total: numb
   const sourceText = useSourceText();
   return (
     <div className="space-y-2">
-      <div className="divide-y overflow-hidden rounded-[22px] bg-card shadow-hairline">
+      <div className="divide-y overflow-hidden rounded-3xl bg-card shadow-hairline">
         {groupBySource(facts, (f) => sourceText(f.source)).map((run) => (
           <div key={`${run.source}:${run.items[0].id}`} className="pb-1.5">
             {/* A run shares one source SENTENCE, so it shares the conversation the

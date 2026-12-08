@@ -37,7 +37,7 @@ export function TopBanner({
     // right edge holds the close button.
     <div
       role="status"
-      className="relative mx-3 mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-[22px] bg-card py-3 pl-4 pr-14 text-sm text-foreground shadow-panel sm:pl-14"
+      className="relative mx-3 mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-3xl bg-card py-3 pl-4 pr-14 text-sm text-foreground shadow-panel sm:pl-14"
     >
       {icon}
       <span>{children}</span>

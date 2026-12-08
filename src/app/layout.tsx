@@ -10,7 +10,7 @@ import { ServiceWorkerRegister } from "@/components/sw-register";
 import { TITLE_TEMPLATE } from "@/lib/metadata";
 import "./globals.css";
 
-// Onest and Lora are served from `fonts/`, not next/font/google. Fetching them
+// Onest is served from `fonts/`, not next/font/google. Fetching it
 // from Google made every build depend on reaching fonts.googleapis.com, which
 // self-hosters cannot assume — an air-gapped or slow-egress build box fails at
 // the font step with nothing wrong in the app. The committed files are the
@@ -28,24 +28,11 @@ import "./globals.css";
 // equal first-class scripts, so Ukrainian prose reads in a native typeface
 // (not a fallback) and long AI answers stay comfortable. Replaces Geist Sans,
 // whose grotesque, engineering character read as a developer tool. Geist Mono
-// is kept for code; Lora carries the serif display headings.
+// is kept for code.
 const onest = localFont({
   src: "./fonts/onest-variable.woff2",
   weight: "100 900",
   variable: "--font-onest",
-  display: "swap",
-});
-
-// Serif display face for hero headings. Cyrillic subset is required — the UI is
-// Ukrainian-first, and Latin-only display serifs (Instrument Serif, Fraunces)
-// would fall back to a generic serif for Cyrillic text.
-const lora = localFont({
-  src: [
-    { path: "./fonts/lora-variable.woff2", style: "normal" },
-    { path: "./fonts/lora-italic-variable.woff2", style: "italic" },
-  ],
-  weight: "400 700",
-  variable: "--font-lora",
   display: "swap",
 });
 
@@ -108,7 +95,7 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      className={`${onest.variable} ${GeistMono.variable} ${lora.variable}`}
+      className={`${onest.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >
       <head>

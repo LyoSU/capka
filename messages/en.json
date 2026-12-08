@@ -23,7 +23,23 @@
     "required": "Required",
     "error": "Something went wrong",
     "saved": "Saved",
-    "discard": "Discard"
+    "discard": "Discard",
+    "providerBlurb": {
+      "litellm": "Any OpenAI-style /v1 endpoint — LiteLLM, vLLM, a custom OpenAI endpoint, or your own gateway in front of any provider.",
+      "openrouter": "Hosted gateway to hundreds of models with one key.",
+      "openai": "Connect directly to OpenAI (api.openai.com).",
+      "azure": "Connect to your Azure OpenAI resource (v1 API). The model is your deployment name — type it if it isn't listed.",
+      "anthropic": "Connect directly to Claude, or to an Anthropic-compatible endpoint (/v1/messages).",
+      "google": "Connect directly to Gemini — the only provider with native video and audio.",
+      "vertex": "Gemini through your Google Cloud project — uses a Vertex AI express-mode API key.",
+      "bedrock": "Claude, Nova and open models on AWS — connect with a Bedrock API key and Region.",
+      "deepseek": "Connect directly to DeepSeek — low-cost chat and reasoning models.",
+      "mistral": "Connect directly to Mistral — open-weight and frontier models from the EU.",
+      "xai": "Connect directly to xAI's Grok models.",
+      "groq": "Connect directly to Groq — very fast open-weights inference (Llama, Qwen, Kimi).",
+      "zhipu": "Connect directly to Z.AI — the GLM model family.",
+      "ollama": "Run open models locally."
+    }
   },
   "errors": {
     "page": {
@@ -2561,7 +2577,7 @@
     "folder": {
       "addTitle": "Attach server folder",
       "addPcTitle": "Connect a folder from your computer",
-      "restartImpact": "The sandbox will restart to attach the folder; any running command stops.",
+      "restartImpact": "The workspace will restart to attach the folder; any running command stops.",
       "pick": "Choose a folder",
       "fromComputer": "from your computer",
       "readOnly": "read-only",

@@ -15,7 +15,7 @@ vi.mock("@/lib/auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/auth")>();
   return { ...actual, requireSession };
 });
-vi.mock("@/lib/db/ownership", () => ({ requireOwned }));
+vi.mock("@/lib/db/ownership", () => ({ requireOwned, findOwned: requireOwned }));
 vi.mock("@/lib/vault/turn-writes", () => ({ readTurnWrites }));
 vi.mock("@/lib/providers/resolve", () => ({ resolveUserModelInfo: vi.fn() }));
 vi.mock("@/lib/billing/limits", () => ({ reserveBudget: vi.fn(), releaseHold: vi.fn() }));

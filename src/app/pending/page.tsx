@@ -43,7 +43,7 @@ export default function PendingPage() {
       title={t("title")}
       description={t("description")}
       footer={
-        <button onClick={signOut} className="min-h-11 font-medium text-foreground underline underline-offset-2">
+        <button onClick={signOut} className="min-h-11 min-w-11 font-medium text-foreground underline underline-offset-2">
           {t("signOut")}
         </button>
       }

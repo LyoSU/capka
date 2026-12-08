@@ -255,7 +255,7 @@ export function AddProviderDialog({
                 </SelectContent>
               </Select>
               <p className="text-xs leading-snug text-muted-foreground">
-                {PROVIDER_OPTIONS.find((p) => p.value === provider)?.blurb}
+                {tc(`providerBlurb.${provider}`)}
               </p>
             </div>
 

@@ -280,7 +280,7 @@ export default function SkillLibrary({ chrome = true }: { chrome?: boolean }) {
       {loading && (
         <div className="space-y-2">
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[4.25rem] rounded-[22px]" />
+            <Skeleton key={i} className="h-[4.25rem] rounded-3xl" />
           ))}
         </div>
       )}
@@ -369,7 +369,7 @@ function SkillGroup({
           </button>
         }
       />
-      <CollapsibleContent className="divide-y overflow-hidden rounded-[22px] bg-card px-4 shadow-hairline">
+      <CollapsibleContent className="divide-y overflow-hidden rounded-3xl bg-card px-4 shadow-hairline">
         {group.skills.map((s) => (
           <SkillRow key={s.id} skill={s} canDelete={s.mine || isAdmin} onToggle={onToggle} onRemove={onRemove} t={t} />
         ))}

@@ -40,6 +40,7 @@ type MessageHitRow = {
   chat_id: string;
   chat_title: string | null;
   chat_kind: string;
+  project_id: string | null;
   project_name: string | null;
   role: string;
   created_at: Date;
@@ -219,7 +220,7 @@ export const GET = apiHandler(async (req: Request) => {
       from visible
     )
     select r.id as message_id, m.chat_id, chats.title as chat_title, chats.kind as chat_kind,
-           p.name as project_name, m.role, m.created_at,
+           chats.project_id, p.name as project_name, m.role, m.created_at,
            -- One line, never a paragraph: the palette row is a single line, so a
            -- snippet carrying newlines would either grow the row or get clipped
            -- by the browser mid-thought instead of by us.
@@ -254,6 +255,7 @@ export const GET = apiHandler(async (req: Request) => {
       chatId: r.chat_id,
       chatTitle: r.chat_title,
       chatKind: r.chat_kind,
+      projectId: r.project_id,
       projectName: r.project_name,
       role: r.role,
       createdAt: r.created_at,

@@ -3,7 +3,7 @@ import { nanoid } from "nanoid";
 import { requireSession, requireActive, requireRole, apiHandler } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { chats, messages, projects } from "@/lib/db/schema";
-import { requireOwned } from "@/lib/db/ownership";
+import { findOwned, requireOwned } from "@/lib/db/ownership";
 import { projectNotDeleted } from "@/lib/projects/live";
 import { resolveUserModelInfo } from "@/lib/providers/resolve";
 import { reserveBudget, releaseHold } from "@/lib/billing/limits";
@@ -342,7 +342,10 @@ export const GET = apiHandler(async (req: Request) => {
   const chatId = searchParams.get("chatId");
   if (!chatId) return Response.json({ error: "Missing chatId" }, { status: 400 });
 
-  const chat = await requireOwned(chats, chatId, userId, "Chat");
+  // A branch page opens before its first send creates the row: no history yet is
+  // an empty transcript, not an error. Someone else's chat reads the same way.
+  const chat = await findOwned(chats, chatId, userId);
+  if (!chat) return Response.json([]);
 
   // The visible conversation is the active branch (root → active leaf), with
   // each node carrying its "‹ i/N ›" sibling position for the version switcher —

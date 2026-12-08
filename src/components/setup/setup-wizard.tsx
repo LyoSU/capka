@@ -64,6 +64,7 @@ export function SetupWizard({
   const router = useRouter();
   const t = useTranslations("setup");
   const tAuth = useTranslations("auth");
+  const tc = useTranslations("common");
   // The server resolves where to resume (see lib/setup). Once a session exists
   // the account is already created, so we never re-show — or let the user back
   // into — the account step; doing so would dead-end on a duplicate sign-up.
@@ -391,7 +392,7 @@ export function SetupWizard({
                       <SelectTrigger id="provider" size="page" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="max-w-(--anchor-width)">
                 {PROVIDER_OPTIONS.map((p) => {
                   const Icon = iconForSlug(p.iconSlug);
                   return (
@@ -405,7 +406,7 @@ export function SetupWizard({
                               <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">{t("provider.recommended")}</span>
                             )}
                           </span>
-                          <span className="text-xs leading-snug text-muted-foreground">{p.blurb}</span>
+                          <span className="text-xs leading-snug text-muted-foreground">{tc(`providerBlurb.${p.value}`)}</span>
                         </span>
                       </span>
                     </SelectItem>

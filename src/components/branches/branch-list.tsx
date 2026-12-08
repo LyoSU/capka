@@ -129,7 +129,7 @@ function BranchRow({ chat, showProject, onUpdate }: { chat: BranchItem; showProj
           <BranchStateBadge chat={chat} className="size-11" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
-              <span className="truncate text-base font-semibold text-foreground">{chat.title || tn("newBranch")}</span>
+              <span className="line-clamp-2 text-base font-semibold text-foreground [overflow-wrap:anywhere]">{chat.title || tn("newBranch")}</span>
               {/* Pinned rows lead their group; this says why. */}
               {chat.pinned && <Pin role="img" aria-label={t("pinned")} className="size-3.5 shrink-0 text-muted-foreground" />}
               {chat.unread && !chat.attention && (

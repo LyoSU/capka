@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useCallback, useRef } from "react";
+import { useEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import {
   Settings,
@@ -55,6 +55,8 @@ import { useShortcutLabel } from "@/hooks/use-shortcut-label";
 import { branchState, useBranchList } from "@/hooks/use-branch-list";
 
 // Up-to-two-letter monogram for the avatar fallback when a user has no photo.
+const subscribeNever = () => () => {};
+
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
@@ -108,7 +110,11 @@ export function AppSidebar() {
   // Full-screen on mobile → the Back gesture should close the nav, not navigate.
   useBackDismiss(isMobile && openMobile, () => setOpenMobile(false));
 
-  const user = session?.user;
+  // The session can already be cached on the client when it hydrates, while the
+  // server rendered without it: read it only once hydrated, or the name and its
+  // initials mismatch the server HTML.
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
+  const user = hydrated ? session?.user : undefined;
   const displayName = user?.name || user?.email || t("account");
   const avatarUrl = user?.image;
 

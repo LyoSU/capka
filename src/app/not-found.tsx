@@ -3,7 +3,6 @@ import { getTranslations } from "next-intl/server";
 import { Compass, Home } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { cn } from "@/lib/utils";
 
 /**
  * Root 404. Catches `notFound()` calls and any unmatched URL across the app.
@@ -21,7 +20,7 @@ export default async function NotFound() {
       hint={t("message")}
       className="min-h-[100dvh]"
     >
-      <Link href="/" className={cn(buttonVariants({ variant: "outline" }))}>
+      <Link href="/" className={buttonVariants({ variant: "outline", size: "pill" })}>
         <Home />
         {t("home")}
       </Link>

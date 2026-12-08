@@ -6,11 +6,18 @@ import { attachedFolders } from "@/lib/db/schema";
 import { resolveWorkspaceTarget, targetParamsFrom } from "@/lib/sandbox/target";
 import { pcFolderLevel, canAttachPc } from "@/lib/manage/controls/folders";
 import { sanitizeFolderName } from "@/lib/folder-bridge/filter";
+import { NotFoundError } from "@/lib/errors";
 
 export const GET = apiHandler(async (req: Request) => {
   const { userId } = await requireActive();
   const { searchParams } = new URL(req.url);
-  const { sessionKey } = await resolveWorkspaceTarget({ userId, ...targetParamsFrom(searchParams) });
+  // A branch that has not been sent to yet has no row, and so no folders.
+  const target = await resolveWorkspaceTarget({ userId, ...targetParamsFrom(searchParams) }).catch((e) => {
+    if (e instanceof NotFoundError) return null;
+    throw e;
+  });
+  if (!target) return Response.json({ folders: [] });
+  const { sessionKey } = target;
   const rows = await db.select().from(attachedFolders).where(eq(attachedFolders.sessionKey, sessionKey));
   return Response.json({ folders: rows.map((f) => ({ id: f.id, kind: f.kind, name: f.name, readOnly: f.readOnly })) });
 });

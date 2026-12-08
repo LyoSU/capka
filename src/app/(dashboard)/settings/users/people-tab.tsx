@@ -142,7 +142,7 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
             {t("pendingTitle")}
             <Badge variant="secondary" className="text-xs">{pending.length}</Badge>
           </div>
-          <div className="overflow-hidden rounded-[22px] bg-state-need-surface divide-y divide-state-need/15">
+          <div className="overflow-hidden rounded-3xl bg-state-need-surface divide-y divide-state-need/15">
             {pending.map((u) => (
               <div key={u.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
                 <div className="min-w-0 flex-1 basis-48">
@@ -192,11 +192,11 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
           ? <SettingsEmpty icon={Search} title={t("noMatches")} hint={t("noMatchesHint")} />
           : <SettingsEmpty icon={Users} title={t("empty")} hint={t("emptyHint")} />
       ) : (
-      <div>
+      <div className="rounded-3xl bg-card px-4 pb-2 shadow-hairline">
         <div className="hidden grid-cols-[1fr_9rem_5rem_9rem_6rem] items-center gap-4 border-b py-2.5 text-sm text-muted-foreground sm:grid">
           <span>{t("colUser")}</span>
           <span>{t("colAccess")}</span>
-          <span className="text-right">{t("colUsage")}</span>
+          <span className="text-right whitespace-nowrap">{t("colUsage")}</span>
           <span>{t("colBudget")}</span>
           <span>{t("colStatus")}</span>
         </div>
@@ -213,14 +213,14 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
               onClick={() => setOpenId(user.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(user.id); } }}
               aria-label={t("openDetails", { name: user.name || user.email })}
-              className="-mx-3 grid cursor-pointer grid-cols-[1fr_auto] items-center gap-4 rounded-md px-3 py-3 text-left outline-none transition-micro hover:bg-hover focus-visible:bg-hover sm:grid-cols-[1fr_9rem_5rem_9rem_6rem] [&+&]:border-t"
+              className="-mx-2 grid cursor-pointer grid-cols-[1fr_auto] items-center gap-4 rounded-[14px] px-2 py-3 text-left outline-none transition-micro hover:bg-hover focus-visible:bg-hover sm:grid-cols-[1fr_9rem_5rem_9rem_6rem] [&+&]:border-t"
             >
               {/* person */}
               <div className="flex min-w-0 items-center gap-2.5">
                 <Icon className="size-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
                   <p className="truncate text-base">{user.name || user.email}</p>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                     {user.email}
                     {user.lastActivityAt ? ` · ${t("activePrefix", { when: relTime(locale, user.lastActivityAt) })}` : ""}
                   </p>

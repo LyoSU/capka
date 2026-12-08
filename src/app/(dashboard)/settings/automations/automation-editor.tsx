@@ -323,7 +323,7 @@ export function AutomationEditor({
                 value={schedule.weekdays}
                 onValueChange={(v) => patchSchedule({ weekdays: (v as string[]).slice().sort() })}
                 variant="outline"
-                size="sm"
+                size="page"
                 spacing={1.5}
                 aria-label={t("weekdayLabel")}
                 className="flex-wrap pt-1"
@@ -438,7 +438,7 @@ export function AutomationEditor({
               value={[threadMode]}
               onValueChange={(v) => v.length && setThreadMode(v[0] as string)}
               variant="outline"
-              size="sm"
+              size="page"
               className="flex-wrap justify-start"
             >
               <ToggleGroupItem value="fresh">{t("threadMode.fresh")}</ToggleGroupItem>
@@ -458,7 +458,7 @@ export function AutomationEditor({
               value={[notifyMode]}
               onValueChange={(v) => v.length && setNotifyMode(v[0] as string)}
               variant="outline"
-              size="sm"
+              size="page"
               className="flex-wrap justify-start"
             >
               <ToggleGroupItem value="always">{t("notifyMode.always")}</ToggleGroupItem>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Settings, Link2, Brain, Users, BarChart3, Sparkles, Wallet, Lock, Download, CalendarClock, ScrollText, Bot } from "lucide-react";
-import { Header } from "@/components/layout/header";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { useBilling } from "@/hooks/use-billing";
@@ -69,14 +69,14 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
   const flatItems = visibleSections.flatMap((section) => section.items);
 
   return (
-    <>
-      <Header title={t("title")} />
-      <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
-        {/* Mobile: flat horizontal scroll tabs (section headers don't fit a
-            single row). No search here: the app sidebar's search button opens the
-            command palette, which indexes every setting — a second field on this
-            screen was the same index behind a second door. */}
-        <nav className="flex gap-1 overflow-x-auto px-3 py-2 md:hidden">
+    <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
+      {/* Mobile: the sidebar trigger, then flat horizontal scroll tabs (section
+          headers don't fit a single row). No "Settings" title above them: each
+          page's own title is the one heading. No search here: the app sidebar's
+          search button opens the command palette, which indexes every setting. */}
+      <div className="flex items-center gap-1 pl-[max(0.75rem,env(safe-area-inset-left))] pt-3 md:hidden">
+        <SidebarTrigger className="shrink-0" />
+        <nav className="flex min-w-0 gap-1 overflow-x-auto px-2 py-2">
           {flatItems.map((item) => (
             <Link
               key={item.href}
@@ -93,40 +93,40 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
-        {/* Desktop: vertical list, grouped by section. Same row height, radius, type
-            size and solid active fill as the app sidebar's menu buttons — it IS a
-            sidebar, one level in, and two navigation scales side by side read as two
-            different products. */}
-        <nav className="hidden w-60 shrink-0 flex-col gap-5 overflow-y-auto p-3 md:flex">
-          {visibleSections.map((section) => (
-            <div key={section.titleKey} className="flex flex-col gap-0.5">
-              <p className="px-3 pb-1.5 text-sm font-medium text-muted-foreground">
-                {t(`nav.sections.${section.titleKey}`)}
-              </p>
-              {section.items.map((item) => {
-                const active = isActiveItem(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex h-11 items-center gap-3 rounded-[14px] px-3 text-[15px] font-medium transition-micro active:scale-[0.99]",
-                      active
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-hover hover:text-foreground"
-                    )}
-                  >
-                    <item.icon className="size-5 shrink-0 stroke-[1.7]" />
-                    {t(`nav.${item.key}`)}
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
-        <div className="flex-1 overflow-y-auto p-4 md:px-10 md:py-8 [scrollbar-gutter:stable]">{children}</div>
       </div>
-    </>
+      {/* Desktop: vertical list, grouped by section. Same row height, radius, type
+          size and solid active fill as the app sidebar's menu buttons — it IS a
+          sidebar, one level in, and two navigation scales side by side read as two
+          different products. */}
+      <nav className="hidden w-60 shrink-0 flex-col gap-5 overflow-y-auto p-3 pt-8 md:flex">
+        {visibleSections.map((section) => (
+          <div key={section.titleKey} className="flex flex-col gap-0.5">
+            <p className="px-3 pb-1.5 text-sm font-medium text-muted-foreground">
+              {t(`nav.sections.${section.titleKey}`)}
+            </p>
+            {section.items.map((item) => {
+              const active = isActiveItem(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex h-11 items-center gap-3 rounded-[14px] px-3 text-[15px] font-medium transition-micro active:scale-[0.99]",
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-hover hover:text-foreground"
+                  )}
+                >
+                  <item.icon className="size-5 shrink-0 stroke-[1.7]" />
+                  {t(`nav.${item.key}`)}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+      <div className="flex-1 overflow-y-auto p-4 md:px-10 md:py-8 [scrollbar-gutter:stable]">{children}</div>
+    </div>
   );
 }
