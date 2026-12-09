@@ -12,6 +12,9 @@ import { posInt } from "@/lib/config/env";
 // its raw due-check (`next_run_at <= $1`) compared a Drizzle-written UTC row
 // against a local-time parameter. Align node-postgres with Drizzle here, once, so
 // no call site has to remember which encoding it is talking to.
+// Drizzle's own queries bypass this parser and hand a raw `sql` field the bare
+// wall-clock string, which a browser then reads as LOCAL time: a timestamp
+// aggregate in a select needs `.mapWith(<its column>)`.
 pgDefaults.parseInputDatesAsUTC = true;
 pgTypes.setTypeParser(pgTypes.builtins.TIMESTAMP, (v) => new Date(`${v}Z`));
 

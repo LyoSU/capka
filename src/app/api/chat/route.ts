@@ -1,14 +1,15 @@
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, isNull } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { requireSession, requireActive, requireRole, apiHandler } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { chats, messages, projects } from "@/lib/db/schema";
+import { chats, messages, projects, users } from "@/lib/db/schema";
+import { matchAcceptLanguage } from "@/i18n/config";
 import { findOwned, requireOwned } from "@/lib/db/ownership";
 import { projectNotDeleted } from "@/lib/projects/live";
 import { resolveUserModelInfo } from "@/lib/providers/resolve";
 import { reserveBudget, releaseHold } from "@/lib/billing/limits";
 import { BudgetExceededError, isAppError } from "@/lib/errors";
-import { enqueueTask, settleMovedPast, type QueueTx } from "@/lib/tasks/queue";
+import { enqueueTask, notifyTaskEnqueued, settleMovedPast, type QueueTx } from "@/lib/tasks/queue";
 import { publishTaskEvent } from "@/lib/tasks/events";
 import type { TaskPayload } from "@/lib/tasks/runner";
 import type { FileRef } from "@/lib/constants";
@@ -32,6 +33,12 @@ export const POST = apiHandler(async (req: Request) => {
       { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } },
     );
   }
+
+  // Someone who never picked a language sees the one their browser asks for, but the
+  // worker has no request to ask: approval cards, manage replies and automations read
+  // `users.locale`, and fell back to English. Record what the page is showing them.
+  const browserLocale = matchAcceptLanguage(req.headers.get("accept-language"));
+  if (browserLocale) await db.update(users).set({ locale: browserLocale }).where(and(eq(users.id, userId), isNull(users.locale)));
 
   const parsed = chatRequestSchema.safeParse(await req.json());
   if (!parsed.success) {
@@ -219,12 +226,19 @@ export const POST = apiHandler(async (req: Request) => {
   // What the runner's reply hangs off: the user message saved just below, or the
   // one a regenerate re-answers. Derived here, from rows this request checked, so
   // the task never needs the transcript the client happens to be showing.
-  let replyParentId = parentId;
+  const payload: TaskPayload = {
+    requestModel: effectiveModel,
+    projectId: effectiveProjectId,
+    replyParentId: parentId,
+    attachedFiles: attachedFiles as FileRef[] | undefined,
+  };
+  let turn: { id: string; created: boolean } | undefined;
 
   // Save user message + update chat title
   if (text) {
     const isNewChat = !existingChat || existingChat.title === "New Chat";
     const newUserId = userMessageId || nanoid();
+    payload.replyParentId = newUserId;
     // Order matters: the message row must exist before the chat's
     // active_leaf_id can reference it (FK), so these can't run in parallel.
     // False when the id is some other row's.
@@ -291,14 +305,18 @@ export const POST = apiHandler(async (req: Request) => {
       // Going past a reply that still waits on the user settles it in the same
       // transaction, so its card never outlives the message that skipped it.
       if (parentWaits) await settleMovedPast(parentId!, exec);
+      // In the same commit as the message: a turn starting in between would answer
+      // this message without finding a task to absorb, and the task enqueued after
+      // it would then answer it a second time, as a sibling reply.
+      turn = await enqueueTask({ id: taskId, chatId, userId, payload }, exec);
       return true;
     };
     const saved = await db.transaction(save);
     if (!saved) return Response.json({ error: "Message id already in use.", code: "MESSAGE_ID_IN_USE" }, { status: 409 });
+    if (turn?.created) await notifyTaskEnqueued(turn.id).catch(() => {}); // else the poll finds it
     // Every open tab, this one included, still holds that reply with a live card, and
     // a finished turn re-reads only its own rows: reload them, as a Telegram message does.
     if (parentWaits) void publishTaskEvent(userId, { type: "new_message", chatId }).catch(() => {});
-    replyParentId = newUserId;
   } else if (existingChat) {
     // A regenerate. `updatedAt` is bumped unconditionally, not only when a setting
     // changed: it is what orders the sidebar and what `resolveInitialModel` reads
@@ -309,18 +327,12 @@ export const POST = apiHandler(async (req: Request) => {
 
   // Enqueue a durable task. The worker rebuilds model/tools/prompt from this
   // payload and runs it in the background — independent of this request.
-  const payload: TaskPayload = {
-    requestModel: effectiveModel,
-    projectId: effectiveProjectId,
-    replyParentId,
-    attachedFiles: attachedFiles as FileRef[] | undefined,
-  };
   // Coalesces if the chat already has a pending turn (another tab/device, a
   // queued follow-up, a stale-after-failure resend) — the message we just
   // persisted folds into that turn instead of spawning a parallel one. The
   // returned id is the turn that will actually answer, so the client's stop
   // button targets a real, live turn rather than a phantom.
-  const { id: turnId, created } = await enqueueTask({ id: taskId, chatId, userId, payload });
+  const { id: turnId, created } = turn ?? await enqueueTask({ id: taskId, chatId, userId, payload });
   // A created turn now OWNS this hold and reconciles it to the real cost at
   // finalize. A folded/raced turn (created=false) does not — the finally releases
   // our hold; the turn that actually answers carries its own.

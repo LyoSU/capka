@@ -6,23 +6,30 @@ All notable changes to Capka are documented here. Format follows
 
 ## [Unreleased]
 
+> **⚠ Breaking — stop the old platform container before starting this release (no rolling or side-by-side deploy): an old container on the same database can rename or delete a main conversation.**
+
 ### Changed
-- New colour palette in both themes: cool page, white paper, blue accent; adds state colours and a glass material for floating navigation. No action needed.
-- Redesigned shell: floating glass sidebar with 44px rows, glass composer, and message bubbles for both sides of the conversation. No action needed.
+- Redesigned interface throughout: new palette in both themes, floating glass sidebar and composer, message bubbles, and the same shapes on every screen including sign-in, setup, settings and the public share page. No action needed.
+- The bundled Lora font is no longer shipped.
 - Viewers (read-only role) can no longer create, edit or run automations, or add, edit or remove MCP connectors.
 - `POST /api/extensions`, `/api/extensions/install` and `/api/admin/marketplaces/install` are removed (405/404); installs go through the review flow only.
 - The sandbox-controller `/health` response no longer includes `sessions`.
 - `sandbox-controller` dependencies updated within their existing semver ranges.
 - Each person and each project now gets one main conversation, created by migration `0083_main_conversation` at boot; existing chats become branches. A main can't be renamed, shared, archived, moved or deleted (409 `main_conversation_locked`).
-- Upgrading to this release: stop the old platform container before starting the new one; an old container on the same database can rename or delete a main conversation.
 - Telegram messages now go to each person's main conversation (shown at `/`), which can also be answered from the web; a linked user's current Telegram chat becomes their main. `/new` returns to it instead of opening a new chat.
 - `/` opens the main conversation; `/branches` lists branches by state; the sidebar no longer lists chats.
 - A conversation opens on its latest 40 messages, with "Show earlier messages" above them; `GET /api/chat` takes `before=` and `around=<messageId>`.
 - An approval or question raised by a web turn in a main conversation is also sent to the person's linked Telegram chat and can be answered from either side; finished web replies are not sent to Telegram.
+- `GET /api/chat` answers 200 `[]` for a chat that does not exist or is not the caller's (was 404); `GET /api/folders` answers `{"folders":[]}` likewise. `GET /api/search` message hits carry `projectId`.
+- A person who never picked a language has their browser's language saved to `users.locale` on their first web message, so approval cards, manage replies and automations use it instead of English.
 
 ### Fixed
 - A malformed JSON request body is answered with 400 instead of a logged 500.
 - Two messages sent to one conversation at the same moment (web and Telegram, or two tabs) are chained instead of one being hidden as a second version.
+- A message sent just as a reply started could get a second, duplicate reply (web and Telegram).
+- The projects list counted 0 chats for every project.
+- Last-activity times (users table and detail, usage People tab, project lists) were shifted by the viewer's UTC offset, e.g. "2 hours ago" for a user who just signed in.
+- A Telegram question answered on the web loses its buttons instead of answering "expired" when tapped.
 - `PUT /api/admin/billing` rejects a negative or non-numeric spend cap with 400.
 - Deleting a marketplace uninstalls the plugins it provided; deleting a project or a user also drops their connectors' cached tool schemas.
 - "Forget everything" in memory settings also removes saved notes.

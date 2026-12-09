@@ -231,7 +231,7 @@ async function reconcile(): Promise<void> {
 async function refreshCatalogIfStale(): Promise<void> {
   try {
     const [row] = await db
-      .select({ n: sql<number>`count(*)::int`, latest: sql<Date | null>`max(${models.updatedAt})` })
+      .select({ n: sql<number>`count(*)::int`, latest: sql<Date | null>`max(${models.updatedAt})`.mapWith(models.updatedAt) })
       .from(models);
     const empty = !row || row.n === 0;
     const stale = row?.latest ? Date.now() - new Date(row.latest).getTime() > CATALOG_STALE_MS : true;

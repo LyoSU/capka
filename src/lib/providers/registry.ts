@@ -47,7 +47,6 @@ export type Modality = "image" | "pdf" | "audio" | "video";
 export interface ProviderMeta {
   /** Human-facing name shown in dropdowns and provider cards. */
   label: string;
-  /** One-liner shown under the option to explain when to pick it. */
   /** Surface this as the suggested choice in setup. */
   recommended?: boolean;
   /** Slug for `iconForSlug()` — keeps brand icons consistent everywhere. */

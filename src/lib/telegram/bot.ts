@@ -6,7 +6,7 @@ import { db, pool } from "@/lib/db";
 import { telegramLinks, linkCodes, chats, messages, users, accounts, tasks } from "@/lib/db/schema";
 import { getSetting, setSetting } from "@/lib/settings";
 import { publishTaskEvent } from "@/lib/tasks/events";
-import { enqueueTask, requestCancel, cancelQueuedTurn, settleMovedPast, ORPHAN_HOLD_AGE_MS } from "@/lib/tasks/queue";
+import { enqueueTask, notifyTaskEnqueued, requestCancel, cancelQueuedTurn, settleMovedPast, ORPHAN_HOLD_AGE_MS } from "@/lib/tasks/queue";
 import { resolveUserModelInfo } from "@/lib/providers/resolve";
 import { reserveBudget, releaseHold } from "@/lib/billing/limits";
 import { BudgetExceededError, isAppError } from "@/lib/errors";
@@ -318,12 +318,21 @@ async function ingest(ctx: Context, text: string, files: TgFile[]): Promise<void
   // placeholder title: name it from its first real message, like the web does.
   // A main conversation has no title by design and is never named.
   const needsTitle = chat.kind === "branch" && (!chat.title || chat.title === "Telegram Chat") && Boolean(text.trim());
+  // Answer the message we just added; the runner rebuilds the branch above it.
+  const payload: TaskPayload = {
+    requestModel: chat.model ?? undefined,
+    projectId: chat.projectId ?? undefined,
+    replyParentId: tgUserId,
+    attachedFiles: attachedFiles.length ? attachedFiles : undefined,
+    origin: { platform: "telegram", telegramChatId: ctx.chat!.id, locale: ctx.from?.language_code },
+  };
   // The leaf is re-read under the chat row's lock, not taken from the read above: a
   // web send into the same main conversation can land in between, and chaining onto
   // the stale leaf would make the two messages sibling versions, one of them hidden.
   // Typing instead of tapping the card the leaf waits on goes past it, so that card
   // is settled with this message (a no-op for a leaf that waits on nothing).
-  await db.transaction(async (tx) => {
+  // The task commits with the message, like the web send (see the chat route).
+  const { id: turnId, created } = await db.transaction(async (tx) => {
     const [locked] = await tx.select({ leaf: chats.activeLeafId }).from(chats).where(eq(chats.id, chat.id)).for("no key update");
     const leaf = locked?.leaf ?? null;
     await tx.insert(messages).values({
@@ -345,21 +354,13 @@ async function ingest(ctx: Context, text: string, files: TgFile[]): Promise<void
       ...(needsTitle ? { title: text.slice(0, 100) } : {}),
     }).where(eq(chats.id, chat.id));
     if (leaf) await settleMovedPast(leaf, tx);
+    return enqueueTask({ id: tgTaskId, chatId: chat.id, userId: link.userId, payload }, tx);
   });
+  // A created turn owns the hold now. A folded one won't run — the finally
+  // releases ours; the turn that answers carries its own.
+  handedOff = created;
+  if (created) await notifyTaskEnqueued(turnId).catch(() => {}); // else the poll finds it
   await publishTaskEvent(link.userId, { type: "new_message", chatId: chat.id });
-
-    // Answer the message we just added; the runner rebuilds the branch above it.
-    const payload: TaskPayload = {
-      requestModel: chat.model ?? undefined,
-      projectId: chat.projectId ?? undefined,
-      replyParentId: tgUserId,
-      attachedFiles: attachedFiles.length ? attachedFiles : undefined,
-      origin: { platform: "telegram", telegramChatId: ctx.chat!.id, locale: ctx.from?.language_code },
-    };
-    const { id: turnId, created } = await enqueueTask({ id: tgTaskId, chatId: chat.id, userId: link.userId, payload });
-    // A created turn owns the hold now. A folded one won't run — the finally
-    // releases ours; the turn that answers carries its own.
-    handedOff = created;
     await ctx.replyWithChatAction("typing").catch(() => {});
 
     // Say so when this message is NOT being answered now. A chat's turns are

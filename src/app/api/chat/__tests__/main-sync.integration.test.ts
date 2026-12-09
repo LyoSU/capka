@@ -94,6 +94,7 @@ run("one main conversation, two windows", () => {
     await q(`UPDATE chats SET active_leaf_id = NULL WHERE user_id = $1`, [U]);
     await q(`DELETE FROM messages WHERE chat_id IN (SELECT id FROM chats WHERE user_id = $1)`, [U]);
     await q(`DELETE FROM chats WHERE user_id = $1`, [U]);
+    await q(`UPDATE "user" SET locale = NULL WHERE id = $1`, [U]);
   };
   beforeAll(async () => {
     await q(`INSERT INTO "user" (id, name, email) VALUES ($1,'T','main-sync@test.local') ON CONFLICT (id) DO NOTHING`, [U]);
@@ -160,6 +161,30 @@ run("one main conversation, two windows", () => {
     }
     expect(await children("ms-a1")).toEqual(["ms-w1"]);
     expect((await q(`SELECT metadata->>'status' AS s FROM messages WHERE id = 'ms-a1'`))[0].s).toBe("completed");
+  });
+
+  // A turn starting the moment the message commits answers it and absorbs the queued
+  // task for it; a task enqueued only after that commit found nothing to absorb it and
+  // answered the same message again, as a sibling reply.
+  it("enqueues each message's turn before the message is visible to a starting turn", async () => {
+    const visibleAtEnqueue: number[] = [];
+    enqueueTask.mockImplementation(async (t: { id: string; payload: { replyParentId: string } }) => {
+      visibleAtEnqueue.push((await q(`SELECT 1 FROM messages WHERE id = $1`, [t.payload.replyParentId])).length);
+      return { id: t.id, created: true };
+    });
+    expect((await web("ms-w1")).status).toBe(200);
+    await telegram("from the phone");
+    expect(visibleAtEnqueue).toEqual([0, 0]);
+  });
+
+  it("records the browser's language for someone who never picked one, and only then", async () => {
+    const send = (id: string, lang: string) =>
+      POST(new Request("http://x/api/chat", { method: "POST", headers: { "accept-language": lang }, body: JSON.stringify({ chatId: MAIN, userMessage: id, userMessageId: id }) }));
+    expect((await send("ms-l1", "uk-UA,uk;q=0.9,en;q=0.8")).status).toBe(200);
+    expect((await q(`SELECT locale FROM "user" WHERE id = $1`, [U]))[0].locale).toBe("uk");
+    // A choice already made, in the switcher or by this, is not overwritten.
+    expect((await send("ms-l2", "en-US")).status).toBe(200);
+    expect((await q(`SELECT locale FROM "user" WHERE id = $1`, [U]))[0].locale).toBe("uk");
   });
 
   it("keeps an edit on the parent it names", async () => {

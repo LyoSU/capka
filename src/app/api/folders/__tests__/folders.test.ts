@@ -94,6 +94,13 @@ describe("GET /api/folders", () => {
     const r = await GET(jsonReq("http://x/api/folders?chatId=c1", "GET"));
     expect((await r.json()).folders).toEqual([{ id: "f1", kind: "pc", name: "docs", readOnly: false }]);
   });
+  it("an unsent branch or someone else's chat lists nothing, never their folders", async () => {
+    h.setRows([{ id: "f1", kind: "pc", name: "docs", readOnly: false, sessionKey: "c1" }]);
+    requireOwned.mockRejectedValue(new NotFoundError("Chat"));
+    const r = await GET(jsonReq("http://x/api/folders?chatId=c1", "GET"));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ folders: [] });
+  });
 });
 
 describe("DELETE /api/folders/[id]", () => {

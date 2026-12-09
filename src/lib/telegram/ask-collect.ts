@@ -31,6 +31,8 @@ type Collection = {
    *  (and reported "answered") while the tool call already timed out. A durable
    *  `ask` has no expiry — its DB snapshot waits indefinitely. */
   expiresAt?: number;
+  /** The Telegram message carrying the current field's buttons. */
+  promptMsgId?: number;
 };
 
 // On `globalThis`, like tool-cache.ts: the worker's delivery sink starts a collection
@@ -70,7 +72,18 @@ async function promptField(bot: Bot, chatId: number, c: Collection): Promise<voi
     opts.forEach((op, i) => kb.text(op.label, `ta:${c.cursor}:${i}`).row());
   }
   kb.text(t("skip"), "taskip");
-  await bot.api.sendMessage(chatId, field.label, { reply_markup: kb }).catch(() => {});
+  c.promptMsgId = (await bot.api.sendMessage(chatId, field.label, { reply_markup: kb }).catch(() => null))?.message_id;
+}
+
+/** The question was answered on the web: forget it here and take its buttons off,
+ *  so a tap on them cannot answer "expired". Only the owner's answer does this. */
+export async function dropAskPrompt(userId: string, messageId: string): Promise<void> {
+  for (const [chatId, c] of collections) {
+    if (c.userId !== userId || c.messageId !== messageId) continue;
+    collections.delete(chatId);
+    const { getBot } = await import("./bot");
+    if (c.promptMsgId) await (await getBot())?.api.editMessageReplyMarkup(chatId, c.promptMsgId).catch(() => {});
+  }
 }
 
 /** Begin collecting answers for a suspended question. `ttlMs` bounds how long the

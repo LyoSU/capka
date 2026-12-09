@@ -18,7 +18,7 @@ export const GET = apiHandler(async () => {
   // The outer id is written qualified: drizzle renders `${projects.id}` bare here,
   // and a bare "id" inside `from chats` binds to the CHATS row, so every count was 0.
   const chatCount = sql<number>`(select count(*)::int from ${chats} where ${chats.projectId} = "projects"."id" and ${chats.archived} = false and ${chats.kind} = 'branch')`;
-  const lastChatAt = sql<Date | null>`(select max(${chats.updatedAt}) from ${chats} where ${chats.projectId} = "projects"."id" and ${chats.archived} = false and (${chats.kind} = 'branch' or ${chats.activeLeafId} is not null))`;
+  const lastChatAt = sql<Date | null>`(select max(${chats.updatedAt}) from ${chats} where ${chats.projectId} = "projects"."id" and ${chats.archived} = false and (${chats.kind} = 'branch' or ${chats.activeLeafId} is not null))`.mapWith(chats.updatedAt);
   const rows = await db
     .select({
       id: projects.id,

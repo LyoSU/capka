@@ -23,7 +23,7 @@ export const GET = apiHandler(async (_req, { params }) => {
   const [counts] = await db
     .select({
       chatCount: sql<number>`(select count(*)::int from ${chats} where ${chats.projectId} = ${id} and ${chats.archived} = false and ${chats.kind} = 'branch')`,
-      lastChatAt: sql<Date | null>`(select max(${chats.updatedAt}) from ${chats} where ${chats.projectId} = ${id} and ${chats.archived} = false and (${chats.kind} = 'branch' or ${chats.activeLeafId} is not null))`,
+      lastChatAt: sql<Date | null>`(select max(${chats.updatedAt}) from ${chats} where ${chats.projectId} = ${id} and ${chats.archived} = false and (${chats.kind} = 'branch' or ${chats.activeLeafId} is not null))`.mapWith(chats.updatedAt),
       connectorCount: sql<number>`(select count(*)::int from ${mcpServers} where ${mcpServers.projectId} = ${id})`,
       skillCount: sql<number>`(select count(*)::int from ${skills} where ${skills.projectId} = ${id})`,
       automationCount: sql<number>`(select count(*)::int from ${automations} where ${automations.projectId} = ${id} and ${automations.enabled} = true)`,

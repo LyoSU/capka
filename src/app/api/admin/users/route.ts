@@ -51,7 +51,7 @@ async function userDetail(userId: string): Promise<Response> {
       .select({
         chats: sql<number>`count(*) filter (where ${chats.archived} is not true and ${chats.kind} = 'branch')::int`,
         projects: sql<number>`count(distinct ${chats.projectId})::int`,
-        lastChatAt: sql<string | null>`max(${chats.updatedAt})`,
+        lastChatAt: sql<Date | null>`max(${chats.updatedAt})`.mapWith(chats.updatedAt),
       })
       .from(chats)
       .where(and(eq(chats.userId, userId), sql`(${chats.kind} = 'branch' or ${chats.activeLeafId} is not null)`)),
@@ -105,7 +105,7 @@ export const GET = apiHandler(async (req: Request) => {
       .groupBy(usage.userId),
     // Session activity, NOT login: updatedAt is refreshed while a session lives,
     // so the max is the last time we saw the user, not a guaranteed sign-in stamp.
-    db.select({ userId: sessions.userId, last: sql<string | null>`max(${sessions.updatedAt})` }).from(sessions).groupBy(sessions.userId),
+    db.select({ userId: sessions.userId, last: sql<Date | null>`max(${sessions.updatedAt})`.mapWith(sessions.updatedAt) }).from(sessions).groupBy(sessions.userId),
     // Logical turns: assistant messages that reached a terminal "completed"
     // status, attributed to the chat's owner. Read from messages (not tasks —
     // those are retention-pruned at 30 days and would truncate the window).

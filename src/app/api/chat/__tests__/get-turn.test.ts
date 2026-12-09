@@ -127,6 +127,18 @@ describe("GET /api/chat with before / around", () => {
   });
 });
 
+describe("GET /api/chat for a chat that is not the caller's", () => {
+  it("answers 200 [] whether it is missing or someone else's, reading nothing", async () => {
+    requireOwned.mockResolvedValue(null);
+    expect(await get("chatId=someone-elses")).toEqual([]);
+    expect(await get("chatId=missing&messageId=a2")).toEqual([]);
+    // The lookup is scoped to the caller, so the two cases are one query result.
+    expect(requireOwned).toHaveBeenCalledWith(expect.anything(), "someone-elses", "u");
+    expect(fullReads.ids).toHaveLength(0);
+    expect(readTurnWrites).not.toHaveBeenCalled();
+  });
+});
+
 describe("the chat page's first paint", () => {
   it("is the same answer GET /api/chat gives, from the same loader", async () => {
     const viaRoute = await get("chatId=c1");

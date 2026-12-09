@@ -2,6 +2,7 @@ import { z } from "zod";
 import { apiHandler, requireActive } from "@/lib/auth";
 import { answerAskForUser, answerElicitationForUser } from "@/lib/ask/authed";
 import { guardRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { dropAskPrompt } from "@/lib/telegram/ask-collect";
 
 const bodySchema = z.object({
   messageId: z.string().min(1),
@@ -34,5 +35,8 @@ export const POST = apiHandler(async (req: Request) => {
   const outcome = d.kind === "elicitation"
     ? ((await answerElicitationForUser(userId, d)) ? "applied" : "gone")
     : await answerAskForUser(userId, d);
+  // The same question may be waiting in Telegram too (a main conversation is one chat
+  // in two windows); "busy" leaves it live there as well.
+  if (outcome !== "busy") await dropAskPrompt(userId, d.messageId);
   return Response.json({ ok: outcome === "applied", outcome });
 });

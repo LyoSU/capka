@@ -21,10 +21,13 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { AppError, BudgetExceededError } from "@/lib/errors";
-import { startAskCollection, onAskText } from "../ask-collect";
+import { startAskCollection, onAskText, dropAskPrompt } from "../ask-collect";
 
 const sent: string[] = [];
-const bot = { api: { sendMessage: vi.fn(async (_c: number, text: string) => { sent.push(text); }) } } as unknown as Bot;
+const bot = {
+  api: { sendMessage: vi.fn(async (_c: number, text: string) => { sent.push(text); return { message_id: 42 }; }), editMessageReplyMarkup: vi.fn(async () => true) },
+} as unknown as Bot;
+vi.mock("../bot", () => ({ getBot: async () => bot }));
 const CHAT = 555;
 const oneTextField: AskForm = { fields: [{ id: "q", label: "Your name?", kind: "text" }] };
 
@@ -114,5 +117,17 @@ describe("telegram ask-collect — a turn that could not continue", () => {
     expect(sent).toEqual(["stopped"]);
     // The answer is recorded, so the next message is a new turn, not another answer.
     expect(await onAskText(bot, CHAT, "u1", "Bob")).toBe(false);
+  });
+});
+
+describe("telegram ask-collect — answered on the web", () => {
+  it("takes the buttons off the prompt and stops collecting, for the owner only", async () => {
+    await startAskCollection(bot, CHAT, { userId: "u1", messageId: "m1", form: oneTextField, kind: "ask" });
+    await dropAskPrompt("someone-else", "m1");
+    expect(bot.api.editMessageReplyMarkup).not.toHaveBeenCalled();
+
+    await dropAskPrompt("u1", "m1");
+    expect(bot.api.editMessageReplyMarkup).toHaveBeenCalledWith(CHAT, 42);
+    expect(await onAskText(bot, CHAT, "u1", "Alice")).toBe(false);
   });
 });

@@ -262,7 +262,7 @@ export const GET = apiHandler(async (req: Request) => {
     db.select({ n: sql<number>`count(*)::int` }).from(users).where(eq(users.status, "active")).then((r) => r[0]),
     // Per-member turns + last activity in the period (People tab columns).
     db
-      .select({ userId: chats.userId, turns: turnCount, lastAt: sql<string>`max(${am.createdAt})` })
+      .select({ userId: chats.userId, turns: turnCount, lastAt: sql<Date>`max(${am.createdAt})`.mapWith(am.createdAt) })
       .from(am)
       .innerJoin(chats, eq(chats.id, am.chatId))
       .leftJoin(um, eq(um.id, am.parentId))
@@ -296,7 +296,7 @@ export const GET = apiHandler(async (req: Request) => {
       .where(and(eq(usage.pending, false), eq(usage.onSharedKey, true), sql`${usage.createdAt} >= date_trunc('month', now())`))
       .groupBy(usage.userId),
     db
-      .select({ userId: chats.userId, lastAt: sql<string>`max(${am.createdAt})` })
+      .select({ userId: chats.userId, lastAt: sql<Date>`max(${am.createdAt})`.mapWith(am.createdAt) })
       .from(am)
       .innerJoin(chats, eq(chats.id, am.chatId))
       .where(and(eq(am.role, "assistant"), sql`${am.metadata}->>'status' is not null`))
@@ -329,7 +329,7 @@ export const GET = apiHandler(async (req: Request) => {
   const tierCap = new Map(allTiers.map((t) => [t.id, t.limitMonth == null ? null : Number(t.limitMonth)]));
   const defaultCap = defaultTier.limitMonth == null ? null : Number(defaultTier.limitMonth);
   const spendMap = new Map(sharedSpendMonth.map((r) => [r.userId, Number(r.spend)]));
-  const lastMap = new Map(lastTurnAll.map((r) => [r.userId, r.lastAt]));
+  const lastMap = new Map(lastTurnAll.map((r) => [r.userId, r.lastAt?.toISOString() ?? null]));
   const members: AttentionMember[] = allUsers.map((u) => ({
     userId: u.id,
     name: u.name,
