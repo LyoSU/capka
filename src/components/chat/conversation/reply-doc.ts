@@ -27,7 +27,8 @@ const TABLE_ROW = /^\s*\|.*\|/;
 const PIPE = /^\s*\|/;
 const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 // A list item that is only a workspace path: the files card lists it, the bubble need not.
-const PATH_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(?:`\/workspace\/[^`]+`|\/workspace\/\S+)\s*$/;
+// Under four columns of indent, so a line of indented code is never one.
+const PATH_ITEM = /^ {0,3}(?:[-*+]|\d+[.)])\s+(?:`\/workspace\/[^`]+`|\/workspace\/\S+)\s*$/;
 
 /** The reply cut into prose runs and GFM tables, fences respected (a `|` line inside a
  *  code block is code). A table is its header row, its rule row and the rows after.
@@ -106,7 +107,14 @@ export function replyDoc(text: string, live = false): ReplyDoc | null {
  *  own card, so list items that only name a workspace path leave the prose — a reply
  *  that is just "here are the files" stays a bubble and a card, never a document. */
 export function replyLayout(text: string, { live = false, files = false } = {}): ReplyLayout {
-  const body = files ? text.split("\n").filter((l) => !PATH_ITEM.test(l)).join("\n").replace(/\n{3,}/g, "\n\n") : text;
+  let fence: string | null = null;
+  // Prose only: a fence's content (closed or still streaming) is never touched.
+  const body = !files ? text : text.split("\n").filter((l) => {
+    const f = FENCE.exec(l)?.[1];
+    if (fence) { if (f && f[0] === fence[0] && f.length >= fence.length) fence = null; return true; }
+    if (f) fence = f;
+    return !!f || !PATH_ITEM.test(l);
+  }).join("\n");
   const doc = replyDoc(body, live);
   if (doc) return { doc, segments: doc.lead ? [{ kind: "prose", text: doc.lead }] : [] };
   return { doc: null, segments: replySegments(body, live) };

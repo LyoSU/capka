@@ -229,4 +229,13 @@ run("one main conversation, two windows", () => {
     }
     expect(await mainConversationOrigin(MAIN, U)).toMatchObject({ promptsOnly: true });
   });
+
+  it("another person's off switch leaves this person's prompts on", async () => {
+    await q(`INSERT INTO settings (key, value) VALUES ($1, 'true')`, [`telegram_prompts_off:someone-else`]);
+    try {
+      expect(await mainConversationOrigin(MAIN, U)).toMatchObject({ telegramChatId: TG, promptsOnly: true });
+    } finally {
+      await q(`DELETE FROM settings WHERE key = $1`, [`telegram_prompts_off:someone-else`]);
+    }
+  });
 });

@@ -13,6 +13,8 @@ All notable changes to Capka are documented here. Format follows
 - The agent in a main conversation can start a branch that works on its own and reports back into the main when it finishes (`start_branch`); migration `0084_branch_parent` adds `chats.parent_chat_id` at boot. `BRANCH_MAX_OPEN` (default 3) caps the branches one main may have working at once.
 - Memory keeps the person's standing instructions as rules, sent every turn (up to 25 per person and per project) and editable on the memory page; a correction in the person's own words replaces the old fact even after the conversation read a file. Migration `0085_vault_claim_rule` adds a `vault_claims.kind` CHECK at boot.
 - The memory page marks an inferred fact unused for 90 days, which the assistant no longer relies on; "Still true" keeps it for good.
+- Settings › Notifications has a per-person switch to stop copying web questions and approvals to Telegram.
+- Adding a connector offers one-click Notion, Atlassian and Linear, each signed in with the person's own account; any other server still takes a pasted address.
 
 ### Changed
 - Interface rebuilt throughout: new palette in both themes, floating glass sidebar and composer, message bubbles, and the same shapes on every screen including sign-in, setup, settings and the public share page. No action needed.
@@ -30,6 +32,9 @@ All notable changes to Capka are documented here. Format follows
 - A turn reads the conversation only from its newest compaction checkpoint on; the transcript divider for it reads "Earlier, in brief" and shows the date it covers.
 - A main conversation no longer shows the context-window meter; admins still see the numbers in a reply's info popover.
 - A file opened beside the conversation reads as a document: contents chips for Markdown, PDF and converted documents, a reading width of its own, and the branches panel steps aside while it is open; HTML previews lose their Source toggle (Download still has the file).
+- The composer stays usable while a question or approval waits: sending past a question skips it, sending past an approval leaves it not approved.
+- The spreadsheet viewer shows a number it cannot read unambiguously as written, and totals only amount and count columns.
+- Files shared to Capka from another app ("Share" / "Open with") land in the main conversation.
 
 ### Fixed
 - A malformed JSON request body is answered with 400 instead of a logged 500.
@@ -70,6 +75,8 @@ All notable changes to Capka are documented here. Format follows
 - `GET /api/auth/registration-status`, which nothing called.
 - `POST /api/extensions`, `/api/extensions/install` and `/api/admin/marketplaces/install` are removed (405/404); installs go through the review flow only.
 - The sandbox-controller `/health` response no longer includes `sessions`.
+- Moving a conversation between projects from the UI.
+- The greeting landing page; `/` opens the main conversation.
 
 ## [0.47.1] - 2026-11-10
 

@@ -82,3 +82,25 @@ run("PUT /api/admin/users status lifecycle", () => {
     expect(await count("session")).toBe(0);
   });
 });
+
+// The "copy questions to Telegram" off-switch is a settings row keyed by user id, not a
+// foreign key, so no cascade takes it: deleting the account has to.
+run("DELETE /api/admin/users", () => {
+  const D = "deleted-prompts-test-user";
+  it("takes the person's Telegram prompts switch with them, and no one else's", async () => {
+    const { pool } = await import("@/lib/db");
+    requireAdmin.mockResolvedValue({ userId: ADMIN, role: "admin", status: "active" });
+    await pool.query(`INSERT INTO "user" (id, name, email) VALUES ($1,'D','deleted-prompts@test.local') ON CONFLICT (id) DO NOTHING`, [D]);
+    const keys = [`telegram_prompts_off:${D}`, `telegram_prompts_off:${U}`];
+    await pool.query(`INSERT INTO settings (key, value) VALUES ($1,'true'), ($2,'true') ON CONFLICT (key) DO NOTHING`, keys);
+    try {
+      const { DELETE } = await import("@/app/api/admin/users/route");
+      expect((await DELETE(new Request(`http://localhost/api/admin/users?userId=${D}`, { method: "DELETE" }))).status).toBe(200);
+      const left = await pool.query(`SELECT key FROM settings WHERE key = ANY($1) ORDER BY key`, [keys]);
+      expect(left.rows.map((r) => r.key)).toEqual([`telegram_prompts_off:${U}`]);
+    } finally {
+      await pool.query(`DELETE FROM settings WHERE key = ANY($1)`, [keys]);
+      await pool.query(`DELETE FROM "user" WHERE id = $1`, [D]);
+    }
+  });
+});

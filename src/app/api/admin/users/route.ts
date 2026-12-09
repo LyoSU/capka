@@ -1,11 +1,12 @@
 import { eq, and, gte, sql, desc, or, inArray } from "drizzle-orm";
 import { requireAdmin, apiHandler, type Role } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { sessions, users, usage, tiers, chats, messages, capabilityPolicies, telegramLinks, linkCodes, mcpServers, projects } from "@/lib/db/schema";
+import { sessions, users, usage, tiers, chats, messages, capabilityPolicies, telegramLinks, linkCodes, mcpServers, projects, settings } from "@/lib/db/schema";
 import { clearCachedTools } from "@/lib/mcp/tool-cache";
 import { audit } from "@/lib/governance/audit";
 import { getLimitStatus } from "@/lib/billing/limits";
 import { purgeUserSpaces } from "@/lib/vault/spaces";
+import { TELEGRAM_PROMPTS_OFF } from "@/lib/tasks/delivery";
 
 const since30d = () => new Date(Date.now() - 30 * 86_400_000);
 
@@ -253,6 +254,8 @@ export const DELETE = apiHandler(async (req: Request) => {
     const [row] = await tx.delete(users).where(eq(users.id, userId)).returning({ id: users.id, name: users.name, email: users.email });
     if (!row) return null;
     await purgeUserSpaces(userId, tx);
+    // A settings row keyed by the id, not a foreign key: no cascade reaches it.
+    await tx.delete(settings).where(eq(settings.key, TELEGRAM_PROMPTS_OFF + userId));
     return row;
   });
   if (!deleted) return Response.json({ error: "User not found" }, { status: 404 });

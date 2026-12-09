@@ -61,6 +61,7 @@ vi.mock("@/lib/net/ssrf", () => ({
 }));
 
 import { connectMcpServer } from "../client";
+import { KNOWN_CONNECTORS } from "@/components/settings/extensions/connector-form";
 
 const remote = (url: string, transport?: "http" | "sse") => ({
   name: "srv",
@@ -102,5 +103,12 @@ describe("connectMcpServer — remote transport selection", () => {
   it("keeps the per-request deadline for Streamable HTTP", async () => {
     await connectMcpServer(remote("https://host.example/mcp", "http"), {});
     expect(guardedFetchCalls.at(-1)?.timeoutMs).toBeGreaterThan(0);
+  });
+});
+
+describe("the one-click connector catalogue", () => {
+  it("lists only servers a person signs in to themselves, each dialled as Streamable HTTP", () => {
+    expect(KNOWN_CONNECTORS.map((k) => k.key)).toEqual(["notion", "atlassian", "linear"]);
+    for (const k of KNOWN_CONNECTORS) expect(inferRemoteTransport(k.url), k.url).toBe("http");
   });
 });

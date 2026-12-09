@@ -82,6 +82,26 @@ describe("while it streams, a reply takes its final shape", () => {
     expect(l.doc).toBeNull();
     expect(l.segments.map((x) => [x.kind, x.text.trim()])).toEqual([["prose", "Готово. Ось файли:"]]);
   });
+
+  it("files: only prose path items leave; every other line stays once, code byte-identical", () => {
+    // [block, dropped?] — fenced and indented code keep their path lines and blank runs.
+    const blocks: [string, boolean][] = [
+      ["- /workspace/a.csv", true], ["1. `/workspace/b c.docx`", true], ["Готово, ось файли.", false], ["", false],
+      ["```yaml\nvol:\n  - /workspace/data\n```", false], ["~~~~py\ndef a():\n    pass\n\n\ndef b(): pass\n~~~~", false],
+      ["    - /workspace/in-code", false],
+    ];
+    const nb = (s: string) => s.split("\n").filter((l) => l.trim());
+    let seed = 7;
+    for (let k = 0; k < 2000; k++) {
+      const picked = Array.from({ length: 1 + (k % 6) }, () => blocks[(seed = (seed * 1103515245 + 12345) & 0x7fffffff) % blocks.length]);
+      const text = picked.map((b) => b[0]).join(k % 2 ? "\n\n" : "\n\n\n");
+      const out = replyLayout(text, { files: true }).segments.map((s) => s.text).join("\n");
+      expect(nb(out), text).toEqual(picked.filter((b) => !b[1]).flatMap((b) => nb(b[0])));
+      for (const [b] of picked) if (/^[`~]{3}/.test(b)) expect(out, text).toContain(b);
+    }
+    // While streaming, a fence not yet closed is still code.
+    expect(replyLayout("Ось:\n\n```sh\n- /workspace/x\n\n\n", { live: true, files: true }).segments[0].text).toContain("- /workspace/x\n\n\n");
+  });
 });
 
 describe("a main conversation's shape", () => {

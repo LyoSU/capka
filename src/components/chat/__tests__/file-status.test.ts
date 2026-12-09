@@ -91,4 +91,44 @@ describe("file status probes", () => {
     void probeFile(gone);
     expect(calls).toHaveLength(2);
   });
+
+  const goneOnce = async (f: { path: string; name: string; chatId: string }) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
+    expect(await probeFile(f)).toBe("gone");
+    return fetch as unknown as ReturnType<typeof vi.fn>;
+  };
+
+  it("a gone answer lapses after a minute, so a file re-created elsewhere is found on the next mount", async () => {
+    const f = { path: "later.docx", name: "later.docx", chatId: "c4" };
+    const now = Date.now();
+    const fetched = await goneOnce(f);
+    await probeFile(f);
+    expect(fetched).toHaveBeenCalledTimes(1);
+    vi.spyOn(Date, "now").mockReturnValue(now + 61_000);
+    await probeFile(f);
+    expect(fetched).toHaveBeenCalledTimes(2);
+    vi.restoreAllMocks();
+  });
+
+  it("coming back to the tab asks again about missing files, once each", async () => {
+    const on: Record<string, () => void> = {};
+    const target = { addEventListener: (t: string, l: () => void) => { on[t] = l; } };
+    vi.stubGlobal("window", target);
+    vi.stubGlobal("document", { ...target, visibilityState: "visible" });
+    const f = { path: "elsewhere.pptx", name: "elsewhere.pptx", chatId: "c5" };
+    const fetched = await goneOnce(f);
+    on.focus();
+    await Promise.all([probeFile(f), probeFile(f)]);
+    expect(fetched).toHaveBeenCalledTimes(2);
+  });
+
+  it("remembers a bounded number of missing files, dropping the oldest", async () => {
+    const f = (i: number) => ({ path: `f${i}.txt`, name: `f${i}.txt`, chatId: "c6" });
+    const fetched = await goneOnce(f(0));
+    for (let i = 1; i <= 500; i++) await probeFile(f(i));
+    await probeFile(f(500));
+    expect(fetched).toHaveBeenCalledTimes(501);
+    await probeFile(f(0));
+    expect(fetched).toHaveBeenCalledTimes(502);
+  });
 });

@@ -1805,9 +1805,7 @@
       "known": {
         "notion": "Notes, docs and knowledge bases",
         "atlassian": "Jira and Confluence",
-        "asana": "Team tasks and projects",
         "linear": "Issues and product plans",
-        "canva": "Designs, presentations and graphics",
         "other": "Another server",
         "otherHint": "Paste a server address you were given"
       },
