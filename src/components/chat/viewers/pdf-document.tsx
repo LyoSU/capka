@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Loader2, Lock, Minus, Plus } from "lucide-react";
 import { TextLayer, type PDFDocumentLoadingTask, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { openPdf } from "./pdf-load";
+import { openPdf, outlineSections, type PdfSection } from "./pdf-load";
+import { usePublishSections } from "../reader-sections";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import styles from "./pdf-document.module.css";
@@ -194,6 +195,22 @@ export default function PdfDocument({ data, selectionBar }: {
     el.scrollTo({ top: p.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - PAD });
   }, []);
 
+  // The document's own bookmarks are the reader's contents chips (a converted
+  // Word file has them when its headings were headings). The current one is the
+  // last that starts on or before the page being read.
+  const [outline, setOutline] = useState<PdfSection[]>([]);
+  useEffect(() => {
+    if (!doc) return;
+    let alive = true;
+    outlineSections(doc).then((s) => alive && setOutline(s), () => {});
+    return () => {
+      alive = false;
+    };
+  }, [doc]);
+  const labels = useMemo(() => (outline.length ? outline.map((s) => s.label) : null), [outline]);
+  const goSection = useCallback((i: number) => outline[i] && goToPage(outline[i].page), [outline, goToPage]);
+  usePublishSections(labels, outline.reduce((at, s, i) => (s.page <= current ? i : at), 0), goSection);
+
   // PageUp/PageDown move a page; Ctrl/⌘ with +, − or 0 zooms the document rather
   // than the whole app while it is open. Nothing is taken from a text field (the
   // composer beside a docked viewer keeps its keys), and Escape is left alone.
@@ -275,30 +292,34 @@ export default function PdfDocument({ data, selectionBar }: {
 
   const total = sizes.length;
   const btn =
-    "flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11";
+    "flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-1 border-b bg-muted/20 px-3 py-1">
-        <span className="min-w-0 flex-1 text-xs tabular-nums text-muted-foreground">
-          {total > 0 && <span aria-label={t("pdfPage", { current, total })}>{current} / {total}</span>}
-        </span>
-        <Hint label={t("zoomOut")} side="bottom">
+    <div className="relative h-full">
+      {/* Page and zoom float over the pages, like the image viewer's: a strip
+          across the top would be a second header under the reader's bar. */}
+      <div className="glass absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full p-1">
+        {total > 0 && (
+          <span className="px-3 text-xs tabular-nums whitespace-nowrap text-muted-foreground" aria-label={t("pdfPage", { current, total })}>
+            {current} / {total}
+          </span>
+        )}
+        <Hint label={t("zoomOut")} side="top">
           <button type="button" className={btn} onClick={() => step(-1)} disabled={!doc || zoom <= ZOOMS[0]}>
             <Minus className="size-4" />
           </button>
         </Hint>
-        <Hint label={t("zoomFit")} side="bottom">
+        <Hint label={t("zoomFit")} side="top">
           <button
             type="button"
             onClick={() => zoomTo(1)}
             disabled={!doc}
-            className="h-9 min-w-12 rounded-full px-2 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+            className="h-11 min-w-12 rounded-full px-2 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {Math.round(zoom * 100)}%
           </button>
         </Hint>
-        <Hint label={t("zoomIn")} side="bottom">
+        <Hint label={t("zoomIn")} side="top">
           <button type="button" className={btn} onClick={() => step(1)} disabled={!doc || zoom >= ZOOMS[ZOOMS.length - 1]}>
             <Plus className="size-4" />
           </button>
@@ -309,14 +330,14 @@ export default function PdfDocument({ data, selectionBar }: {
         onScroll={onScroll}
         tabIndex={0}
         aria-label={t("pdfDocument")}
-        className="min-h-0 flex-1 overflow-auto overscroll-contain bg-muted/40 outline-none [touch-action:pan-x_pan-y]"
+        className="h-full overflow-auto overscroll-contain outline-none [touch-action:pan-x_pan-y]"
       >
         {!doc || !scale ? (
           <div className="flex h-full items-center justify-center">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground/40 motion-reduce:animate-none" />
           </div>
         ) : (
-          <div ref={contentRef} className="mx-auto flex w-max min-w-full flex-col items-center" style={{ gap: PAD, padding: PAD }} data-preview-text="">
+          <div ref={contentRef} className="mx-auto flex w-max min-w-full flex-col items-center" style={{ gap: PAD, padding: PAD, paddingBottom: 72 }} data-preview-text="">
             {sizes.map(([w, h], i) => (
               <PdfPage
                 key={i}

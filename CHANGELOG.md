@@ -30,6 +30,7 @@ All notable changes to Capka are documented here. Format follows
 - Converted document previews (docx/pptx/odt) are kept in `/workspace/.capka/previews/` (50 MB cap, counts toward the workspace quota) and open after the sandbox idles out.
 - A turn reads the conversation only from its newest compaction checkpoint on; the transcript divider for it reads "Earlier, in brief" and shows the date it covers.
 - A main conversation no longer shows the context-window meter; admins still see the numbers in a reply's info popover.
+- A file opened beside the conversation reads as a document: contents chips for Markdown, PDF and converted documents, a reading width of its own, and the branches panel steps aside while it is open; HTML previews lose their Source toggle (Download still has the file).
 
 ### Fixed
 - A malformed JSON request body is answered with 400 instead of a logged 500.
@@ -52,8 +53,10 @@ All notable changes to Capka are documented here. Format follows
 - Admins on Telegram see the admin wording of a model failure (e.g. invalid key), as on the web.
 - A follow-up turn on a finished background job in a Telegram-linked main conversation is no longer counted as a Telegram turn in usage reports.
 - Capka's own `.capka/` folder copied under a subfolder (a chat moved into a project) no longer shows up as a reply's file or in the agent's workspace listing.
+- On a phone, Back closes an open file (and a table row's sheet above it) instead of leaving the conversation.
 
 ### Security
+- HTML file previews can no longer open network connections, submit forms, frame other pages or open popups.
 - A background-job or branch result delivered into a running turn now marks that turn as having read untrusted content, as a delivered notice already did.
 - Shared chats and chat exports no longer include admin-only message metadata (upstream provider, generation id, provider error detail) for non-admin viewers.
 - Changes to instance settings are written to the audit log (`settings.update`).

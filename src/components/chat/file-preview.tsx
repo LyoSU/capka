@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -16,12 +17,14 @@ import { toast } from "sonner";
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, FileWarning, ImageOff, Loader2, Maximize2, Minimize2, RefreshCw, Sparkles, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Hint } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useIsAdmin } from "@/hooks/use-is-admin";
+import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { Markdown } from "./markdown";
 import { useChatDraft } from "./use-chat-draft";
+import { ReaderSectionsProvider, usePublishSections, useReaderSections, type ReaderSections } from "./reader-sections";
+import { previewSrcDoc } from "@/lib/chat/html-preview";
 import { extOf, fileKind, previewKind, servesAsText, splitFileName, thumbnailable } from "@/lib/file-kinds";
 import { fileStatusFromHttp, type FileStatus } from "@/lib/chat/file-status";
 import { applyGesture, swipeVerdict, tapZoomTarget, wheelZoomFactor, TAP_SLOP_PX, type Geometry, type Point } from "@/lib/chat/image-view";
@@ -309,11 +312,9 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
 /**
  * The viewer as a column, not a dialog — the workspace panel's other face.
  *
- * The header is deliberately slimmer than the dialog's: in a docked column the
- * file's own content is the scarce thing, and there is no fullscreen toggle
- * because the column IS the size the user chose. Back and Close are different
- * exits and both are offered — one returns to the file list, the other puts the
- * whole column away.
+ * Back and Close are different exits and both are offered — one returns to the
+ * file list, the other puts the whole column away. Maximize hands the file to
+ * the full-window dialog.
  */
 export function DockedPreview({
   files,
@@ -323,6 +324,7 @@ export function DockedPreview({
   onClose,
   onMaximize,
   selectionBar,
+  onPrompt,
   className,
 }: {
   files: PreviewFile[];
@@ -336,6 +338,8 @@ export function DockedPreview({
   onMaximize?: () => void;
   /** Built per file by the host, which is the thing that owns the composer. */
   selectionBar?: (fileName: string) => React.ReactNode;
+  /** Fills the composer — "ask about this row" in a table. */
+  onPrompt?: (text: string) => void;
   className?: string;
 }) {
   const t = useTranslations("chat.preview");
@@ -380,47 +384,171 @@ export function DockedPreview({
 
   return (
     <div ref={paneRef} tabIndex={-1} className={cn("flex h-full min-w-0 flex-col bg-card outline-none", className)}>
-      <div className="flex items-center gap-1 border-b px-2 py-2">
-        <HeaderButton onClick={onBack} label={tw("backToFiles")}>
-          <ChevronLeft className="size-4" />
-        </HeaderButton>
-        <p className="min-w-0 flex-1 truncate text-sm font-medium" title={file.name}>
-          {file.name}
-        </p>
-        {many && (
-          <>
-            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-              {index + 1}/{files.length}
-            </span>
-            <HeaderButton onClick={() => go(-1)} label={t("prev")}><ChevronLeft className="size-4" /></HeaderButton>
-            <HeaderButton onClick={() => go(1)} label={t("next")}><ChevronRight className="size-4" /></HeaderButton>
-          </>
-        )}
-        {opensInTab && (
-          <HeaderButton href={inlineUrl(file)} target="_blank" label={t("openInNewTab")}>
-            <ExternalLink className="size-4" />
-          </HeaderButton>
-        )}
-        <HeaderButton href={downloadUrl(file)} download={file.name} label={t("download")}>
-          <Download className="size-4" />
-        </HeaderButton>
-        {/* Grows the file to the whole window without leaving the app: a tab
-            hands the file to the browser, this keeps Markdown rendered and the
-            file set pageable. */}
-        {onMaximize && (
-          <HeaderButton onClick={onMaximize} label={t("fullscreen")}>
-            <Maximize2 className="size-4" />
-          </HeaderButton>
-        )}
-        <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
-        <HeaderButton onClick={onClose} label={t("close")}>
-          <X className="size-4" />
-        </HeaderButton>
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto bg-muted/10">
-        <Viewer key={file.path} file={file} kind={kind} onClose={onBack} onPage={many ? go : undefined} selectionBar={selectionBar?.(file.name)} />
-      </div>
+      <ReaderSectionsProvider>
+        <ReaderPage
+          pages={kind === "pdf" || kind === "office"}
+          bar={
+            <ReaderBar file={file} index={index} count={files.length} go={go} back={{ label: tw("backToFiles"), onClick: onBack }}>
+              {opensInTab && (
+                <HeaderButton href={inlineUrl(file)} target="_blank" label={t("openInNewTab")}>
+                  <ExternalLink className="size-4" />
+                </HeaderButton>
+              )}
+              <HeaderButton href={downloadUrl(file)} download={file.name} label={t("download")}>
+                <Download className="size-4" />
+              </HeaderButton>
+              {/* Grows the file to the whole window without leaving the app: a tab
+                  hands the file to the browser, this keeps Markdown rendered and the
+                  file set pageable. */}
+              {onMaximize && (
+                <HeaderButton onClick={onMaximize} label={t("fullscreen")}>
+                  <Maximize2 className="size-4" />
+                </HeaderButton>
+              )}
+              <span className="mx-0.5 h-5 w-px shrink-0 bg-border" aria-hidden />
+              <HeaderButton onClick={onClose} label={t("close")}>
+                <X className="size-4" />
+              </HeaderButton>
+            </ReaderBar>
+          }
+        >
+          <Viewer key={file.path} file={file} kind={kind} onClose={onBack} onPage={many ? go : undefined} selectionBar={selectionBar?.(file.name)} onAsk={onPrompt} />
+        </ReaderPage>
+      </ReaderSectionsProvider>
     </div>
+  );
+}
+
+/**
+ * The reader's page: the file on paper, scrolling under one floating glass bar.
+ * The top padding is the bar's room — measured, because the bar takes a second
+ * row for its contents chips when it also pages through a set — so a document
+ * starts below it and passes under it as it scrolls; a viewer that scrolls
+ * itself (pages, a table) simply starts below it. The bar sits below a phone's
+ * notch in the full-screen sheet.
+ */
+function ReaderPage({ bar, pages, children }: {
+  bar: React.ReactNode;
+  /** Drawn pages (a PDF, a converted document): they lie on a tinted desk so their
+   *  edges read as pages. Text sits on the paper itself. */
+  pages?: boolean;
+  children: React.ReactNode;
+}) {
+  const edge = pages ? "color-mix(in srgb, var(--muted) 40%, var(--card))" : "var(--card)";
+  const barRef = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(74);
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setTop(el.offsetTop + el.offsetHeight + 12));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div className="relative min-h-0 flex-1" style={{ background: edge, "--reader-top": `${top}px` } as React.CSSProperties}>
+      <div ref={barRef} className="absolute inset-x-2.5 top-[calc(10px+env(safe-area-inset-top))] z-20">
+        {bar}
+      </div>
+      <div aria-hidden className="edge-fade-t z-10" style={{ "--edge": edge, height: top } as React.CSSProperties} />
+      <div className="h-full overflow-auto" style={{ paddingTop: top }}>{children}</div>
+    </div>
+  );
+}
+
+/**
+ * The bar over the reader, docked or full-window: the way back, the contents
+ * chips when the file has sections (otherwise its name), paging through a set,
+ * then the file's own actions. Glass, because it floats over the paper; every
+ * control in it is 44px.
+ */
+function ReaderBar({ file, index, count, go, back, title: Title = "p", children }: {
+  file: PreviewFile;
+  index: number;
+  count: number;
+  go: (delta: number) => void;
+  back?: { label: string; onClick: () => void };
+  /** The element the name is, so the dialog can make it its title. */
+  title?: React.ElementType;
+  children: React.ReactNode;
+}) {
+  const t = useTranslations("chat.preview");
+  const sections = useReaderSections();
+  // The middle gives way, never the extension: "Звіт за листоп…ад.docx" still
+  // says what kind of file it is. The full name is the tooltip, and the card in
+  // the conversation carries it wrapped.
+  const { head, tail } = splitFileName(file.name);
+  // Paging a set and a document's contents do not share one row: the chips get
+  // a row of their own under it, and the name stays on the first.
+  const ownRow = !!sections && count > 1;
+  return (
+    <div className="glass flex min-h-[52px] flex-wrap items-center gap-0.5 rounded-[26px] p-1">
+      {back && (
+        <HeaderButton onClick={back.onClick} label={back.label}>
+          <ChevronLeft className="size-5" />
+        </HeaderButton>
+      )}
+      {sections && !ownRow ? (
+        <>
+          <Title className="sr-only">{file.name}</Title>
+          <ContentsChips {...sections} />
+        </>
+      ) : (
+        <Title className="flex min-w-0 flex-1 px-2 text-sm font-medium first:pl-3" title={file.name}>
+          <span className="truncate">{head}</span>
+          <span className="shrink-0">{tail}</span>
+        </Title>
+      )}
+      {count > 1 && (
+        <>
+          <span className="shrink-0 px-1 text-xs tabular-nums text-muted-foreground">
+            {index + 1}/{count}
+          </span>
+          <HeaderButton onClick={() => go(-1)} label={t("prev")}><ChevronLeft className="size-4" /></HeaderButton>
+          <HeaderButton onClick={() => go(1)} label={t("next")}><ChevronRight className="size-4" /></HeaderButton>
+        </>
+      )}
+      {children}
+      {ownRow && <ContentsChips {...sections} className="basis-full" />}
+    </div>
+  );
+}
+
+/** A document's sections as a row of chips; the one being read is filled, and
+ *  kept in view as the reader scrolls. Labels are never shortened — the row
+ *  scrolls sideways instead, fading at its end. */
+function ContentsChips({ labels, current, go, className }: ReaderSections & { className?: string }) {
+  const t = useTranslations("chat.preview");
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = nav.current;
+    const chip = el?.children[current] as HTMLElement | undefined;
+    if (!el || !chip) return;
+    // Its start first: a chip wider than the row shows where its label begins.
+    const right = chip.offsetLeft + chip.offsetWidth + 24 - el.clientWidth;
+    if (chip.offsetLeft < el.scrollLeft || right > chip.offsetLeft) el.scrollLeft = chip.offsetLeft;
+    else if (right > el.scrollLeft) el.scrollLeft = right;
+  }, [current]);
+  return (
+    <nav
+      ref={nav}
+      aria-label={t("contents")}
+      className={cn("relative flex min-w-0 flex-1 gap-0.5 overflow-x-auto pr-6 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)]", className)}
+    >
+      {labels.map((label, i) => (
+        <button
+          key={i}
+          type="button"
+          aria-current={i === current ? "true" : undefined}
+          onClick={() => go(i)}
+          className={cn(
+            "min-h-11 shrink-0 whitespace-nowrap rounded-[18px] px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            i === current ? "bg-foreground text-background" : "text-muted-foreground hover:bg-hover hover:text-foreground",
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -471,7 +599,22 @@ function FilePreview({
   }, [many, go]);
 
   const kind = previewKind(file.name);
-  const { labelKey } = fileKind(file.name);
+
+  // On a phone the sheet IS the screen, so the system Back closes it rather than
+  // leaving the conversation underneath.
+  useBackDismiss(isMobile, onRestore ?? onClose);
+
+  // "Ask about this row" fills the composer under the dialog, the way the convert
+  // offer does, and steps down so the person sees it there. Only where there is a
+  // conversation to ask in — the project hub opens files with none.
+  const { setDraft } = useChatDraft(file.chatId ?? "");
+  const ask = file.chatId
+    ? (prompt: string) => {
+        setDraft((cur) => (cur.trim() ? `${cur.trim()}\n\n` : "") + prompt);
+        (onRestore ?? onClose)();
+        toast.success(t("askConvertDone"));
+      }
+    : undefined;
 
   return (
     // Escape and the backdrop step down ONE rung: back to the column for a
@@ -492,48 +635,50 @@ function FilePreview({
             : "h-[85dvh] max-w-5xl sm:max-w-5xl",
         )}
       >
-        {/* Header */}
-        <div className="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5">
-          <div className="min-w-0 flex-1">
-            <DialogTitle className="truncate text-sm font-medium">{file.name}</DialogTitle>
-            <p className="text-xs text-muted-foreground">
-              {t(`kind.${labelKey}`)}
-              {many ? ` · ${index + 1}/${files.length}` : ""}
-            </p>
-          </div>
-          {many && (
-            <div className="flex items-center gap-0.5 rounded-full border border-border p-0.5">
-              <HeaderButton onClick={() => go(-1)} label={t("prev")}><ChevronLeft className="size-4" /></HeaderButton>
-              <HeaderButton onClick={() => go(1)} label={t("next")}><ChevronRight className="size-4" /></HeaderButton>
-            </div>
-          )}
-          {!isMobile && (
-            <HeaderButton onClick={onRestore ?? (() => setWide((f) => !f))} label={fullscreen ? t("exitFullscreen") : t("fullscreen")}>
-              {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-            </HeaderButton>
-          )}
-          <HeaderButton href={downloadUrl(file)} download={file.name} label={t("download")}>
-            <Download className="size-4" />
-          </HeaderButton>
-          {/* Close is separated on purpose: it sat flush against Download as a
-              fifth identical glyph, so the one irreversible-feeling action in the
-              row was the easiest one to hit by accident. */}
-          <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
-          <HeaderButton onClick={onClose} label={t("close")}>
-            <X className="size-4" />
-          </HeaderButton>
-        </div>
-
-        {/* Body — keyed by path so switching files remounts the viewer cleanly */}
-        <div className="min-h-0 flex-1 overflow-auto bg-muted/10">
-          <Viewer key={file.path} file={file} kind={kind} onClose={onClose} onPage={many ? go : undefined} />
-        </div>
+        <ReaderSectionsProvider>
+          <ReaderPage
+            pages={kind === "pdf" || kind === "office"}
+            bar={
+              <ReaderBar
+                file={file}
+                index={index}
+                count={files.length}
+                go={go}
+                title={DialogTitle}
+                back={isMobile ? { label: t("backToConversation"), onClick: onClose } : undefined}
+              >
+                {!isMobile && (
+                  <HeaderButton onClick={onRestore ?? (() => setWide((f) => !f))} label={fullscreen ? t("exitFullscreen") : t("fullscreen")}>
+                    {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+                  </HeaderButton>
+                )}
+                <HeaderButton href={downloadUrl(file)} download={file.name} label={t("download")}>
+                  <Download className="size-4" />
+                </HeaderButton>
+                {/* Close is separated on purpose: flush against Download it was a
+                    fifth identical glyph, the easiest one to hit by accident. On a
+                    phone Back is the close, so there is no second one. */}
+                {!isMobile && (
+                  <>
+                    <span className="mx-0.5 h-5 w-px shrink-0 bg-border" aria-hidden />
+                    <HeaderButton onClick={onClose} label={t("close")}>
+                      <X className="size-4" />
+                    </HeaderButton>
+                  </>
+                )}
+              </ReaderBar>
+            }
+          >
+            {/* Keyed by path so switching files remounts the viewer cleanly */}
+            <Viewer key={file.path} file={file} kind={kind} onClose={onClose} onPage={many ? go : undefined} onAsk={ask} />
+          </ReaderPage>
+        </ReaderSectionsProvider>
       </DialogContent>
     </Dialog>
   );
 }
 
-/** One round ghost control in the Quick Look header (36px, 44px on touch) — a button, or a link when
+/** One round ghost control in the reader's bar (44px) — a button, or a link when
  *  `href` is set. Five copies of the same class string lived here inline, which is
  *  how Download and Close drifted into looking identical. */
 function HeaderButton({
@@ -547,7 +692,7 @@ function HeaderButton({
   target?: string;
 }) {
   const cls =
-    "flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11";
+    "flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <Hint label={label} side="bottom">
       {href ? (
@@ -559,7 +704,7 @@ function HeaderButton({
   );
 }
 
-function Viewer({ file, kind, onClose, onPage, selectionBar }: {
+function Viewer({ file, kind, onClose, onPage, selectionBar, onAsk }: {
   file: PreviewFile;
   kind: ReturnType<typeof previewKind>;
   onClose: () => void;
@@ -569,6 +714,8 @@ function Viewer({ file, kind, onClose, onPage, selectionBar }: {
    *  The dialog host can float over a page with no chat under it (the project
    *  hub, the settings pages) and passes nothing. */
   selectionBar?: React.ReactNode;
+  /** Fills the composer with a question about part of the file (a table row). */
+  onAsk?: (prompt: string) => void;
 }) {
   if (kind === "image") {
     return <ImageViewer file={file} onPage={onPage} />;
@@ -581,7 +728,7 @@ function Viewer({ file, kind, onClose, onPage, selectionBar }: {
     return <OfficeViewer file={file} selectionBar={selectionBar} />;
   }
   if (kind === "sheet") {
-    return <SheetViewer file={file} selectionBar={selectionBar} />;
+    return <SheetViewer file={file} selectionBar={selectionBar} onAsk={onAsk} />;
   }
   if (kind === "html") {
     return <HtmlViewer file={file} />;
@@ -1074,13 +1221,13 @@ function ImageViewer({ file, onPage }: { file: PreviewFile; onPage?: (delta: num
           )}
         />
       </div>
-      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 glass rounded-full p-1">
+      <div className="glass absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full p-1">
         <HeaderButton onClick={() => step(1 / 1.4)} label={t("zoomOut")}><ZoomOut className="size-4" /></HeaderButton>
         <Hint label={t("zoomReset")} side="top">
           <button
             type="button"
             onClick={() => apply(() => 1, ORIGIN, ORIGIN, true)}
-            className="h-9 min-w-11 rounded-full px-2 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+            className="h-11 min-w-12 rounded-full px-2 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {Math.round(view.scale * 100)}%
           </button>
@@ -1235,11 +1382,11 @@ function OfficeViewer({ file, selectionBar }: { file: PreviewFile; selectionBar?
 }
 
 /** A spreadsheet (xlsx, xls, ods, csv, tsv) as a table, parsed in the browser. */
-function SheetViewer({ file, selectionBar }: { file: PreviewFile; selectionBar?: React.ReactNode }) {
+function SheetViewer({ file, selectionBar, onAsk }: { file: PreviewFile; selectionBar?: React.ReactNode; onAsk?: (prompt: string) => void }) {
   const bytes = useFileBytes(inlineUrl(file), MAX_SHEET_BYTES);
   if (bytes.state === "loading") return <ViewerLoading />;
   if (bytes.state === "ok")
-    return <SheetTable data={bytes.data} ext={extOf(file.name)} downloadHref={downloadUrl(file)} fileName={file.name} selectionBar={selectionBar} />;
+    return <SheetTable data={bytes.data} ext={extOf(file.name)} downloadHref={downloadUrl(file)} fileName={file.name} selectionBar={selectionBar} onAskRow={onAsk} />;
   return <UnavailableNotice state={bytesNotice(bytes)} file={file} />;
 }
 
@@ -1285,11 +1432,11 @@ function UnavailableNotice({ state, file }: { state: "gone" | "temporary" | "err
   );
 }
 
-// ── HTML viewer (rendered in a sandboxed frame, with a source toggle) ──────────
+// ── HTML viewer (rendered in a sandboxed frame) ─────────────────────────────
 
+/** An HTML file as a page. The source is a tab away ("open in a new tab" serves it
+ *  as text), so the reader shows only the page. */
 function HtmlViewer({ file }: { file: PreviewFile }) {
-  const t = useTranslations("chat.preview");
-  const [mode, setMode] = useState<"rendered" | "source">("rendered");
   const loaded = useFileText(file);
 
   if (loaded.state === "loading")
@@ -1297,44 +1444,19 @@ function HtmlViewer({ file }: { file: PreviewFile }) {
   if (loaded.state !== "ok") return <UnavailableNotice state={loaded.state} file={file} />;
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Rendered ⇄ source toggle — a peek at the markup without leaving Quick Look.
-          ToggleGroup rather than hand-rolled pills: the app already speaks this one
-          segmented-control dialect in five places (theme, language, the activity
-          and usage filters, the folder-access tier), and two of them are one panel
-          away from here. Base UI also reports the pressed state itself. */}
-      <div className="flex shrink-0 items-center border-b bg-muted/20 px-3 py-1.5">
-        <ToggleGroup
-          value={[mode]}
-          onValueChange={(values) => {
-            if (values.length > 0) setMode(values[0] as "rendered" | "source");
-          }}
-          variant="outline"
-          size="sm"
-        >
-          <ToggleGroupItem value="rendered" className="h-6 px-2 text-xs">{t("rendered")}</ToggleGroupItem>
-          <ToggleGroupItem value="source" className="h-6 px-2 text-xs">{t("source")}</ToggleGroupItem>
-        </ToggleGroup>
-      </div>
-      <div className="min-h-0 flex-1">
-        {mode === "rendered" ? (
-          // sandbox WITHOUT allow-same-origin → scripts run in an opaque origin and
-          // can't reach our cookies, storage, or the parent window. srcDoc sidesteps
-          // the download route's script-blocking CSP (that applies to navigations,
-          // not to text we fetched and inject here).
-          <iframe
-            title={file.name}
-            srcDoc={loaded.text}
-            sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
-            className="h-full w-full border-0 bg-white"
-          />
-        ) : (
-          // No wrapping scroller: CodeViewer scrolls itself, and nesting the two
-          // gave the source view two scrollbars for one document.
-          <CodeViewer name={file.name} text={loaded.text} />
-        )}
-      </div>
-    </div>
+    // Scripts run, in an opaque origin (no allow-same-origin): they cannot reach
+    // our cookies, storage or this window. previewSrcDoc's policy stops them
+    // connecting anywhere, submitting a form or framing a page. No popups either:
+    // a window the frame opens is a top-level page, so a navigation in it to this
+    // app carries the person's session cookie — a way to make requests as them.
+    // srcDoc sidesteps the download route's script-blocking CSP, which applies to
+    // navigations, not to text we fetched and inject here.
+    <iframe
+      title={file.name}
+      srcDoc={previewSrcDoc(loaded.text)}
+      sandbox="allow-scripts"
+      className="block h-full w-full border-0 bg-white"
+    />
   );
 }
 
@@ -1391,16 +1513,95 @@ function TextViewer({ file, markdown, selectionBar }: {
   // `data-preview-text` is the mark the highlight-to-quote bar reads, written
   // literally the way `data-answer` is on a reply's prose — the selector that
   // pairs with it lives with the bar, in selection-actions.tsx.
-  if (markdown)
+  if (markdown) return <MarkdownDocument text={loaded.text} selectionBar={selectionBar} />;
+  // Plain text is a document, not code: the reader's type, wrapped, no gutter.
+  if (extOf(file.name) === "txt")
     return (
-      <div className="mx-auto max-w-3xl p-6" data-preview-text="">
-        <Markdown>{loaded.text}</Markdown>
+      <div className="chat-prose doc-prose whitespace-pre-wrap px-6 pb-16 pt-2" data-preview-text="">
+        {loaded.text}
         {selectionBar}
       </div>
     );
   return (
     <div className="h-full" data-preview-text="">
       <CodeViewer name={file.name} text={loaded.text} />
+      {selectionBar}
+    </div>
+  );
+}
+
+/**
+ * A Markdown file at reading size, with its h1/h2 headings as the reader's
+ * contents. Streamdown renders in stages (plugins load asynchronously), so the
+ * headings are read again whenever the rendered tree changes, a beat after it
+ * settles. The current one is the last heading scrolled past the bar.
+ */
+function MarkdownDocument({ text, selectionBar }: { text: string; selectionBar?: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const prefix = useId();
+  const [heads, setHeads] = useState<{ els: HTMLElement[]; labels: string[] | null }>({ els: [], labels: null });
+  const [current, setCurrent] = useState(0);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = () => {
+      const els = [...el.querySelectorAll<HTMLElement>("h1, h2")].filter((h) => h.textContent?.trim());
+      els.forEach((h, i) => (h.id = `${prefix}h${i}`));
+      const labels = els.map((h) => h.textContent!.trim());
+      setHeads((prev) => (prev.labels?.join("\n") === labels.join("\n") && prev.els.every((h, i) => h === els[i]) ? prev : { els, labels: labels.length ? labels : null }));
+    };
+    const mo = new MutationObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(read, 120);
+    });
+    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    read();
+    return () => {
+      mo.disconnect();
+      clearTimeout(timer);
+    };
+  }, [prefix]);
+
+  useEffect(() => {
+    const scroller = ref.current?.parentElement;
+    if (!scroller || heads.els.length === 0) return;
+    let frame = 0;
+    const track = () => {
+      frame = 0;
+      // Past the bar; at the very end, the last heading on screen — a short
+      // closing section can never reach the line.
+      const box = scroller.getBoundingClientRect();
+      const end = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+      const line = end ? box.bottom : box.top + parseFloat(getComputedStyle(scroller).paddingTop) + 12;
+      let at = 0;
+      heads.els.forEach((h, i) => {
+        if (h.getBoundingClientRect().top <= line) at = i;
+      });
+      setCurrent(at);
+    };
+    const onScroll = () => (frame ||= requestAnimationFrame(track));
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    track();
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [heads]);
+
+  const go = useCallback(
+    (i: number) => {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      heads.els[i]?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    },
+    [heads],
+  );
+  usePublishSections(heads.labels, current, go);
+
+  return (
+    <div ref={ref} className="chat-prose doc-prose px-6 pb-16 pt-2" data-preview-text="">
+      <Markdown>{text}</Markdown>
       {selectionBar}
     </div>
   );
@@ -1706,14 +1907,14 @@ export function FileThumb({ file, className }: { file: PreviewFile; className?: 
 const THUMB_RETRY_MS = [5_000, 15_000, 30_000];
 let thumbSlots = 2;
 const thumbWaiters: (() => void)[] = [];
-function takeThumbSlot(): Promise<void> {
+export function takeThumbSlot(): Promise<void> {
   if (thumbSlots > 0) {
     thumbSlots--;
     return Promise.resolve();
   }
   return new Promise((resolve) => thumbWaiters.push(resolve));
 }
-function giveThumbSlot() {
+export function giveThumbSlot() {
   const next = thumbWaiters.shift();
   if (next) next();
   else thumbSlots++;

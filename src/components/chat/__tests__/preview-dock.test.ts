@@ -74,4 +74,37 @@ describe("a file opened from the chat brings the column with it", () => {
     // On a phone there is nothing to dock beside, so the dialog stays.
     expect(body).toMatch(/isMobileRef\.current \? null : host\.current/);
   });
+
+  it("on a phone the system Back closes the viewer, not the conversation under it", () => {
+    const preview = read("src/components/chat/file-preview.tsx");
+    const from = preview.indexOf("function FilePreview(");
+    expect(preview.slice(from, preview.indexOf("function HeaderButton(", from))).toMatch(/useBackDismiss\(isMobile, onRestore \?\? onClose\)/);
+  });
+
+  it("a file being read gets its own remembered width, still leaving the chat its floor", () => {
+    const panel = read("src/components/chat/workspace-panel.tsx");
+    expect(panel).toMatch(/storageKey: "capka\.layout\.reader"/);
+    expect(panel).toMatch(/storageKey: "capka\.layout\.workspace"/);
+    expect(panel).toMatch(/const resize = preview \? reader : list;/);
+    // Both ceilings come from the same room, which subtracts the chat's floor and,
+    // for the file list, whatever stands beside the column (the branches panel).
+    expect(panel).toMatch(/row\.width - CHAT_FLOOR - \(next\?\.width/);
+    expect(panel).toMatch(/maxWidth: \(\) => room\(false\),/);
+    // …which is honest only because the branches panel steps aside while reading.
+    expect(panel).toMatch(/data-reading=\{open && preview && !isMobile/);
+    expect(read("src/app/globals.css")).toMatch(/\[data-reading\] ~ aside \{ display: none; \}/);
+  });
+
+  it("the HTML preview runs scripts with no network, forms, popups or same-origin", () => {
+    const preview = read("src/components/chat/file-preview.tsx");
+    expect(preview).toMatch(/srcDoc=\{previewSrcDoc\(loaded\.text\)\}/);
+    const sandbox = /sandbox="([^"]*)"/.exec(preview.slice(preview.indexOf("function HtmlViewer(")))?.[1].split(" ");
+    expect(sandbox).toBeDefined();
+    expect(sandbox).not.toContain("allow-same-origin");
+    expect(sandbox).not.toContain("allow-forms");
+    expect(sandbox).not.toContain("allow-top-navigation");
+    // A popup is a top-level window: navigating it to this app sends the session
+    // cookie (measured live), so the frame may not open one.
+    expect(sandbox).toEqual(["allow-scripts"]);
+  });
 });

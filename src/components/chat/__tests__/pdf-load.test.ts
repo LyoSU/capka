@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
 import { GlobalWorkerOptions, PDFWorker } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { openPdf, pdfWorker } from "../viewers/pdf-load";
+import { openPdf, outlineSections, pdfWorker } from "../viewers/pdf-load";
 
 /** A two-page PDF written by hand, with a correct cross-reference table. */
-function twoPagePdf(): ArrayBuffer {
+function twoPagePdf(outline = false): ArrayBuffer {
   const page = (content: number) =>
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents ${content} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`;
   const stream = (text: string) => {
@@ -12,13 +12,21 @@ function twoPagePdf(): ArrayBuffer {
     return `<< /Length ${body.length} >>\nstream\n${body}\nendstream`;
   };
   const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
+    outline ? "<< /Type /Catalog /Pages 2 0 R /Outlines 8 0 R >>" : "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [4 0 R 5 0 R] /Count 2 >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     page(6),
     page(7),
     stream("One"),
     stream("Two"),
+    ...(outline
+      ? [
+          "<< /Type /Outlines /First 9 0 R /Last 11 0 R /Count 3 >>",
+          "<< /Title (Intro) /Parent 8 0 R /Next 10 0 R /Dest [4 0 R /Fit] >>",
+          "<< /Title (Nowhere) /Parent 8 0 R /Prev 9 0 R /Next 11 0 R /A << /S /URI /URI (https://example.com) >> >>",
+          "<< /Title (Results) /Parent 8 0 R /Prev 10 0 R /Dest [5 0 R /Fit] >>",
+        ]
+      : []),
   ];
   let out = "%PDF-1.4\n";
   const offsets: number[] = [];
@@ -69,5 +77,29 @@ describe("openPdf", () => {
     const task = openPdf(new TextEncoder().encode("not a pdf").buffer as ArrayBuffer);
     await expect(task.promise).rejects.toBeTruthy();
     await task.destroy();
+  });
+
+  it("turns the top-level bookmarks into sections with the page each points at", async () => {
+    const task = openPdf(twoPagePdf(true));
+    const doc = await task.promise;
+    // The link-out bookmark names no page here, so it is not a section.
+    expect(await outlineSections(doc)).toEqual([{ label: "Intro", page: 1 }, { label: "Results", page: 2 }]);
+    await task.destroy();
+  });
+
+  it("a document with no bookmarks has no sections", async () => {
+    const task = openPdf(twoPagePdf());
+    expect(await outlineSections(await task.promise)).toEqual([]);
+    await task.destroy();
+  });
+
+  it("resolves a named destination, and skips one that fails", async () => {
+    const ref = { num: 5, gen: 0 };
+    const doc = {
+      getOutline: async () => [{ title: " Summary ", dest: "sum" }, { title: "Broken", dest: "nope" }],
+      getDestination: async (id: string) => (id === "sum" ? [ref, { name: "Fit" }] : Promise.reject(new Error("bad"))),
+      getPageIndex: async (r: unknown) => (r === ref ? 3 : -1),
+    };
+    expect(await outlineSections(doc as never)).toEqual([{ label: "Summary", page: 4 }]);
   });
 });

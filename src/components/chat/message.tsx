@@ -28,6 +28,7 @@ import { formatShortDuration } from "@/lib/chat/duration";
 import { CONNECTOR_SIGNIN_RE, failedExitCode } from "@/lib/chat/tool-results";
 import { LLM_ERROR_CATEGORIES, type LLMErrorCategory } from "@/lib/errors/friendly";
 import { SandboxFileTile, FileThumb, usePreview, useFileStatus, probeFile, type PreviewFile } from "./file-preview";
+import { ArtifactCards } from "./artifact-card";
 import { MessageEditor } from "./message-editor";
 import type { FileRef } from "@/lib/constants";
 import { describeStep, describeInvocation, type StepDescriptor } from "./steps";
@@ -272,7 +273,7 @@ function AlsoChanged({ paths, chatId }: { paths: string[]; chatId: string }) {
 /**
  * The files a turn produced, in the two tiers `lib/chat/artifacts.ts` defines.
  *
- * Tier one is what the reply NAMES — tiles, a count, "download all". Tier two is
+ * Tier one is what the reply NAMES — cards, a count, "download all". Tier two is
  * what the turn also changed on disk (`touchedFiles`), folded behind one quiet
  * row, because a directory listing cannot tell a result from a scratch file and
  * putting the two in one grid would make the "Files · N" heading a lie.
@@ -352,25 +353,14 @@ function WorkspaceLinks({ text, chatId, live, touched, stats }: { text: string; 
           </button>
         )}
       </div>
-      {/* A grid, not a wrap: cards line up flush, and a phone gets two per row. */}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(148px,calc(50%-6px)),1fr))] gap-3">
-        {paths.map((p, i) => (
-          // Staggered pop, capped at four steps: the delay exists to make the row
-          // read as arriving rather than blinking, and past ~240ms the last tile
-          // is just late. A turn that produced twelve files should not make the
-          // twelfth wait most of a second.
-          <div key={p} className="animate-pop-in" style={{ animationDelay: `${Math.min(i, 4) * 60}ms` }}>
-            <SandboxFileTile
-              file={{ path: p, name: p.split("/").pop() || p, chatId }}
-              viewable={viewable}
-              verify
-              live={live}
-              className="w-full"
-              meta={<EditStatMeta stat={stats?.get(editKey(p))} />}
-            />
-          </div>
-        ))}
-      </div>
+      {/* "+74 −41" only for code and text: on a document it is machinery. */}
+      <ArtifactCards
+        paths={paths}
+        chatId={chatId}
+        viewable={viewable}
+        live={live}
+        meta={(p) => (previewKind(p) === "text" ? <EditStatMeta stat={stats?.get(editKey(p))} /> : null)}
+      />
       {folded.length > 0 && <AlsoChanged paths={folded} chatId={chatId} />}
     </div>
   );

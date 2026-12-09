@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, Download, Loader2, MessageCircleQuestion, Search } 
 import type { SheetCell, SheetModel } from "@/lib/sheet-model";
 import { colLetter, columnNames, isNumericColumn, rowFields, rowPrompt, viewRows, type SheetSort } from "@/lib/sheet-view";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { usePublishSections } from "../reader-sections";
 import { cn } from "@/lib/utils";
@@ -194,27 +195,8 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
     });
   };
 
-  // Back on a phone closes the row sheet, not the reader under it: the entry is
-  // ours, so the reader's own Back handler must not see its pop.
-  useEffect(() => {
-    if (!rowOpen) return;
-    window.history.pushState({ __overlay: true }, "");
-    let popped = false;
-    const onPop = (e: PopStateEvent) => {
-      e.stopImmediatePropagation();
-      window.removeEventListener("popstate", onPop, true);
-      if (!popped) setRowOpen(false);
-      popped = true;
-    };
-    window.addEventListener("popstate", onPop, true);
-    return () => {
-      if (popped) return;
-      popped = true;
-      // Closed by the UI: unwind our entry, and swallow the pop that causes.
-      if ((window.history.state as { __overlay?: boolean } | null)?.__overlay) window.history.back();
-      else window.removeEventListener("popstate", onPop, true);
-    };
-  }, [rowOpen]);
+  // Back on a phone closes the row sheet, not the reader under it.
+  useBackDismiss(rowOpen, () => setRowOpen(false));
 
   if (sheet.rows.length === 0 && !header)
     return <p className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">{t("sheetEmpty")}</p>;

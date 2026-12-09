@@ -575,6 +575,21 @@
       "deleteFailed": "Couldn't delete the file",
       "modified": "Changed {ago}"
     },
+    "artifact": {
+      "open": "Open {name}",
+      "openBeside": "Open beside the conversation",
+      "more": "{count, plural, one {# more file} other {# more files}}",
+      "format": {
+        "word": "Word",
+        "excel": "Excel",
+        "powerpoint": "PowerPoint",
+        "pdf": "PDF",
+        "csv": "CSV",
+        "text": "Text",
+        "web": "Web page",
+        "image": "Image"
+      }
+    },
     "preview": {
       "prev": "Previous",
       "next": "Next",
@@ -585,8 +600,6 @@
       "gone": "This file is no longer in the conversation's workspace",
       "temporary": "This file is temporarily unavailable, try again in a moment",
       "tooLarge": "File too large to preview",
-      "rendered": "Preview",
-      "source": "Source",
       "codeViewer": "Code viewer",
       "fullscreen": "Fullscreen",
       "exitFullscreen": "Exit fullscreen",
@@ -599,6 +612,17 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "zoomReset": "Actual size",
+      "contents": "Contents",
+      "backToConversation": "Back to the conversation",
+      "searchTable": "Search the table",
+      "rows": "{count, plural, one {# row} other {# rows}}",
+      "rowsOf": "{shown} of {total}",
+      "noMatches": "Nothing found",
+      "showAllRows": "Show all rows",
+      "sortBy": "Sort by {column}",
+      "askRow": "Ask about this row",
+      "rowSheet": "Table row",
+      "rowPromptLead": "About this row of {name}:",
       "noPreview": "This format can't be shown here",
       "noPreviewHint": "Download it to open in your own app — or ask the assistant for a version that opens here.",
       "askConvert": "Ask to convert",
@@ -817,13 +841,15 @@
       "shorten": "Shorter",
       "ask": "Ask",
       "quote": "Quote",
+      "change": "Change",
       "fromFile": "From {name}:",
       "prompt": {
         "explain": "Explain this part of the answer in more detail:",
         "explainFile": "Explain this part of the file:",
         "askFile": "I have a question about this part of the file:",
         "simplify": "Rewrite this part in simpler words:",
-        "shorten": "Shorten this part, keeping the point:"
+        "shorten": "Shorten this part, keeping the point:",
+        "changeFile": "Change this part of the file:"
       }
     },
     "approval": {

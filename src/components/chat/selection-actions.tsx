@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { MessageCircleQuestion, WandSparkles, Scissors, Sparkles, TextQuote, type LucideIcon } from "lucide-react";
+import { MessageCircleQuestion, PenLine, WandSparkles, Scissors, Sparkles, TextQuote, type LucideIcon } from "lucide-react";
 
 /**
  * Highlight a passage of an answer and hand it to the agent.
@@ -225,8 +225,8 @@ export function SelectionActions({
  * route that can reach it. So the chat's workspace column builds this and hands
  * it down; nobody else does.
  *
- * Same three verbs as the transcript's bar, re-aimed at a document: every one of
- * them names the file, because a quote arriving on its own is a paragraph the
+ * The transcript's verbs re-aimed at a document, plus asking for a change to it:
+ * every one of them names the file, because a quote arriving on its own is a paragraph the
  * agent has no way to place among a dozen workspace files.
  */
 export function PreviewSelectionActions({
@@ -243,6 +243,7 @@ export function PreviewSelectionActions({
       { id: "quote", Icon: TextQuote, label: t("quote"), prompt: (q) => fileQuotePrompt("", source, q) },
       { id: "explain", Icon: MessageCircleQuestion, label: t("explain"), prompt: (q) => fileQuotePrompt(t("prompt.explainFile"), source, q) },
       { id: "ask", Icon: Sparkles, label: t("ask"), prompt: (q) => fileQuotePrompt(t("prompt.askFile"), source, q) },
+      { id: "change", Icon: PenLine, label: t("change"), prompt: (q) => fileQuotePrompt(t("prompt.changeFile"), source, q) },
     ];
   }, [t, fileName]);
 

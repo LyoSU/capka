@@ -25,6 +25,8 @@ import type { useFolderSync } from "./use-folder-sync";
 /** What the conversation keeps for itself, in px (28rem). The panel may take the
  *  rest of the row and no more: the chat is what the panel is a panel *of*. */
 const CHAT_FLOOR = 448;
+/** The narrowest column a document is read in. */
+const READER_MIN = 420;
 
 export function WorkspacePanel({
   chatId,
@@ -140,17 +142,25 @@ export function WorkspacePanel({
     [onPrompt],
   );
 
-  const resize = useResizableWidth({
+  // What this column may take: the row it sits in (exactly the window minus the
+  // nav, whatever width the nav has), less the conversation's floor and this
+  // column's own outer margin — and, for the file list, less whatever stands
+  // beside it on the right (the branches panel on a wide screen). A file being
+  // read does not share: the branches panel steps aside while it is open
+  // (`data-reading`, globals.css), or a 1280px screen would leave the document
+  // a strip.
+  const room = (beside = true) => {
+    const el = ref.current;
+    const row = el?.parentElement?.getBoundingClientRect();
+    if (!el || !row) return window.innerWidth - CHAT_FLOOR;
+    const next = beside ? el.nextElementSibling?.getBoundingClientRect() : undefined;
+    return row.width - CHAT_FLOOR - (next?.width ? row.right - next.left : 0) - 12;
+  };
+  const list = useResizableWidth({
     storageKey: "capka.layout.workspace",
     defaultWidth: 320,
     min: 320,
-    // The row this panel sits in is exactly the window minus the nav, whatever
-    // width the nav currently has — so measuring the parent answers "how much is
-    // there to share" without having to know anything about the sidebar.
-    maxWidth: () => {
-      const row = ref.current?.parentElement?.clientWidth ?? window.innerWidth;
-      return Math.min(window.innerWidth * 0.6, row - CHAT_FLOOR);
-    },
+    maxWidth: () => Math.min(window.innerWidth * 0.6, room()),
     label: t("resize"),
     direction: -1,
     // Same gesture as the nav's, mirrored: shoved hard into the right edge, the
@@ -158,6 +168,29 @@ export function WorkspacePanel({
     // clears the docked preview, through the effect above.
     onCollapse: onClose,
   });
+  // A file being read gets a reading width of its own: everything the
+  // conversation can spare, until the reader drags it narrower — remembered
+  // apart from the file list's, so the list does not come back page-wide.
+  const reader = useResizableWidth({
+    storageKey: "capka.layout.reader",
+    defaultWidth: 10_000,
+    min: READER_MIN,
+    maxWidth: () => room(false),
+    label: t("resize"),
+    direction: -1,
+    onCollapse: onClose,
+  });
+  const resize = preview ? reader : list;
+
+  // No reading width left beside the conversation's floor (a tablet, a narrow
+  // window with the nav open): the file opens full-window rather than crushing
+  // the chat. Checked as each file opens, not again after "smaller" — that one
+  // is the person's own choice of a cramped column.
+  const opened = preview?.files[preview.index]?.path;
+  const maximize = dock?.maximize;
+  useEffect(() => {
+    if (opened && room(false) < READER_MIN) maximize?.();
+  }, [opened, maximize]);
 
   // Always mounted so open/close can animate. On mobile it's a fixed overlay that
   // slides in from the right; on desktop it's a flex item that grows from 0 → its
@@ -168,6 +201,7 @@ export function WorkspacePanel({
   return (
     <aside
       ref={ref}
+      data-reading={open && preview && !isMobile ? "" : undefined}
       aria-hidden={!open}
       inert={!open}
       // The width lives in a variable rather than on the element so the inner
@@ -236,6 +270,7 @@ export function WorkspacePanel({
           onClose={onClose}
           onMaximize={dock.maximize}
           selectionBar={selectionBar}
+          onPrompt={onPrompt}
         />
       )}
     </aside>

@@ -46,8 +46,9 @@ describe("selection actions", () => {
   it("the viewer's bar reads a different mark than the transcript's, so neither steals the other's selection", () => {
     const preview = readFileSync("src/components/chat/file-preview.tsx", "utf8");
     expect(PREVIEW_TEXT_SELECTOR).not.toBe(ANSWER_SELECTOR);
-    // The viewer writes the mark; the selector that pairs with it lives here.
-    expect(preview.split('data-preview-text=""').length - 1).toBe(2);
+    // The viewer writes the mark (Markdown, plain text, code); the selector that
+    // pairs with it lives here.
+    expect(preview.split('data-preview-text=""').length - 1).toBe(3);
   });
 
   it("the viewer never names the selection namespace — settings opens the same viewer", () => {

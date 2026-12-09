@@ -1524,8 +1524,8 @@
 /* Markdown reading polish for assistant answers. Streamdown ships utility
    classes on each element; these unlayered rules refine them for sustained
    reading: vertical rhythm, calm headings, hanging list indents, and a quote
-   panel instead of a banned side-stripe. Scoped to .chat-prose so file previews
-   keep Streamdown defaults. NB: avoid :is() with a child combinator here -
+   panel instead of a banned side-stripe. The reader reuses them under .doc-prose
+   (at the end of this file), which re-scales them for a whole document. NB: avoid :is() with a child combinator here -
    Tailwind v4 / Lightning CSS drops such a top-level rule, so selectors are
    spelled out. */
 
@@ -1680,3 +1680,27 @@
   white-space: pre;
   font-family: var(--font-mono, ui-monospace, monospace);
 }
+
+/* The reader — a document opened beside the conversation. Worn together with
+   .chat-prose (lists, quotes, links, rhythm), which this only re-scales for long
+   reading: a book measure, larger body, a real heading ladder. Headings stop
+   below the floating reader bar when a contents chip scrolls to them. */
+.doc-prose {
+  max-width: 680px;
+  margin-inline: auto;
+  font-size: 17px;
+  line-height: 1.6;
+}
+.doc-prose h1,
+.doc-prose h2,
+.doc-prose h3 { scroll-margin-top: var(--reader-top, 84px); letter-spacing: -0.01em; }
+.doc-prose h1 { font-size: 36px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; margin: 0 0 1.25rem; }
+.doc-prose h2 { font-size: 22px; font-weight: 600; margin: 2.25rem 0 0.75rem; }
+.doc-prose h3 { font-size: 18px; font-weight: 600; margin: 1.75rem 0 0.5rem; }
+/* While a file is open beside the conversation it takes the branches panel's
+   room; the panel comes back when the reader closes (workspace-panel.tsx). */
+[data-reading] ~ aside { display: none; }
+.doc-prose p,
+.doc-prose ul,
+.doc-prose ol,
+.doc-prose blockquote { margin-block: 1rem; }
