@@ -60,6 +60,7 @@ All notable changes to Capka are documented here. Format follows
 - Price-per-token meters in the model picker are shown to admins only.
 - Text in an automation run (including a webhook body) and forwarded Telegram messages no longer count as the person's own words for memory, so they cannot set a rule or replace a fact.
 - A saved fact or rule containing a Unicode line separator or a guillemet can no longer break out of its quotes in the prompt.
+- Dependency security updates: `next` 16.5.1, `undici` 6.29.2, `zod` 4.6.7, `@modelcontextprotocol/sdk` 1.32.2 (with patched `hono`, `@hono/node-server`, `express`, `body-parser`, `proxy-addr`, `qs`, `cross-spawn`, `fast-uri`, `ip-address`), `dompurify` 3.5.1.
 
 ### Removed
 - The bundled Lora font is no longer shipped.
