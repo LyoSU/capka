@@ -56,7 +56,7 @@ export default function Activity() {
     typeof v === "string" ? (t.has(`${ns}.${v}` as never) ? t(`${ns}.${v}` as never) : v) : null;
   const sentence = (e: Entry) => {
     const d = e.detail || {};
-    const target = (d.name as string) || (d.label as string) || (d.item as string) || e.targetKey;
+    const target = (d.name as string) || (d.label as string) || (d.item as string) || (e.action.startsWith("settings.") ? "" : e.targetKey);
     const label = t.has(`actions.${e.action}` as never) ? t(`actions.${e.action}` as never) : e.action;
     const extras = [
       known("role", d.role),

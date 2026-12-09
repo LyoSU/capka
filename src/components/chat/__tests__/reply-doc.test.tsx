@@ -83,11 +83,15 @@ describe("while it streams, a reply only grows into its final shape", () => {
   // A list after a table: its bare marker (`-`, `1.`) is held too, or it would show as
   // a bubble below the card and vanish the moment it turns out to name a file.
   const LISTED = `Ось:\n\n${TABLE}\n\n- /workspace/a.csv\n1. \`/workspace/b.docx\`\n- Схід росте`;
-  it.each([["stub", STUB, false], ["long", LONG, false], ["headed", HEADED, false], ["table first", TABLE_FIRST, false], ["list after a table", LISTED, false], ["files after a table", LISTED, true]])("%s", (_, text, files) => {
+  // The demo stub's `#files` reply, verbatim: path items that carry a description stay
+  // prose, and the one being written must never take the finished one above it back.
+  const FILES = "Готово, я підготував чотири файли:\n\n- `/workspace/Звіт про продажі.md` — короткий звіт із висновками;\n- `/workspace/Продажі Q3.csv` — сирі дані по місяцях;\n- `/workspace/Продажі Q3.xlsx` — та сама таблиця для Excel;\n- `/workspace/Підсумок Q3.pdf` — підсумок на одну сторінку.\n\nВідкрийте будь-який, щоб переглянути.";
+  it.each([["stub", STUB, false], ["long", LONG, false], ["headed", HEADED, false], ["table first", TABLE_FIRST, false], ["list after a table", LISTED, false], ["files after a table", LISTED, true], ["files reply", FILES, true]])("%s", (_, text, files) => {
     const done = replyLayout(text, { files });
     const order = ["bubble", "table", "doc"];
     let prev = "bubble";
     let shown = 0;
+    let before: string[] = [];
     for (let n = 1; n <= text.length; n++) {
       const l = replyLayout(text.slice(0, n), { live: n < text.length, files });
       const k = kind(l);
@@ -104,7 +108,10 @@ describe("while it streams, a reply only grows into its final shape", () => {
         expect(s.kind, `${n}`).toBe(done.segments[i].kind);
         if (i < l.segments.length - 1) expect(s.text, `${n}`).toBe(done.segments[i].text);
         else expect(done.segments[i].text.startsWith(s.text.replace(/\n+$/, "")), `${n}: ${JSON.stringify(s.text.slice(-40))}`).toBe(true);
+        // A shown segment's text never gets shorter: what it showed one step ago it still shows.
+        if (before[i] !== undefined) expect(s.text.startsWith(before[i]), `${n}: ${JSON.stringify(before[i].slice(-40))}`).toBe(true);
       });
+      before = l.segments.map((s) => s.text.replace(/\n+$/, ""));
     }
   });
 

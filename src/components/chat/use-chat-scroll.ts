@@ -389,8 +389,17 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
       }
       const dt = Math.min(64, now - s.current.animLast);
       s.current.animLast = now;
+      // Moved under us — the browser's clamp (put back by the settle that follows) or
+      // a reader whose scroll event is still to come: not a position to step from.
+      if (Math.abs(node.scrollTop - s.current.written) > 1) {
+        s.current.animRaf = requestAnimationFrame(step);
+        return;
+      }
       const remaining = target - node.scrollTop;
-      if (Math.abs(remaining) < 0.5) {
+      // Under a pixel, land: at DPR 1 `scrollTop` is whole, a sub-pixel step never
+      // moves it, and the ease would run forever (an ease in flight suppresses the
+      // reader's anchoring and turns every later correction into a glide).
+      if (Math.abs(remaining) < 1) {
         write(node, target);
         s.current.animTo = null;
         return;
@@ -486,6 +495,8 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     const m = measure();
     if (!m) return;
     const plan = planScroll(m.snap);
+    // Past the end of content that shrank below us: the browser clamped, no reader did.
+    const clampedFrom = s.current.written > m.el.scrollHeight - m.el.clientHeight + 1 ? s.current.written : null;
 
     // Writes. Spacer first: it changes how far we may scroll, and the clamp inside
     // `write` has to see the new limit. Neither write needs a read — and the no-op
@@ -497,8 +508,11 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     let correction = 0;
     if (plan.target != null) {
       correction = plan.target - m.el.scrollTop;
-      if (s.current.animTo != null) s.current.animTo = plan.target;
-      else if (plan.motion === "ease") animateTo(plan.target);
+      if (s.current.animTo != null) {
+        // Clamped under a running ease: back first, unseen.
+        if (clampedFrom != null) write(m.el, clampedFrom);
+        s.current.animTo = plan.target;
+      } else if (plan.motion === "ease") animateTo(plan.target);
       else write(m.el, plan.target);
     } else {
       // Nothing written, but the browser may have clamped the position when content
@@ -615,6 +629,12 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
   const onScrollEvent = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
+    // Not a reader: the browser's own clamp, content below having shrunk (a "working…"
+    // row giving way to shorter text) under a position past the new end. Taken for one,
+    // it dropped the pin and the view snapped; `written` is kept, and the settle the
+    // shrink itself triggers grows the spacer back and returns there before paint.
+    const max = el.scrollHeight - el.clientHeight;
+    if (s.current.written > max + 1 && el.scrollTop >= max - 1) return;
     // The entire input-detection story, in one comparison.
     if (Math.abs(el.scrollTop - s.current.written) > 1) {
       s.current.readerActive = true;
@@ -843,7 +863,10 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     }
 
     // A turn that simply appeared — Telegram, an automation, another tab. Never pull
-    // the screen off what someone is reading; offer it instead.
+    // the screen off what someone is reading; offer it instead. A pin still held from
+    // our last send would follow the newest user row to it (a branch's report) and
+    // jump the view: the pin was for that send, so it ends here.
+    if (s.current.owner === "pin") setOwner("reader", "arrival");
     if (s.current.owner !== "tail" && !s.current.endVisible) setHasUnseen(true);
   }, [enabled, turnKey, measure, animateTo, setOwner, settle]);
 

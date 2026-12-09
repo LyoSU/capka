@@ -1029,14 +1029,15 @@ function TurnActions({ items, label, title, open, onOpenChange, side, children, 
     const h = bar.current?.offsetHeight ?? 0;
     // Measured against the conversation pane, not the window: a docked reader or the
     // branches panel beside it would otherwise cover the bar.
-    const p = root.current?.closest("[role=log]")?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth, top: 0 };
+    const p = root.current?.closest("[role=log]")?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
     const start = side === "start";
     if (start ? e.right + 4 + w <= p.right - 8 : e.left - 4 - w >= p.left + 8) {
       return setAt({ style: start ? { left: e.right - r.left + 4, bottom: r.bottom - e.bottom } : { right: r.right - e.left + 4, bottom: r.bottom - e.bottom } });
     }
-    // No room beside it (a full-width card, a narrow pane): floating on the edge's outer
-    // top corner — never under it, where the composer floats over the last turn.
-    const top = Math.max(e.top - h / 2, p.top) - r.top;
+    // No room beside it (a full-width card, a narrow pane): in the wide gap between
+    // turns, never on text — under a reply (before the next question; lifted over the
+    // composer's fade, which is what lies under the last turn), over a question.
+    const top = start ? e.bottom - r.top + 2 : -2 - h;
     setAt({ float: true, style: start ? { right: r.right - e.right + 8, top } : { left: e.left - r.left + 8, top } });
   };
   // Re-placed whenever the turn or the pane changes size under a resting pointer: a
@@ -1064,7 +1065,7 @@ function TurnActions({ items, label, title, open, onOpenChange, side, children, 
             role="toolbar"
             aria-label={label}
             style={at?.style}
-            className={`pointer-events-none absolute z-10 flex items-center opacity-0 transition-opacity duration-150 pointer-coarse:hidden group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 ${at?.float ? "rounded-full bg-popover shadow-float" : ""} ${at ? "" : side === "end" ? "bottom-0 right-full mr-1" : "bottom-0 left-full ml-1"}`}
+            className={`pointer-events-none absolute flex items-center opacity-0 transition-opacity duration-150 pointer-coarse:hidden group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 ${at?.float ? "z-20 rounded-full bg-popover shadow-float" : "z-10"} ${at ? "" : side === "end" ? "bottom-0 right-full mr-1" : "bottom-0 left-full ml-1"}`}
           >
             {extra}
             {visible.map((it) => (
@@ -1367,10 +1368,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     const bucket = steerAt.get(at);
     if (bucket) bucket.push(s); else steerAt.set(at, [s]);
   }
-  // Text the agent says BEFORE it starts a branch ("I'll run this separately") is
-  // progress chatter: the branch link says it. Text after the call is kept.
   const listsWrites = !isStreaming && !!metadata?.memoryWrites?.length;
-  const firstBranchAt = parts.findIndex((p) => isToolPart(p) && getToolName(p as ToolPart) === "start_branch");
   for (let pi = 0; pi < parts.length; pi++) {
     const part = parts[pi];
     // Flushed at the top of the next iteration: the card branches below `continue`.
@@ -1396,7 +1394,6 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
       continue;
     }
     if (part.type === "text") {
-      if (pi < firstBranchAt) continue;
       // A tool call the model wrote out as text instead of making — see pseudo-tool-call.ts.
       const text = stripPseudoToolCalls((part as { text: string }).text, isKnownToolName);
       // A bare "\n\n" between two tool calls is truthy and would split the rail.

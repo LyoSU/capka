@@ -467,7 +467,11 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     <ChatSecrets chatId={chatId} ensureChat={ensureChat} open={secretsOpen} onOpenChange={setSecretsOpen} />
     <div className="flex h-full">
       <div className="flex min-w-0 flex-1 flex-col">
-      <div className="relative flex flex-1 flex-col overflow-hidden">
+      {/* `overflow-clip`, not hidden: a hidden box is still scrollable by script, and
+          the browser revealing the composer's caret (text put back after an early
+          Stop) once scrolled this one, lifting the whole pane off its place. `min-h-0`:
+          a clipping box, unlike a scrolling one, would otherwise grow to its content. */}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-clip">
           {/* `overflow-anchor:none` is load-bearing: the engine does the anchoring, the
               same on every browser. The reading line is one CSS token: padding,
               scroll-padding and the line the engine measures against. */}
@@ -589,8 +593,10 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   // `empty:hidden`: under streaming text the row is withheld until the stream
                   // goes quiet, and its padding alone would then leave the reply 32px to lose
                   // the moment the turn ends.
+                  // Under text the last tool is over: its name kept the row up the whole
+                  // reply, and the row going at the end took 64px back from under it.
                   <div className={`empty:hidden ${continuesRail ? "-mt-4 px-4 pb-4 md:px-6" : "px-4 py-4 md:px-6"}`}>
-                    <TaskStatus startedAt={taskInfo.startedAt} currentTool={taskInfo.currentTool} retrying={taskInfo.retrying} phase={taskInfo.phase} continuesRail={continuesRail} quietSince={quietText && !showStatus ? taskInfo.lastEventAt : undefined} />
+                    <TaskStatus startedAt={taskInfo.startedAt} currentTool={quietText ? null : taskInfo.currentTool} retrying={taskInfo.retrying} phase={taskInfo.phase} continuesRail={continuesRail} quietSince={quietText && !showStatus ? taskInfo.lastEventAt : undefined} />
                   </div>
                 ) : null;
               })()}

@@ -29,7 +29,8 @@ export function useFoldOldMessages(scrollRef: RefObject<HTMLDivElement | null>, 
         const row = rows[i];
         if (row.style.contentVisibility) continue;
         const cs = getComputedStyle(row);
-        const px = placeholderPx({ clientHeight: row.clientHeight, paddingTop: parseFloat(cs.paddingTop) || 0, paddingBottom: parseFloat(cs.paddingBottom) || 0 });
+        // The box itself, fractional: `clientHeight` rounds, and folding moved the page by the remainder.
+        const px = placeholderPx({ clientHeight: row.getBoundingClientRect().height, paddingTop: parseFloat(cs.paddingTop) || 0, paddingBottom: parseFloat(cs.paddingBottom) || 0 });
         row.style.containIntrinsicSize = `auto ${px}px`;
         row.style.contentVisibility = "auto";
       }

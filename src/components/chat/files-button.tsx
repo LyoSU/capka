@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { File } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { chatTarget, projectTarget, targetQuery } from "@/lib/workspace-target";
@@ -15,8 +15,8 @@ import type { useFolderSync } from "./use-folder-sync";
  * The header's "12 files": how many files this conversation (or its project) holds,
  * and the way to them. Files are not a column beside the conversation; they open
  * as a sheet over it — from the right on a desktop, from the bottom on a phone —
- * and a file chosen there opens in the reader. Holds its place while the count
- * loads (no jump in the header); renders nothing once there are none. A phone has
+ * and a file chosen there opens in the reader. While the count loads (or if it
+ * cannot be read) it is a plain icon button; renders nothing once there are none. A phone has
  * no room for it in its bar: the drawer's "Files" row asks for the sheet with an
  * `open-files` event.
  */
@@ -37,6 +37,12 @@ export function FilesButton({ chatId, projectId, folderSync }: {
   // Counted on mount, after every turn that ran a tool (the page rechecks the
   // files then), and whenever the sheet closes after an upload or a delete.
   useEffect(() => onFilesChanged(() => setTick((n) => n + 1)), []);
+  // A fetch that failed leaves the icon alone; coming back to the tab asks again.
+  useEffect(() => {
+    const again = () => setTick((n) => n + 1);
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, []);
   useEffect(() => {
     const show = () => setOpen(true);
     window.addEventListener("open-files", show);
@@ -52,11 +58,14 @@ export function FilesButton({ chatId, projectId, folderSync }: {
     return () => ac.abort();
   }, [query, open, tick]);
 
-  if (count === null && !open) return <span aria-hidden className="h-control w-28 shrink-0" />;
   if (count === 0 && !open) return null;
   return (
     <>
-      {count !== null && (
+      {count === null ? (
+        <IconButton label={t("files")} className="text-muted-foreground" onClick={() => setOpen(true)} aria-haspopup="dialog">
+          <File />
+        </IconButton>
+      ) : (
         <Button variant="ghost" className="px-3.5 text-muted-foreground" onClick={() => setOpen(true)} aria-haspopup="dialog">
           <File />
           {t("count", { count })}

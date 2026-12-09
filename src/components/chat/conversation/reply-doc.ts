@@ -98,8 +98,12 @@ function docStart(lines: string[]): { cut: number; title: string | null } {
  *  that is just "here are the files" stays a bubble and a card, never a document. */
 export function replyLayout(text: string, { live = false, files = false } = {}): ReplyLayout {
   let fence: string | null = null;
+  // The unfinished last line is held BEFORE path items leave: a path line dropped
+  // from the end would make the finished line above it "last", and held — taken back.
+  const nl = text.lastIndexOf("\n");
+  const src = live && HOLD.test(text.slice(nl + 1)) ? text.slice(0, nl + 1) : text;
   // Prose only: a fence's content (closed or still streaming) is never touched.
-  const body = !files ? text : text.split("\n").filter((l) => {
+  const body = !files ? src : src.split("\n").filter((l) => {
     const f = FENCE.exec(l)?.[1];
     if (fence) { if (closes(fence, f)) fence = null; return true; }
     if (f) fence = f;

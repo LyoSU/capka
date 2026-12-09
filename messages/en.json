@@ -113,7 +113,7 @@
     "attention": {
       "approval": "Waiting for your confirmation since {when}",
       "ask": "Waiting for your answer since {when}",
-      "failed": "The reply failed at {when}"
+      "failed": "The reply failed · {when}"
     },
     "archived": "Archived",
     "settings": "Settings",
@@ -195,7 +195,7 @@
     },
     "panel": {
       "moreFromBranches": "{count, plural, one {# more from a branch} other {# more from branches}}",
-      "orWriteOwn": "Or answer in your own words",
+      "orWriteOwn": "Or in your own words",
       "showEarlier": "Show earlier messages",
       "sendFailed": "Failed to send message",
       "recent": "Recent",
@@ -331,6 +331,7 @@
     },
     "input": {
       "placeholder": "Assign a task or ask anything",
+      "placeholderShort": "Ask or assign a task",
       "placeholderFiles": "Add a message about the files…",
       "awaitingInput": "Answer the request above first",
       "uploadingWait": "Wait for the files to finish uploading",

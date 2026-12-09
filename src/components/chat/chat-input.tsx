@@ -240,7 +240,7 @@ export function ChatInput({
   const keep = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
   const placeholder = dictation.listening
     ? t(dictation.phase === "hearing" ? "dictation.listening" : "dictation.starting")
-    : awaitingInput ? t("awaitingInput") : files.length > 0 ? t("placeholderFiles") : idle ?? t("placeholder");
+    : awaitingInput ? t("awaitingInput") : files.length > 0 ? t("placeholderFiles") : idle ?? t(isMobile ? "placeholderShort" : "placeholder");
 
   return (
     // An empty input box says nothing on paper.

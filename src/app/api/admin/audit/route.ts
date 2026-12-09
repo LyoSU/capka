@@ -49,9 +49,10 @@ export const GET = apiHandler(async (req: Request) => {
   const reg = buildRegistry();
   const entries = rows.slice(0, limit).map((e) => {
     if (!e.targetKey || e.detail?.name || e.detail?.label) return e;
-    const control = reg.get(e.targetKey);
+    // The settings route logs the bare key ("agent_instructions"); controls are "org.<key>".
+    const control = reg.get(e.targetKey) ?? reg.get(`org.${e.targetKey}`);
     if (!control) return e;
-    return { ...e, detail: { ...e.detail, label: loc(t, `control.${keyOf(e.targetKey)}.title`, control.title) } };
+    return { ...e, detail: { ...e.detail, label: loc(t, `control.${keyOf(control.id)}.title`, control.title) } };
   });
 
   return Response.json({ entries, hasMore });

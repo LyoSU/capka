@@ -115,6 +115,13 @@ export default function ModelsSection() {
     />
   );
 
+  const tuneButton = (
+    <Button variant="fill" size="dense" aria-expanded={tuning} aria-controls="model-limits" onClick={() => setTuning((v) => !v)}>
+      {t("tune")}
+      <ChevronDown className={cn("transition-transform", tuning && "rotate-180")} />
+    </Button>
+  );
+
   return (
     <>
       <ProviderList isAdmin title={t("providersTitle")} description={t("providersDesc")} />
@@ -123,16 +130,9 @@ export default function ModelsSection() {
         <Section title={t("peopleSee")} description={t("peopleSeeDesc")}>
           <Group>
             {/* The summary's action opens the numbers behind it. */}
-            <SettingRow
-              title={t("sumModels")}
-              hint={summary}
-              control={
-                <Button variant="fill" size="dense" aria-expanded={tuning} aria-controls="model-limits" onClick={() => setTuning((v) => !v)}>
-                  {t("tune")}
-                  <ChevronDown className={cn("transition-transform", tuning && "rotate-180")} />
-                </Button>
-              }
-            />
+            <SettingRow title={t("sumModels")} hint={summary} control={mobile ? undefined : tuneButton}>
+              {mobile && tuneButton}
+            </SettingRow>
             {/* An empty value means "the conversation's own model", which `clearable` restores.
                 At the row's end on a wide screen, under the words on a phone. */}
             <SettingRow id="aux-model" title={t("auxModel")} hint={t("auxModelHint")} control={mobile ? undefined : auxPicker}>
