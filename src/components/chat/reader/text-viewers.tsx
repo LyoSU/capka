@@ -6,6 +6,7 @@ import { Check, Copy } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { previewSrcDoc } from "@/lib/chat/html-preview";
 import { extOf } from "@/lib/file-kinds";
+import { columnMark, readNumber } from "@/lib/sheet-view";
 import { copyToClipboard } from "@/lib/clipboard";
 import { Markdown } from "../markdown";
 import { usePublishSections } from "../reader-sections";
@@ -52,7 +53,7 @@ export function TextViewer({ file, markdown, selectionBar }: {
   // `data-preview-text` is the mark the highlight-to-quote bar reads, written
   // literally the way `data-answer` is on a reply's prose — the selector that
   // pairs with it lives with the bar, in selection-actions.tsx.
-  if (markdown) return <MarkdownDocument text={loaded.text} selectionBar={selectionBar} />;
+  if (markdown) return <MarkdownDocument text={loaded.text} title={file.name.replace(/\.[^.]+$/, "")} selectionBar={selectionBar} />;
   // Plain text is a document, not code: the reader's type, wrapped, no gutter.
   if (extOf(file.name) === "txt")
     return (
@@ -70,25 +71,38 @@ export function TextViewer({ file, markdown, selectionBar }: {
 }
 
 /**
- * A Markdown file at reading size, with its h1/h2 headings as the reader's
- * contents. Streamdown renders in stages (plugins load asynchronously), so the
- * headings are read again whenever the rendered tree changes, a beat after it
- * settles. The current one is the last heading scrolled past the bar.
+ * A Markdown document at reading size (Reader): a large title — the document's own
+ * h1, else its name — then its h2 sections as the reader's contents chips, with
+ * "Overview" for what comes before the first. Streamdown renders in stages (plugins
+ * load asynchronously), so the headings are read again whenever the rendered tree
+ * changes, a beat after it settles; the same pass marks each table's number
+ * columns, which then sit on one line, right-aligned. The current section is the
+ * last one scrolled past the bar.
  */
-function MarkdownDocument({ text, selectionBar }: { text: string; selectionBar?: React.ReactNode }) {
+function MarkdownDocument({ text, title, selectionBar }: { text: string; title: string; selectionBar?: React.ReactNode }) {
+  const t = useTranslations("chat.preview");
   const ref = useRef<HTMLDivElement>(null);
   const prefix = useId();
   const [heads, setHeads] = useState<{ els: HTMLElement[]; labels: string[] | null }>({ els: [], labels: null });
   const [current, setCurrent] = useState(0);
+  const overview = t("overview");
+  // The name stands in as the title only when the text has none of its own.
+  const lines = text.split("\n");
+  const named = !lines.some((l) => /^#\s+\S/.test(l)) && lines.find((l) => /^#{2,4}\s+\S/.test(l))?.replace(/^#+\s+/, "").replace(/[*_`]/g, "").trim() !== title;
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
-      const els = [...el.querySelectorAll<HTMLElement>("h1, h2")].filter((h) => h.textContent?.trim());
+      markNumbers(el);
+      const all = (sel: string) => [...el.querySelectorAll<HTMLElement>(sel)].filter((h) => h.textContent?.trim());
+      let els = all("h2");
+      if (els.length === 0) els = all("h1").slice(1);
       els.forEach((h, i) => (h.id = `${prefix}h${i}`));
-      const labels = els.map((h) => h.textContent!.trim());
+      // What stands before the first section (the title, a lead) is a section too.
+      if (els.length && els[0] !== el.querySelector("h1, h2, h3, p, ul, ol, table, pre, blockquote")) els = [el, ...els];
+      const labels = els.map((h) => (h === el ? overview : h.textContent!.trim()));
       setHeads((prev) => (prev.labels?.join("\n") === labels.join("\n") && prev.els.every((h, i) => h === els[i]) ? prev : { els, labels: labels.length ? labels : null }));
     };
     const mo = new MutationObserver(() => {
@@ -101,7 +115,7 @@ function MarkdownDocument({ text, selectionBar }: { text: string; selectionBar?:
       mo.disconnect();
       clearTimeout(timer);
     };
-  }, [prefix]);
+  }, [prefix, overview]);
 
   useEffect(() => {
     const scroller = ref.current?.parentElement;
@@ -137,7 +151,7 @@ function MarkdownDocument({ text, selectionBar }: { text: string; selectionBar?:
       const h = heads.els[i];
       const scroller = ref.current?.parentElement;
       if (!h || !scroller) return;
-      const top = h.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - parseFloat(getComputedStyle(scroller).paddingTop);
+      const top = h === ref.current ? 0 : h.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - parseFloat(getComputedStyle(scroller).paddingTop);
       scroller.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
     },
     [heads],
@@ -145,11 +159,38 @@ function MarkdownDocument({ text, selectionBar }: { text: string; selectionBar?:
   usePublishSections(heads.labels, current, go);
 
   return (
-    <div ref={ref} className="chat-prose doc-prose px-6 pb-16 md:px-10" data-preview-text="">
+    <div ref={ref} className="chat-prose doc-prose px-6 pb-16 pt-4 md:px-10" data-preview-text="">
+      {named && <h1>{title}</h1>}
       <Markdown>{text}</Markdown>
       {selectionBar}
     </div>
   );
+}
+
+/** Marks the cells of each table column whose every filled body cell is a number
+ *  (see readNumber; an ambiguous "1,234" keeps a column text unless the column's
+ *  own cells settle the mark) with `data-num`, and a percent's sign with
+ *  `data-sign`. Display only. */
+function markNumbers(root: HTMLElement) {
+  for (const table of root.querySelectorAll("table")) {
+    const rows = [...table.rows];
+    const body = rows.slice(1);
+    const cols = Math.max(0, ...rows.map((r) => r.cells.length));
+    for (let c = 1; c < cols; c++) {
+      const texts = body.map((r) => r.cells[c]?.textContent?.trim() ?? "").filter(Boolean);
+      const mark = columnMark(texts);
+      const nums = texts.map((x) => readNumber(x, mark));
+      if (!texts.length || nums.some((n) => !n)) continue;
+      const pct = nums.every((n) => n!.pct);
+      for (const r of rows) {
+        const cell = r.cells[c];
+        if (!cell) continue;
+        cell.dataset.num = "";
+        const n = pct && r !== rows[0] ? readNumber(cell.textContent?.trim() ?? "", mark)?.n : undefined;
+        if (n) cell.dataset.sign = n > 0 ? "+" : "-";
+      }
+    }
+  }
 }
 
 // Lazy, shared Shiki highlighter import — same off-critical-path trick markdown.tsx

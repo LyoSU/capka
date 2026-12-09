@@ -193,6 +193,8 @@
       "file": "File"
     },
     "panel": {
+      "moreFromBranches": "{count, plural, one {# more from a branch} other {# more from branches}}",
+      "orWriteOwn": "Or answer in your own words",
       "showEarlier": "Show earlier messages",
       "sendFailed": "Failed to send message",
       "recent": "Recent",
@@ -458,6 +460,8 @@
     },
     "artifact": {
       "open": "Open {name}",
+      "gone": "“{name}” is no longer available",
+      "goneShort": "no longer available",
       "openBeside": "Open beside the conversation",
       "more": "{count, plural, one {# more file} other {# more files}}",
       "format": {
@@ -489,6 +493,7 @@
       "zoomOut": "Zoom out",
       "zoomReset": "Actual size",
       "contents": "Contents",
+      "overview": "Overview",
       "backToConversation": "Back to the conversation",
       "searchTable": "Search the table",
       "rows": "{count, plural, one {# row} other {# rows}}",
@@ -577,6 +582,9 @@
       "stoppedAtStart": "Stopped right at the start",
       "savedSoFar": "What was done is saved",
       "cancelBranch": "Cancel the branch",
+      "branchCancelled": "cancelled",
+      "branchCancelledToast": "Branch cancelled",
+      "branchRestore": "Undo",
       "cancelBranchFailed": "Couldn't cancel the branch. Please try again.",
       "providerSaid": "What the model service answered"
     },
@@ -618,6 +626,7 @@
     "reply": {
       "docTitle": "Full reply",
       "docMeta": "Document · {minutes, plural, one {# min} other {# min}} read",
+      "docWriting": "Writing…",
       "tableName": "Table",
       "openTable": "Open the table · {rows, plural, one {# row} other {# rows}}"
     },
@@ -878,20 +887,20 @@
     "createError": "Could not create project. Please try again.",
     "updateError": "Could not update project. Please try again.",
     "nameRequired": "Name is required",
-    "createDesc": "Create a new project to organize your branches",
+    "createDesc": "A project has its own conversation, branches and files. Say what it is about and the assistant will keep it in mind.",
     "settingsTitle": "Project settings",
     "form": {
       "name": "Name",
       "namePlaceholder": "My project",
       "description": "Description",
       "descriptionPlaceholder": "Brief description…",
-      "systemPrompt": "System instructions",
-      "systemPromptPlaceholder": "Custom instructions for this project…",
-      "defaultModel": "Default model",
-      "useGlobalDefault": "Use global default",
-      "defaultModelHint": "Overrides the global default for conversations in this project.",
-      "internet": "Internet access",
-      "internetHint": "Let the assistant download files and reach the internet while working on this project.",
+      "systemPrompt": "What the assistant should know about this project",
+      "systemPromptPlaceholder": "For example: reports for management, amounts in euros, short and plain.",
+      "defaultModel": "Model for this project",
+      "useGlobalDefault": "Same as all of Capka",
+      "defaultModelHint": "When none is picked, the model set for all of Capka runs.",
+      "internet": "Internet",
+      "internetHint": "The assistant can search the web and download files for this project.",
       "agent": {
         "label": "Agent mode",
         "preset": {
@@ -930,7 +939,9 @@
           "compactionHint": "One extra request when a conversation gets close to the model's limit; earlier messages are condensed automatically. Off drops the oldest turns instead of summarizing them."
         }
       },
-      "systemPromptHint": "How the assistant should work in this project: tone, what to always include, what to avoid."
+      "systemPromptHint": "The assistant reads this in every conversation of the project. You can change it any time.",
+      "advanced": "Advanced",
+      "advancedHint": "The model and how the assistant works. Only admins see this."
     },
     "chatCount": "{n, plural, one {# branch} other {# branches}}",
     "hub": {
@@ -962,15 +973,16 @@
       "decision": "When your decision is needed",
       "decisionHint": "A branch waiting for you shows in the sidebar — Capka won't go on without your answer.",
       "telegram": "Copy to Telegram",
-      "telegramOn": "Questions and approvals from your conversations also arrive in Telegram.",
-      "telegramOnAs": "Questions and approvals from your conversations also arrive in Telegram, at @{username}.",
+      "telegramOn": "Send questions and approvals from your conversations to Telegram too.",
+      "telegramOnAs": "Send questions and approvals from your conversations to @{username} in Telegram too.",
       "telegramOff": "Link Telegram to get questions and approvals there too.",
-      "telegramUnavailable": "Telegram isn't set up in Capka yet.",
-      "change": "Change",
+      "telegramSetup": "Add a Telegram bot in Capka administration first.",
+      "setup": "Set up",
       "connect": "Link",
       "automations": "Automations",
       "automationsHint": "Each automation decides when it reports and whether to Telegram.",
-      "open": "Open"
+      "open": "Open",
+      "saveFailed": "Couldn't save. Try again."
     },
     "shell": {
       "title": "Settings",
@@ -1430,13 +1442,13 @@
       "noContextFloor": "no lower limit",
       "peopleSee": "What people see",
       "peopleSeeDesc": "People pick a model by its name only. Keys, prices and limits are visible to you alone.",
+      "tune": "Adjust",
       "sumModels": "Models on the shared key",
       "sumAll": "Every model of the connected services",
       "sumLongOnly": "Only models that handle long conversations",
       "sumPriceCap": "with a price limit",
       "sumNoPriceCap": "no price limit",
       "sumCompact": "long conversations are condensed sooner to save money",
-      "advanced": "Advanced",
       "own": {
         "title": "Your own AI key",
         "desc": "Add your own key to use your account with the AI service instead of the shared one. Only you can see it.",
@@ -1790,6 +1802,15 @@
       }
     },
     "connectors": {
+      "known": {
+        "notion": "Notes, docs and knowledge bases",
+        "atlassian": "Jira and Confluence",
+        "asana": "Team tasks and projects",
+        "linear": "Issues and product plans",
+        "canva": "Designs, presentations and graphics",
+        "other": "Another server",
+        "otherHint": "Paste a server address you were given"
+      },
       "title": "Connectors",
       "subtitle": "Connect external services (Notion, Linear, GitHub…) your assistant can use.",
       "add": "Add connector",

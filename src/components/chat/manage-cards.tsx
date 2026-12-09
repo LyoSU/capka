@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Check, Undo2, AlertTriangle, SlidersHorizontal, ShieldQuestion, ExternalLink, Stethoscope, Plug, Trash2, Power, Loader2, RefreshCw, ArrowUpRight, FilePen, FolderPlus } from "lucide-react";
+import { Check, Undo2, AlertTriangle, SlidersHorizontal, ShieldQuestion, ExternalLink, Stethoscope, Plug, Trash2, Power, Loader2, RefreshCw, ArrowUpRight, ArrowRight, FilePen, FolderPlus } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -205,26 +205,28 @@ function SettingsLink({ href, t }: { href: string; t: T }) {
   );
 }
 
-/** before → after, with the old value dimmed/struck and the new value emphasised.
- *  When there's no meaningful "before" (empty, or a "-" placeholder) only the new value
- *  shows, so a first-time set doesn't read as "nothing → x". */
+/** before → after as the mockup's proposal (Main, "Пропозиція"): the old value as a
+ *  struck-out chip, an arrow, the new one as a blue chip. With no meaningful "before"
+ *  (empty, or a "-" placeholder) only the new chip shows, so a first-time set doesn't
+ *  read as "nothing → x". */
 function Diff({ before, after }: { before: string; after: string }) {
+  const chip = "min-w-0 max-w-full break-words rounded-chip px-2.5 py-1 text-meta";
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-meta">
+    <div className="mt-2 flex flex-wrap items-center gap-2">
       {!/^\s*[-–—]?\s*$/.test(before) && before !== after && (
         <>
-          <span className="text-muted-foreground line-through decoration-muted-foreground/50">{before}</span>
-          <span aria-hidden className="text-muted-foreground">→</span>
+          <del className={`${chip} bg-fill text-muted-foreground decoration-muted-foreground/60`}>{before}</del>
+          <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </>
       )}
-      <span className="font-medium text-foreground">{after}</span>
+      <ins className={`${chip} bg-state-work-surface font-medium text-state-work no-underline`}>{after}</ins>
     </div>
   );
 }
 
 /** The paper every card here sits on (Components: "Погодження"). */
 function CardShell({ children }: { children: React.ReactNode }) {
-  return <Card className="animate-blur-rise my-2 w-full max-w-md p-4">{children}</Card>;
+  return <Card data-edge="" className="animate-blur-rise my-2 w-md max-w-full p-4">{children}</Card>;
 }
 
 type T = ReturnType<typeof useTranslations>;

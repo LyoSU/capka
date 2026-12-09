@@ -8,7 +8,8 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import type { State } from "@/components/ui/status-pill";
-import { ChatMessage } from "@/components/chat/message";
+import { ChatMessage, reportedBranches } from "@/components/chat/message";
+import type { MessageMeta } from "@/lib/chat/contracts";
 import { QueuedBubble, QueuedCaption } from "@/components/chat/queued-bubble";
 import { TaskStatus } from "@/components/chat/task-status";
 import { ChatInput, type ComposerModel } from "@/components/chat/chat-input";
@@ -32,13 +33,13 @@ import { WorkspacePanel } from "@/components/chat/workspace-panel";
 import { PreviewProvider } from "@/components/chat/file-preview";
 import { SelectionActions } from "@/components/chat/selection-actions";
 import { useBackgroundChat, type TranscriptMessage } from "@/hooks/use-background-chat";
-import { useChatScroll, ChatScrollProvider } from "@/components/chat/use-chat-scroll";
+import { useChatScroll, ChatScrollProvider, useDisclosureAnchor } from "@/components/chat/use-chat-scroll";
 import { JumpPill } from "@/components/chat/jump-pill";
 import { chatTarget } from "@/lib/workspace-target";
 import { useConvSend } from "@/components/chat/conversation/use-conv-send";
-import { useFoldOldMessages, useMessageJump, useTurnEnd } from "@/components/chat/conversation/use-conv-effects";
+import { branchRuns, useFoldOldMessages, useMessageJump, useTurnEnd } from "@/components/chat/conversation/use-conv-effects";
 import { ConvHeader } from "@/components/chat/conversation/conv-header";
-import { ConvDigest } from "@/components/chat/conversation/conv-digest";
+import { ConvDigest, useDigestRows, digestIndex } from "@/components/chat/conversation/conv-digest";
 
 interface ChatPanelProps {
   chatId: string;
@@ -86,6 +87,38 @@ function TranscriptSkeleton() {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Older branch reports folded into one pill (Dense, "Багато подій від гілок"): a dot per
+ * branch in its state's colour and "Ще N від гілок"; pressed, the reports lay out in
+ * place and the pill goes.
+ */
+function BranchRunFold({ messages, children }: { messages: TranscriptMessage[]; children: React.ReactNode }) {
+  const t = useTranslations("chat.panel");
+  const anchorDisclosure = useDisclosureAnchor();
+  const [open, setOpen] = useState(false);
+  const branches = messages.flatMap((m) => {
+    const meta = m.metadata as MessageMeta | undefined;
+    return meta?.jobNotice ? reportedBranches(m as never, meta.jobNotice.branches) : [];
+  });
+  if (open) return <>{children}</>;
+  return (
+    <div className="flex justify-center px-4 py-2 md:px-6">
+      <Button
+        variant="fill"
+        aria-expanded={false}
+        onClick={(e) => { anchorDisclosure({ reason: "trigger-press", trigger: e.currentTarget }); setOpen(true); }}
+      >
+        <span aria-hidden className="flex -space-x-1">
+          {branches.slice(0, 3).map((b, i) => (
+            <span key={i} className={`size-3 rounded-full ring-2 ring-background ${b.state === "failed" ? "bg-state-err" : "bg-state-done"}`} />
+          ))}
+        </span>
+        {t("moreFromBranches", { count: branches.length })}
+      </Button>
     </div>
   );
 }
@@ -226,6 +259,10 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   );
 
   const lastAssistantIndex = messages.findLastIndex((m) => m.role === "assistant");
+  // A main's digest of unseen branches, and its runs of branch reports folded to a pill.
+  const digestRows = useDigestRows();
+  const digestAt = main && historyLoaded ? digestIndex(digestRows, messages) : -1;
+  const folds = useMemo(() => (main ? branchRuns(messages, isLoading) : new Map<number, string[]>()), [main, messages, isLoading]);
 
   // An imported chat marks every row `import:<source>`: one pill at the very top.
   const importedFrom = (() => {
@@ -311,7 +348,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
       onSubmit={send.submit}
       onStop={stop}
       isLoading={isLoading}
-      awaitingInput={awaitingInput}
+      // Never locked by a waiting card: a send goes past it (see useConvSend).
+      awaitingInput={false}
       canSteer={canSteer}
       chatId={chatId}
       files={attachments.files}
@@ -338,7 +376,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
       }
       sendBlocked={modelGone}
       onOpenSecrets={() => setSecretsOpen(true)}
-      placeholder={projectName ? tConv("placeholderProject", { name: projectName }) : undefined}
+      placeholder={awaitingInput ? t("panel.orWriteOwn") : projectName ? tConv("placeholderProject", { name: projectName }) : undefined}
     />
   );
 
@@ -378,7 +416,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
       <QueuedCaption
         count={ghosts.length}
         held={editingId !== null}
-        label={awaitingInput && editingId === null ? t("panel.queuedAwaiting", { count: ghosts.length }) : undefined}
+        label={send.waits && editingId === null ? t("panel.queuedAwaiting", { count: ghosts.length }) : undefined}
         onSendNow={isLoading && !awaitingInput && historyLoaded ? () => { void stop(); } : undefined}
       />
     </div>
@@ -455,46 +493,61 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   </Button>
                 </div>
               )}
-              {messages.map((message, i) => {
-                const isLast = i === messages.length - 1;
-                const isStreamingMsg = isLoading && isLast && message.role === "assistant";
-                const at = (message.metadata as { createdAt?: string | null } | undefined)?.createdAt;
-                const prevAt = i > 0 ? (messages[i - 1].metadata as { createdAt?: string | null } | undefined)?.createdAt : null;
-                const stamp = at && (i === 0 || (prevAt && dayKey(new Date(prevAt), timeZone) !== dayKey(new Date(at), timeZone))) ? dayStamp(at) : null;
-                return (
-                  <div
-                    key={message.id}
-                    data-msg-id={message.id}
-                    data-role={message.role}
-                    // Anchor candidate; assistant messages also mark their blocks.
-                    data-scroll-anchor="msg"
-                    data-anchor-id={message.id}
-                    ref={message.id === lastUserId ? scroll.pinRef : undefined}
-                  >
-                    {stamp && <p className="pt-2 text-center text-caption text-faint">{stamp}</p>}
-                    <ChatMessage
-                      message={message as never}
-                      chatId={chatId}
-                      isAdmin={isAdmin}
-                      main={main}
-                      isStreaming={isStreamingMsg}
-                      sandboxPending={isStreamingMsg && taskInfo.phase === "sandbox"}
-                      pendingSteers={isStreamingMsg ? pendingSteers : undefined}
-                      onRegenerate={i === lastAssistantIndex ? handleRegenerate : undefined}
-                      onEdit={handleEdit}
-                      onSwitchBranch={switchBranch}
-                      onFork={handleFork}
-                      actionsDisabled={isLoading}
-                      onSend={sendAsUser}
-                      onReload={reload}
-                      onContinue={i === lastAssistantIndex ? sendAsUser : undefined}
-                      enter={!ghostedRef.current.has(message.id)}
-                    />
-                  </div>
-                );
-              })}
-              {/* "While you were away": at the end, where the person lands on coming back. */}
-              {main && historyLoaded && <ConvDigest />}
+              {(() => {
+                const row = (message: TranscriptMessage, i: number) => {
+                  const isLast = i === messages.length - 1;
+                  const isStreamingMsg = isLoading && isLast && message.role === "assistant";
+                  const at = (message.metadata as { createdAt?: string | null } | undefined)?.createdAt;
+                  const prevAt = i > 0 ? (messages[i - 1].metadata as { createdAt?: string | null } | undefined)?.createdAt : null;
+                  const stamp = at && (i === 0 || (prevAt && dayKey(new Date(prevAt), timeZone) !== dayKey(new Date(at), timeZone))) ? dayStamp(at) : null;
+                  return (
+                    <div
+                      key={message.id}
+                      data-msg-id={message.id}
+                      data-role={message.role}
+                      // Anchor candidate; assistant messages also mark their blocks.
+                      data-scroll-anchor="msg"
+                      data-anchor-id={message.id}
+                      ref={message.id === lastUserId ? scroll.pinRef : undefined}
+                    >
+                      {stamp && <p className="pt-2 text-center text-caption text-faint">{stamp}</p>}
+                      <ChatMessage
+                        message={message as never}
+                        chatId={chatId}
+                        isAdmin={isAdmin}
+                        main={main}
+                        isStreaming={isStreamingMsg}
+                        sandboxPending={isStreamingMsg && taskInfo.phase === "sandbox"}
+                        pendingSteers={isStreamingMsg ? pendingSteers : undefined}
+                        onRegenerate={i === lastAssistantIndex ? handleRegenerate : undefined}
+                        onEdit={handleEdit}
+                        onSwitchBranch={switchBranch}
+                        onFork={handleFork}
+                        actionsDisabled={isLoading}
+                        onSend={sendAsUser}
+                        onReload={reload}
+                        onContinue={i === lastAssistantIndex ? sendAsUser : undefined}
+                        enter={!ghostedRef.current.has(message.id)}
+                      />
+                    </div>
+                  );
+                };
+                const out: React.ReactNode[] = [];
+                for (let i = 0; i < messages.length; i++) {
+                  // "While you were away": at the top of what arrived meanwhile.
+                  if (i === digestAt) out.push(<ConvDigest key="digest" rows={digestRows} />);
+                  const fold = folds.get(i);
+                  if (fold) {
+                    const hidden = messages.slice(i, i + fold.length);
+                    out.push(<BranchRunFold key={`fold-${messages[i].id}`} messages={hidden}>{hidden.map((m, k) => row(m, i + k))}</BranchRunFold>);
+                    i += fold.length - 1;
+                    continue;
+                  }
+                  out.push(row(messages[i], i));
+                }
+                if (digestAt >= messages.length) out.push(<ConvDigest key="digest" rows={digestRows} />);
+                return out;
+              })()}
               {/* One persistent "working…" row, so it never remounts: while nothing has
                   streamed, after a tool returned and the model is deciding, during a
                   provider stall, and (deciding by the silence itself) under text that

@@ -291,7 +291,7 @@ export function BranchesPanel({ projectId }: { projectId?: string }) {
       {rows === null ? (
         <RowsSkeleton />
       ) : rows.length === 0 ? (
-        <p className="px-3 py-2 text-meta text-muted-foreground">{projectId ? t("projectEmpty") : t("empty.body")}</p>
+        <EmptyState icon={Rows2} title={t("empty.title")} hint={projectId ? t("projectEmpty") : t("empty.body")} className="flex-1" />
       ) : (
         <BranchGroups chats={rows} variant="panel" doneLimit={3} />
       )}

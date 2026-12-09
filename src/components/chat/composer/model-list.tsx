@@ -71,8 +71,11 @@ export function ModelList({
     }
     const byRef = new Map(models.map((m) => [refOf(m), m]));
     const recent = state.recent.map((r) => byRef.get(r)).filter((m): m is ModelInfo => !!m);
+    // A recent model is listed once, under Recent, not again in its group.
+    const recentRefs = new Set(recent.map(refOf));
     const groups = new Map<string, ModelInfo[]>();
     for (const m of models) {
+      if (recentRefs.has(refOf(m))) continue;
       if (!showAux && isAuxiliaryModel(m.id) && refOf(m) !== currentRef) continue;
       groups.set(groupOf(m), [...(groups.get(groupOf(m)) ?? []), m]);
     }
@@ -80,7 +83,7 @@ export function ModelList({
     for (const [g, list] of [...groups].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))) {
       // Snapshots fold under their alias; the current one is never hidden from itself.
       const rows = arrangeModels(list).flatMap((r) => [r.model, ...r.variants.map((v) => v.model).filter((m) => refOf(m) === currentRef)]);
-      out.push({ key: g, label: g === "Other" ? t("other") : g, models: rows });
+      if (rows.length) out.push({ key: g, label: g === "Other" ? t("other") : g, models: rows });
     }
     return out;
   }, [query, q, models, state.recent, showAux, currentRef, credentialsProvider, t]);

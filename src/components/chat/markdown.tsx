@@ -54,15 +54,20 @@ function ReplyTable({ children, node }: { children?: ReactNode } & ExtraProps) {
   const ref = useRef<HTMLTableElement>(null);
   const body = (node as HastNode | undefined)?.children?.find((c) => c.tagName === "tbody");
   const rows = body?.children?.filter((c) => c.tagName === "tr").length ?? 0;
+  // Clipped to three rows at once; the way into the rest is there from the start (so
+  // nothing moves when the reply ends) but opens only once the table is whole —
+  // opened mid-stream, the sheet would hold a table cut short.
+  const live = useContext(LiveContext);
   const more = rows > TABLE_ROWS && !!preview;
   return (
-    <Card data-reply-table="" data-clip={more ? "" : undefined} className="my-2 overflow-hidden">
+    <Card data-reply-table="" data-edge="" data-clip={more ? "" : undefined} className="my-2 overflow-hidden">
       <div className="scroll-fade-e overflow-x-auto overscroll-x-contain">
         <table ref={ref} data-streamdown="table">{children}</table>
       </div>
       {more && (
         <Row
           type="button"
+          disabled={live}
           className="rounded-none px-4 text-state-work"
           onClick={() => ref.current && preview?.open([{ path: `reply-table-${rows}.csv`, name: `${t("tableName")}.csv`, text: tableCsv(ref.current) }], 0)}
         >

@@ -32,17 +32,39 @@ export default function AutomationsSection() {
   if (failed && !list) return <SettingsError message={t("loadError")} action={<Button variant="fill" size="dense" onClick={load}>{tc("retry")}</Button>} />;
   if (!list) return <SettingsSkeleton header={false} rows={2} />;
 
+  // Asked from the row's menu or from inside the editor; deleting from the editor
+  // also closes it.
+  const confirmDelete = (
+    <ConfirmDialog
+      open={!!deleting}
+      onOpenChange={(o) => !o && setDeleting(null)}
+      title={t("deleteTitle", { name: deleting?.title ?? "" })}
+      description={t("deleteWarn")}
+      confirmLabel={t("delete")}
+      destructive
+      onConfirm={() => {
+        if (deleting) remove(deleting);
+        setDeleting(null);
+        setOpen(null);
+      }}
+    />
+  );
+
   if (open) {
     return (
-      <AutomationEditor
-        key={open === "new" ? "new" : open.id}
-        automation={open === "new" ? null : open}
-        telegramLinked={telegramLinked}
-        onDone={(saved) => {
-          setOpen(null);
-          if (saved) load();
-        }}
-      />
+      <>
+        <AutomationEditor
+          key={open === "new" ? "new" : open.id}
+          automation={open === "new" ? null : open}
+          telegramLinked={telegramLinked}
+          onDelete={open === "new" ? undefined : () => setDeleting(open)}
+          onDone={(saved) => {
+            setOpen(null);
+            if (saved) load();
+          }}
+        />
+        {confirmDelete}
+      </>
     );
   }
 
@@ -120,18 +142,7 @@ export default function AutomationsSection() {
           </Group>
         </Section>
       )}
-      <ConfirmDialog
-        open={!!deleting}
-        onOpenChange={(o) => !o && setDeleting(null)}
-        title={t("deleteTitle", { name: deleting?.title ?? "" })}
-        description={t("deleteWarn")}
-        confirmLabel={t("delete")}
-        destructive
-        onConfirm={() => {
-          if (deleting) remove(deleting);
-          setDeleting(null);
-        }}
-      />
+      {confirmDelete}
     </>
   );
 }

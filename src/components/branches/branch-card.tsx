@@ -37,6 +37,7 @@ const INK = { need: "text-state-need", err: "text-state-err", work: "text-state-
  */
 export function BranchCard({ branchId, title, live, state }: { branchId?: string; title: string; live?: boolean; state?: "done" | "failed" }) {
   const t = useTranslations("branches");
+  const tc = useTranslations("chat.tool");
   const list = useBranchListIfAny();
   const [since] = useState(() => (live ? Date.now() : 0));
   const started = list?.started;
@@ -44,20 +45,25 @@ export function BranchCard({ branchId, title, live, state }: { branchId?: string
   const gone = !!branchId && !row && !!started && started.at >= since && !state;
   const chat = row ?? (gone ? null : live ? ({ id: branchId, title, running: true } as BranchItem) : undefined);
   const name = row?.title || title;
-  const tone = chat ? TONE[failed(chat) ? "failed" : branchState(chat)] : chat === undefined && state ? TONE[state] : null;
+  // A stopped branch the person saw and put away ("Скасувати гілку") is their decision,
+  // not a failure still waiting: said quietly. Archived in any other state — a failure
+  // nobody has seen yet included — reads as itself.
+  const cancelled = !!row?.archived && branchState(row) === "done" && !!row.failed;
+  const tone = cancelled ? null : chat ? TONE[failed(chat) ? "failed" : branchState(chat)] : chat === undefined && state ? TONE[state] : null;
   const body = (
     <>
       {tone && <StateGlyph state={tone} className="size-3.5" />}
       <span className="min-w-0 truncate">{name}</span>
+      {cancelled && <span className="shrink-0 font-normal">· {tc("branchCancelled")}</span>}
       {/* The glyph says the state by shape and colour; this says it in words. */}
-      {list && chat !== undefined && <span className="sr-only"> — {t(branchCardStatus(chat))}</span>}
+      {list && chat !== undefined && !cancelled && <span className="sr-only"> — {t(branchCardStatus(chat))}</span>}
     </>
   );
   const shape = "my-1 flex min-h-11 max-w-full items-center gap-1.5 text-meta font-semibold";
   // A published conversation has no list (and no access); a deleted branch has nowhere to go.
   if (!list || !branchId || chat === null) return <p className={cn(shape, "text-muted-foreground")}>{body}</p>;
   return (
-    <Link href={`/chat/${branchId}`} className={cn(shape, "w-fit rounded-chip outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring", tone ? INK[tone] : "text-foreground")}>
+    <Link href={`/chat/${branchId}`} className={cn(shape, "w-fit rounded-chip outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring", tone ? INK[tone] : cancelled ? "text-muted-foreground" : "text-foreground")}>
       {body}
       <ChevronRight aria-hidden className="size-4 shrink-0 opacity-70" />
     </Link>

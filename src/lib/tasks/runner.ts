@@ -3,10 +3,10 @@ import type { JSONValue, ModelMessage, ToolResultPart, UserModelMessage } from "
 import { and, asc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
-import { chats, messages, telegramLinks, users } from "@/lib/db/schema";
+import { chats, messages, settings, telegramLinks, users } from "@/lib/db/schema";
 import { publishTaskEvent } from "./events";
 import { stripNul } from "./sanitize";
-import { makeDeliverySink, type TaskOrigin, type StreamStatus } from "./delivery";
+import { makeDeliverySink, TELEGRAM_PROMPTS_OFF, type TaskOrigin, type StreamStatus } from "./delivery";
 import { getTranslator } from "@/lib/i18n/translator";
 import { describeStep } from "@/lib/chat/steps";
 import { loadActivePath, replyText } from "@/lib/chat/tree";
@@ -316,7 +316,10 @@ export async function mainConversationOrigin(chatId: string, userId: string, fro
     .from(telegramLinks)
     .innerJoin(chats, eq(chats.id, telegramLinks.activeChatId))
     .innerJoin(users, eq(users.id, telegramLinks.userId))
-    .where(and(eq(telegramLinks.userId, userId), fromTelegram ? undefined : and(eq(telegramLinks.activeChatId, branch?.parentChatId ?? chatId), eq(chats.kind, "main"))))
+    // The person's "copy to Telegram" switch (Settings › Notifications): off is a row,
+    // on is its absence. A reply to a message typed in Telegram still goes back there.
+    .leftJoin(settings, eq(settings.key, sql`${TELEGRAM_PROMPTS_OFF} || ${telegramLinks.userId}`))
+    .where(and(eq(telegramLinks.userId, userId), fromTelegram ? undefined : and(eq(telegramLinks.activeChatId, branch?.parentChatId ?? chatId), eq(chats.kind, "main"), isNull(settings.key))))
     .limit(1);
   // A private chat's id is the person's Telegram user id.
   return link

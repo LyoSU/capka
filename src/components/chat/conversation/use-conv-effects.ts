@@ -122,3 +122,30 @@ export function useTurnEnd({ messages, isLoading, pullAll }: { messages: { parts
   }, [isLoading, removals, tools, pullAll]);
   return tools;
 }
+
+type Row = { id: string; role: string; metadata?: unknown };
+const isReport = (m: Row | undefined) => (m?.metadata as { jobNotice?: { outcome?: string } } | undefined)?.jobNotice?.outcome === "branch";
+
+/**
+ * Runs of branch reports in a main conversation (Dense, "Багато подій від гілок"): a
+ * report is its notice row plus the agent's reply relaying it, and two or more back to
+ * back fold into one pill after the first — "Ще N від гілок". Returns, per index where a
+ * fold starts, the ids it hides. A message still being written is never folded away.
+ */
+export function branchRuns(messages: Row[], live: boolean): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  const end = live ? messages.length - 2 : messages.length;
+  for (let i = 0; i < end; ) {
+    if (!isReport(messages[i])) { i++; continue; }
+    const units: number[][] = [];
+    let j = i;
+    while (j < end && isReport(messages[j])) {
+      const unit = messages[j + 1]?.role === "assistant" && j + 1 < end ? [j, j + 1] : [j];
+      units.push(unit);
+      j = unit[unit.length - 1] + 1;
+    }
+    if (units.length > 1) out.set(units[1][0], units.slice(1).flat().map((k) => messages[k].id));
+    i = j;
+  }
+  return out;
+}

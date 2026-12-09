@@ -86,16 +86,19 @@ function SheetShell({
 }) {
   const popup = React.useRef<HTMLDivElement>(null)
   const heading = useFocusOnPhone<HTMLHeadingElement>(focusKey)
+  const inset = useMainInset(open)
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Backdrop className={scrim} />
+        <DialogPrimitive.Backdrop className={scrim} style={inset ? { left: inset } : undefined} />
         <DialogPrimitive.Popup
           // Opened by a pointer or by loading the URL, focus rests on the sheet itself
           // rather than ringing its first nav row; a keyboard open keeps the default.
           // On a phone a section opened by drill-in starts at its heading instead.
           initialFocus={(type) => (focusKey && phoneWidth() ? heading.current : type === "keyboard" ? true : popup.current)}
           ref={popup}
+          // Centred in the main area beside the sidebar, which stays in view undimmed.
+          style={inset ? { left: `calc(50% + ${inset / 2}px)`, width: `calc(100% - ${inset}px - 2rem)` } : undefined}
           className={cn(
             modal,
             "max-w-[920px] overflow-hidden p-2.5 md:h-[min(640px,calc(100dvh-2rem))] md:flex-row max-md:inset-2 max-md:max-h-none max-md:w-auto max-md:translate-x-0 max-md:translate-y-0"
@@ -182,6 +185,24 @@ function WindowShell({
       </div>
     </div>
   )
+}
+
+/** The settings sheet belongs to the main area: from `md` up it centres there and dims
+ *  only it, so the sidebar beside it stays as it was. The sidebar's gap element is the
+ *  one box that knows its current width (resized, collapsed to icons, or hidden). */
+function useMainInset(open: boolean) {
+  const [inset, setInset] = React.useState(0)
+  React.useLayoutEffect(() => {
+    if (!open) return
+    const measure = () => {
+      const gap = document.querySelector<HTMLElement>('[data-slot="sidebar-gap"]')
+      setInset(gap && !phoneWidth() ? Math.round(gap.getBoundingClientRect().right) : 0)
+    }
+    measure()
+    window.addEventListener("resize", measure)
+    return () => window.removeEventListener("resize", measure)
+  }, [open])
+  return inset
 }
 
 /** On a phone a section replaces the list it was picked from, so focus follows to its

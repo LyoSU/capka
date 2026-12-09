@@ -1,6 +1,6 @@
 import { type UIMessage } from "ai";
 import {
-  Download, Copy, RotateCcw, Pencil, Info, TriangleAlert,
+  Copy, RotateCcw, Pencil, Info, TriangleAlert,
   ChevronDown, ChevronLeft, ChevronRight, GitBranch,
   BookMarked, CornerDownRight, BellOff,
 } from "lucide-react";
@@ -19,16 +19,15 @@ import { useState, useMemo, useEffect, useLayoutEffect, useRef, memo, type React
 import { useTranslations, useLocale, useTimeZone } from "next-intl";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { previewKind } from "@/lib/file-kinds";
-import { extractWorkspacePaths, splitTouchedByMention } from "@/lib/chat/artifacts";
-import { editStatsFromParts, editKey, type EditStat } from "@/lib/chat/edit-stats";
+import { editStatsFromParts, type EditStat } from "@/lib/chat/edit-stats";
 import { cleanReasoning, hasVisibleReasoning } from "@/lib/chat/reasoning";
 import { stripPseudoToolCalls, isKnownToolName } from "@/lib/chat/pseudo-tool-call";
 import { useDisclosureAnchor } from "@/components/chat/use-chat-scroll";
 import { formatShortDuration } from "@/lib/chat/duration";
 import { CONNECTOR_SIGNIN_RE, failedExitCode } from "@/lib/chat/tool-results";
 import { LLM_ERROR_CATEGORIES, type LLMErrorCategory } from "@/lib/errors/friendly";
-import { SandboxFileTile, FileThumb, usePreview, useFileStatus, probeFile, type PreviewFile } from "./file-preview";
-import { ArtifactCards } from "./artifact-card";
+import { SandboxFileTile, FileThumb, usePreview, useFileStatus, type PreviewFile } from "./file-preview";
+import { ReplyFiles } from "./files/reply-files";
 import { MessageEditor } from "./message-editor";
 import type { FileRef } from "@/lib/constants";
 import { describeStep, describeInvocation, type StepDescriptor } from "./steps";
@@ -48,7 +47,7 @@ import { useRouter } from "next/navigation";
 import { copyToClipboard } from "@/lib/clipboard";
 import { formatValue, ToolDetails, Invocation } from "./tool-details";
 import { MessageDetails, hasDetails, type TurnDetails } from "./message-details";
-import { replyDoc, replySegments } from "./conversation/reply-doc";
+import { replyLayout } from "./conversation/reply-doc";
 import { ReplyDocCard } from "./conversation/reply-doc-card";
 
 /** useLayoutEffect warns during SSR; these are client components still rendered on
@@ -178,146 +177,6 @@ function StepFileChip({ path, name, chatId, settled }: { path: string; name: str
 }
 
 // --- Sub-components ---
-
-/** `+74 −41` under a written file's tile — the size of the change, in the
- *  vocabulary every code review uses. Nothing for a file the turn only read, and
- *  nothing for turns from before the file tools reported sizes. */
-function EditStatMeta({ stat }: { stat?: EditStat }) {
-  if (!stat || (stat.added === 0 && stat.removed === 0)) return null;
-  return (
-    <span className="font-mono">
-      {" · "}
-      <span className="text-state-done">+{stat.added}</span>
-      {stat.removed > 0 && <span className="text-state-err"> −{stat.removed}</span>}
-    </span>
-  );
-}
-
-/** Tier two: everything the turn changed that its reply never mentioned, behind
- *  one quiet row. Collapsed by default and deliberately understated — this tier
- *  answers "what else did it touch?", a question nobody asks on a good turn. It
- *  gets no count badge, no download-all and no thumbnails grid until opened, so a
- *  message that produced one result still LOOKS like it produced one result. */
-function AlsoChanged({ paths, chatId }: { paths: string[]; chatId: string }) {
-  const tw = useTranslations("chat.workspace");
-  const anchorDisclosure = useDisclosureAnchor();
-  const viewable: PreviewFile[] = useMemo(
-    () =>
-      paths
-        .filter((p) => previewKind(p.split("/").pop() || p) !== null)
-        .map((p) => ({ path: p, name: p.split("/").pop() || p, chatId })),
-    [paths, chatId],
-  );
-  return (
-    <Collapsible defaultOpen={false} onOpenChange={(_, d) => anchorDisclosure(d)}>
-      {/* Same 40% resting chevron as the activity group and the step rows — one
-          quiet level for "there is more here", not a third opacity in the mix. */}
-      <CollapsibleTrigger className="group/also mt-2 inline-flex items-center gap-1.5 rounded-chip py-1 text-caption text-muted-foreground transition-micro hover:text-foreground [&[data-panel-open]_.chevron]:rotate-90">
-        <ChevronRight className="chevron size-3.5 shrink-0 opacity-40 transition-transform group-hover/also:opacity-100" />
-        <span>{tw("alsoChanged", { count: paths.length })}</span>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <div className="mt-1.5 grid grid-cols-[repeat(auto-fill,minmax(min(148px,calc(50%-6px)),1fr))] gap-3">
-          {paths.map((p) => (
-            <SandboxFileTile key={p} file={{ path: p, name: p.split("/").pop() || p, chatId }} viewable={viewable} className="w-full" />
-          ))}
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
-/**
- * The files a turn produced, in the two tiers `lib/chat/artifacts.ts` defines.
- *
- * Tier one is what the reply NAMES — cards, a count, "download all". Tier two is
- * what the turn also changed on disk (`touchedFiles`), folded behind one quiet
- * row, because a directory listing cannot tell a result from a scratch file and
- * putting the two in one grid would make the "Files · N" heading a lie.
- *
- * When the reply names nothing at all, tier two is PROMOTED to tier one. That is
- * the case this whole mechanism exists for: an agent whose python script wrote
- * the .xlsx and whose reply is "Done!" used to leave the user with no file in
- * sight. A folded row would technically fix it while still hiding the answer, so
- * the rule is "show the best evidence available", not "only ever show named".
- */
-function WorkspaceLinks({ text, chatId, live, touched, stats }: { text: string; chatId: string; live?: boolean; touched?: string[]; stats?: Map<string, EditStat> }) {
-  const t = useTranslations("chat.tool");
-  const tw = useTranslations("chat.workspace");
-  // Re-scanning the message text on every render is wasteful; the artifact
-  // paths only change when the text does. Shared with the Telegram channel so
-  // both surface the same referenced files.
-  const { paths: listed, folded } = useMemo(() => {
-    const named = extractWorkspacePaths(text);
-    // A file the reply mentions by bare name is just as named as one written as a
-    // full /workspace/ path — see splitTouchedByMention for why that matters more
-    // the weaker the model is.
-    const { mentioned, rest } = splitTouchedByMention(touched ?? [], text);
-    const tierOne = [...named, ...mentioned.filter((p) => !named.includes(p))];
-    // Nothing named at all: showing the fold alone would still hide the answer,
-    // so the uncertain list becomes the primary one. Less good than a real result
-    // list, strictly better than the empty space this used to leave.
-    if (tierOne.length === 0) return { paths: rest, folded: [] as string[] };
-    return { paths: tierOne, folded: rest };
-  }, [text, touched]);
-  // A path the reply merely mentions ("I'll write it to last.txt") may never exist.
-  // The inline chip strikes it through; here it gets no card and no count. Asked
-  // through the shared probe the tiles use (one cached request per file), and only
-  // once the reply has stopped streaming, like the tiles' own check.
-  const [gone, setGone] = useState<string[]>([]);
-  useEffect(() => {
-    if (live) return;
-    let alive = true;
-    void Promise.all(listed.map((p) => probeFile({ path: p, name: p.split("/").pop() || p, chatId }).then((r) => (r === "gone" ? p : null)))).then(
-      (r) => { if (alive) setGone(r.filter((p): p is string => p !== null)); },
-    );
-    return () => { alive = false; };
-  }, [listed, live, chatId]);
-  const paths = useMemo(() => listed.filter((p) => !gone.includes(p)), [listed, gone]);
-  // Artifacts that open in Quick Look, in listed order, for ←/→ navigation.
-  const viewable: PreviewFile[] = useMemo(
-    () =>
-      paths
-        .filter((p) => previewKind(p.split("/").pop() || p) !== null)
-        .map((p) => ({ path: p, name: p.split("/").pop() || p, chatId })),
-    [paths, chatId],
-  );
-  if (paths.length === 0) return null;
-
-  const downloadAll = () => {
-    const params = new URLSearchParams({ chatId });
-    paths.forEach((p) => params.append("paths", p));
-    const a = document.createElement("a");
-    a.href = `/api/sandbox/files/download-all?${params}`;
-    // Name comes from the server (Content-Disposition), which knows the chat title.
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  };
-
-  return (
-    <div className="mt-2 w-full max-w-md">
-      <div className="mb-1 flex min-h-9 items-center justify-between gap-2">
-        <span className="text-caption text-faint">{t("artifacts", { count: paths.length })}</span>
-        {paths.length > 1 && (
-          <Button variant="ghost" size="dense" className="text-muted-foreground" onClick={downloadAll}>
-            <Download />
-            {tw("downloadAll")}
-          </Button>
-        )}
-      </div>
-      {/* "+74 −41" only for code and text: on a document it is machinery. */}
-      <ArtifactCards
-        paths={paths}
-        chatId={chatId}
-        viewable={viewable}
-        live={live}
-        meta={(p) => (previewKind(p) === "text" ? <EditStatMeta stat={stats?.get(editKey(p))} /> : null)}
-      />
-      {folded.length > 0 && <AlsoChanged paths={folded} chatId={chatId} />}
-    </div>
-  );
-}
 
 /** The model's reasoning — a node on the same rail as the tool actions, marked
  *  with a lightbulb. The thought text shows inline: the surrounding ActivityGroup
@@ -1017,37 +876,35 @@ function MemoryRow({ item, connect, stagger, onUndone }: { item: TurnWrite; conn
 
 // --- The bubbles ---
 
-/** A reply's prose, in bubbles (Dense). `data-answer` marks text a reader may
- *  highlight and hand to the agent (selection-actions.tsx). A long or structured reply
- *  keeps its lead in a bubble and becomes one document card (reply-doc.ts); otherwise
- *  each table steps out of the bubble into its own small card. Only the reply's last
- *  bubble carries the tail. */
-function TextContent({ text, isStreaming, chatId, touched, sources, editStats, tail }: { text: string; isStreaming?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat>; tail?: boolean }) {
-  const doc = useMemo(() => (isStreaming ? null : replyDoc(text)), [text, isStreaming]);
-  const segments = useMemo(
-    () => (doc ? (doc.lead ? [{ kind: "prose" as const, text: doc.lead }] : []) : replySegments(text)),
-    [doc, text],
-  );
+/** A reply's prose, in bubbles (Dense), laid out by `replyLayout` — the same decision
+ *  while it streams as at the end, so the reply grows into its final shape instead of
+ *  jumping into it: a table being written is its card growing row by row, and a reply
+ *  that becomes a document mid-stream is its lead plus the document card, writing.
+ *  `data-answer` marks text a reader may highlight and hand to the agent
+ *  (selection-actions.tsx). Only the reply's last bubble carries the tail. */
+function TextContent({ text, isStreaming, chatId, touched, sources, editStats, tail }: { text: string; isStreaming?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat> ; tail?: boolean }) {
+  const { segments, doc } = useMemo(() => replyLayout(text, { live: !!isStreaming, files: !!chatId }), [text, isStreaming, chatId]);
   const last = segments.length - 1;
   return (
     <div className="chat-prose flex flex-col items-start gap-1.5 text-read" data-answer="">
       {segments.map((s, i) =>
         s.kind === "table" ? (
           <div key={i} className="w-full">
-            <Markdown reply chatId={chatId} sources={sources}>{s.text}</Markdown>
+            <Markdown reply isStreaming={isStreaming && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
           </div>
         ) : (
           <Bubble
             key={i}
             from="agent"
+            data-edge=""
             className={`chat-prose-flush w-fit min-w-0 max-w-full break-words has-[pre,[data-streamdown=mermaid-block]]:w-full ${tail && !doc && i === last ? "rounded-bl-mark" : ""}`}
           >
-            <Markdown reply isStreaming={isStreaming && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
+            <Markdown reply isStreaming={isStreaming && !doc && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
           </Bubble>
         ),
       )}
-      {doc && <ReplyDocCard text={text} title={doc.title} words={doc.words} chatId={chatId} />}
-      {chatId && <WorkspaceLinks text={text} chatId={chatId} live={isStreaming} touched={touched} stats={editStats} />}
+      {doc && <ReplyDocCard text={text} title={doc.title} words={doc.words} chatId={chatId} live={isStreaming} />}
+      {chatId && <ReplyFiles text={text} chatId={chatId} live={isStreaming} touched={touched} stats={editStats} />}
     </div>
   );
 }
@@ -1065,7 +922,9 @@ export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, c
   // mounted, and a double press would ask twice. Re-armed if the send did not land.
   const [busy, setBusy] = useState(false);
   const title = calm ? message : step ? t("stoppedAtStep", { step }) : partial ? message : t("stoppedAtStart");
-  const sub = calm ? null : step ? t("savedSoFar") : partial ? null : message;
+  // The cause in plain words always stays (errors.llm / errors.llmAdmin); a partial
+  // message already says the work stands.
+  const sub = calm || (partial && !step) ? null : step && !partial ? `${message} ${t("savedSoFar")}` : message;
   const carryOn = onContinue
     ? () => {
         setBusy(true);
@@ -1076,7 +935,7 @@ export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, c
   const retry = onRetry ? () => { setBusy(true); onRetry(); } : null;
   const action = calm ? null : partial || step ? carryOn ?? retry : retry ?? carryOn;
   return (
-    <Card role="alert" className="mt-2 w-full max-w-md p-4">
+    <Card role="alert" data-edge="" className="mt-2 w-md max-w-full p-4">
       <div className="flex items-start gap-3">
         <span aria-hidden className={`grid size-11 shrink-0 place-items-center rounded-row bg-state-need-surface ${calm ? "text-state-need" : "text-state-err"}`}>
           <TriangleAlert className="size-5" />
@@ -1146,24 +1005,46 @@ export function MessageAttachments({ chatId, files }: { chatId: string; files: {
 }
 
 /**
- * The actions of a turn, never a permanent row: on a mouse they fade in beside the
- * message's foot, in the gutter, on hover or keyboard focus (not on a mouse click's
- * focus, which would leave them hanging); on touch a long press opens the same list as
- * a sheet. Nothing here takes layout space, so a reply sits right under its question.
+ * The actions of a turn, never a permanent row: on a mouse they fade in at the foot of
+ * the turn's LAST bubble or card (`data-edge`), beside its edge — not beside the widest
+ * thing in the turn, which left them floating far from the bubble they belong to — on
+ * hover or keyboard focus; on touch a long press opens the same list as a sheet. Placed
+ * when the pointer arrives, so it follows whatever the turn grew into. Nothing here
+ * takes layout space, and the wrapper is the same while the turn streams and after, so
+ * the end of a reply re-wraps nothing.
  */
 function TurnActions({ items, label, title, open, onOpenChange, side, children, extra }: { items: ActionItem[]; label: string; title?: string; open: boolean; onOpenChange: (o: boolean) => void; side: "start" | "end"; children: ReactNode; extra?: ReactNode }) {
   const visible = items.filter((it) => !it.hidden);
+  const root = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<React.CSSProperties>();
+  const place = () => {
+    const r = root.current?.getBoundingClientRect();
+    const edges = root.current?.querySelectorAll<HTMLElement>("[data-edge]");
+    const e = edges?.[edges.length - 1]?.getBoundingClientRect();
+    if (!r || !e) return setAt(undefined);
+    const w = bar.current?.offsetWidth ?? 0;
+    const bottom = r.bottom - e.bottom;
+    // No room beside the edge (a full-width card, a narrow window): under its corner.
+    if (side === "start") {
+      setAt(e.right + 4 + w <= window.innerWidth - 8 ? { left: e.right - r.left + 4, bottom } : { left: e.left - r.left, top: e.bottom - r.top + 2 });
+    } else {
+      setAt(e.left - 4 - w >= 8 ? { right: r.right - e.left + 4, bottom } : { right: r.right - e.right, top: e.bottom - r.top + 2 });
+    }
+  };
   return (
     <ActionMenu open={open} onOpenChange={onOpenChange} title={title} ariaLabel={label} items={items} contentProps={{ align: side, side: "bottom", className: "min-w-48" }}>
-      <div className={`relative flex w-fit min-w-0 max-w-[86%] flex-col max-sm:max-w-full ${side === "end" ? "items-end self-end" : "items-start"} [-webkit-touch-callout:none]`}>
+      <div ref={root} onPointerEnter={place} onFocus={place} className={`relative flex w-fit min-w-0 max-w-[86%] flex-col max-sm:max-w-full ${side === "end" ? "items-end self-end" : "items-start"} [-webkit-touch-callout:none]`}>
         {/* Anchor for the long-press menu; never opened by a tap. */}
         <DropdownMenuTrigger aria-hidden tabIndex={-1} nativeButton={false} render={<span />} className={`pointer-events-none absolute bottom-1 size-0 ${side === "end" ? "right-2" : "left-2"}`} />
         {children}
         {(visible.length > 0 || extra) && (
           <div
+            ref={bar}
             role="toolbar"
             aria-label={label}
-            className={`pointer-events-none absolute bottom-0 z-10 flex items-center opacity-0 transition-opacity duration-150 pointer-coarse:hidden group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 max-sm:top-full max-sm:bottom-auto ${side === "end" ? "right-full mr-1 max-sm:right-0 max-sm:mr-0" : "left-full ml-1 max-sm:left-0 max-sm:ml-0"}`}
+            style={at}
+            className={`pointer-events-none absolute z-10 flex items-center opacity-0 transition-opacity duration-150 pointer-coarse:hidden group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 ${at ? "" : side === "end" ? "bottom-0 right-full mr-1" : "bottom-0 left-full ml-1"}`}
           >
             {extra}
             {visible.map((it) => (
@@ -1261,7 +1142,7 @@ function UserBubble({
         <div className="flex max-w-full flex-col items-end">
           {hasFiles && <MessageAttachments chatId={chatId!} files={attachedFiles!} />}
           {(text || !hasFiles) && (
-            <Bubble from="me" className="chat-prose max-w-full break-words text-left">
+            <Bubble from="me" data-edge="" className="chat-prose max-w-full break-words text-left">
               {/* The same renderer as a reply, so typed Markdown reads as meant; hard
                   breaks keep Enter as a new line. */}
               <div className={long ? "reveal" : undefined} data-shut={long && !expanded ? "" : undefined} style={long ? { opacity: 1 } : undefined}>
@@ -1681,18 +1562,16 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     // `--table-bleed`: this row's own padding, which a table's scroll strip pulls out by
     // on a phone so it runs edge to edge.
     <div className="group/msg px-4 pt-1.5 pb-3 md:px-6 [--table-bleed:1rem] md:[--table-bleed:0px] pointer-coarse:select-none" {...(isStreaming ? {} : longPress)}>
-      {isStreaming ? body : (
-        <TurnActions
-          items={items}
-          label={t("actions")}
-          open={menuOpen}
-          onOpenChange={setMenuOpen}
-          side="start"
-          extra={onSwitchBranch && <BranchSwitcher index={siblingIndex} count={siblingCount} messageId={message.id} onSwitch={onSwitchBranch} disabled={actionsDisabled} />}
-        >
-          <div className="flex w-full min-w-0 flex-col">{body}</div>
-        </TurnActions>
-      )}
+      <TurnActions
+        items={isStreaming ? [] : items}
+        label={t("actions")}
+        open={menuOpen && !isStreaming}
+        onOpenChange={setMenuOpen}
+        side="start"
+        extra={!isStreaming && onSwitchBranch && <BranchSwitcher index={siblingIndex} count={siblingCount} messageId={message.id} onSwitch={onSwitchBranch} disabled={actionsDisabled} />}
+      >
+        <div className="flex w-full min-w-0 flex-col">{body}</div>
+      </TurnActions>
       {!isStreaming && hasDetails(details) && (
         <MessageDetails open={detailsOpen} onOpenChange={setDetailsOpen} details={details} createdAt={createdAt} isAdmin={isAdmin} steps={steps} viaTelegram={metadata?.platform === "telegram"} />
       )}
@@ -1701,18 +1580,26 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
 }
 
 /** A stopped branch the person no longer wants: archived, the way the branch's own menu
- *  archives it, and they go back to the conversation. Mounted only under a branch list. */
+ *  archives it, and they go back to the conversation — with "Повернути" on the toast,
+ *  so a mis-press costs nothing (Undo over confirm, as the mockups do for anything that
+ *  can be taken back). Links to it then read "скасовано", quietly. Mounted only under a
+ *  branch list. */
 function CancelBranch({ branchId }: { branchId: string }) {
   const t = useTranslations("chat.tool");
   const router = useRouter();
   const list = useBranchListIfAny();
   const [busy, setBusy] = useState(false);
+  const archive = (archived: boolean) =>
+    fetch(`/api/chats/${branchId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ archived }) }).then((r) => r.ok, () => false);
   const cancel = async () => {
     setBusy(true);
-    const res = await fetch(`/api/chats/${branchId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ archived: true }) }).catch(() => null);
+    const ok = await archive(true);
     setBusy(false);
-    if (!res?.ok) return void toast.error(t("cancelBranchFailed"));
+    if (!ok) return void toast.error(t("cancelBranchFailed"));
     list?.reload();
+    toast(t("branchCancelledToast"), {
+      action: { label: t("branchRestore"), onClick: () => void archive(false).then((back) => { list?.reload(); if (back) router.push(`/chat/${branchId}`); }) },
+    });
     // Back to where the branch lives: its project's conversation, else the main one.
     const chat = await fetch(`/api/chats/${branchId}`).then((r) => (r.ok ? (r.json() as Promise<{ projectId: string | null }>) : null)).catch(() => null);
     router.push(chat?.projectId ? `/projects/${chat.projectId}` : "/");

@@ -39,7 +39,7 @@ function CommandDialog({
 
 function CommandInput({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
-    <div className="flex h-control shrink-0 items-center gap-2.5 rounded-full bg-fill px-4 focus-within:ring-2 focus-within:ring-ring">
+    <div className="flex h-control shrink-0 items-center gap-2.5 rounded-full bg-fill px-4 focus-within:ring-2 focus-within:ring-ring focus-within:ring-inset">
       <SearchIcon className="size-4.5 shrink-0 text-faint" />
       <CommandPrimitive.Input
         className={cn("h-full w-full bg-transparent text-body outline-none placeholder:text-faint", className)}

@@ -32,10 +32,12 @@ export function downloadUrl(f: PreviewFile) {
 // only the headers (the body is cancelled at once) and maps the response through
 // the same classifier everywhere (fileStatusFromHttp).
 //
-// Only *positive* results are remembered, and only for PRESENT_TTL_MS: a known file
-// is not re-probed on every streamed token, but one deleted later stops looking
-// clickable once the entry lapses. A "gone" verdict is never cached — the same path
-// can be re-created by a later turn.
+// Positive results are remembered for PRESENT_TTL_MS: a known file is not re-probed
+// on every streamed token, but one deleted later stops looking clickable once the
+// entry lapses. A "gone" verdict is remembered until the workspace may have changed
+// (any `recheckFiles`, which runs after every turn that touched files): a project
+// whose files were cleared used to send one 404 per card on every render that
+// remounted a card, for a file nothing could bring back.
 //
 // recheckFiles is how the page says the workspace may have changed: after a turn
 // that could remove a file every mounted chip asks again; after any other tool turn
@@ -52,6 +54,7 @@ const isPresent = (key: string) => {
 };
 // `\0` written as an escape, never a raw byte: a literal NUL once made git treat the
 // whole file as binary, which quietly took it out of every diff.
+const goneFiles = new Set<string>();
 const fileStatusKey = (f: PreviewFile) => `${f.projectId ?? f.chatId}\0${f.path}`;
 
 const probes = new Map<string, Promise<FileStatus>>();
@@ -71,6 +74,7 @@ export function onFilesChanged(l: () => void) {
 /** The workspace may have changed: forget what is known present and have every
  *  mounted file chip ask again — or, with "gone", only those showing a missing file. */
 export function recheckFiles(only?: "gone") {
+  goneFiles.clear();
   for (const l of changeListeners) l();
   if (only) { for (const l of goneListeners) l(); return; }
   presentFiles.clear();
@@ -84,7 +88,7 @@ export function recheckFiles(only?: "gone") {
  *  meanwhile. "checking" until the first probe settles. */
 export function useFileStatus(file: PreviewFile, enabled = true): "checking" | FileStatus {
   const key = fileStatusKey(file);
-  const [status, setStatus] = useState<"checking" | FileStatus>(() => (isPresent(key) ? "ok" : "checking"));
+  const [status, setStatus] = useState<"checking" | FileStatus>(() => (isPresent(key) ? "ok" : goneFiles.has(key) ? "gone" : "checking"));
   const generation = useSyncExternalStore(onRecheck, checkGeneration, checkGeneration);
   const [revived, setRevived] = useState(0);
   useEffect(() => {
@@ -96,6 +100,7 @@ export function useFileStatus(file: PreviewFile, enabled = true): "checking" | F
   // Keyed by chat+path, not by `file` (a fresh object every render).
   useEffect(() => {
     if (!enabled || isPresent(key)) return;
+    if (goneFiles.has(key)) { setStatus("gone"); return; }
     let alive = true;
     void probeFile(file).then((result) => { if (alive) setStatus(result); });
     return () => {
@@ -111,6 +116,7 @@ export function useFileStatus(file: PreviewFile, enabled = true): "checking" | F
  *  is remembered, and callers asking about one file at once share one request. */
 export function probeFile(file: PreviewFile): Promise<FileStatus> {
   const key = fileStatusKey(file);
+  if (goneFiles.has(key)) return Promise.resolve("gone");
   let probe = probes.get(key);
   if (!probe) {
     probe = (async (): Promise<FileStatus> => {
@@ -119,6 +125,7 @@ export function probeFile(file: PreviewFile): Promise<FileStatus> {
         await res.body?.cancel().catch(() => {});
         const verdict = fileStatusFromHttp(res.status);
         if (verdict === "ok") presentFiles.set(key, Date.now());
+        if (verdict === "gone") goneFiles.add(key);
         return verdict;
       } catch {
         return "temporary"; // network blip — retryable, not a hard miss

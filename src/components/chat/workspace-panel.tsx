@@ -83,7 +83,8 @@ export function WorkspacePanel({
   }, [chatId, openPreview]);
 
   const file = preview?.files[preview.index] ?? null;
-  const previewPath = file?.path ?? null;
+  // A reply held in memory has no path to come back to: only a workspace file is remembered.
+  const previewPath = file?.text == null ? (file?.path ?? null) : null;
   useEffect(() => {
     if (hydratedFor !== chatId) return;
     writeChatLayout(chatId, { workspaceOpen: !!previewPath, previewPath });

@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { Button, IconButton, buttonVariants } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
-import { previewKind } from "@/lib/file-kinds";
 import { cn } from "@/lib/utils";
 import { ReaderSectionsProvider, useReaderSections, type ReaderSections } from "../reader-sections";
 import { downloadUrl, type PreviewFile } from "../files/file-status";
@@ -14,11 +13,11 @@ import { Viewer, scrollsItself } from "./viewer";
 /**
  * The reader: ONE surface with one glass bar floating over its top edge —
  * the document's sections as chips (or its name), paging through the reply's
- * files, download, and the way out. Text lies on the paper itself and passes under
- * the bar as it scrolls; tables and pictures fill the sheet below it. A PDF or an
- * office document brings its own paper, so there the reader is the ground and
- * the pages lie on it — never a framed page inside a white panel.
- * The same sheet docked beside the conversation and full-window.
+ * files, download, and the way out. Everything lies on the one paper surface and
+ * passes under the bar as it scrolls: text, tables, pictures, and a PDF's or an
+ * office document's pages, which are that paper continued — never a framed page
+ * inside a white panel. The same sheet docked beside the conversation and
+ * full-window.
  */
 export function Reader({ files, index, onIndex, onClose, closeLabel, extra, phone, title, selectionBar, onAsk, className }: {
   files: PreviewFile[];
@@ -67,15 +66,13 @@ export function Reader({ files, index, onIndex, onClose, closeLabel, extra, phon
   }, []);
 
   const own = scrollsItself(file);
-  const kind = previewKind(file.name);
-  const pages = kind === "pdf" || (kind === "office" && !file.shared);
   return (
-    <div className={cn("relative h-full min-h-0 overflow-hidden", pages ? "bg-background" : "bg-card", className)} style={{ "--reader-top": `${top}px` } as React.CSSProperties}>
+    <div className={cn("relative h-full min-h-0 overflow-hidden bg-card", className)} style={{ "--reader-top": `${top}px` } as React.CSSProperties}>
       <ReaderSectionsProvider>
         <div ref={barRef} className="absolute inset-x-2.5 top-[calc(10px+env(safe-area-inset-top))] z-20">
           <Bar file={file} index={index} count={files.length} go={go} onClose={onClose} closeLabel={closeLabel} extra={extra} phone={phone} title={title} />
         </div>
-        <div aria-hidden className="edge-fade-t z-10" style={{ "--edge": pages ? "var(--background)" : "var(--card)", height: top } as React.CSSProperties} />
+        <div aria-hidden className="edge-fade-t z-10" style={{ "--edge": "var(--card)", height: top } as React.CSSProperties} />
         {/* Keyed by path, so switching files remounts the viewer cleanly. */}
         <div key={file.path} className={own ? "absolute inset-x-0 bottom-0" : "h-full overflow-y-auto overscroll-contain"} style={own ? { top } : { paddingTop: top }}>
           <Viewer file={file} onClose={onClose} onPage={many ? go : undefined} selectionBar={selectionBar?.(file.name)} onAsk={onAsk} />
@@ -155,8 +152,9 @@ function Bar({ file, index, count, go, onClose, closeLabel, extra, phone, title:
 }
 
 /** A document's sections as chips; the one being read is solid and kept in view.
- *  Labels are never shortened — the row scrolls sideways, fading at whichever
- *  edge it continues past, so a label is never cut hard against the controls. */
+ *  A long label ends in an ellipsis (the whole of it is the tooltip), and the row
+ *  scrolls sideways, fading at whichever edge it continues past, so a chip is never
+ *  cut hard against the controls. */
 function Chips({ labels, current, go, className }: ReaderSections & { className?: string }) {
   const t = useTranslations("chat.preview");
   const nav = useRef<HTMLElement>(null);
@@ -170,6 +168,7 @@ function Chips({ labels, current, go, className }: ReaderSections & { className?
     if (!el) return;
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    measure();
     return () => ro.disconnect();
   }, [measure, labels]);
   useEffect(() => {
@@ -195,9 +194,10 @@ function Chips({ labels, current, go, className }: ReaderSections & { className?
           size="dense"
           aria-current={i === current ? "true" : undefined}
           onClick={() => go(i)}
-          className="h-control text-muted-foreground aria-current:bg-primary aria-current:text-primary-foreground"
+          title={label}
+          className="h-control max-w-56 shrink-0 text-muted-foreground aria-current:bg-primary aria-current:text-primary-foreground"
         >
-          {label}
+          <span className="min-w-0 truncate">{label}</span>
         </Button>
       ))}
     </nav>

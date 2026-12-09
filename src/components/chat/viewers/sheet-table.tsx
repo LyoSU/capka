@@ -141,14 +141,42 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
   // A header column is at least as wide as its longest word plus the sort arrow;
   // the first also fits the computed totals' label, which never wraps.
   const totalLabel = computed ? t("totalComputed") : "";
-  const widths = useMemo(
+  const labelW = totalLabel ? Math.min(176, 28 + 8.5 * totalLabel.length) : 0;
+  // A number column fits its longest number as shown (re-set in the locale, so
+  // "1004000" grows to "1 004 000") and its total: a number is never cut or wrapped.
+  const natural = useMemo(
     () =>
-      sheet.widths.map((w, c) =>
-        header ? Math.max(w, Math.min(320, 42 + CHAR_PX * Math.max(...names[c].split(/\s+/).map((x) => x.length))), c === 0 && totalLabel ? Math.min(176, 28 + 8.5 * totalLabel.length) : 0) : w,
-      ),
-    [sheet, header, names, totalLabel],
+      sheet.widths.map((w, c) => {
+        const col = info[c];
+        let need = 0;
+        if (col.numeric) {
+          let len = col.total !== null ? localNumber(col.total, locale, col.frac, { group: col.group }).length : 0;
+          for (const row of sheet.rows.slice(0, 2000)) {
+            const cell = row[c];
+            if (typeof cell === "object" && cell?.n !== undefined) len = Math.max(len, cellNumber(cell, locale, col.group).length);
+          }
+          need = 30 + CHAR_PX * len;
+        }
+        const head = header ? Math.min(320, 42 + CHAR_PX * Math.max(...names[c].split(/\s+/).map((x) => x.length))) : 0;
+        return Math.max(w, need, head, c === 0 ? labelW : 0);
+      }),
+    [sheet, header, names, info, locale, labelW],
   );
   const numW = header ? 0 : 24 + 8 * String(sheet.rows.length).length;
+  // A phone (PhoneTable) shows the pinned first column, narrowed, and only the
+  // columns that fit whole — widened to meet the screen's edge, so the next one
+  // starts just past it, under the fade. Sideways, the columns snap by their end:
+  // at rest the edge is always between two columns, never through a number.
+  const widths = useMemo(() => {
+    if (!isMobile || !header) return natural;
+    const out = [...natural];
+    out[0] = Math.min(out[0], 136);
+    let x = out[0];
+    let k = 1;
+    while (k < out.length && x + out[k] <= view.width) x += out[k++];
+    if (k > 1 && k < out.length) for (let c = 1; c < k; c++) out[c] += (view.width - x) / (k - 1);
+    return out;
+  }, [natural, isMobile, header, view.width]);
   // A merge across columns would lose its origin to the window, so a sheet with
   // one is drawn whole; exports that wide rarely merge.
   const windowCols = useMemo(
@@ -315,7 +343,7 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
         </p>
         {/* One line of questions; on a phone it scrolls sideways rather than stacking. */}
         {asks.length > 0 && (
-          <div className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] max-sm:-mx-3.5 max-sm:w-[calc(100%+1.75rem)] max-sm:px-3.5">
+          <div className="scroll-fade-e flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] max-sm:-mx-3.5 max-sm:w-[calc(100%+1.75rem)] max-sm:px-3.5">
             {asks.map((a) => (
               <Button key={a.label} variant="fill" size="dense" className="shrink-0" onClick={() => onAsk?.(a.prompt)}>
                 {a.label}
@@ -329,8 +357,9 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
       <div
         ref={scrollerRef}
         onScroll={onScroll}
-        className="relative min-h-0 flex-1 overflow-auto overscroll-contain"
-        style={view.left + view.width < tableW - 1 ? { maskImage: "linear-gradient(to left, transparent, #000 3rem)" } : undefined}
+        className={cn("relative min-h-0 flex-1 overflow-auto overscroll-contain", isMobile && header && "snap-x snap-mandatory")}
+        // On a phone the edge is a column boundary, so the fade stays inside the cell padding.
+        style={view.left + view.width < tableW - 1 ? { maskImage: `linear-gradient(to left, transparent, #000 ${isMobile && header ? "0.875rem" : "3rem"})` } : undefined}
         data-preview-text=""
       >
         {n === 0 && sheet.rows.length > 0 ? (
@@ -361,7 +390,7 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
                     key={c}
                     scope="col"
                     aria-sort={sort?.col === c ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
-                    className={cn("sticky top-0 z-[2] border-b border-border bg-card p-0 font-normal", header && c === 0 && "left-0 z-[3] border-r")}
+                    className={cn("sticky top-0 z-[2] border-b border-border bg-card p-0 font-normal", header && c === 0 ? "left-0 z-[3] border-r" : "snap-end")}
                   >
                     <Button
                       variant="ghost"
@@ -427,7 +456,8 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
                         key={c}
                         className={cn(
                           "sticky bottom-0 z-[2] h-11 truncate border-t border-border bg-card px-3.5 font-semibold",
-                          c === 0 && "overflow-visible whitespace-nowrap",
+                          // On a phone the pinned column is narrow: the computed label takes two short lines.
+                          c === 0 && (isMobile && totalsRow === null ? "whitespace-normal text-caption" : "overflow-visible whitespace-nowrap"),
                           c === 0 && "left-0 z-[3] border-r",
                           col.numeric && "text-right tabular-nums",
                           c === 0 && totalsRow === null && "font-medium text-muted-foreground",
@@ -537,7 +567,7 @@ const Row = memo(function Row({ id, r, p, row, widths, cols, locale, header, pla
             colSpan={cs}
             rowSpan={rs}
             // The source text, where the cell may cut it or shows it re-set.
-            title={o.n !== undefined || o.v.length * CHAR_PX + 24 > 2 * widths[c] * (cs ?? 1) ? o.v : undefined}
+            title={o.n !== undefined || o.v.length * CHAR_PX + 24 > (sticky ? 1 : 2) * widths[c] * (cs ?? 1) ? o.v : undefined}
             style={
               sticky
                 ? { backgroundImage: tint }
@@ -555,7 +585,11 @@ const Row = memo(function Row({ id, r, p, row, widths, cols, locale, header, pla
               ring && "group-focus-visible/grid:shadow-[inset_0_2px_0_var(--ring),inset_0_-2px_0_var(--ring)]",
             )}
           >
-            <div className="line-clamp-2 [overflow-wrap:anywhere]">{o.n !== undefined ? cellNumber(o, locale, col.group) : o.v}</div>
+            {o.n !== undefined ? (
+              <div className="whitespace-nowrap">{cellNumber(o, locale, col.group)}</div>
+            ) : (
+              <div className={sticky ? "truncate" : "line-clamp-2 [overflow-wrap:anywhere]"}>{o.v}</div>
+            )}
           </td>
         );
       })}

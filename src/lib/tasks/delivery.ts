@@ -26,6 +26,9 @@ import { planLines, type PlanStep } from "@/lib/chat/plan";
 // the reply itself stays in the window it was asked in (see `mainConversationOrigin`
 // in runner.ts). `branchTitle`: the turn runs in a branch of that main conversation,
 // so the prompt is headed by the branch's name.
+/** A `settings` key prefix (+ user id): its row means the person turned off copying
+ *  their questions and approvals to Telegram. Absent = on, so no row is the default. */
+export const TELEGRAM_PROMPTS_OFF = "telegram_prompts_off:";
 export type TaskOrigin = { platform: "telegram"; telegramChatId: number; locale?: string; promptsOnly?: boolean; branchTitle?: string };
 
 export interface TaskResult {

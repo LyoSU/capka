@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown, Loader2 } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Group, Section, SettingRow } from "@/components/ui/group";
 import { NumberField } from "@/components/ui/number-field";
 import { ModelPicker, clearClientModelsCache } from "@/components/chat/model-picker";
@@ -69,6 +71,8 @@ export default function ModelsSection() {
   const maxCtx = useSetting("max_context_tokens", "0");
   const auxModel = useSetting("aux_model", "");
   const [resyncing, setResyncing] = useState(false);
+  const [tuning, setTuning] = useState(false);
+  const mobile = useIsMobile();
 
   const summary = [
     Number(minCtx.value) > 0 ? t("sumLongOnly") : t("sumAll"),
@@ -96,6 +100,21 @@ export default function ModelsSection() {
     }
   };
 
+  const auxPicker = (
+    <ModelPicker
+      variant="field"
+      className="w-72 max-md:w-full"
+      value={auxModel.value}
+      onChange={async (ref) => {
+        auxModel.update(ref);
+        if (await auxModel.persist(ref)) toast.success(tc("saved"));
+        else toast.error(t("auxModelSaveFailed"));
+      }}
+      placeholder={t("auxModelSame")}
+      clearable
+    />
+  );
+
   return (
     <>
       <ProviderList isAdmin title={t("providersTitle")} description={t("providersDesc")} />
@@ -103,30 +122,25 @@ export default function ModelsSection() {
       {!minCtx.loading && (
         <Section title={t("peopleSee")} description={t("peopleSeeDesc")}>
           <Group>
-            <SettingRow title={t("sumModels")} hint={summary} />
-            {/* An empty value means "the conversation's own model", which `clearable` restores. */}
-            <SettingRow id="aux-model" title={t("auxModel")} hint={t("auxModelHint")}>
-              <ModelPicker
-                variant="field"
-                className="max-w-sm"
-                value={auxModel.value}
-                onChange={async (ref) => {
-                  auxModel.update(ref);
-                  if (await auxModel.persist(ref)) toast.success(tc("saved"));
-                  else toast.error(t("auxModelSaveFailed"));
-                }}
-                placeholder={t("auxModelSame")}
-                clearable
-              />
+            {/* The summary's action opens the numbers behind it. */}
+            <SettingRow
+              title={t("sumModels")}
+              hint={summary}
+              control={
+                <Button variant="fill" size="dense" aria-expanded={tuning} aria-controls="model-limits" onClick={() => setTuning((v) => !v)}>
+                  {t("tune")}
+                  <ChevronDown className={cn("transition-transform", tuning && "rotate-180")} />
+                </Button>
+              }
+            />
+            {/* An empty value means "the conversation's own model", which `clearable` restores.
+                At the row's end on a wide screen, under the words on a phone. */}
+            <SettingRow id="aux-model" title={t("auxModel")} hint={t("auxModelHint")} control={mobile ? undefined : auxPicker}>
+              {mobile && auxPicker}
             </SettingRow>
           </Group>
-          {/* The numbers behind that summary, for whoever wants to tune them. */}
-          <Collapsible className="flex flex-col gap-1.5 pt-2.5">
-            <CollapsibleTrigger render={<Button variant="ghost" size="dense" className="self-start [&[data-panel-open]>svg]:rotate-180" />}>
-              {t("advanced")}
-              <ChevronDown className="transition-transform" />
-            </CollapsibleTrigger>
-            <CollapsibleContent>
+          <Collapsible open={tuning} onOpenChange={setTuning} className="pt-2.5">
+            <CollapsibleContent id="model-limits">
               <Group>
                 <LimitRow
                   id="min-context"

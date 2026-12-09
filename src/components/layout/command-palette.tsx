@@ -88,11 +88,27 @@ type MessageHit = {
 const MIN_SEARCH = 2;
 
 
+/** A message excerpt as a person reads it: the Markdown marks gone, a link as its
+ *  words, a sandbox path as its file name. The `<<…>>` match marks survive. */
+export function plainSnippet(s: string): string {
+  return s
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\/workspace\/(?:[^\s)]*\/)?([^\s/)]+)/g, "$1")
+    .replace(/(^|\n)\s*(?:#{1,6}\s+|>\s+|[-*+]\s+|\d+[.)]\s+)/g, "$1")
+    .replace(/\*\*|__|~~|`+/g, "")
+    .replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s.,;:!?)]|$)/g, "$1$2")
+    .replace(/\s*\|\s*/g, " · ")
+    .replace(/(?:\s*·\s*)*-{3,}(?:\s*·\s*-{3,})*/g, "")
+    .replace(/^\s*·\s*|\s*·\s*$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** The server marks what it matched with `<<…>>`; this turns those into a
  *  highlight. Split into text nodes rather than set as HTML — the string is a
  *  person's own message, and it is never treated as markup anywhere. */
 function highlightSnippet(snippet: string) {
-  return snippet.split(/<<(.*?)>>/g).map((part, i) =>
+  return plainSnippet(snippet).split(/<<(.*?)>>/g).map((part, i) =>
     i % 2 === 1 ? (
       <mark key={i} className="rounded-mark bg-state-work-surface px-0.5 text-foreground">
         {part}

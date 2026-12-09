@@ -68,21 +68,22 @@ export function AgentModeSection({
               ? t("cappedByAdmin")
               : undefined
         }
-        control={
-          <Segmented
-            as="radiogroup"
-            label={t("label")}
-            size="dense"
-            value={preset === "custom" ? null : preset}
-            onChange={(key) => onChange(key === "assistant" ? ASSISTANT_PROFILE : RAW_PROFILE)}
-            options={[
-              { key: "assistant", label: t("preset.assistant") },
-              { key: "raw", label: t("preset.raw") },
-            ]}
-            readout={preset === "custom" ? t("preset.custom") : undefined}
-          />
-        }
-      />
+      >
+        {/* Under the words, not beside them: two long labels at the row's end would
+            squeeze the hint into a clipped column. */}
+        <Segmented
+          as="radiogroup"
+          label={t("label")}
+          size="dense"
+          value={preset === "custom" ? null : preset}
+          onChange={(key) => onChange(key === "assistant" ? ASSISTANT_PROFILE : RAW_PROFILE)}
+          options={[
+            { key: "assistant", label: t("preset.assistant") },
+            { key: "raw", label: t("preset.raw") },
+          ]}
+          readout={preset === "custom" ? t("preset.custom") : undefined}
+        />
+      </SettingRow>
       {isAdmin && (
         <SettingRow
           title={t("advanced")}

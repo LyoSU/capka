@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,9 @@ import type { AskForm, AskField, AskAnswer } from "@/lib/ask/types";
 /**
  * Renders a suspended `ask` question (or an MCP elicitation) as an inline form and
  * posts the user's answer, which resumes the SAME turn. Mirrors ApprovalCard: the
- * card owns the whole interaction — the composer is blocked meanwhile (see
- * useBackgroundChat.awaitingInput), so this is the one next action. When answered
- * it collapses to a quiet summary line.
+ * card owns the form; the composer stays free, and a message sent from it instead
+ * goes past the question (see useConvSend). When answered it collapses to a quiet
+ * summary line. One width on every step, so paging never moves the card's edges.
  *
  * `kind` routes the answer: "ask" (default) resolves a suspended tool call;
  * "elicitation" writes the block-and-poll row an MCP tool is waiting on. For an
@@ -35,8 +35,20 @@ export function AskCard({
 }) {
   const t = useTranslations("chat.ask");
   const tHook = useTranslations("chat.hook");
-  const [values, setValues] = useState<Record<string, string | string[]>>({});
-  const [page, setPage] = useState(0);
+  // Progress survives a reload (and leaving and coming back) for this tab: what was
+  // picked and which question was open, keyed by the message.
+  const key = `ask:${messageId}:${toolCallId ?? ""}`;
+  const [saved] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem(key) ?? "null") as { values: Record<string, string | string[]>; page: number } | null; } catch { return null; }
+  });
+  const [values, setValues] = useState<Record<string, string | string[]>>(saved?.values ?? {});
+  const [page, setPage] = useState(saved?.page ?? 0);
+  useEffect(() => {
+    try {
+      if (state === "input-available" && !value) sessionStorage.setItem(key, JSON.stringify({ values, page }));
+      else sessionStorage.removeItem(key);
+    } catch { /* storage full or blocked: progress just isn't kept */ }
+  }, [key, values, page, state, value]);
   const [submitting, setSubmitting] = useState(false);
   // Why the last answer was refused, that the question is no longer current, or
   // that it was kept but its turn could not continue ("stopped") — the one note
@@ -105,10 +117,10 @@ export function AskCard({
   };
 
   return (
-    // While it waits, the run is suspended and the composer blocked: the one moment
-    // the interface must interrupt, so it is a paper card. Answered, it drops back to
+    // While it waits, the run is suspended: the one moment the interface must
+    // interrupt, so it is a paper card. Answered, it drops back to
     // the question and the answer as a bubble, woven into the conversation.
-    <Card className="animate-blur-rise my-2 w-full max-w-md p-4">
+    <Card data-edge="" className="animate-blur-rise my-2 w-md max-w-full p-4">
       {form.title && <p className="mb-2 text-meta text-muted-foreground">{form.title}</p>}
       {awaiting ? (
         <>

@@ -443,7 +443,8 @@ function settingResult(t: ManageT, c: Control, before: string, after: string, un
   return {
     status: "ok",
     render: "setting",
-    summary: `"${title(t, c)}" → ${fmt(t, c, after)}`,
+    // A plain "Name: value" line; the card shows the change itself as old → new chips.
+    summary: `${title(t, c)}: ${fmt(t, c, after)}`,
     data: { controlId: c.id, title: title(t, c), before: fmt(t, c, before), after: fmt(t, c, after), undoPendingId, reload: c.reloadOnApply || undefined },
   };
 }

@@ -1,8 +1,10 @@
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import { requireRole, apiHandler, unlinkTelegramIdentity } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { linkCodes, telegramLinks } from "@/lib/db/schema";
+import { linkCodes, settings, telegramLinks } from "@/lib/db/schema";
 import { getSetting } from "@/lib/settings";
+import { TELEGRAM_PROMPTS_OFF } from "@/lib/tasks/delivery";
 
 export const POST = apiHandler(async () => {
   const { userId } = await requireRole("admin", "user");
@@ -34,13 +36,26 @@ export const GET = apiHandler(async () => {
   // Public, non-secret — lets the link UI build the t.me deep link / QR for any
   // role without touching the admin-only token read.
   const botUsername = await getSetting("telegram_bot_username");
+  const promptsOff = await getSetting(TELEGRAM_PROMPTS_OFF + userId);
 
   return Response.json({
     linked: !!link,
     username: link?.telegramUsername || null,
     linkedAt: link?.linkedAt?.toISOString() || null,
     botUsername: botUsername || null,
+    prompts: !promptsOff,
   });
+});
+
+// The caller's "copy my questions and approvals to Telegram" switch, honoured in
+// mainConversationOrigin. Off is a settings row; on removes it.
+export const PATCH = apiHandler(async (req: Request) => {
+  const { userId } = await requireRole("admin", "user");
+  const { prompts } = z.object({ prompts: z.boolean() }).parse(await req.json());
+  const key = TELEGRAM_PROMPTS_OFF + userId;
+  if (prompts) await db.delete(settings).where(eq(settings.key, key));
+  else await db.insert(settings).values({ key, value: "true" }).onConflictDoNothing();
+  return Response.json({ prompts });
 });
 
 // Unlink the caller's Telegram account so they can connect a different one.

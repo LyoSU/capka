@@ -10,6 +10,16 @@ export function slugify(raw: string): string {
 
 export const looksLikeUrl = (s: string) => /^https?:\/\/.+/i.test(s.trim());
 
+/** Well-known remote connectors, offered before the raw address field: each signs in
+ *  with the person's own account there. `key` names its one-line hint in i18n. */
+export const KNOWN_CONNECTORS = [
+  { key: "notion", name: "Notion", url: "https://mcp.notion.com/mcp" },
+  { key: "atlassian", name: "Atlassian", url: "https://mcp.atlassian.com/v1/sse" },
+  { key: "asana", name: "Asana", url: "https://mcp.asana.com/sse" },
+  { key: "linear", name: "Linear", url: "https://mcp.linear.app/mcp" },
+  { key: "canva", name: "Canva", url: "https://mcp.canva.com/mcp" },
+] as const;
+
 /** Mirror of the server's nameFromHost, so the name fills in before the probe returns:
  *  `https://mcp.notion.com/sse` → "notion". */
 export function nameFromHost(raw: string): string {

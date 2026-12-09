@@ -77,4 +77,18 @@ describe("file status probes", () => {
     expect(seen["notes.md"]).toBe("ok");
     await act(async () => root.unmount());
   });
+
+  it("a gone answer is remembered: a missing file is asked about once, not on every mount", async () => {
+    const calls = stubFetch();
+    const gone = { path: "deleted.xlsx", name: "deleted.xlsx", chatId: "c3" };
+    const first = probeFile(gone);
+    calls[0](404);
+    expect(await first).toBe("gone");
+    expect(await probeFile(gone)).toBe("gone");
+    expect(calls).toHaveLength(1);
+    // …until the page says the workspace may have changed.
+    recheckFiles();
+    void probeFile(gone);
+    expect(calls).toHaveLength(2);
+  });
 });

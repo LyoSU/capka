@@ -12,23 +12,38 @@ import { useIsAdmin } from "@/hooks/use-is-admin";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { copyToClipboard } from "@/lib/clipboard";
 
-type Link = { linked: boolean; username: string | null; botUsername: string | null };
+type Link = { linked: boolean; username: string | null; botUsername: string | null; prompts: boolean };
 
 /** The person's Telegram link state, from the role-open endpoint (never the admin
- *  token read). Shared with Notifications, which only reads it. */
+ *  token read). Shared with Notifications, which also owns the copy-to-Telegram switch. */
 export function useTelegramLink() {
   const [link, setLink] = useState<Link | null>(null);
   const refresh = useCallback(async () => {
     const res = await fetch("/api/settings/telegram/link").catch(() => null);
     if (res?.ok) {
       const d = await res.json();
-      setLink({ linked: !!d.linked, username: d.username ?? null, botUsername: d.botUsername ?? null });
+      setLink({ linked: !!d.linked, username: d.username ?? null, botUsername: d.botUsername ?? null, prompts: d.prompts !== false });
     }
   }, []);
   useEffect(() => {
     refresh();
   }, [refresh]);
-  return { link, refresh };
+  /** Turn copying questions and approvals to Telegram on or off; optimistic, put back
+   *  if the server refuses. */
+  const setPrompts = useCallback(async (prompts: boolean) => {
+    setLink((l) => (l ? { ...l, prompts } : l));
+    const res = await fetch("/api/settings/telegram/link", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompts }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setLink((l) => (l ? { ...l, prompts: !prompts } : l));
+      return false;
+    }
+    return true;
+  }, []);
+  return { link, refresh, setPrompts };
 }
 
 /**

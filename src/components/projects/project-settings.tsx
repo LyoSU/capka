@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Trash2 } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { ModelPicker } from "@/components/chat/model-picker";
 import { AgentModeSection } from "@/components/settings/agent-mode";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { ASSISTANT_PROFILE, parseAgentProfile, type AgentProfile } from "@/lib/agents/profile";
+import { cn } from "@/lib/utils";
 import { DeleteProjectDialog } from "./delete-project-dialog";
 import { projectsChanged, type Project } from "./use-projects";
 
@@ -116,6 +117,7 @@ function ProjectSettingsDialog({ projectId, onClose }: { projectId: string; onCl
   const [ceiling, setCeiling] = useState<AgentProfile | undefined>();
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
 
   useEffect(() => {
     fetch(`/api/projects/${projectId}`)
@@ -165,50 +167,71 @@ function ProjectSettingsDialog({ projectId, onClose }: { projectId: string; onCl
   return (
     <>
       <Dialog open={!deleting} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent>
+        <DialogContent size="wide">
           <DialogHeader>
             <DialogTitle>{t("settingsTitle")}</DialogTitle>
           </DialogHeader>
           {!form ? (
-            <div aria-hidden className="flex flex-col gap-3">
+            <div aria-hidden className="grid gap-x-8 gap-y-3 md:grid-cols-2">
               <Skeleton className="h-control rounded-row" />
-              <Skeleton className="h-24 rounded-row" />
+              <Skeleton className="h-15 rounded-card" />
+              <Skeleton className="h-32 rounded-row" />
             </div>
           ) : (
             <form
               id="project-settings"
               onSubmit={(e) => { e.preventDefault(); void save(); }}
-              className="-mx-7 flex min-h-0 flex-col gap-5 overflow-y-auto px-7 py-1 *:shrink-0"
+              // What the project is on the left, what the assistant may do on the right;
+              // one column on a phone.
+              className="-mx-7 grid min-h-0 items-start gap-x-8 gap-y-5 overflow-y-auto px-7 py-1 md:grid-cols-2"
             >
-              <Field id="project-name" label={t("form.name")}>
-                <Input id="project-name" value={form.name} maxLength={200} onChange={(e) => set("name", e.target.value)} />
-              </Field>
-              <Field id="project-description" label={t("form.description")}>
-                <Input id="project-description" value={form.description} maxLength={2000} placeholder={t("form.descriptionPlaceholder")} onChange={(e) => set("description", e.target.value)} />
-              </Field>
-              <Field id="project-instructions" label={t("form.systemPrompt")} hint={t("form.systemPromptHint")}>
-                <Textarea id="project-instructions" value={form.systemPrompt} maxLength={20000} className="max-h-72" placeholder={t("form.systemPromptPlaceholder")} onChange={(e) => set("systemPrompt", e.target.value)} />
-              </Field>
-              <Group>
-                <SettingRow
-                  title={t("form.internet")}
-                  hint={t("form.internetHint")}
-                  disabled={!form.profile.capabilities.sandbox}
-                  onLabelClick={() => set("internet", !form.internet)}
-                  control={<Switch checked={form.internet} disabled={!form.profile.capabilities.sandbox} onCheckedChange={(v) => set("internet", v)} />}
-                />
-                {/* Which model runs here is provider plumbing: admins only. */}
+              <div className="flex flex-col gap-5">
+                <Field id="project-name" label={t("form.name")}>
+                  <Input id="project-name" value={form.name} maxLength={200} onChange={(e) => set("name", e.target.value)} />
+                </Field>
+                <Field id="project-description" label={t("form.description")}>
+                  <Input id="project-description" value={form.description} maxLength={2000} placeholder={t("form.descriptionPlaceholder")} onChange={(e) => set("description", e.target.value)} />
+                </Field>
+                <Field id="project-instructions" label={t("form.systemPrompt")} hint={t("form.systemPromptHint")}>
+                  <Textarea id="project-instructions" value={form.systemPrompt} maxLength={20000} className="min-h-32 max-h-72" placeholder={t("form.systemPromptPlaceholder")} onChange={(e) => set("systemPrompt", e.target.value)} />
+                </Field>
+              </div>
+              <div className="flex flex-col gap-5">
+                <Group>
+                  <SettingRow
+                    title={t("form.internet")}
+                    hint={t("form.internetHint")}
+                    disabled={!form.profile.capabilities.sandbox}
+                    onLabelClick={() => set("internet", !form.internet)}
+                    control={<Switch aria-label={t("form.internet")} checked={form.internet} disabled={!form.profile.capabilities.sandbox} onCheckedChange={(v) => set("internet", v)} />}
+                  />
+                </Group>
+                {/* Which model runs here and how the assistant is composed are plumbing:
+                    admins only, folded away so the form reads as plain language. */}
                 {isAdmin && (
-                  <SettingRow title={t("form.defaultModel")} hint={t("form.defaultModelHint")}>
-                    <ModelPicker variant="field" value={form.defaultModel} onChange={(v) => set("defaultModel", v)} placeholder={t("form.useGlobalDefault")} clearable />
-                  </SettingRow>
+                  <div className="flex flex-col gap-3">
+                    <Button variant="ghost" className="self-start" aria-expanded={advanced} onClick={() => setAdvanced((v) => !v)}>
+                      {t("form.advanced")}
+                      <ChevronDown className={cn("transition-transform", advanced && "rotate-180")} />
+                    </Button>
+                    {advanced && (
+                      <>
+                        <p className="px-1 text-caption text-muted-foreground">{t("form.advancedHint")}</p>
+                        <Group>
+                          <SettingRow title={t("form.defaultModel")} hint={t("form.defaultModelHint")}>
+                            <ModelPicker variant="field" value={form.defaultModel} onChange={(v) => set("defaultModel", v)} placeholder={t("form.useGlobalDefault")} clearable />
+                          </SettingRow>
+                        </Group>
+                        <AgentModeSection profile={form.profile} onChange={(p) => set("profile", p)} isAdmin hasInstructions={!!form.systemPrompt.trim()} ceiling={ceiling} />
+                      </>
+                    )}
+                  </div>
                 )}
-              </Group>
-              <AgentModeSection profile={form.profile} onChange={(p) => set("profile", p)} isAdmin={isAdmin} hasInstructions={!!form.systemPrompt.trim()} ceiling={ceiling} />
-              <Button variant="ghost" className="self-start text-state-err" onClick={() => setDeleting(true)}>
-                <Trash2 />
-                {th("delete")}
-              </Button>
+                <Button variant="ghost" className="self-start text-state-err" onClick={() => setDeleting(true)}>
+                  <Trash2 />
+                  {th("delete")}
+                </Button>
+              </div>
             </form>
           )}
           <DialogFooter>

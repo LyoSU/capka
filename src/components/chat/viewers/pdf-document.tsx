@@ -32,7 +32,6 @@ const MAX_FIT = 1.6;
 // One canvas of a tall page at 2x on a wide screen is easily 20 Mpx; iOS refuses
 // anything past ~16.7 Mpx, so the pixel ratio gives way first.
 const MAX_CANVAS_PX = 16_000_000;
-const PAD = 16;
 
 const isEditable = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -97,7 +96,7 @@ export default function PdfDocument({ data, selectionBar }: {
   }, [doc]);
 
   const baseWidth = sizes[0]?.[0] ?? 0;
-  const fit = width && baseWidth ? Math.min(MAX_FIT, (width - PAD * 2) / baseWidth) : 0;
+  const fit = width && baseWidth ? Math.min(MAX_FIT, width / baseWidth) : 0;
   const scale = fit * zoom;
   // The pages exist (and pinch has something to scale) once both are known.
   const ready = !!doc && fit > 0;
@@ -194,7 +193,7 @@ export default function PdfDocument({ data, selectionBar }: {
     const el = scrollerRef.current;
     const p = pageEls.current[n - 1];
     if (!el || !p) return;
-    el.scrollTo({ top: p.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - PAD });
+    el.scrollTo({ top: p.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop });
   }, []);
 
   // The document's own bookmarks are the reader's contents chips (a converted
@@ -325,7 +324,7 @@ export default function PdfDocument({ data, selectionBar }: {
         {!doc || !scale ? (
           <ViewerLoading />
         ) : (
-          <div ref={contentRef} className="mx-auto flex w-max min-w-full flex-col items-center" style={{ gap: PAD, padding: PAD, paddingBottom: 72 }} data-preview-text="">
+          <div ref={contentRef} className="mx-auto flex w-max min-w-full flex-col items-center" style={{ paddingBottom: 72 }} data-preview-text="">
             {sizes.map(([w, h], i) => (
               <PdfPage
                 key={i}
@@ -448,10 +447,12 @@ function PdfPage({ doc, index, scale, width, height, near, register, onSize }: {
     <div
       ref={setBox}
       data-page={index}
-      className={cn(styles.page, "relative shrink-0 overflow-hidden rounded-mark bg-white shadow-paper dark:brightness-[.9]", !drawn && "animate-pulse motion-reduce:animate-none")}
+      className={cn(styles.page, "relative shrink-0 overflow-hidden", !drawn && "animate-pulse bg-fill motion-reduce:animate-none")}
       style={{ width: Math.floor(width * scale), height: Math.floor(height * scale), "--total-scale-factor": scale } as React.CSSProperties}
     >
-      <div ref={hostRef} className="absolute inset-0" />
+      {/* The page is the reader's paper continued: no frame, no shadow. In the dark
+          its white turns to the dark paper's ink and ground, not a lit sheet. */}
+      <div ref={hostRef} className="absolute inset-0 dark:[filter:invert(.92)_hue-rotate(180deg)]" />
       <div ref={textRef} className="textLayer" />
     </div>
   );

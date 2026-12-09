@@ -98,6 +98,18 @@ export function useConvSend({
   // Never into a turn suspended on the person's own decision, nor before history loads.
   const canSteer = isLoading && !awaitingInput && historyLoaded;
 
+  // The composer is never locked by a waiting card (Components: "Завжди вільне й завжди
+  // надсилає"). A message the person sends WHILE an ask or approval waits goes past it:
+  // the server settles the card in the same commit (an ask as skipped, an approval as
+  // undecided — never approved; see `settleMovedPast`) and the message is the next turn,
+  // which reads the skipped question and the person's own words. So the typed text is
+  // their answer, in their words. Only messages queued BEFORE the card appeared stay
+  // parked behind it, since nobody had seen the card when they were written; an
+  // explicit send releases them, in the order they were written.
+  const lastId = messages.at(-1)?.id ?? null;
+  const [passed, setPassed] = useState<string | null>(null);
+  const waits = awaitingInput && passed !== lastId;
+
   const submit = async (opts?: { steer?: boolean }) => {
     const text = input.trim();
     const refs = attachments.readyRefs;
@@ -105,6 +117,7 @@ export function useConvSend({
     haptic("tap");
     clearDraft();
     attachments.clear();
+    if (awaitingInput) setPassed(lastId);
     if (opts?.steer && canSteer && text && refs.length === 0 && (await steer(nanoid(), text))) return;
     // Busy, draining, mid-send or not loaded yet: queue it (nanoid ids ride into the
     // POST, so a double drain collapses server-side) and show it arrive.
@@ -139,12 +152,12 @@ export function useConvSend({
   const [editingId, setEditingId] = useState<string | null>(null);
   const editingIdRef = useRef<string | null>(null);
   editingIdRef.current = editingId;
-  const awaitingRef = useRef(awaitingInput);
-  awaitingRef.current = awaitingInput || settling;
+  const awaitingRef = useRef(waits);
+  awaitingRef.current = waits || settling;
 
   useEffect(() => {
     if (!historyLoaded || isLoading || dispatchingRef.current || queued.length === 0) return;
-    if (modelGone || editingId || awaitingInput || settling) return;
+    if (modelGone || editingId || waits || settling) return;
     const batch = queued;
     dispatchingRef.current = true;
     void drainQueue(batch, {
@@ -157,7 +170,7 @@ export function useConvSend({
     }).finally(() => { dispatchingRef.current = false; setSending(null); });
     // `modelGone` on purpose: picking a live model is what releases a parked queue.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoading, queued, historyLoaded, editingId, modelGone, awaitingInput, settling]);
+  }, [isLoading, queued, historyLoaded, editingId, modelGone, waits, settling]);
 
-  return { submit, sendAsUser, steer, canSteer, queued, setQueued, sending, messageIds, ghostedRef, editingId, setEditingId, pendingSteers };
+  return { submit, sendAsUser, steer, canSteer, waits, queued, setQueued, sending, messageIds, ghostedRef, editingId, setEditingId, pendingSteers };
 }

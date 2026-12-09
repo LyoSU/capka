@@ -2,20 +2,21 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronDown, LogIn, LogOut, Plug, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, LogIn, LogOut, Plug, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, phoneSheet } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Group, Section, SettingRow } from "@/components/ui/group";
 import { Input } from "@/components/ui/input";
+import { Row, RowText } from "@/components/ui/row";
 import { Segmented } from "@/components/ui/segmented";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { SettingsSkeleton } from "@/components/settings/shell";
-import { looksLikeUrl } from "./connector-form";
+import { KNOWN_CONNECTORS, looksLikeUrl } from "./connector-form";
 import { RowMenu } from "./row-menu";
 import { useConnectorForm, useConnectors, type Health, type Mode, type Server } from "./use-connectors";
 
@@ -129,8 +130,13 @@ function AddConnectorDialog({ open, onOpenChange, canShare, onAdded }: { open: b
   // The name, and for a remote one the sign-in method, follow from the address — so they
   // are asked for only once there is an address to follow from.
   const known = local ? !!draft.command.trim() : looksLikeUrl(draft.url);
+  // Catalogue first: the raw address (and, for an admin, a local command) sits behind
+  // "Another server", for whoever has one.
+  const [other, setOther] = useState(false);
+  const picking = !other && !draft.url;
   const close = () => {
     f.reset();
+    setOther(false);
     onOpenChange(false);
   };
 
@@ -148,7 +154,21 @@ function AddConnectorDialog({ open, onOpenChange, canShare, onAdded }: { open: b
             if (await f.submit()) onOpenChange(false);
           }}
         >
-          {canShare && (
+          {picking && (
+            <div className="-mx-2 flex flex-col">
+              {KNOWN_CONNECTORS.map((k) => (
+                <Row key={k.key} type="button" size="tall" onClick={() => set({ url: k.url, name: k.name })}>
+                  <RowText title={k.name} sub={t(`known.${k.key}`)} />
+                  <ChevronRight className="text-faint" />
+                </Row>
+              ))}
+              <Row type="button" size="tall" onClick={() => setOther(true)}>
+                <RowText title={t("known.other")} sub={t("known.otherHint")} />
+                <ChevronRight className="text-faint" />
+              </Row>
+            </div>
+          )}
+          {!picking && canShare && (
             <Segmented
               as="radiogroup"
               label={t("kind.label")}
@@ -160,7 +180,7 @@ function AddConnectorDialog({ open, onOpenChange, canShare, onAdded }: { open: b
               ]}
             />
           )}
-          {local ? (
+          {picking ? null : local ? (
             <Input autoFocus aria-label={t("kind.local")} placeholder={t("commandPlaceholder")} value={draft.command} onChange={(e) => set({ command: e.target.value })} className="font-mono" />
           ) : (
             <Input autoFocus type="url" aria-label={t("kind.remote")} placeholder="https://mcp.example.com/mcp" value={draft.url} onChange={(e) => set({ url: e.target.value })} />
@@ -244,9 +264,11 @@ function AddConnectorDialog({ open, onOpenChange, canShare, onAdded }: { open: b
                 {t("test")}
               </Button>
             )}
-            <Button type="submit" disabled={f.saving || !f.ready}>
-              {!local && draft.method === "oauth" ? t("saveAndSignIn") : t("save")}
-            </Button>
+            {!picking && (
+              <Button type="submit" disabled={f.saving || !f.ready}>
+                {!local && draft.method === "oauth" ? t("saveAndSignIn") : t("save")}
+              </Button>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>

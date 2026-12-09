@@ -102,7 +102,8 @@ describe("a file opened from the chat brings the column with it", () => {
 
   it("a long reply's document card opens the reader, with its text in memory", () => {
     const card = read("src/components/chat/conversation/reply-doc-card.tsx");
-    expect(card).toMatch(/open\(\[\{ path: `\$\{name\}\.md`, name: `\$\{name\}\.md`, chatId, text \}\], 0\)/);
+    expect(card).toContain("const file = { path: `${name}.md`, name: `${name}.md`, chatId, text };");
+    expect(card).toContain("open([file], 0)");
     expect(card).not.toMatch(/Dialog/);
     // …which the reader reads as it is, never from the workspace.
     expect(read("src/components/chat/reader/load.tsx")).toMatch(/if \(file\.text != null\) return setLoaded\(\{ state: "ok", text: file\.text \}\);/);

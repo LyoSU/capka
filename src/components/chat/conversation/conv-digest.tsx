@@ -5,24 +5,47 @@ import { useTranslations } from "next-intl";
 import { ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { StateGlyph } from "@/components/ui/status-pill";
-import { useBranchListIfAny } from "@/hooks/use-branch-list";
+import { useBranchListIfAny, type BranchItem } from "@/hooks/use-branch-list";
 import { branchGroup } from "@/components/branches/state";
 import { cn } from "@/lib/utils";
 
-/**
- * "Поки вас не було" (Main mockup): at the top of a main conversation, the branches it
- * started that finished or stopped for the person and have not been opened since —
- * the ones waiting first. Read from the open main's own branch list (`started`), which
- * carries `unread` and `attention`; nothing when there is nothing unseen.
- */
-export function ConvDigest() {
-  const t = useTranslations("conversation.digest");
-  const rows = (useBranchListIfAny()?.started?.rows ?? [])
+type DigestRow = { c: BranchItem; g: ReturnType<typeof branchGroup> };
+
+/** The branches a main conversation's digest lists: those it started that wait for the
+ *  person, or finished or stopped and have not been opened since — waiting first.
+ *  Read from the open main's own branch list (`started`). */
+export function useDigestRows(): DigestRow[] {
+  return (useBranchListIfAny()?.started?.rows ?? [])
     .filter((c) => !c.archived)
     .map((c) => ({ c, g: branchGroup(c) }))
     .filter(({ c, g }) => g === "needs_you" || (c.unread && (g === "done" || g === "failed")))
     .sort((a, b) => Number(b.g === "needs_you") - Number(a.g === "needs_you"))
     .slice(0, 4);
+}
+
+/** Where the digest goes: at the top of what arrived while the person was away — the
+ *  first message from the moment the earliest unseen branch finished or stopped — and
+ *  never below the person's last message, so it is read on arrival, not found under
+ *  the composer. -1: nothing to show. */
+export function digestIndex(rows: DigestRow[], messages: { role: string; metadata?: unknown }[]): number {
+  if (!rows.length || !messages.length) return -1;
+  // What finished unseen marks the boundary; a branch still waiting may have waited
+  // through several visits, so it does not pull the digest up into read history.
+  const since = Math.min(...rows.filter(({ g }) => g !== "needs_you").map(({ c }) => Date.parse(c.updatedAt ?? "") || Infinity));
+  const at = (m: { metadata?: unknown }) => Date.parse((m.metadata as { createdAt?: string | null } | undefined)?.createdAt ?? "") || 0;
+  const own = (m: { role: string; metadata?: unknown }) => m.role === "user" && !(m.metadata as { jobNotice?: unknown } | undefined)?.jobNotice;
+  const lastTurn = messages.findLastIndex(own);
+  const first = messages.findIndex((m) => at(m) >= since);
+  const end = lastTurn >= 0 ? lastTurn : messages.length;
+  return first < 0 ? end : Math.min(first, end);
+}
+
+/**
+ * "Поки вас не було" (Main mockup): the digest card at the top of the unseen part of a
+ * main conversation. Nothing when there is nothing unseen.
+ */
+export function ConvDigest({ rows }: { rows: DigestRow[] }) {
+  const t = useTranslations("conversation.digest");
   if (!rows.length) return null;
   return (
     <div className="px-4 pb-3 md:px-6">

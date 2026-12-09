@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, FileX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Row } from "@/components/ui/row";
@@ -38,7 +38,8 @@ const prewarmed = new Set<string>();
 /** What a produced file shows and does, for the card and the list row alike: its
  *  title and kind line, whether it is open beside the conversation, and how it
  *  opens. A Word or PowerPoint file is converted ahead so opening it later does
- *  not wait. Null while the file is gone. */
+ *  not wait. `gone`: the workspace no longer has it — asked once (the shared probe
+ *  remembers the answer), said calmly in the file's place. */
 function useArtifact(file: PreviewFile, viewable: PreviewFile[], live?: boolean) {
   const t = useTranslations("chat.artifact");
   const tk = useTranslations("chat.preview.kind");
@@ -62,7 +63,6 @@ function useArtifact(file: PreviewFile, viewable: PreviewFile[], live?: boolean)
     );
   }, [live, status, office, where, file.path]);
 
-  if (status === "gone") return null;
   const kind = fileKind(file.name);
   const shown = dock?.state?.files[dock.state.index];
   const beside = !!shown && shown.path === file.path && shown.chatId === file.chatId;
@@ -71,35 +71,45 @@ function useArtifact(file: PreviewFile, viewable: PreviewFile[], live?: boolean)
   const dot = file.name.lastIndexOf(".");
   const at = viewable.findIndex((v) => v.path === file.path);
   return {
+    gone: status === "gone",
     kind,
     beside,
     title: dot > 0 ? file.name.slice(0, dot) : file.name,
     subtitle: beside ? t("openBeside") : !format ? label : STANDALONE.has(format) ? t(`format.${format}`) : `${label} · ${t(`format.${format}`)}`,
-    // The row's caption: just the format ("Excel", "PDF") where there is one.
-    format: beside ? t("openBeside") : format ? t(`format.${format}`) : label,
     hint: t("open", { name: file.name }),
     open: () => open(at >= 0 ? viewable : [file], Math.max(at, 0)),
   };
 }
 
+/** A file that is no longer in the workspace: one quiet line in its place. */
+function GoneFile({ name }: { name: string }) {
+  const t = useTranslations("chat.artifact");
+  return (
+    <p data-edge="" className="flex min-h-control w-full max-w-md items-center gap-2.5 px-1 text-meta text-muted-foreground">
+      <FileX aria-hidden className="size-4 shrink-0 text-faint" />
+      <span className="min-w-0 truncate">{t("gone", { name })}</span>
+    </p>
+  );
+}
+
 /**
- * One file the reply produced, as a compact paper card: the type square, the name,
- * what kind of file it is; the whole card is the way in (nothing beside the text
- * squeezes it). While the file is open in the column beside the conversation the
- * card says so and carries a ring.
+ * One file the reply produced, as a paper card (Components, "Результат"): the type
+ * square, the name, what kind of file it is; the whole card is the way in. While the
+ * file is open beside the conversation the card says so and carries a ring.
  */
 export function ArtifactCard({ file, viewable, live, meta }: { file: PreviewFile; viewable: PreviewFile[]; live?: boolean; meta?: ReactNode }) {
   const a = useArtifact(file, viewable, live);
-  if (!a) return null;
+  if (a.gone) return <GoneFile name={file.name} />;
   return (
     <Card
       render={<button type="button" />}
       data-workspace-file={file.path}
+      data-edge=""
       onClick={a.open}
       title={a.hint}
       aria-current={a.beside ? "true" : undefined}
       className={cn(
-        "flex w-full max-w-md cursor-pointer items-center gap-3.5 p-2.5 pr-4 text-left outline-offset-2",
+        "animate-pop-in flex w-full max-w-md cursor-pointer items-center gap-3.5 p-2.5 pr-4 text-left outline-offset-2",
         a.beside && "ring-2 ring-state-work",
       )}
     >
@@ -118,64 +128,53 @@ export function ArtifactCard({ file, viewable, live, meta }: { file: PreviewFile
   );
 }
 
-/** One file as a 44px row of the compact list: glyph, name, kind, chevron. */
+/** One file as a row of the compact card: the tinted type square and the full name. */
 function ArtifactRow({ file, viewable, live }: { file: PreviewFile; viewable: PreviewFile[]; live?: boolean }) {
+  const t = useTranslations("chat.artifact");
   const a = useArtifact(file, viewable, live);
-  if (!a) return null;
+  const square = <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-chip", a.gone ? "bg-fill" : a.kind.bg)}>{!a.gone && <a.kind.Icon className={cn("size-3.5", a.kind.color)} />}</span>;
+  if (a.gone) {
+    return (
+      <div role="listitem" className="flex min-h-control items-center gap-2.5 px-2.5 text-ui text-muted-foreground">
+        {square}
+        <span className="min-w-0 flex-1 truncate">{file.name}</span>
+        <span className="shrink-0 text-meta text-faint">{t("goneShort")}</span>
+      </div>
+    );
+  }
   return (
     <div role="listitem">
-      <Row data-workspace-file={file.path} onClick={a.open} title={a.hint} aria-current={a.beside ? "true" : undefined} className={cn("gap-3", a.beside && "text-state-work")}>
-        <span aria-hidden className={cn("flex size-7 shrink-0 items-center justify-center rounded-chip", a.kind.bg)}>
-          <a.kind.Icon className={cn("size-4", a.kind.color)} />
-        </span>
-        <span className="min-w-0 flex-1 truncate">{a.title}</span>
-        <span className="max-w-[40%] shrink-0 truncate text-meta font-normal text-muted-foreground">{a.format}</span>
-        <ChevronRight aria-hidden className="size-4 text-faint" />
+      <Row data-workspace-file={file.path} onClick={a.open} title={a.hint} aria-current={a.beside ? "true" : undefined} className={cn("gap-2.5 px-2.5 font-normal", a.beside && "text-state-work")}>
+        {square}
+        <span className="min-w-0 flex-1 truncate">{file.name}</span>
+        {a.beside && <span className="shrink-0 text-meta text-state-work">{t("openBeside")}</span>}
       </Row>
     </div>
   );
 }
 
-/** Files as one paper card of 44px rows — the Dense "many files" list. */
-export function ArtifactList({ paths, chatId, viewable, live, className }: { paths: string[]; chatId: string; viewable: PreviewFile[]; live?: boolean; className?: string }) {
-  return (
-    <Card className={cn("w-full max-w-md p-1.5", className)}>
-      <div role="list" className="flex flex-col">
-        {paths.map((p) => (
-          <ArtifactRow key={p} file={{ path: p, name: p.split("/").pop() || p, chatId }} viewable={viewable} live={live} />
-        ))}
-      </div>
-    </Card>
-  );
-}
-
-/** Tier one as a stack of cards: the first three, then "N more files", which opens
- *  the rest as a compact list — a turn that made twelve files still reads as an
- *  answer, not a directory. */
-export function ArtifactCards({ paths, chatId, viewable, live, meta }: { paths: string[]; chatId: string; viewable: PreviewFile[]; live?: boolean; meta: (path: string) => ReactNode }) {
+/** Several files as ONE compact card (Dense, "Багато файлів"): three names, then
+ *  "Ще N файлів" inside the card, which lays the rest out in place. */
+export function FilesCard({ paths, chatId, viewable, live }: { paths: string[]; chatId: string; viewable: PreviewFile[]; live?: boolean }) {
   const t = useTranslations("chat.artifact");
   const [all, setAll] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   // The button that expanded the list is gone, so focus lands on the first row it revealed.
   useEffect(() => {
-    if (all) list.current?.querySelector<HTMLElement>("[role=listitem] button")?.focus();
+    if (all) list.current?.querySelectorAll<HTMLElement>("[role=listitem] button")[3]?.focus();
   }, [all]);
   return (
-    <div ref={list} className="flex flex-col gap-2">
-      {paths.slice(0, 3).map((p, i) => (
-        // Staggered pop, capped at four steps: past ~240ms the last card is just late.
-        <div key={p} className="animate-pop-in" style={{ animationDelay: `${Math.min(i, 4) * 60}ms` }}>
-          <ArtifactCard file={{ path: p, name: p.split("/").pop() || p, chatId }} viewable={viewable} live={live} meta={meta(p)} />
-        </div>
-      ))}
-      {paths.length > 3 &&
-        (all ? (
-          <ArtifactList paths={paths.slice(3)} chatId={chatId} viewable={viewable} live={live} className="animate-pop-in" />
-        ) : (
-          <Button variant="fill" className="w-full max-w-md" onClick={() => setAll(true)}>
-            {t("more", { count: paths.length - 3 })}
-          </Button>
+    <Card data-edge="" className="animate-pop-in flex w-full max-w-md flex-col p-1.5">
+      <div ref={list} role="list" className="flex flex-col">
+        {(all ? paths : paths.slice(0, 3)).map((p) => (
+          <ArtifactRow key={p} file={{ path: p, name: p.split("/").pop() || p, chatId }} viewable={viewable} live={live} />
         ))}
-    </div>
+      </div>
+      {!all && paths.length > 3 && (
+        <Button variant="fill" className="w-full rounded-tile" onClick={() => setAll(true)}>
+          {t("more", { count: paths.length - 3 })}
+        </Button>
+      )}
+    </Card>
   );
 }

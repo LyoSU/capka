@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
-import { replyDoc, replySegments } from "../conversation/reply-doc";
+import { replyDoc, replyLayout, replySegments } from "../conversation/reply-doc";
+import { branchRuns } from "../conversation/use-conv-effects";
+import { digestIndex } from "../conversation/conv-digest";
 import { Markdown } from "../markdown";
 import { PreviewContext } from "../files/preview-context";
 import uk from "../../../../messages/uk.json";
@@ -51,6 +53,59 @@ describe("replyDoc", () => {
 
   it("a long reply is a document", () => {
     expect(replyDoc(`Коротко: все гаразд.\n\n${"Довге пояснення. ".repeat(90)}`)?.lead).toBe("Коротко: все гаразд.");
+  });
+});
+
+describe("while it streams, a reply takes its final shape", () => {
+  it("a table grows row by row: the row still being written is held back", () => {
+    const s = replySegments(`Ось:\n\n${TABLE}\n| Центр | 7`, true);
+    expect(s.map((x) => x.kind)).toEqual(["prose", "table"]);
+    expect(s[1].text).toBe(TABLE);
+  });
+
+  it("a header still waiting for its rule is not shown as raw pipes", () => {
+    const s = replySegments("Ось:\n\n| Регіон | Q1 |\n", true);
+    expect(s.map((x) => [x.kind, x.text.trim()])).toEqual([["prose", "Ось:"]]);
+  });
+
+  it("the shape it streams in is the shape it ends in", () => {
+    const text = `Ось короткий підсумок квартальних показників, які ви просили.\n\n${TABLE}\n\nЩоб перерахувати це самостійно:\n\n${CODE}\n\n${LIST}\n\nСкажіть, якщо потрібен графік.`;
+    const live = replyLayout(text, { live: true });
+    const done = replyLayout(text, { live: false });
+    expect(live.doc?.lead).toBe(done.doc?.lead);
+    expect(live.segments).toEqual(done.segments);
+  });
+
+  it("a files-only reply is never folded into a document card; its paths become the files card", () => {
+    const paths = Array.from({ length: 8 }, (_, i) => `- \`/workspace/Звіт за ${i} місяць.docx\``).join("\n");
+    const l = replyLayout(`Готово. Ось файли:\n\n${paths}`, { files: true });
+    expect(l.doc).toBeNull();
+    expect(l.segments.map((x) => [x.kind, x.text.trim()])).toEqual([["prose", "Готово. Ось файли:"]]);
+  });
+});
+
+describe("a main conversation's shape", () => {
+  const notice = (id: string) => ({ id, role: "user", metadata: { jobNotice: { outcome: "branch" } } });
+  const reply = (id: string) => ({ id, role: "assistant" });
+  const mine = (id: string, createdAt?: string) => ({ id, role: "user", metadata: { createdAt } });
+
+  it("consecutive branch reports fold after the first, each with its relayed reply", () => {
+    const m = [mine("u"), reply("a"), notice("n1"), reply("r1"), notice("n2"), reply("r2"), notice("n3"), reply("r3"), mine("u2")];
+    expect([...branchRuns(m, false)]).toEqual([[4, ["n2", "r2", "n3", "r3"]]]);
+  });
+
+  it("a lone report is not folded, and the message being written never is", () => {
+    const m = [notice("n1"), reply("r1"), mine("u"), notice("n2"), reply("r2"), notice("n3"), reply("r3")];
+    expect(branchRuns(m, false).size).toBe(1);
+    expect(branchRuns(m, true).size).toBe(0);
+  });
+
+  it("the digest sits at the top of what arrived unseen, never below the person's last message", () => {
+    const rows = [{ c: { id: "b", updatedAt: "2026-12-09T10:00:00Z" }, g: "done" }] as never;
+    const m = [mine("u1", "2026-12-09T09:00:00Z"), reply("a1"), { ...notice("n"), metadata: { jobNotice: { outcome: "branch" }, createdAt: "2026-12-09T10:00:01Z" } }, reply("r"), mine("u2", "2026-12-09T11:00:00Z")];
+    expect(digestIndex(rows, m)).toBe(2);
+    expect(digestIndex(rows, m.slice(0, 2))).toBe(0); // nothing newer: above the last own turn
+    expect(digestIndex([], m)).toBe(-1);
   });
 });
 

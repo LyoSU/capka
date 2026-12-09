@@ -5,7 +5,7 @@ import { previewKind } from "@/lib/file-kinds";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const card = read("../artifact-card.tsx");
-const message = read("../message.tsx");
+const files = read("../files/reply-files.tsx");
 const block = (src: string, name: string) => src.slice(src.indexOf(`function ${name}(`), src.indexOf("\n}\n", src.indexOf(`function ${name}(`)));
 
 describe("artifactSubtitleKey — the format a card names", () => {
@@ -29,20 +29,22 @@ describe("artifactSubtitleKey — the format a card names", () => {
 });
 
 describe("tier one is cards, tier two keeps its tiles", () => {
-  it("WorkspaceLinks renders ArtifactCards, not SandboxFileTile", () => {
-    const links = block(message, "WorkspaceLinks");
-    expect(links).toContain("<ArtifactCards");
+  it("a reply's files are one card (or one per single file), not tiles", () => {
+    const links = block(files, "ReplyFiles");
+    expect(links).toContain("<FilesCard");
+    expect(links).toContain("<ArtifactCard");
     expect(links).not.toContain("SandboxFileTile");
     expect(links).toContain("downloadAll");
   });
 
   it("AlsoChanged still renders tiles", () => {
-    expect(block(message, "AlsoChanged")).toContain("<SandboxFileTile");
+    expect(block(files, "AlsoChanged")).toContain("<SandboxFileTile");
   });
 
-  it("a file the probe reports gone gets no card", () => {
-    expect(block(message, "WorkspaceLinks")).toMatch(/r === "gone"/);
-    expect(card).toMatch(/if \(status === "gone"\) return null;/);
+  it("a file the probe reports gone keeps its place as a calm line, asked once", () => {
+    expect(block(card, "ArtifactCard")).toContain("if (a.gone) return <GoneFile");
+    expect(block(card, "ArtifactRow")).toContain("if (a.gone)");
+    expect(card).toContain('t("goneShort")');
   });
 
   it("prewarms only office documents, and only once the turn is final", () => {
@@ -58,12 +60,12 @@ describe("tier one is cards, tier two keeps its tiles", () => {
 
   it("every card in a reply pages through the same set: documents and tables as well as text", () => {
     for (const name of ["звіт.docx", "продажі.xlsx", "звіт.md", "deck.pptx", "дані.csv"]) expect(previewKind(name)).not.toBeNull();
-    expect(block(message, "WorkspaceLinks")).toMatch(/\.filter\(\(p\) => previewKind\(p\.split\("\/"\)\.pop\(\) \|\| p\) !== null\)/);
+    expect(files).toMatch(/paths\.filter\(\(p\) => previewKind\(nameOf\(p\)\) !== null\)/);
     expect(card).toContain("open(at >= 0 ? viewable : [file], Math.max(at, 0))");
   });
 
   it("prewarms a project's file by its project, and focuses the first card \"N more\" reveals", () => {
     expect(card).toContain("file.projectId ? `projectId=");
-    expect(card).toMatch(/querySelector<HTMLElement>\("\[role=listitem\] button"\)\?\.focus\(\)/);
+    expect(card).toMatch(/querySelectorAll<HTMLElement>\("\[role=listitem\] button"\)\[3\]\?\.focus\(\)/);
   });
 });

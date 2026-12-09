@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { EffectBadge, StatusPill } from "@/components/ui/status-pill";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { authClient } from "@/lib/auth-client";
 import { explainPolicy } from "@/lib/governance/matcher";
 import type { CapabilityType, PolicyInfo } from "@/lib/governance/types";
 import { money, relTime, shortDate } from "./format";
@@ -88,7 +89,11 @@ export function UserSheet({
   const { detail, policies, audit, loading, refresh } = usePersonDetail(user?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<"suspend" | "remove" | null>(null);
+  // Your own account cannot be suspended or removed from here (the server refuses
+  // too): no foot actions at all, rather than buttons that only fail.
+  const meId = authClient.useSession().data?.user?.id;
   if (!shown) return null;
+  const self = shown.id === meId;
 
   const act = async (body: Record<string, unknown>, patch: Partial<AdminUser>, ok: string) => {
     setBusy(true);
@@ -286,21 +291,23 @@ export function UserSheet({
           </Collapsible>
         </div>
 
-        <div className="flex flex-wrap gap-2 px-4 pt-2 pb-2 md:pb-4">
-          {shown.status === "suspended" ? (
-            <Button variant="fill" disabled={busy} onClick={() => act({ status: "active" }, { status: "active" }, t("reactivated"))}>
-              {t("reactivate")}
+        {!self && (
+          <div className="flex flex-wrap gap-2 px-4 pt-2 pb-2 md:pb-4">
+            {shown.status === "suspended" ? (
+              <Button variant="fill" disabled={busy} onClick={() => act({ status: "active" }, { status: "active" }, t("reactivated"))}>
+                {t("reactivate")}
+              </Button>
+            ) : (
+              <Button variant="fill" disabled={busy} onClick={() => setConfirm("suspend")}>
+                {t("suspend")}
+              </Button>
+            )}
+            <Button variant="ghost" className="ml-auto text-state-err" disabled={busy} onClick={() => setConfirm("remove")}>
+              <Trash2 />
+              {t("remove")}
             </Button>
-          ) : (
-            <Button variant="fill" disabled={busy} onClick={() => setConfirm("suspend")}>
-              {t("suspend")}
-            </Button>
-          )}
-          <Button variant="ghost" className="ml-auto text-state-err" disabled={busy} onClick={() => setConfirm("remove")}>
-            <Trash2 />
-            {t("remove")}
-          </Button>
-        </div>
+          </div>
+        )}
 
         <ConfirmDialog
           open={confirm === "suspend"}

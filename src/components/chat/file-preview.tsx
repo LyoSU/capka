@@ -58,6 +58,15 @@ export function usePreviewDock(onRequestOpen?: () => void): PreviewDockCtx | nul
   return ctx;
 }
 
+/** Whether this file is the one open in the column beside the conversation, so the
+ *  card that opened it can say "Open beside". A reply held in memory matches by
+ *  its text too: two replies can share a title. */
+export function useOpenBeside(file: Pick<PreviewFile, "path" | "chatId" | "text">): boolean {
+  const state = useContext(PreviewDockContext)?.state;
+  const shown = state?.files[state.index];
+  return !!shown && shown.path === file.path && shown.chatId === file.chatId && shown.text === file.text;
+}
+
 export function PreviewProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PreviewState | null>(null);
   // Decided once, when a file opens: a window crossing the breakpoint mid-read

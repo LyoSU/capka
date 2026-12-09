@@ -204,6 +204,14 @@ describe("the card in a main conversation", () => {
     expect(container.all().some((n) => n.attributes.href === "/chat/br_1")).toBe(true);
   });
 
+  it("a seen failure the person put away reads cancelled, quietly — not as an error", async () => {
+    started = [item({ parentChatId: "main_1", archived: true, failed: true })];
+    await mount(createElement(BranchCard, { branchId: "br_1", title: "Report" }));
+    expect(container.textContent).toContain(en.chat.tool.branchCancelled);
+    expect(container.textContent).not.toContain(en.branches.status.failed);
+    expect(container.all().find((n) => n.attributes.href === "/chat/br_1")?.attributes.class).toContain("text-muted-foreground");
+  });
+
   it("falls back to the call's title when the branch was deleted", async () => {
     started = [];
     await mount(createElement(BranchCard, { branchId: "br_1", title: "Report" }));

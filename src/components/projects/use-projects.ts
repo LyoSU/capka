@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { assignChannelColors } from "./channel";
 
 /** A project as GET /api/projects lists it. */
 export type Project = {
@@ -27,7 +28,10 @@ export function useProjects(): Project[] | null {
   const load = useCallback(() => {
     fetch("/api/projects")
       .then((r) => (r.ok ? r.json() : []))
-      .then(setProjects)
+      .then((list: Project[]) => {
+        assignChannelColors(list);
+        setProjects(list);
+      })
       .catch(() => setProjects((p) => p ?? []));
   }, []);
   useEffect(() => {

@@ -909,7 +909,8 @@
   font-family: var(--font-sans);
   font-size: var(--text-caption);
   line-height: var(--text-caption--line-height);
-  text-transform: none;
+  /* "python" is a token; "Python" is a word. */
+  text-transform: capitalize;
   color: var(--muted-foreground);
 }
 [data-streamdown="code-block-body"] {
@@ -1248,3 +1249,33 @@
 .doc-prose ul,
 .doc-prose ol,
 .doc-prose blockquote { margin-block: 1rem; }
+/* A table in a document is the reader's card table (Reader): one hairline card,
+   labels on a rule, the first column pinned, text columns wrapping to the measure
+   and numbers on one line, right-aligned (the viewer marks them `data-num`). */
+.doc-prose [data-streamdown="table-wrapper"] {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-menu);
+  overflow: hidden;
+  margin-block: 1.25rem;
+}
+.doc-prose [data-streamdown="table"] { width: 100%; min-width: 0; }
+.doc-prose [data-streamdown="table-header-cell"],
+.doc-prose [data-streamdown="table-cell"] {
+  padding: 0.6875rem 0.875rem;
+  overflow-wrap: break-word;
+  vertical-align: top;
+}
+.doc-prose [data-streamdown="table-header-cell"] { padding-block: 0.6875rem 0.5rem; vertical-align: bottom; }
+.doc-prose [data-streamdown="table-header-cell"]:first-child,
+.doc-prose [data-streamdown="table-cell"]:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--card);
+}
+.doc-prose [data-streamdown="table-cell"]:first-child { font-weight: 500; }
+.doc-prose [data-num] { text-align: right; white-space: nowrap; }
+/* A text column wraps, but never into a ribbon: past this the table scrolls. */
+.doc-prose [data-streamdown="table-cell"]:not([data-num]):not(:first-child) { min-width: 16rem; }
+.doc-prose [data-sign="+"] { color: var(--state-done); }
+.doc-prose [data-sign="-"] { color: var(--state-err); }

@@ -35,7 +35,9 @@ export function PhoneBar({ projectId, projectName, view, files }: {
   const waiting = (useBranchListIfAny()?.chats ?? []).filter((c) => (!projectId || c.projectId === projectId) && branchState(c) === "needs_you").length;
   return (
     <div className="pointer-events-auto flex w-full items-center gap-2 md:hidden">
-      <Button variant="glass" className="max-w-44 shrink-0 gap-2 pr-3 pl-2.5" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
+      {/* The pill gives way first (its name truncates), so "Conversation / Branches" and
+          the files button always fit, down to a 320px screen. */}
+      <Button variant="glass" className="max-w-44 min-w-0 shrink gap-2 pr-3 pl-2.5" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
         {projectId ? <ChannelMark projectId={projectId} className="size-3.5 rounded-mark" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-primary" />}
         <span className="truncate">{projectId ? projectName : t("home")}</span>
         <ChevronDown className="size-3.5 text-faint" />
@@ -43,7 +45,7 @@ export function PhoneBar({ projectId, projectName, view, files }: {
       <Segmented
         variant="glass"
         label={t("views")}
-        className="min-w-0 flex-1"
+        className="shrink-0 grow"
         value={view}
         onChange={(k) => {
           if (k === view) return;

@@ -217,4 +217,16 @@ run("one main conversation, two windows", () => {
     await q(`UPDATE telegram_links SET active_chat_id = $1 WHERE user_id = $2`, [MAIN, U]);
     expect(await mainConversationOrigin(MAIN, "someone-else")).toBeUndefined();
   });
+
+  it("keeps a web turn's prompts off Telegram when the person switched copying off", async () => {
+    await q(`INSERT INTO settings (key, value) VALUES ($1, 'true')`, [`telegram_prompts_off:${U}`]);
+    try {
+      expect(await mainConversationOrigin(MAIN, U)).toBeUndefined();
+      // A reply to a message typed in Telegram still goes back there.
+      expect(await mainConversationOrigin(MAIN, U, true)).toMatchObject({ telegramChatId: TG, promptsOnly: false });
+    } finally {
+      await q(`DELETE FROM settings WHERE key = $1`, [`telegram_prompts_off:${U}`]);
+    }
+    expect(await mainConversationOrigin(MAIN, U)).toMatchObject({ promptsOnly: true });
+  });
 });

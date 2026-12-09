@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Copy, RefreshCw } from "lucide-react";
+import { Copy, RefreshCw, Trash2 } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,10 +45,13 @@ function zoneLabel(tz: string): string {
 export function AutomationEditor({
   automation,
   telegramLinked,
+  onDelete,
   onDone,
 }: {
   automation: Automation | null;
   telegramLinked: boolean;
+  /** An existing automation's delete, confirmed by the caller. */
+  onDelete?: () => void;
   /** Back to the list; `saved` reloads it. */
   onDone: (saved: boolean) => void;
 }) {
@@ -339,9 +342,22 @@ export function AutomationEditor({
         </Group>
       </Section>
 
-      {/* The sheet's own scroll carries the form; the actions stay in reach under it. */}
-      <div className="sticky -bottom-2 z-10 -mx-1 flex justify-end gap-2 bg-background px-1 pt-3 pb-5">
-        <Button variant="fill" onClick={() => onDone(false)} disabled={busy}>{t("cancel")}</Button>
+      {/* The sheet's own scroll carries the form; the actions stay in reach under it,
+          the rows passing under a short fade rather than a cut edge. */}
+      <div className="sticky -bottom-2 z-10 -mx-1 flex flex-wrap gap-2 bg-background px-1 pt-3 pb-5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-b before:from-transparent before:to-background">
+        {/* On a phone only the icon, so the three actions keep one line. */}
+        {onDelete &&
+          (mobile ? (
+            <IconButton label={t("delete")} className="text-state-err" onClick={onDelete} disabled={busy}>
+              <Trash2 />
+            </IconButton>
+          ) : (
+            <Button variant="ghost" className="text-state-err" onClick={onDelete} disabled={busy}>
+              <Trash2 />
+              {t("delete")}
+            </Button>
+          ))}
+        <Button variant="fill" className="ml-auto" onClick={() => onDone(false)} disabled={busy}>{t("cancel")}</Button>
         <Button onClick={save} disabled={busy || !canSave}>{automation ? t("save") : t("create")}</Button>
       </div>
     </>
