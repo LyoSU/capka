@@ -1599,6 +1599,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   const t = useTranslations("chat.message");
   const tTime = useTranslations("chat.time");
   const tErr = useTranslations("errors.llm");
+  const tErrAdmin = useTranslations("errors.llmAdmin");
   const isUser = message.role === "user";
   const metadata = message.metadata as
     | { createdAt?: string | null; platform?: string | null; taskStatus?: string | null; error?: string | null; errorDetail?: string | null; errorCategory?: string | null; errorOwned?: boolean | null; siblingIndex?: number; siblingCount?: number; regenerable?: boolean; attachedFiles?: { name: string; type: string }[]; durationMs?: number; reasoningMs?: number; runningMs?: number; model?: string; usage?: { input: number; output: number; cached: number; cacheWrite?: number; reasoning?: number }; aux?: AuxRecord[]; llmCalls?: number; costUsd?: number; costSource?: "provider" | "catalog"; upstreamProvider?: string; hasGeneration?: boolean; touchedFiles?: string[]; citedSources?: { n: number; title: string; url: string }[]; compaction?: { summary: string; summarizedUpTo: string; tokensSaved?: number }; memoryWrites?: TurnWrite[]; steers?: { id: string; text: string; afterToolCallId: string | null }[]; wrapUp?: WrapUpReason }
@@ -1898,7 +1899,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
           <ErrorNotice
             message={
               failure && LOCALIZED_ERROR_CATEGORIES.has(failure)
-                ? tErr(failure)
+                ? isAdmin && tErrAdmin.has(failure) ? tErrAdmin(failure) : tErr(failure)
                 : metadata?.error || t("genericError")
             }
             detail={metadata?.errorDetail || undefined}

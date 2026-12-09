@@ -54,6 +54,12 @@
       "message": "This page doesn't exist or may have been moved.",
       "home": "Go to home"
     },
+    "llmAdmin": {
+      "out_of_credits": "The assistant is paused: the AI account is out of credit. Top it up with your provider to restore it for everyone.",
+      "invalid_key": "The assistant can't reach the AI provider. Check the key in Settings → Providers.",
+      "model_unavailable": "The selected AI model isn't available right now. Try a different model, or check the provider in Settings → Providers.",
+      "unknown": "Something went wrong while generating a response. Please try again."
+    },
     "llm": {
       "out_of_credits": "The assistant is paused: the AI account is out of credit. Ask your administrator to top it up.",
       "invalid_key": "The assistant isn't connected right now. Your administrator needs to check the connection.",
@@ -381,6 +387,7 @@
       "close": "Close",
       "recent": "Recent",
       "newlyAdded": "New",
+      "other": "Other",
       "newBadge": "New",
       "featured": "Featured",
       "all": "All",
@@ -433,7 +440,7 @@
     "input": {
       "placeholder": "Assign a task or ask anything",
       "placeholderFiles": "Add a message about the files…",
-      "awaitingInput": "Respond to the request above to continue",
+      "awaitingInput": "Answer the request above first",
       "uploadingWait": "Wait for the files to finish uploading",
       "attach": "Attach files",
       "stop": "Stop generation",

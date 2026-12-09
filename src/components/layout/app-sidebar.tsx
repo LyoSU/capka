@@ -174,11 +174,16 @@ export function AppSidebar() {
         <div className="flex items-center justify-between group-data-[collapsible=icon]:justify-center">
           <div className="flex items-center gap-2">
             <Hint label={sidebarState === "collapsed" && t("expandSidebar")} side="right">
+              {/* A button only while it does something: expanded, it is the brand
+                  mark and stays out of the tab order. */}
               <button
+                type="button"
+                aria-label={sidebarState === "collapsed" ? t("expandSidebar") : "Capka"}
+                tabIndex={sidebarState === "collapsed" ? undefined : -1}
                 onClick={sidebarState === "collapsed" ? toggleSidebar : undefined}
-                className={cn("shrink-0 rounded-[9px] transition-opacity", sidebarState === "collapsed" && "hover:opacity-70 cursor-pointer")}
+                className={cn("shrink-0 rounded-[9px] transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar", sidebarState === "collapsed" && "hover:opacity-70 cursor-pointer")}
               >
-                <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground" aria-label="Capka">
+                <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground">
                   <ClawMark className="size-4" />
                 </span>
               </button>

@@ -27,8 +27,9 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
         // where the host surface is a different lightness.
         //
         // `data-size="page"` is the page-form rung (h-11, 14px corner, 16px
-        // text); the default h-9 stays for fields inside popovers.
-        "h-9 w-full min-w-0 rounded-lg border border-input bg-field px-3 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-[size=page]:h-11 data-[size=page]:rounded-[14px] data-[size=page]:px-4 data-[size=page]:text-base",
+        // text); the default h-9 stays for fields inside popovers, and grows to
+        // the 44px touch target on a coarse pointer.
+        "h-9 pointer-coarse:h-11 w-full min-w-0 rounded-lg border border-input bg-field px-3 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-[size=page]:h-11 data-[size=page]:rounded-[14px] data-[size=page]:px-4 data-[size=page]:text-base",
         className
       )}
       {...props}

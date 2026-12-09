@@ -133,7 +133,6 @@ export function ProjectDialog({ open, onOpenChange, onSaved }: ProjectDialogProp
                 // long paste is stopped here instead of coming back as a raw Zod
                 // sentence in English.
                 maxLength={200}
-                autoFocus
               />
             </div>
 

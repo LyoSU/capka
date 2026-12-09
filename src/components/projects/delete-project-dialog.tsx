@@ -110,7 +110,7 @@ export function DeleteProjectDialog({
 
         <a
           href={`/api/sandbox/files/archive?${targetQuery(projectTarget(project.id))}`}
-          className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+          className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline pointer-coarse:min-h-11"
         >
           <Download className="size-4" />
           {t("downloadFirst")}
@@ -120,7 +120,7 @@ export function DeleteProjectDialog({
           <Button variant="outline" size="pill" onClick={() => onOpenChange(false)} disabled={deleting}>
             {tc("cancel")}
           </Button>
-          <Button variant="destructive" size="pill" onClick={handleDelete} disabled={deleting}>
+          <Button variant="destructive-solid" size="pill" onClick={handleDelete} disabled={deleting}>
             {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
             {t("confirm")}
           </Button>

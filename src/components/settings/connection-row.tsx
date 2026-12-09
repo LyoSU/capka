@@ -83,7 +83,7 @@ export function ConnectionRow({
             <button
               type="button"
               {...dragHandleProps}
-              className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/50 outline-none hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing pointer-coarse:h-11"
+              className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing pointer-coarse:h-11"
             >
               <GripVertical className="size-4" />
             </button>

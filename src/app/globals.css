@@ -880,6 +880,12 @@
   * {
     @apply border-border outline-ring;
   }
+  /* The fallback indicator for anything without its own focus ring: the UA
+     default is a 1px hairline, half the weight of `ring-2` everywhere else. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
   /* The document itself never scrolls — the app shell is h-dvh and every pane
      owns its scrolling — so no root scrollbar gutter is reserved here (it would
      only paint a dead strip along the window edge). The inner scroll containers
@@ -1277,7 +1283,9 @@
   backdrop-filter: none;
   padding: 0;
   gap: 0.125rem;
-  opacity: 0.55;
+  /* 0.8, not lower: at 0.55 the glyphs fell to 2.5:1, under the 3:1 floor for
+     a control's only label. */
+  opacity: 0.8;
   transition: opacity 0.15s ease;
 }
 [data-streamdown="code-block"]:hover [data-streamdown="code-block-actions"],

@@ -445,7 +445,7 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
               {method === "oauth" && (
                 <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">{t("method.oauthHint")}</p>
-                  <button type="button" aria-expanded={showAdvanced} onClick={() => setShowAdvanced((v) => !v)} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                  <button type="button" aria-expanded={showAdvanced} onClick={() => setShowAdvanced((v) => !v)} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
                     {showAdvanced ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}{t("advanced")}
                   </button>
                   {showAdvanced && (

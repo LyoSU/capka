@@ -66,7 +66,7 @@ export function ChatNav({
 
   return (
     <div
-      className="group absolute right-6 top-1/2 z-20 hidden -translate-y-1/2 md:block"
+      className="group absolute right-6 top-1/2 z-20 hidden -translate-y-1/2 md:pointer-fine:block"
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
           e.stopPropagation();
@@ -130,7 +130,7 @@ export function ChatNav({
           buttons stay out of the tab order until the list is actually shown. */}
       <nav
         aria-label={label}
-        className={`absolute right-0 top-1/2 flex max-h-[70dvh] w-72 max-w-[60vw] -translate-y-1/2 flex-col gap-px overflow-y-auto rounded-xl bg-popover p-2 shadow-overlay transition-opacity duration-150 ${
+        className={`absolute right-0 top-1/2 flex max-h-[70dvh] w-72 max-w-[60vw] -translate-y-1/2 flex-col gap-px overflow-y-auto rounded-[20px] bg-popover p-2 shadow-overlay transition-opacity duration-150 ${
           open ? "visible opacity-100" : "invisible opacity-0 group-hover:visible group-hover:opacity-100"
         }`}
       >
@@ -141,7 +141,7 @@ export function ChatNav({
             spans exactly a row. */}
         <span
           aria-hidden
-          className={`pointer-events-none absolute left-2 right-2 rounded-lg transition-[top,height,background-color,opacity] duration-200 ease-strong ${
+          className={`pointer-events-none absolute left-2 right-2 rounded-[14px] transition-[top,height,background-color,opacity] duration-200 ease-strong ${
             hot != null && hot !== activeIndex ? "bg-hover" : "bg-hover-strong"
           } ${glide ? "opacity-100" : "opacity-0"}`}
           style={glide ? { top: glide.top, height: glide.height } : undefined}
@@ -163,7 +163,7 @@ export function ChatNav({
               // and a long first sentence is exactly the one you need whole to
               // tell two similar turns apart.
               title={it.text || undefined}
-              className="relative flex w-full items-center rounded-lg px-2.5 py-1.5 text-left transition-micro"
+              className="relative flex min-h-10 w-full items-center rounded-[14px] px-3 py-1.5 text-left transition-micro"
             >
               {/* No bullet beside the text: the rail's marks were repeated here
                   once, and because the active one is longer, every row's text

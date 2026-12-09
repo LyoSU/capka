@@ -448,7 +448,7 @@ export function ChatInput({
                       brightest stroke on the screen. A muted disc says "control"
                       without competing with the text field. Not a Button because
                       ComposerMenu renders this span as its own trigger. */}
-                  <span className="inline-flex size-10 pointer-coarse:size-11 items-center justify-center rounded-full bg-muted text-muted-foreground transition-micro outline-none hover:bg-hover-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]">
+                  <span className="inline-flex size-10 pointer-coarse:size-11 items-center justify-center rounded-full bg-muted text-muted-foreground transition-micro hover:bg-hover-strong hover:text-foreground active:scale-[0.97]">
                     <Plus className="size-4" />
                   </span>
                 </Hint>

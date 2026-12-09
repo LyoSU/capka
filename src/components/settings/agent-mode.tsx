@@ -104,7 +104,7 @@ export function AgentModeSection({
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            className="flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
             aria-expanded={open}
           >
             <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} />

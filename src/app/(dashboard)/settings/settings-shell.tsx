@@ -69,13 +69,14 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
   const flatItems = visibleSections.flatMap((section) => section.items);
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
-      {/* Mobile: the sidebar trigger, then flat horizontal scroll tabs (section
+    <div className="flex flex-1 flex-col overflow-hidden lg:flex-row">
+      {/* Phone and tablet (below lg, where the app sidebar plus a second 240px
+          column would leave the page ~200px): the sidebar trigger, then flat horizontal scroll tabs (section
           headers don't fit a single row). No "Settings" title above them: each
           page's own title is the one heading. No search here: the app sidebar's
           search button opens the command palette, which indexes every setting. */}
-      <div className="flex items-center gap-1 pl-[max(0.75rem,env(safe-area-inset-left))] pt-3 md:hidden">
-        <SidebarTrigger className="shrink-0" />
+      <div className="flex items-center gap-1 pl-[max(0.75rem,env(safe-area-inset-left))] pt-3 lg:hidden">
+        <SidebarTrigger className="shrink-0 md:hidden" />
         <nav className="flex min-w-0 gap-1 overflow-x-auto px-2 py-2">
           {flatItems.map((item) => (
             <Link
@@ -98,7 +99,7 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
           size and solid active fill as the app sidebar's menu buttons — it IS a
           sidebar, one level in, and two navigation scales side by side read as two
           different products. */}
-      <nav className="hidden w-60 shrink-0 flex-col gap-5 overflow-y-auto p-3 pt-8 md:flex">
+      <nav className="hidden w-60 shrink-0 flex-col gap-5 overflow-y-auto p-3 pt-8 lg:flex">
         {visibleSections.map((section) => (
           <div key={section.titleKey} className="flex flex-col gap-0.5">
             <p className="px-3 pb-1.5 text-sm font-medium text-muted-foreground">

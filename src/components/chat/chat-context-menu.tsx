@@ -371,7 +371,8 @@ export function ChatContextMenu({
           field in place, beside a second "Update title" item that did the same job
           by another road. The suggestion is now a button inside the one dialog. */}
         <Dialog open={renaming} onOpenChange={(o) => !o && setRenaming(false)}>
-          <DialogContent>
+          {/* Three pills in one footer row: narrower, the last one spills or wraps. */}
+          <DialogContent className="sm:max-w-xl">
             <DialogHeader>
               {/* No description: the dialog is a title and one labelled field,
                   and a sentence restating "type a name" would be decoration.
@@ -389,7 +390,6 @@ export function ChatContextMenu({
                 aria-label={t("menu.rename")}
                 value={renameValue}
                 onChange={(e) => setRenameValue(e.target.value)}
-                autoFocus
               />
             </form>
             <DialogFooter>

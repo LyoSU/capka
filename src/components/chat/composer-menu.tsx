@@ -45,6 +45,7 @@ export function ComposerMenu({
   children: React.ReactNode;
 }) {
   const t = useTranslations("chat.folders");
+  const tInput = useTranslations("chat.input");
   const tMenu = useTranslations("chat.input.menu");
   const locale = useLocale();
   const tChat = useTranslations("chat.menu");
@@ -96,12 +97,12 @@ export function ComposerMenu({
     else if (r === "failed") toast(t("reconnectFailed"));
   };
 
-  const item = "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm leading-5 text-foreground transition-colors hover:bg-hover disabled:opacity-60";
+  const item = "flex min-h-10 w-full items-center gap-3 rounded-[14px] px-3 py-2.5 pointer-coarse:min-h-11 text-left text-sm leading-5 text-foreground transition-colors hover:bg-hover disabled:opacity-60";
   const icon = "size-5 shrink-0 text-muted-foreground";
 
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setView("main"); }}>
-      <PopoverTrigger className="outline-none">{children}</PopoverTrigger>
+      <PopoverTrigger aria-label={tInput("add")} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">{children}</PopoverTrigger>
       <PopoverContent side="top" align="start" sideOffset={8} className="w-64 p-2">
         {view === "capabilities" ? (
           <>
@@ -241,7 +242,7 @@ export function ComposerMenu({
 /** Doors, not actions: each opens the settings page that owns the thing. */
 export function CapabilityLinks({ onNavigate }: { onNavigate?: () => void }) {
   const tMenu = useTranslations("chat.input.menu");
-  const item = "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm leading-5 text-foreground transition-colors hover:bg-hover";
+  const item = "flex min-h-10 w-full items-center gap-3 rounded-[14px] px-3 py-2.5 pointer-coarse:min-h-11 text-left text-sm leading-5 text-foreground transition-colors hover:bg-hover";
   const icon = "size-5 shrink-0 text-muted-foreground";
   return [
     { href: "/settings/skills", icon: <BookOpen className={icon} />, label: tMenu("skills") },

@@ -211,7 +211,7 @@ export function MessageDetails({
               type="button"
               aria-expanded={more}
               onClick={toggleMore}
-              className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-muted-foreground transition-micro hover:bg-hover hover:text-foreground"
+              className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-muted-foreground transition-micro hover:bg-hover hover:text-foreground pointer-coarse:min-h-11"
             >
               <span>{t("more")}</span>
               <ChevronDown

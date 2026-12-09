@@ -642,7 +642,7 @@ function ProviderRail({
       {(hasRecent || hasNew || hasAll || hasFeatured) && (
         <span className={vertical ? "my-1 h-px w-full bg-border" : "mx-1 h-6 w-px bg-border"} />
       )}
-      {groups.map((g) => item(g.key, g.group, <BrandIcon slug={g.icon} size={18} />))}
+      {groups.map((g) => item(g.key, g.group === "Other" ? t("other") : g.group, <BrandIcon slug={g.icon} size={18} />))}
     </div>
   );
 }
@@ -904,7 +904,7 @@ function ModelList({
       {paneHeading && (
         <div className="flex items-center gap-2 border-b px-3 py-2">
           <BrandIcon slug={paneHeading.icon} size={15} />
-          <span className="text-sm font-medium">{paneHeading.group}</span>
+          <span className="text-sm font-medium">{paneHeading.group === "Other" ? t("other") : paneHeading.group}</span>
           <span className="text-xs text-muted-foreground tabular-nums">{paneHeading.models.length}</span>
         </div>
       )}
@@ -994,7 +994,7 @@ function ModelList({
             {showHeaders && (
               <div className="sticky top-0 z-10 flex items-center gap-2 bg-popover px-3 pt-3 pb-1.5 text-sm font-medium text-muted-foreground">
                 <BrandIcon slug={icon} size={12} />
-                <span>{group}</span>
+                <span>{group === "Other" ? t("other") : group}</span>
                 <span className="text-xs font-normal tabular-nums">{groupModels.length}</span>
               </div>
             )}
@@ -1593,7 +1593,7 @@ export function ModelPicker({
             // px-3, rounded-lg. Whatever those two are, this is: a form holding
             // a model picker must not sit a step out of line with its own
             // inputs. The rungs live in globals.css.
-            "flex h-9 w-full items-center gap-2 rounded-lg border bg-transparent px-3 text-sm transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50",
+            "flex h-9 pointer-coarse:h-11 w-full items-center gap-2 rounded-lg border border-input bg-field px-3 text-sm transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50",
             clearable && value && !state.loading && "pr-9",
             className,
           )}
