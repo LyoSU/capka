@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { PDF_CHUNK_BYTES, PDF_CHUNK_SCRIPT, THUMBNAIL_SCRIPT, thumbnailKey, workspaceRelative } from "@/lib/sandbox/thumbnail";
+import * as thumbnail from "@/lib/sandbox/thumbnail";
+import { THUMBNAIL_SCRIPT, thumbnailKey, workspaceRelative } from "@/lib/sandbox/thumbnail";
 import { thumbnailable } from "@/lib/file-kinds";
 
 describe("thumbnailable", () => {
@@ -35,7 +36,7 @@ describe("thumbnailKey", () => {
 });
 
 describe("THUMBNAIL_SCRIPT", () => {
-  it("takes the path only from the environment and keeps its cache out of the workspace", () => {
+  it("takes the path only from the environment and keeps its picture cache out of the workspace", () => {
     expect(THUMBNAIL_SCRIPT).toContain('realpath -e -- "$CAPKA_THUMB_PATH"');
     expect(THUMBNAIL_SCRIPT).toContain("d=/tmp/.capka-thumbs");
     expect(THUMBNAIL_SCRIPT).not.toMatch(/\$\{(?!\w)/); // no stray template interpolation residue
@@ -43,17 +44,23 @@ describe("THUMBNAIL_SCRIPT", () => {
 });
 
 describe("kept PDF for the document preview", () => {
-  it("keeps the converted PDF only for documents and decks, never for sheets", () => {
-    expect(THUMBNAIL_SCRIPT).toContain('pdf="$d/$CAPKA_THUMB_KEY.pdf"');
-    expect(THUMBNAIL_SCRIPT).toMatch(/docx\|doc\|odt\|rtf\|pptx\|ppt\|odp\)\n\s+cp -- "\$w\/in\.pdf"/);
+  it("keeps the converted PDF in the workspace, only for documents and decks, never for sheets", () => {
+    expect(THUMBNAIL_SCRIPT).toContain("k=/workspace/.capka/previews");
+    expect(THUMBNAIL_SCRIPT).toContain('pdf="$k/$CAPKA_THUMB_KEY.pdf"');
+    expect(THUMBNAIL_SCRIPT).toMatch(/docx\|doc\|odt\|rtf\|pptx\|ppt\|odp\)\n(\s+#.*\n)*\s+part="\$k\//);
     // The format comes from the environment and is optional, so the tile route
     // (which never sets it) keeps getting its PNG.
     expect(THUMBNAIL_SCRIPT).toContain("printenv CAPKA_THUMB_FORMAT || :");
   });
 
-  it("reads a slice that fits the controller's 1 MB exec output as base64", () => {
-    expect(Math.ceil(PDF_CHUNK_BYTES / 3) * 4).toBeLessThan(1_000_000);
-    expect(PDF_CHUNK_SCRIPT).toContain('f="/tmp/.capka-thumbs/$CAPKA_THUMB_KEY.pdf"');
-    expect(PDF_CHUNK_SCRIPT).toContain(`bs=${PDF_CHUNK_BYTES} skip="$CAPKA_PDF_CHUNK"`);
+  it("writes it beside its final name and renames it, and caps the folder at 50 MB", () => {
+    expect(THUMBNAIL_SCRIPT).toContain('cp -- "$w/in.pdf" "$part" && mv -f -- "$part" "$pdf" || rm -f -- "$part"');
+    expect(THUMBNAIL_SCRIPT).toContain('ls -1t "$k"/*.pdf');
+    expect(THUMBNAIL_SCRIPT).toContain(`-le ${50 * 1024 * 1024} ]`);
+  });
+
+  it("has no chunked read-back any more: the route downloads the kept file", () => {
+    expect(Object.keys(thumbnail).filter((k) => k.startsWith("PDF_CHUNK"))).toEqual([]);
+    expect(THUMBNAIL_SCRIPT).not.toContain("dd if=");
   });
 });

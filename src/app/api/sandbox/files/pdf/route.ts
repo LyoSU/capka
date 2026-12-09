@@ -1,15 +1,14 @@
 import { requireSession, apiHandler } from "@/lib/auth";
-import { execCommand, listFiles } from "@/lib/sandbox/client";
+import { downloadFile, execCommand, listFiles } from "@/lib/sandbox/client";
 import { resolveWorkspaceTarget, targetParamsFrom } from "@/lib/sandbox/target";
-import { PDF_CHUNK_BYTES, PDF_CHUNK_SCRIPT, THUMBNAIL_SCRIPT, thumbnailKey, workspaceRelative } from "@/lib/sandbox/thumbnail";
+import { THUMBNAIL_SCRIPT, thumbnailKey, workspaceRelative } from "@/lib/sandbox/thumbnail";
 import { previewKind } from "@/lib/file-kinds";
 import { log } from "@/lib/log";
 
-// Past this a converted document is a download, not a preview: every 700 KB is one
-// more exec round trip (the controller caps an exec's output at 1 MB).
+// Past this a converted document is a download, not a preview.
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 
-type Outcome = { ok: true; pdf: Buffer } | { ok: false; status: number; reason: string };
+type Outcome = { ok: true } | { ok: false; status: number; reason: string };
 
 // One conversion per file version at a time: a second viewer opening the same
 // document (two tabs, a remount) waits for the first one's result. Entries leave
@@ -25,7 +24,7 @@ const FAILED_TTL_MS = 10 * 60_000;
 const REASONS: Record<number, string> = {
   4: "the file is not in the workspace",
   5: "the file is over the 30 MB conversion limit",
-  6: "the sandbox's /tmp is full",
+  6: "the workspace or the sandbox's /tmp is full or read-only",
   7: "another conversion is still running in this sandbox",
   8: "LibreOffice could not convert the file (or took over 40 s)",
 };
@@ -35,37 +34,25 @@ async function convert(sessionKey: string, rel: string, key: string): Promise<Ou
     CAPKA_THUMB_PATH: rel,
     CAPKA_THUMB_KEY: key,
     CAPKA_THUMB_FORMAT: "pdf",
-  }).catch(() => null); // no running sandbox, or the controller said no
-  if (!made) return { ok: false, status: 503, reason: "the chat's sandbox is not running" };
-  if (made.exitCode === 7) return { ok: false, status: 503, reason: REASONS[7] };
+  }).catch(() => null); // no running sandbox, or the controller said no (e.g. workspace over quota)
+  if (!made) return { ok: false, status: 503, reason: "the chat's sandbox is not running, or its workspace is full" };
+  // Out of room or busy: worth trying again soon, so not remembered as a failure.
+  if (made.exitCode === 6 || made.exitCode === 7) return { ok: false, status: 503, reason: REASONS[made.exitCode] };
   const size = Number(made.stdout.trim());
   if (made.exitCode !== 0 || !Number.isInteger(size) || size <= 0) {
     log.info("document preview conversion failed", { exitCode: made.exitCode });
     return { ok: false, status: 422, reason: REASONS[made.exitCode] ?? `conversion exited with code ${made.exitCode}` };
   }
   if (size > MAX_PDF_BYTES) return { ok: false, status: 413, reason: `the converted PDF is ${Math.round(size / 1048576)} MB, over the 20 MB preview limit` };
-
-  const parts: Buffer[] = [];
-  for (let i = 0; i * PDF_CHUNK_BYTES < size; i++) {
-    const chunk = await execCommand(sessionKey, PDF_CHUNK_SCRIPT, 30_000, undefined, {
-      CAPKA_THUMB_KEY: key,
-      CAPKA_PDF_CHUNK: String(i),
-    }).catch(() => null);
-    // A chunk that went missing (evicted by another conversion) or came back cut
-    // short fails the whole read; the viewer offers to try again.
-    if (!chunk || chunk.exitCode !== 0 || chunk.truncated) return { ok: false, status: 503, reason: "reading the converted PDF out of the sandbox failed" };
-    parts.push(Buffer.from(chunk.stdout, "base64"));
-  }
-  const pdf = Buffer.concat(parts);
-  if (pdf.length !== size) return { ok: false, status: 503, reason: "the converted PDF changed while it was being read" };
-  return { ok: true, pdf };
+  return { ok: true };
 }
 
 /** A Word, PowerPoint, OpenDocument or RTF file as a PDF, for the in-app viewer.
- *  Converted in the workspace's own sandbox by the thumbnail pipeline, which keeps
- *  the PDF in its cache — so a document whose tile already rendered previews
- *  without running LibreOffice again. Like the thumbnail, it never starts a
- *  sandbox: with none running it answers 503 and the viewer says so.
+ *  The PDF is kept in the workspace (`.capka/previews/<key>.pdf`, see
+ *  THUMBNAIL_SCRIPT) and downloaded from the host like any file, so a document
+ *  converted once opens with no sandbox running. Only a missing one is converted,
+ *  in the workspace's own sandbox — and like the thumbnail, this never starts one:
+ *  with none running it answers 503 and the viewer says so.
  *
  *  Failures are JSON. `reason` is for an admin and only ever sent to one. */
 export const GET = apiHandler(async (req: Request) => {
@@ -95,19 +82,26 @@ export const GET = apiHandler(async (req: Request) => {
   const known = failed.get(key);
   if (known && known.until > Date.now()) return fail(422, known.reason);
 
-  let job = inflight.get(key);
-  if (!job) {
-    job = convert(sessionKey, rel, key);
-    inflight.set(key, job);
-    void job.finally(() => inflight.delete(key));
-  }
-  const result = await job;
-  if (!result.ok) {
-    if (result.status === 422 || result.status === 413) {
-      failed.set(key, { until: Date.now() + FAILED_TTL_MS, reason: result.reason });
-      if (failed.size > 500) failed.delete(failed.keys().next().value!);
+  // Built here from the hash, never from the request.
+  const kept = `.capka/previews/${key}.pdf`;
+  let file = await downloadFile(sessionKey, kept, userId).catch(() => null);
+  if (!file) {
+    let job = inflight.get(key);
+    if (!job) {
+      job = convert(sessionKey, rel, key);
+      inflight.set(key, job);
+      void job.finally(() => inflight.delete(key));
     }
-    return fail(result.status, result.reason);
+    const result = await job;
+    if (!result.ok) {
+      if (result.status === 422 || result.status === 413) {
+        failed.set(key, { until: Date.now() + FAILED_TTL_MS, reason: result.reason });
+        if (failed.size > 500) failed.delete(failed.keys().next().value!);
+      }
+      return fail(result.status, result.reason);
+    }
+    file = await downloadFile(sessionKey, kept, userId).catch(() => null);
+    if (!file) return fail(503, "the converted PDF could not be read from the workspace");
   }
-  return new Response(new Uint8Array(result.pdf), { headers });
+  return new Response(file.body, { headers });
 });

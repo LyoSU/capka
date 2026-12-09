@@ -20,27 +20,29 @@ export function thumbnailKey(sessionKey: string, path: string, modifiedAt: strin
 
 /** Runs inside the sandbox as the sandbox user, with the path and key in the
  *  environment (never interpolated into the command). Prints the PNG as base64.
- *  The cache is in the container's /tmp, not the workspace: it never shows up in
- *  a listing, an archive or the agent's `ls`, and dies with the container.
+ *  The PNG cache is in the container's /tmp, not the workspace: it never shows up
+ *  in a listing, an archive or the agent's `ls`, and dies with the container.
  *  One render at a time per sandbox (flock), its own LibreOffice profile so it
  *  never collides with a soffice the agent is running, 30 MB / 40 s caps, and at
  *  most 200 cached pictures. Distinct exit codes only for the server log.
  *
  *  A document's (not a sheet's: those preview in the browser) intermediate PDF is
- *  KEPT under the same key, because it is also the document preview: with
- *  CAPKA_THUMB_FORMAT=pdf the script makes sure that PDF exists and prints its
- *  size, and PDF_CHUNK_SCRIPT reads it out. Whichever of the two runs first pays
- *  for LibreOffice; the other reuses its PDF. Kept PDFs are capped at 24 MB in
- *  total (newest first) — this /tmp is a small tmpfs charged to the container's
- *  memory. */
+ *  KEPT under the same key in `/workspace/.capka/previews/`, because it is also the
+ *  document preview: the pdf route downloads it from the host like any file, so it
+ *  opens after the container has idled out. With CAPKA_THUMB_FORMAT=pdf the script
+ *  makes sure that PDF exists and prints its size. Whichever of the two runs first
+ *  pays for LibreOffice; the other reuses its PDF. It is written beside its final
+ *  name and renamed, so a reader never sees half of one. Kept PDFs are capped at
+ *  50 MB in total (newest first) — they count toward the workspace quota. */
 export const THUMBNAIL_SCRIPT = String.raw`set -u
 cd /workspace || exit 3
 f=$(realpath -e -- "$CAPKA_THUMB_PATH" 2>/dev/null) || exit 4
 case "$f" in /workspace/*) ;; *) exit 4 ;; esac
 [ -f "$f" ] && [ "$(stat -c %s -- "$f")" -le 31457280 ] || exit 5
 d=/tmp/.capka-thumbs; mkdir -p "$d" || exit 6
+k=/workspace/.capka/previews
 ext=$(printf %s "$f" | sed -n 's/.*\.\([A-Za-z0-9]*\)$/\1/p' | tr '[:upper:]' '[:lower:]')
-pdf="$d/$CAPKA_THUMB_KEY.pdf"
+pdf="$k/$CAPKA_THUMB_KEY.pdf"
 out="$d/$CAPKA_THUMB_KEY.png"
 [ "$(printenv CAPKA_THUMB_FORMAT || :)" = pdf ] && want=$pdf || want=$out
 if [ ! -s "$want" ]; then
@@ -59,11 +61,13 @@ if [ ! -s "$want" ]; then
       fi
       case "$ext" in
         docx|doc|odt|rtf|pptx|ppt|odp)
-          cp -- "$w/in.pdf" "$w/keep.pdf" && mv -- "$w/keep.pdf" "$pdf" || exit 6
-          # Newest first; drop the rest once their sum passes 24 MB.
+          # Best effort: a full or read-only workspace still gets its PNG.
+          part="$k/.$CAPKA_THUMB_KEY.part"
+          mkdir -p "$k" && cp -- "$w/in.pdf" "$part" && mv -f -- "$part" "$pdf" || rm -f -- "$part"
+          # Newest first; drop the rest once their sum passes 50 MB.
           tot=0
-          for p in $(ls -1t "$d"/*.pdf 2>/dev/null); do
-            tot=$((tot + $(stat -c %s -- "$p"))); [ "$tot" -le 25165824 ] || rm -f -- "$p"
+          for p in $(ls -1t "$k"/*.pdf 2>/dev/null); do
+            tot=$((tot + $(stat -c %s -- "$p"))); [ "$tot" -le 52428800 ] || rm -f -- "$p"
           done ;;
       esac
     fi
@@ -89,14 +93,5 @@ if [ ! -s "$want" ]; then
     fi
   fi
 fi
-[ -s "$want" ] || exit 8
+[ -s "$want" ] || exit 6
 if [ "$want" = "$pdf" ]; then stat -c %s -- "$pdf"; else base64 -w0 "$out"; fi`;
-
-/** One slice of a kept PDF (see THUMBNAIL_SCRIPT), base64. Sliced because an exec's
- *  output is capped at 1 MB by the controller: PDF_CHUNK_BYTES of raw bytes is
- *  ~930 KB of base64. The block index comes from the environment as a plain
- *  integer the route formats itself. */
-export const PDF_CHUNK_BYTES = 700_000;
-export const PDF_CHUNK_SCRIPT = String.raw`f="/tmp/.capka-thumbs/$CAPKA_THUMB_KEY.pdf"
-[ -s "$f" ] || exit 4
-dd if="$f" bs=${PDF_CHUNK_BYTES} skip="$CAPKA_PDF_CHUNK" count=1 2>/dev/null | base64 -w0`;
