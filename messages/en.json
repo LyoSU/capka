@@ -70,6 +70,7 @@
       "context_too_long": "This conversation got too long for the model. Start a new branch or shorten your message and try again.",
       "content_blocked": "The AI service wouldn't answer this one for safety reasons. Try rephrasing it, or switch to a different model.",
       "network": "Couldn't reach the AI service. Please try again in a moment.",
+      "provider_error": "The AI service had a problem on its side. Please try again in a moment.",
       "timed_out": "This task took too long and was stopped. Please try again, or break it into smaller steps.",
       "timed_out_partial": "This task ran out of time and stopped part-way. What's above is kept — ask it to continue.",
       "provider_unresponsive": "The model never responded. Please try again, or switch to a different model.",
@@ -462,7 +463,7 @@
       "open": "Open {name}",
       "gone": "“{name}” is no longer available",
       "goneShort": "no longer available",
-      "openBeside": "Open beside the conversation",
+      "openBeside": "Open beside",
       "more": "{count, plural, one {# more file} other {# more files}}",
       "format": {
         "word": "Word",
@@ -627,6 +628,7 @@
       "docTitle": "Full reply",
       "docMeta": "Document · {minutes, plural, one {# min} other {# min}} read",
       "docWriting": "Writing…",
+      "imageMissing": "Image not available",
       "tableName": "Table",
       "openTable": "Open the table · {rows, plural, one {# row} other {# rows}}"
     },
@@ -763,7 +765,7 @@
     },
     "manage": {
       "settingTitle": "Setting updated",
-      "confirmTitle": "Confirm change",
+      "confirmTitle": "Settings change",
       "apply": "Confirm",
       "cancel": "Cancel",
       "undo": "Undo change",
@@ -782,10 +784,10 @@
       "recheck": "Re-check",
       "viewInstructions": "View full instructions",
       "openInSettings": "Open in settings",
-      "setInstruction": "Set \"{title}\" to \"{value}\"",
+      "setInstruction": "Set “{title}” to “{value}”",
       "signedIn": "I've signed in — please check the connector now",
       "pickFolderHint": "Choose a folder on your computer to connect",
-      "folderPicked": "I connected the folder \"{name}\""
+      "folderPicked": "I connected the folder “{name}”"
     },
     "folders": {
       "reconnect": "Reconnect",
@@ -867,10 +869,11 @@
       "projectSettings": "{name} — project settings",
       "switchChannel": "Switch channel",
       "views": "Views",
-      "conversation": "Conversation",
+      "conversation": "Chat",
       "branches": "Branches",
       "export": "Download the conversation",
-      "back": "Back to the conversation"
+      "back": "Back to the conversation",
+      "files": "Conversation files"
     }
   },
   "projects": {
@@ -954,6 +957,7 @@
       "connectors": "{n, plural, one {# connector} other {# connectors}} will be deleted.",
       "skills": "{n, plural, one {# skill} other {# skills}} will be deleted.",
       "chats": "{n, plural, one {# branch will stay} other {# branches will stay}} without a project.",
+      "conversation": "The project's conversation moves to the branch archive.",
       "automations": "{n, plural, one {# automation} other {# automations}} will be paused.",
       "files": "Workspace files will be deleted.",
       "downloadFirst": "Download the files first",

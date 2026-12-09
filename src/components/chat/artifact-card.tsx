@@ -132,7 +132,7 @@ export function ArtifactCard({ file, viewable, live, meta }: { file: PreviewFile
 function ArtifactRow({ file, viewable, live }: { file: PreviewFile; viewable: PreviewFile[]; live?: boolean }) {
   const t = useTranslations("chat.artifact");
   const a = useArtifact(file, viewable, live);
-  const square = <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-chip", a.gone ? "bg-fill" : a.kind.bg)}>{!a.gone && <a.kind.Icon className={cn("size-3.5", a.kind.color)} />}</span>;
+  const square = <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-chip", a.gone ? "bg-fill" : a.kind.bg)}><a.kind.Icon className={cn("size-3.5", a.gone ? "text-faint" : a.kind.color)} /></span>;
   if (a.gone) {
     return (
       <div role="listitem" className="flex min-h-control items-center gap-2.5 px-2.5 text-ui text-muted-foreground">

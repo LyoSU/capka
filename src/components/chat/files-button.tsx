@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { File } from "lucide-react";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { chatTarget, projectTarget, targetQuery } from "@/lib/workspace-target";
@@ -16,15 +16,15 @@ import type { useFolderSync } from "./use-folder-sync";
  * and the way to them. Files are not a column beside the conversation; they open
  * as a sheet over it — from the right on a desktop, from the bottom on a phone —
  * and a file chosen there opens in the reader. Holds its place while the count
- * loads (no jump in the header); renders nothing once there are none. `compact`:
- * a round glass icon button, for the phone's bar.
+ * loads (no jump in the header); renders nothing once there are none. A phone has
+ * no room for it in its bar: the drawer's "Files" row asks for the sheet with an
+ * `open-files` event.
  */
-export function FilesButton({ chatId, projectId, folderSync, compact }: {
+export function FilesButton({ chatId, projectId, folderSync }: {
   chatId: string;
   projectId?: string | null;
   /** PC-folder sync, so a connected folder says whether it is synced. */
   folderSync?: ReturnType<typeof useFolderSync>;
-  compact?: boolean;
 }) {
   const t = useTranslations("chat.workspace");
   const isMobile = useIsMobile();
@@ -38,6 +38,11 @@ export function FilesButton({ chatId, projectId, folderSync, compact }: {
   // files then), and whenever the sheet closes after an upload or a delete.
   useEffect(() => onFilesChanged(() => setTick((n) => n + 1)), []);
   useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener("open-files", show);
+    return () => window.removeEventListener("open-files", show);
+  }, []);
+  useEffect(() => {
     if (open) return;
     const ac = new AbortController();
     fetch(`/api/sandbox/files?${query}&path=.`, { signal: ac.signal })
@@ -47,15 +52,11 @@ export function FilesButton({ chatId, projectId, folderSync, compact }: {
     return () => ac.abort();
   }, [query, open, tick]);
 
-  if (count === null) return <span aria-hidden className={compact ? "size-control shrink-0" : "h-control w-28 shrink-0"} />;
+  if (count === null && !open) return <span aria-hidden className="h-control w-28 shrink-0" />;
   if (count === 0 && !open) return null;
   return (
     <>
-      {compact ? (
-        <IconButton variant="glass" label={t("count", { count })} onClick={() => setOpen(true)} aria-haspopup="dialog">
-          <File />
-        </IconButton>
-      ) : (
+      {count !== null && (
         <Button variant="ghost" className="px-3.5 text-muted-foreground" onClick={() => setOpen(true)} aria-haspopup="dialog">
           <File />
           {t("count", { count })}

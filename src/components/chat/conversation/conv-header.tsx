@@ -19,13 +19,13 @@ import type { useFolderSync } from "@/components/chat/use-folder-sync";
  * The phone's bar over a channel (Phone mockup): the channel pill ("● Головна" or the
  * project), which opens the channel list, and "Conversation / Branches". The
  * conversation and the /branches page wear the same bar, each with its own tab
- * selected; the conversation adds its files.
+ * selected. Nothing else fits beside a readable name, so the conversation's files
+ * are a row in the channel list (the drawer), not a button here.
  */
-export function PhoneBar({ projectId, projectName, view, files }: {
+export function PhoneBar({ projectId, projectName, view }: {
   projectId?: string;
   projectName?: string;
   view: "conv" | "branches";
-  files?: React.ReactNode;
 }) {
   const t = useTranslations("conversation.header");
   const tNav = useTranslations("nav");
@@ -35,17 +35,17 @@ export function PhoneBar({ projectId, projectName, view, files }: {
   const waiting = (useBranchListIfAny()?.chats ?? []).filter((c) => (!projectId || c.projectId === projectId) && branchState(c) === "needs_you").length;
   return (
     <div className="pointer-events-auto flex w-full items-center gap-2 md:hidden">
-      {/* The pill gives way first (its name truncates), so "Conversation / Branches" and
-          the files button always fit, down to a 320px screen. */}
-      <Button variant="glass" className="max-w-44 min-w-0 shrink gap-2 pr-3 pl-2.5" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
-        {projectId ? <ChannelMark projectId={projectId} className="size-3.5 rounded-mark" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-primary" />}
+      {/* The pill takes what the tabs leave; only its name truncates, never below its
+          dot and chevron (`min-w-16` holds them), so nothing spills out down to 320px. */}
+      <Button variant="glass" className="min-w-16 shrink gap-1.5 pr-3 pl-2.5" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
+        {projectId ? <ChannelMark projectId={projectId} className="size-3.5 shrink-0 rounded-mark" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-primary" />}
         <span className="truncate">{projectId ? projectName : t("home")}</span>
-        <ChevronDown className="size-3.5 text-faint" />
+        <ChevronDown className="size-3.5 shrink-0 text-faint" />
       </Button>
       <Segmented
         variant="glass"
         label={t("views")}
-        className="shrink-0 grow"
+        className="ml-auto shrink-0 [&>button]:px-4"
         value={view}
         onChange={(k) => {
           if (k === view) return;
@@ -57,7 +57,6 @@ export function PhoneBar({ projectId, projectName, view, files }: {
           { key: "branches", label: t("branches"), mark: waiting > 0 && <NavMark need label={tNav("branchesNeedYou", { count: waiting })} /> },
         ]}
       />
-      {files}
     </div>
   );
 }
@@ -96,7 +95,7 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
   if (main) {
     return (
       <>
-        <PhoneBar projectId={projectId} projectName={projectName} view="conv" files={<FilesButton compact chatId={chatId} projectId={projectId} folderSync={folderSync} />} />
+        <PhoneBar projectId={projectId} projectName={projectName} view="conv" />
         {projectId ? (
           <div className={`${bar} w-full pl-3.5 max-md:hidden`}>
             <ChannelMark projectId={projectId} size="md" />
@@ -119,7 +118,8 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
           </div>
         ) : (
           // The personal main says nothing at the top (Main mockup): only its files
-          // and the export, at the right.
+          // and the export, at the right. Hidden on a phone but still mounted: the
+          // drawer's "Files" row opens this one's sheet.
           <div className={`${bar} ml-auto max-md:hidden`}>
             {files}
             {exportButton}

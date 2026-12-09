@@ -15,7 +15,8 @@ describe("file status probes", () => {
   const stubFetch = () => {
     const calls: ((status: number) => void)[] = [];
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => {
-      calls.push((status) => resolve(new Response(null, { status })));
+      // 200: the folder's listing, with the file in it; anything else: the route's own status.
+      calls.push((status) => resolve(status === 200 ? Response.json({ entries: [{ name: "report.pdf" }] }) : new Response(null, { status })));
     })));
     return calls;
   };
@@ -46,12 +47,12 @@ describe("file status probes", () => {
   it("after a turn that could only have created files, asks again for the chips showing gone and no others", async () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     vi.stubGlobal("window", { HTMLIFrameElement: class {} });
-    const exists = new Set(["kept.md"]);
+    const exists = new Set(["a/kept.md"]);
     const asked: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      const path = decodeURIComponent(/path=([^&]+)/.exec(url)![1]);
-      asked.push(path);
-      return new Response(null, { status: exists.has(path) ? 200 : 404 });
+      const dir = decodeURIComponent(/path=([^&]+)/.exec(url)![1]);
+      asked.push(dir);
+      return Response.json({ entries: [...exists].filter((p) => p.startsWith(`${dir}/`)).map((p) => ({ name: p.slice(dir.length + 1) })) });
     }));
     const seen: Record<string, string> = {};
     function Chip({ path }: { path: string }) {
@@ -65,16 +66,16 @@ describe("file status probes", () => {
     };
     const root = createRoot(container as unknown as HTMLElement);
     const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); });
-    await act(async () => { root.render([createElement(Chip, { key: 1, path: "kept.md" }), createElement(Chip, { key: 2, path: "notes.md" })]); });
+    await act(async () => { root.render([createElement(Chip, { key: 1, path: "a/kept.md" }), createElement(Chip, { key: 2, path: "b/notes.md" })]); });
     await settle();
-    expect(seen).toEqual({ "kept.md": "ok", "notes.md": "gone" });
+    expect(seen).toEqual({ "a/kept.md": "ok", "b/notes.md": "gone" });
 
-    exists.add("notes.md"); // the agent writes it again
+    exists.add("b/notes.md"); // the agent writes it again
     asked.length = 0;
     await act(async () => recheckFiles("gone"));
     await settle();
-    expect(asked).toEqual(["notes.md"]);
-    expect(seen["notes.md"]).toBe("ok");
+    expect(asked).toEqual(["b"]);
+    expect(seen["b/notes.md"]).toBe("ok");
     await act(async () => root.unmount());
   });
 
@@ -90,6 +91,18 @@ describe("file status probes", () => {
     recheckFiles();
     void probeFile(gone);
     expect(calls).toHaveLength(2);
+  });
+
+  it("a missing workspace file is read off its folder's listing — no 404 — and files of one folder share it", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ entries: [{ name: "here.md" }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const [here, missing] = await Promise.all([
+      probeFile({ path: "/workspace/out/here.md", name: "here.md", chatId: "c7" }),
+      probeFile({ path: "/workspace/out/missing.md", name: "missing.md", chatId: "c7" }),
+    ]);
+    expect([here, missing]).toEqual(["ok", "gone"]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]).toEqual(["/api/sandbox/files?chatId=c7&path=out"]);
   });
 
   const goneOnce = async (f: { path: string; name: string; chatId: string }) => {

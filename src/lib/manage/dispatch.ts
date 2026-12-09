@@ -17,6 +17,15 @@ function fmt(t: ManageT, c: Control, v: string): string {
   return locValue(t, c.id, v, c.format ? c.format(v) : v);
 }
 
+/** A value as the card's old → new chips show it. Prose (a value with a space:
+ *  standing instructions, a name) goes whole and unquoted — the card wraps and
+ *  clamps it; a control's `format` may cut it to a quoted opening, which is for
+ *  the one-line summary, not the change itself. */
+function shown(t: ManageT, c: Control, v: string): string {
+  const s = v.trim();
+  return /\s/.test(s) ? s : fmt(t, c, v);
+}
+
 /** Localized control title (uk via i18n keyed by id, else the English literal). */
 function title(t: ManageT, c: Control): string {
   return loc(t, `control.${keyOf(c.id)}.title`, c.title);
@@ -305,7 +314,9 @@ export async function preview(
     const before = await c.read(ctx);
     const rawImpact = c.impact ? await c.impact(ctx, parsed.data) : undefined;
     const impact = rawImpact ? loc(t, `impact.${keyOf(c.id)}`, rawImpact) : undefined;
-    return { controlId: c.id, title: title(t, c), before: fmt(t, c, before), after: fmt(t, c, parsed.data), impact };
+    // The chips stop at three lines; a longer text is readable whole behind the fold.
+    const body = parsed.data.trim().length > 200 ? parsed.data.trim() : undefined;
+    return { controlId: c.id, title: title(t, c), before: shown(t, c, before), after: shown(t, c, parsed.data), impact, body };
   }
   if (input.action === "add") {
     const coll = reg.collection(input.target);
@@ -445,7 +456,7 @@ function settingResult(t: ManageT, c: Control, before: string, after: string, un
     render: "setting",
     // A plain "Name: value" line; the card shows the change itself as old → new chips.
     summary: `${title(t, c)}: ${fmt(t, c, after)}`,
-    data: { controlId: c.id, title: title(t, c), before: fmt(t, c, before), after: fmt(t, c, after), undoPendingId, reload: c.reloadOnApply || undefined },
+    data: { controlId: c.id, title: title(t, c), before: shown(t, c, before), after: shown(t, c, after), undoPendingId, reload: c.reloadOnApply || undefined },
   };
 }
 

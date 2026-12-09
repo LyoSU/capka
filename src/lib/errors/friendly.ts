@@ -24,6 +24,7 @@ export const LLM_ERROR_CATEGORIES = [
   "context_too_long",
   "content_blocked",
   "network",
+  "provider_error",
   "timed_out",
   "timed_out_partial",
   "provider_unresponsive",
@@ -119,6 +120,12 @@ const RULES: Rule[] = [
     test: /\b(ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|network error|socket hang up|timed out|timeout)\b/i,
     userMessage: "Couldn't reach the AI service. Please try again in a moment.",
   },
+  {
+    // The provider answered, with a failure on its own side (a 5xx).
+    category: "provider_error",
+    test: /\b(internal server error|bad gateway|service unavailable)\b/i,
+    userMessage: "The AI service had a problem on its side. Please try again in a moment.",
+  },
 ];
 
 const STATUS_CATEGORY: Partial<Record<number, LLMErrorCategory>> = {
@@ -126,6 +133,10 @@ const STATUS_CATEGORY: Partial<Record<number, LLMErrorCategory>> = {
   402: "out_of_credits",
   403: "invalid_key",
   429: "rate_limited",
+  500: "provider_error",
+  502: "provider_error",
+  503: "provider_error",
+  504: "provider_error",
 };
 
 const DEFAULT_USER_MESSAGE =
@@ -140,7 +151,9 @@ export function classifyLLMError(raw: unknown): FriendlyError {
   // Phrases before status: a 429 that says "exceeded your current quota" (OpenAI)
   // is out of credits, and a 403 "flagged as" (OpenRouter moderation) is content.
   // Then the structured status; a bare number in the text only when there is none.
-  const status = httpStatus(raw);
+  // The AI SDK's give-up after its own retries (RetryError) carries the status on
+  // the last attempt's error, not on itself.
+  const status = httpStatus(raw) ?? httpStatus((raw as { lastError?: unknown } | null)?.lastError);
   const category =
     RULES.find((r) => r.test.test(detail))?.category ??
     STATUS_CATEGORY[status ?? Number(/\b(401|402|429)\b/.exec(detail)?.[1])];

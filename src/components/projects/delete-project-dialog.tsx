@@ -13,7 +13,7 @@ import { projectsChanged } from "./use-projects";
 type Counts = { chatCount: number; connectorCount: number; skillCount: number; automationCount: number };
 
 /** Confirm-delete with the honest inventory of what goes: memory, connectors and
- *  skills are deleted, branches stay without the project, enabled automations
+ *  skills are deleted, its conversation is archived, branches stay without the project, enabled automations
  *  pause, workspace files are wiped — with a full download offered first. */
 export function DeleteProjectDialog({
   open,
@@ -63,6 +63,7 @@ export function DeleteProjectDialog({
   // Only what THIS project loses: a line per non-zero count.
   const lines = counts && [
     t("memory"),
+    t("conversation"),
     counts.connectorCount > 0 && t("connectors", { n: counts.connectorCount }),
     counts.skillCount > 0 && t("skills", { n: counts.skillCount }),
     counts.chatCount > 0 && t("chats", { n: counts.chatCount }),

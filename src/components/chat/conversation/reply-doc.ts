@@ -1,27 +1,23 @@
 /**
- * How a reply is laid out in the conversation (Dense mockup), decided the same way
- * while it streams and once it is done, so a reply takes its final shape as it grows
- * instead of jumping into it at the end.
+ * How a reply is laid out in the conversation (Dense mockup): prose in bubbles, each
+ * table lifted into its own small card ("У розмові три рядки"), and — "Усе довше стає
+ * документом" — everything from the line where the reply becomes long or structured on
+ * folded into ONE document card.
  *
- * "У хмарці — висновок. Усе довше стає документом": a reply that is long or is a
- * structured piece becomes ONE document card, with its first paragraph left in a
- * bubble as the lead when that paragraph is short plain prose. Structured means two
- * or more headings, or two or more kinds of structure at once (a table, a code block,
- * a list). Everything else stays in bubbles, with each table lifted out into its own
- * small card ("У розмові три рядки").
- *
- * While streaming, what is not yet a settled shape is held back rather than shown raw:
- * a table row still being written, and a header row whose rule has not arrived. The
- * decisions are monotonic in the text (length, headings and kinds only grow), so a
- * reply that is a document mid-stream is a document at the end.
+ * The same function decides while the reply streams and once it is done, and it only
+ * ever ADDS: the cut into the document is made at a line, from what precedes that line
+ * and the line's own start, so the part above the cut is never re-laid out — a table
+ * card stays where it grew, the bubbles above the card stay as they were, and a reply
+ * that is a document mid-stream ends as the same document. `live` only withholds the
+ * unfinished last line when it may yet become a table row, a heading or a file path.
  */
-export type ReplyDoc = { lead: string | null; title: string | null; words: number };
+export type ReplyDoc = { title: string | null; words: number };
 export type ReplySegment = { kind: "prose" | "table"; text: string };
 export type ReplyLayout = { segments: ReplySegment[]; doc: ReplyDoc | null };
 
 const LONG_CHARS = 1200;
-const LEAD_CHARS = 280;
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
+const HEADING = /^#{1,4}\s+\S/;
 // A row starts with a pipe and has at least one more; the trailing pipe is optional in GFM.
 const TABLE_ROW = /^\s*\|.*\|/;
 const PIPE = /^\s*\|/;
@@ -29,16 +25,18 @@ const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 // A list item that is only a workspace path: the files card lists it, the bubble need not.
 // Under four columns of indent, so a line of indented code is never one.
 const PATH_ITEM = /^ {0,3}(?:[-*+]|\d+[.)])\s+(?:`\/workspace\/[^`]+`|\/workspace\/\S+)\s*$/;
+// An unfinished last line that may still turn into a row, a heading or a path item.
+const HOLD = /^\s*(?:\||#|(?:[-*+]|\d+[.)])\s+`?\/)/;
+
+const closes = (fence: string, f: string | undefined) => !!f && f[0] === fence[0] && f.length >= fence.length;
 
 /** The reply cut into prose runs and GFM tables, fences respected (a `|` line inside a
- *  code block is code). A table is its header row, its rule row and the rows after.
- *  `live`: the text is still arriving — a trailing row without its newline, or a run of
- *  pipe lines not yet a table, is held back instead of rendered as raw pipes. */
+ *  code block is code). A table is its header row, its rule row and the rows after. */
 export function replySegments(text: string, live = false): ReplySegment[] {
   let src = text;
   if (live) {
     const nl = src.lastIndexOf("\n");
-    if (PIPE.test(src.slice(nl + 1))) src = src.slice(0, nl + 1);
+    if (HOLD.test(src.slice(nl + 1))) src = src.slice(0, nl + 1);
   }
   const lines = src.split("\n");
   const out: ReplySegment[] = [];
@@ -55,7 +53,7 @@ export function replySegments(text: string, live = false): ReplySegment[] {
     const l = lines[i];
     const f = FENCE.exec(l)?.[1];
     if (fence) {
-      if (f && f[0] === fence[0] && f.length >= fence.length) fence = null;
+      if (closes(fence, f)) fence = null;
       prose.push(l);
       continue;
     }
@@ -77,30 +75,21 @@ export function replySegments(text: string, live = false): ReplySegment[] {
   return out;
 }
 
-/** Is this reply a document, and what leads it? `live`: the first paragraph counts as
- *  a lead only once a blank line has closed it. */
-export function replyDoc(text: string, live = false): ReplyDoc | null {
-  if (text.length < 300) return null;
-  const segments = replySegments(text);
-  const prose = segments.filter((s) => s.kind === "prose").map((s) => s.text).join("\n");
-  const lines = prose.split("\n");
-  let inFence = false;
-  let headings = 0, lists = 0, code = 0;
-  for (const l of lines) {
-    if (FENCE.test(l)) { if (!inFence) code++; inFence = !inFence; continue; }
-    if (inFence) continue;
-    if (/^#{1,4}\s+\S/.test(l)) headings++;
-    if (/^\s*([-*+]|\d+[.)])\s+\S/.test(l)) lists++;
+/** The line the document starts at, or -1: the second heading, or the first block that
+ *  starts past LONG_CHARS. Only a block's first line can be it (after a blank line, or
+ *  a heading), never a line inside a code block, so a table or a list is not split. */
+function docStart(lines: string[]): { cut: number; title: string | null } {
+  let fence: string | null = null, title: string | null = null, at = 0;
+  for (let i = 0; i < lines.length; at += lines[i].length + 1, i++) {
+    const l = lines[i];
+    const f = FENCE.exec(l)?.[1];
+    if (fence) { if (closes(fence, f)) fence = null; continue; }
+    const heading = HEADING.test(l);
+    if ((heading && title !== null) || (l.trim() && at >= LONG_CHARS && !(lines[i - 1] ?? "").trim())) return { cut: i, title };
+    if (heading) title = l.replace(/^#+\s+/, "").replace(/[*_`]/g, "").trim();
+    if (f) fence = f;
   }
-  const kinds = Number(segments.some((s) => s.kind === "table")) + Number(code > 0) + Number(lists > 1);
-  if (text.length < LONG_CHARS && headings < 2 && kinds < 2) return null;
-  const trimmed = text.trim();
-  const cut = trimmed.search(/\n\s*\n/);
-  const first = (cut < 0 ? (live ? "" : trimmed) : trimmed.slice(0, cut)).trim();
-  const plain = first && !/^(#|\||[-*+]\s|\d+[.)]\s|```|~~~|>)/.test(first) && !first.includes("\n|") && first.length <= LEAD_CHARS;
-  const heading = lines.find((l) => /^#{1,4}\s+\S/.test(l));
-  const title = heading?.replace(/^#+\s+/, "").replace(/[*_`]/g, "").trim() || null;
-  return { lead: plain ? first : null, title, words: text.split(/\s+/).filter(Boolean).length };
+  return { cut: -1, title };
 }
 
 /** The whole layout of one reply's text. `files`: the reply's files are shown as their
@@ -111,11 +100,12 @@ export function replyLayout(text: string, { live = false, files = false } = {}):
   // Prose only: a fence's content (closed or still streaming) is never touched.
   const body = !files ? text : text.split("\n").filter((l) => {
     const f = FENCE.exec(l)?.[1];
-    if (fence) { if (f && f[0] === fence[0] && f.length >= fence.length) fence = null; return true; }
+    if (fence) { if (closes(fence, f)) fence = null; return true; }
     if (f) fence = f;
     return !!f || !PATH_ITEM.test(l);
   }).join("\n");
-  const doc = replyDoc(body, live);
-  if (doc) return { doc, segments: doc.lead ? [{ kind: "prose", text: doc.lead }] : [] };
-  return { doc: null, segments: replySegments(body, live) };
+  const lines = body.split("\n");
+  const { cut, title } = docStart(lines);
+  if (cut < 0) return { doc: null, segments: replySegments(body, live) };
+  return { doc: { title: title || null, words: text.split(/\s+/).filter(Boolean).length }, segments: replySegments(lines.slice(0, cut).join("\n")) };
 }

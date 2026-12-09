@@ -4,7 +4,6 @@ import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from
 import { useTranslations } from "next-intl";
 import { ChevronRight } from "lucide-react";
 import { Streamdown, defaultRemarkPlugins, defaultUrlTransform, type CodeHighlighterPlugin, type Components, type ExtraProps, type PluginConfig, type UrlTransform } from "streamdown";
-import "streamdown/styles.css";
 import { Card } from "@/components/ui/card";
 import { Row } from "@/components/ui/row";
 import { tableCsv } from "@/lib/sheet-view";
@@ -175,14 +174,16 @@ export function Markdown({ children, isStreaming, chatId, sources, reply }: { ch
   // Streamdown titles its own buttons (code copy, diagram controls) in English from a
   // defaults object. Memoized because Streamdown compares this prop by reference.
   const tPreview = useTranslations("chat.preview");
+  const tReply = useTranslations("chat.reply");
   const translations = useMemo(() => ({
+    imageNotAvailable: tReply("imageMissing"),
     copyCode: tPreview("copy"),
     copied: tPreview("copied"),
     downloadFile: tPreview("download"),
     viewFullscreen: tPreview("fullscreen"),
     exitFullscreen: tPreview("exitFullscreen"),
     close: tPreview("close"),
-  }), [tPreview]);
+  }), [tPreview, tReply]);
 
   const need = neededPlugins(children);
   // Read from what is already downloaded on every render, not seeded once into

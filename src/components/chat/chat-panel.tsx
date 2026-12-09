@@ -497,9 +497,11 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                 const row = (message: TranscriptMessage, i: number) => {
                   const isLast = i === messages.length - 1;
                   const isStreamingMsg = isLoading && isLast && message.role === "assistant";
-                  const at = (message.metadata as { createdAt?: string | null } | undefined)?.createdAt;
-                  const prevAt = i > 0 ? (messages[i - 1].metadata as { createdAt?: string | null } | undefined)?.createdAt : null;
-                  const stamp = at && (i === 0 || (prevAt && dayKey(new Date(prevAt), timeZone) !== dayKey(new Date(at), timeZone))) ? dayStamp(at) : null;
+                  // A message still being sent or written has no time yet: it is now, so
+                  // its day stamp is there from the start instead of pushing it down at the end.
+                  const when = (m: TranscriptMessage) => (m.metadata as { createdAt?: string | null } | undefined)?.createdAt ?? new Date().toISOString();
+                  const at = when(message);
+                  const stamp = i === 0 || dayKey(new Date(when(messages[i - 1])), timeZone) !== dayKey(new Date(at), timeZone) ? dayStamp(at) : null;
                   return (
                     <div
                       key={message.id}

@@ -68,6 +68,26 @@ const isGone = recalls(goneFiles, GONE_TTL_MS);
 const fileStatusKey = (f: PreviewFile) => `${f.projectId ?? f.chatId}\0${f.path}`;
 
 const probes = new Map<string, Promise<FileStatus>>();
+// A workspace file is looked up in its folder's listing, not fetched: a missing file
+// then answers 200 without it rather than a 404 the browser logs as an error on every
+// load. Files of one folder asked together share one listing.
+const listings = new Map<string, Promise<{ status: number; names?: string[] }>>();
+function listed(f: PreviewFile): Promise<FileStatus> | null {
+  if (f.shared || (f.path.startsWith("/") && !f.path.startsWith("/workspace/"))) return null;
+  const rel = f.path.replace(/^\/workspace\//, "");
+  const dir = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : ".";
+  const key = `${fileQuery(f)}&path=${encodeURIComponent(dir)}`;
+  let listing = listings.get(key);
+  if (!listing) {
+    listing = fetch(`/api/sandbox/files?${key}`).then(async (r) => ({
+      status: r.status,
+      names: r.ok ? ((await r.json()) as { entries?: { name: string }[] }).entries?.map((e) => e.name) ?? [] : undefined,
+    }));
+    listings.set(key, listing);
+    void listing.finally(() => listings.delete(key)).catch(() => {});
+  }
+  return listing.then(({ status, names }) => (names ? (names.includes(rel.slice(rel.lastIndexOf("/") + 1)) ? "ok" : "gone") : fileStatusFromHttp(status)));
+}
 let checks = 0;
 const checkListeners = new Set<() => void>();
 const onRecheck = (l: () => void) => { checkListeners.add(l); return () => { checkListeners.delete(l); }; };
@@ -89,6 +109,7 @@ export function recheckFiles(only?: "gone") {
   goneFiles.clear();
   presentFiles.clear();
   probes.clear(); // one in flight may have started before the change
+  listings.clear();
   checks += 1;
   for (const l of checkListeners) l();
 }
@@ -146,9 +167,10 @@ export function probeFile(file: PreviewFile): Promise<FileStatus> {
   if (!probe) {
     probe = (async (): Promise<FileStatus> => {
       try {
-        const res = await fetch(inlineUrl(file));
-        await res.body?.cancel().catch(() => {});
-        const verdict = fileStatusFromHttp(res.status);
+        const verdict = await (listed(file) ?? fetch(inlineUrl(file)).then((res) => {
+          void res.body?.cancel().catch(() => {});
+          return fileStatusFromHttp(res.status);
+        }));
         if (verdict === "ok") remember(presentFiles, key);
         if (verdict === "gone") { remember(goneFiles, key); wakeOnReturn(); }
         return verdict;

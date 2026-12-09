@@ -122,6 +122,17 @@ describe("ApprovalCard — an approved change that ended with no result", () => 
     expect(html).not.toContain(en.chat.manage.interrupted);
   });
 
+  it("an applied change shows itself as old → new, struck and inserted", () => {
+    const html = render({
+      input: {}, state: "output-available", approval: { id: "a1", approved: true },
+      output: { status: "ok", render: "setting", summary: "Instructions for everyone: \"Be brief...\"", data: { title: "Instructions for everyone", before: "Be formal", after: "Be brief" } },
+    });
+    expect(html).toContain("<del");
+    expect(html).toMatch(/<ins[^>]*>Be brief<\/ins>/);
+    expect(html).toContain(en.chat.manage.confirmed);
+    expect(html).not.toContain("&quot;Be brief");
+  });
+
   it("says why an approved change never ran", () => {
     const notRun = (reason?: string) => render(reply("completed", { type: "tool-result", id: "c1", name: "manage",
       output: { status: "error", code: "NOT_RUN", ...(reason ? { reason } : {}), error: "Not run." } } as StoredPart));

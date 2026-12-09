@@ -452,6 +452,9 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     parts.filter((p): p is { type: "reasoning"; text: string } => p.type === "reasoning")
       .map((p) => p.text.trim()).filter(Boolean).join("\n\n");
   let streamError: string | undefined;
+  // The stream's error object as it came: its HTTP status (on a RetryError, the last
+  // attempt's) names the cause that the flattened message loses (classifyLLMError).
+  let streamErrorRaw: unknown;
   let closeMcp: (() => Promise<void>) | undefined;
   // The main conversation that started this branch (start_branch), once prepareRun has
   // read it. A finished turn answering the branch's brief reports there (see the
@@ -2030,6 +2033,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
           }
           case "error":
             streamError = errMsg(event.error);
+            streamErrorRaw = event.error;
             break;
           case "finish-step": {
             // Accumulate this step's usage live, so a later abort/cancel still
@@ -2465,7 +2469,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // and a two-way split within it, because a stall that hit mid-work must not
     // advise "try again": regenerating re-runs every tool and rewrites what this
     // turn already wrote. `parts` is what the turn is keeping, so it decides.
-    const failure = deadlineHit ? timedOutError(parts, hadEffects) : leaseLost ? interruptedError(parts, hadEffects) : stalledOut ? providerUnresponsiveError(parts, hadEffects) : streamError ? classifyLLMError(streamError) : truncated ? RESPONSE_TRUNCATED_ERROR : noReply ? noReplyError(parts, hadEffects, lastFinishReason) : undefined;
+    const failure = deadlineHit ? timedOutError(parts, hadEffects) : leaseLost ? interruptedError(parts, hadEffects) : stalledOut ? providerUnresponsiveError(parts, hadEffects) : streamError ? classifyLLMError(streamErrorRaw !== undefined && errMsg(streamErrorRaw) === streamError ? streamErrorRaw : streamError) : truncated ? RESPONSE_TRUNCATED_ERROR : noReply ? noReplyError(parts, hadEffects, lastFinishReason) : undefined;
 
     // Token usage + cost, computed once. Needed BOTH for the persisted message
     // metadata (so the (i) details survive a reload — elapsedMs and the usage

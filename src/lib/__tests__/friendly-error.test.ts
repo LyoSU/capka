@@ -40,6 +40,23 @@ describe("content-safety refusals", () => {
   });
 });
 
+describe("a provider's own failure", () => {
+  it("is named as such, also when the SDK gave up after its retries (the status sits on the last attempt)", () => {
+    const apiError = Object.assign(new Error("stub upstream exploded"), { statusCode: 500 });
+    const retry = Object.assign(new Error("Failed after 3 attempts. Last error: stub upstream exploded"), { lastError: apiError });
+    for (const raw of [apiError, retry, "502 Bad Gateway"]) {
+      const r = classifyLLMError(raw);
+      expect(r.category).toBe("provider_error");
+      expect(r.userMessage).toMatch(/on its side/);
+    }
+    expect(classifyLLMError(retry).adminDetail).toContain("stub upstream exploded");
+  });
+
+  it("a status-less failure with no known phrasing stays unknown", () => {
+    expect(classifyLLMError(new Error("Failed after 3 attempts. Last error: something odd")).category).toBe("unknown");
+  });
+});
+
 describe("errors.llm translations", () => {
   // The chat bubble and the Telegram sink both render a failure through
   // `errors.llm.<category>`; a category shipped without a string renders as a

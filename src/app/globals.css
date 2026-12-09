@@ -896,12 +896,13 @@
   gap: 0;
   overflow: hidden;
   border: none;
-  border-radius: var(--radius-inner);
+  border-radius: var(--radius-tile);
   background: var(--fill);
   box-shadow: none;
 }
+/* Like the number tiles of Dense: the caption at the well's top, the code right under it. */
 [data-streamdown="code-block-header"] {
-  height: 2.75rem;
+  height: 2.25rem;
   padding-inline: 1rem 3rem;
 }
 [data-streamdown="code-block-header"] > span {
@@ -935,8 +936,8 @@
 }
 [data-streamdown="code-block"] > div:has(> [data-streamdown="code-block-actions"]) {
   position: static;
-  height: 2.75rem;
-  margin-top: -2.75rem;
+  height: 2.25rem;
+  margin-top: -2.25rem;
   padding: 0;
 }
 [data-streamdown="code-block-actions"],
@@ -965,12 +966,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.25rem;
+  height: 2.25rem;
   padding: 0;
   border-radius: 9999px;
   background: transparent;
   color: var(--muted-foreground);
+}
+@media (pointer: coarse) {
+  [data-streamdown="code-block-actions"] > button,
+  [data-streamdown="mermaid-block-actions"] > button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
 }
 [data-streamdown="code-block-actions"] > button:hover,
 [data-streamdown="mermaid-block-actions"] > button:hover {
@@ -980,6 +988,24 @@
 /* The diagram's controls float over the drawing, so they keep a ground. */
 [data-streamdown="mermaid-block-actions"] > button {
   background: color-mix(in oklab, var(--background) 78%, transparent);
+}
+
+/* Streamdown's word fade (markdown.tsx ANIMATED), the one rule of its styles.css we
+   use — here rather than imported from a client component, which Next preloaded on
+   every page and then warned about on each one that never streamed a reply. */
+@keyframes sd-fadeIn {
+  from { opacity: 0; }
+}
+[data-sd-animate] {
+  animation: var(--sd-animation, sd-fadeIn) var(--sd-duration, 150ms) var(--sd-easing, ease) var(--sd-delay, 0ms) both;
+}
+
+/* An image that did not load: a quiet caption, not 12px italics. */
+[data-streamdown="image-fallback"] {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-style: normal;
+  color: var(--muted-foreground);
 }
 
 /* Streamdown — tables. No frame and no band: a rule under the labels, hairlines
@@ -1058,6 +1084,12 @@
 [data-reply-table] [data-streamdown="table-header-cell"]:last-child,
 [data-reply-table] [data-streamdown="table-cell"]:last-child {
   padding-inline-end: 1rem;
+}
+/* The last column is where a note goes: it wraps rather than run off the card mid-word. */
+[data-reply-table] [data-streamdown="table-cell"]:last-child {
+  white-space: normal;
+  min-width: 10rem;
+  max-width: 18rem;
 }
 [data-reply-table][data-clip] [data-streamdown="table-row"]:nth-child(n + 4) {
   display: none;

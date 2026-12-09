@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Check, Undo2, AlertTriangle, SlidersHorizontal, ShieldQuestion, ExternalLink, Stethoscope, Plug, Trash2, Power, Loader2, RefreshCw, ArrowUpRight, ArrowRight, FilePen, FolderPlus } from "lucide-react";
+import { type LucideIcon, Check, Undo2, AlertTriangle, SlidersHorizontal, ShieldQuestion, ExternalLink, Stethoscope, Plug, Trash2, Power, Loader2, RefreshCw, ArrowUpRight, ArrowRight, ArrowDown, FilePen, FolderPlus } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -135,7 +135,7 @@ function ConnectLink({ action, onConnected }: { action: RequiredAction; onConnec
     <a
       href={action.url}
       onClick={onClick}
-      className={buttonVariants({ size: "default" })}
+      className={`${buttonVariants({ size: "default" })} self-start`}
     >
       <Plug />
       {action.label}
@@ -180,7 +180,7 @@ function PickFolderButton({ chatId, action, onPicked }: { chatId?: string; actio
   };
   return (
     <div>
-      <Button size="default" onClick={onClick} disabled={busy} className="gap-1.5">
+      <Button onClick={onClick} disabled={busy}>
         {busy ? <Loader2 className="animate-spin" /> : <FolderPlus />}
         {action.label}
       </Button>
@@ -197,36 +197,89 @@ function SettingsLink({ href, t }: { href: string; t: T }) {
   return (
     <Link
       href={href}
-      className="mt-3 inline-flex items-center gap-1 text-caption text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex min-h-control items-center gap-1 self-start text-meta text-muted-foreground transition-colors hover:text-foreground"
     >
       {t("openInSettings")}
-      <ArrowUpRight className="size-3" />
+      <ArrowUpRight className="size-4" />
     </Link>
   );
 }
 
+/** "-" / "—" / empty: a side of the change that has no value (a first-time set, a removal). */
+const blank = (v: string) => /^\s*[-–—]?\s*$/.test(v);
+
 /** before → after as the mockup's proposal (Main, "Пропозиція"): the old value as a
- *  struck-out chip, an arrow, the new one as a blue chip. With no meaningful "before"
- *  (empty, or a "-" placeholder) only the new chip shows, so a first-time set doesn't
- *  read as "nothing → x". */
+ *  struck-out chip, an arrow, the new one as a blue chip. A side with no value is
+ *  left out, so a first-time set doesn't read as "nothing → x" and a removal is the
+ *  struck item alone. Short values sit on one line; longer ones stack, the arrow
+ *  pointing down, and stop at three lines (the full text rides in `body`). */
 function Diff({ before, after }: { before: string; after: string }) {
-  const chip = "min-w-0 max-w-full break-words rounded-chip px-2.5 py-1 text-meta";
+  const chip = "line-clamp-3 max-w-full whitespace-pre-line break-words rounded-inner px-3 py-1.5 text-body";
+  const old = !blank(before) && before !== after;
+  const stack = old && before.length + after.length > 36;
+  const Arrow = stack ? ArrowDown : ArrowRight;
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2">
-      {!/^\s*[-–—]?\s*$/.test(before) && before !== after && (
-        <>
-          <del className={`${chip} bg-fill text-muted-foreground decoration-muted-foreground/60`}>{before}</del>
-          <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        </>
-      )}
-      <ins className={`${chip} bg-state-work-surface font-medium text-state-work no-underline`}>{after}</ins>
+    <div className={stack ? "flex flex-col items-start gap-1.5" : "flex flex-wrap items-center gap-2.5"}>
+      {old && <del className={`${chip} bg-fill text-muted-foreground`}>{before}</del>}
+      {old && !blank(after) && <Arrow aria-hidden className={`size-5 shrink-0 text-state-work ${stack ? "ml-3" : ""}`} />}
+      {!blank(after) && <ins className={`${chip} bg-state-work-surface font-medium text-state-work no-underline`}>{after}</ins>}
     </div>
   );
 }
 
 /** The paper every card here sits on (Components: "Погодження"). */
 function CardShell({ children }: { children: React.ReactNode }) {
-  return <Card data-edge="" className="animate-blur-rise my-2 w-md max-w-full p-4">{children}</Card>;
+  return <Card data-edge="" className="animate-blur-rise my-2 flex w-md max-w-full flex-col gap-3 p-4">{children}</Card>;
+}
+
+/** The card's head as in the mockup: a tinted icon tile and the subject in bold.
+ *  Blue while it waits for the person, quiet once settled. */
+function Head({ icon: Icon, title, live }: { icon: LucideIcon; title: React.ReactNode; live?: boolean }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className={`flex size-9 shrink-0 items-center justify-center rounded-inner ${live ? "bg-state-work-surface text-state-work" : "bg-fill text-muted-foreground"}`}>
+        <Icon className="size-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1 break-words text-ui font-semibold text-foreground">{title}</span>
+    </div>
+  );
+}
+
+/** Everything a preview carries besides the head: the change, the set it installs,
+ *  what it is, its full text behind a fold, and its knock-on effect. */
+function PreviewBody({ p, t }: { p: Preview; t: T }) {
+  return (
+    <>
+      <Diff before={p.before} after={p.after} />
+      {/* The full SET being approved (e.g. every skill a repo would install) — so a
+          bulk install is never confirmed as an opaque "add repo". */}
+      {p.items && p.items.length > 0 && (
+        <ul className="space-y-1 text-meta text-muted-foreground">
+          {p.items.map((it) => (
+            <li key={it} className="flex items-center gap-2">
+              <span className="size-1 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />
+              {it}
+            </li>
+          ))}
+        </ul>
+      )}
+      {p.details && <div className="text-meta text-muted-foreground">{p.details}</div>}
+      {/* What the user is actually approving — the full text (a SKILL.md, long
+          standing instructions), collapsed — so it is never confirmed blind. */}
+      {p.body && (
+        <details className="text-meta">
+          <summary className="flex min-h-control cursor-pointer items-center text-muted-foreground hover:text-foreground">{t("viewInstructions")}</summary>
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-inner bg-fill p-3 font-sans text-meta text-muted-foreground">{p.body}</pre>
+        </details>
+      )}
+      {p.impact && (
+        <div className="flex items-start gap-2 rounded-row bg-state-need-surface p-3 text-meta text-state-need">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>{p.impact}</span>
+        </div>
+      )}
+    </>
+  );
 }
 
 type T = ReturnType<typeof useTranslations>;
@@ -240,9 +293,17 @@ function Outcome({ kind, text }: { kind: "done" | "expired" | "cancelled" | "err
     : "text-muted-foreground";
   const Icon = kind === "done" ? Check : kind === "error" ? AlertTriangle : Undo2;
   return (
-    <div className={`mt-3 flex items-center gap-1.5 text-meta ${tone}`}>
-      <Icon className="size-3.5 shrink-0" />
+    <div className={`flex items-center gap-1.5 text-meta ${tone}`}>
+      <Icon className="size-4 shrink-0" />
       <span>{text}</span>
+    </div>
+  );
+}
+
+function Working({ text }: { text: string }) {
+  return (
+    <div className="flex items-center gap-1.5 text-meta text-muted-foreground">
+      <Loader2 className="size-4 animate-spin" />{text}
     </div>
   );
 }
@@ -251,7 +312,6 @@ function Outcome({ kind, text }: { kind: "done" | "expired" | "cancelled" | "err
  *  session-authed endpoint (never the model), then the card collapses to its
  *  outcome — so a button can't be clicked twice and a stale card reads clearly. */
 function ConfirmCard({ o, t, onSend, chatId }: { o: ManageOutput; t: T; onSend?: (text: string) => void; chatId?: string }) {
-  const { title, before, after, impact, details, body, items } = o.preview!;
   // Start "checking": on mount we ask the server whether this pending is still
   // open, so a RELOADED card shows "confirmed"/"expired" instead of live buttons
   // for a change that already happened (React state doesn't survive a reload).
@@ -308,63 +368,22 @@ function ConfirmCard({ o, t, onSend, chatId }: { o: ManageOutput; t: T; onSend?:
 
   return (
     <CardShell>
-      <div className="flex items-center gap-2 text-meta font-medium text-foreground">
-        <SlidersHorizontal className="size-4 text-muted-foreground" />
-        {t("confirmTitle")}
-      </div>
-      <div className="mt-2 text-meta text-muted-foreground">{title}</div>
-      <Diff before={before} after={after} />
-      {/* The full SET being approved (e.g. every skill a repo would install) — so a
-          bulk install is never confirmed as an opaque "add repo". */}
-      {items && items.length > 0 && (
-        <ul className="mt-2 space-y-1 text-meta text-muted-foreground">
-          {items.map((it) => (
-            <li key={it} className="flex items-center gap-2">
-              <span className="size-1 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />
-              {it}
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* What the user is actually approving — description + the full text (e.g. a
-          SKILL.md), collapsed — so a permanent instruction is never confirmed blind. */}
-      {details && <div className="mt-2 text-meta text-muted-foreground">{details}</div>}
-      {body && (
-        <details className="mt-2 text-meta">
-          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{t("viewInstructions")}</summary>
-          <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-chip bg-fill p-2.5 text-caption text-muted-foreground">{body}</pre>
-        </details>
-      )}
-      {impact && (
-        <div className="mt-3 flex items-start gap-2 rounded-row bg-state-need-surface p-2.5 text-caption text-state-need">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-          <span>{impact}</span>
-        </div>
-      )}
+      <Head icon={SlidersHorizontal} title={o.preview!.title} live={phase === "idle" || phase === "checking"} />
+      <PreviewBody p={o.preview!} t={t} />
       {phase === "idle" && (
-        <div className="mt-3 flex gap-2">
-          <Button size="default" onClick={confirm}>{t("apply")}</Button>
-          <Button size="default" variant="ghost" onClick={cancel}>{t("cancel")}</Button>
+        <div className="grid grid-cols-[1fr_2fr] gap-2">
+          <Button variant="fill" onClick={cancel}>{t("cancel")}</Button>
+          <Button onClick={confirm}>{t("apply")}</Button>
         </div>
       )}
-      {phase === "applying" && (
-        <div className="mt-3 flex items-center gap-1.5 text-meta text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" />{t("applying")}
-        </div>
-      )}
-      {phase === "done" && (
-        <>
-          <Outcome kind="done" text={t("confirmed")} />
-          {/* e.g. "Connect" after adding an OAuth connector, or "Choose a folder"
-              after attaching a PC folder — resolved without leaving chat. */}
-          {followUp && (
-            <div className="mt-3">
-              {followUp.kind === "pick_folder"
-                ? <PickFolderButton chatId={chatId} action={followUp} onPicked={onSend ? (name) => onSend(t("folderPicked", { name })) : undefined} />
-                : <ConnectLink action={followUp} onConnected={onSend ? () => onSend(t("signedIn")) : undefined} />}
-            </div>
-          )}
-        </>
+      {phase === "applying" && <Working text={t("applying")} />}
+      {phase === "done" && <Outcome kind="done" text={t("confirmed")} />}
+      {/* e.g. "Connect" after adding an OAuth connector, or "Choose a folder"
+          after attaching a PC folder — resolved without leaving chat. */}
+      {phase === "done" && followUp && (
+        followUp.kind === "pick_folder"
+          ? <PickFolderButton chatId={chatId} action={followUp} onPicked={onSend ? (name) => onSend(t("folderPicked", { name })) : undefined} />
+          : <ConnectLink action={followUp} onConnected={onSend ? () => onSend(t("signedIn")) : undefined} />
       )}
       {phase === "expired" && <Outcome kind="expired" text={t("expired")} />}
       {phase === "cancelled" && <Outcome kind="cancelled" text={t("cancelled")} />}
@@ -402,10 +421,10 @@ function GatedArgsFold({ input, label }: { input: unknown; label: string }) {
   // Cheap emptiness probe, so an argument-less call gets no dead fold.
   if (input == null || (typeof input === "object" && !Array.isArray(input) && Object.keys(input).length === 0)) return null;
   return (
-    <details className="mt-2 text-meta" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{label}</summary>
+    <details className="text-meta" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary className="flex min-h-control cursor-pointer items-center text-muted-foreground hover:text-foreground">{label}</summary>
       {open && args && (
-        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-chip bg-fill p-2.5 text-caption text-muted-foreground">{args}</pre>
+        <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-inner bg-fill p-3 text-caption text-muted-foreground">{args}</pre>
       )}
     </details>
   );
@@ -534,97 +553,48 @@ export function ApprovalCard({
   // that never ran because its turn could not start — and must not read "Confirmed".
   const failed = state === "output-error" || oo?.status === "error";
 
+  // The subject in bold: what would run (a gated call), or the setting a change
+  // touches — from the preview while it waits, from the applied result after.
+  const subject = gated ? ta("title") : (preview?.title ?? oo?.data?.title ?? t("confirmTitle"));
+  const settled = oo?.render === "setting" && oo.data ? { before: oo.data.before ?? "", after: oo.data.after ?? "" } : null;
+
   return (
     <CardShell>
-      <div className="flex items-center gap-2 text-meta font-medium text-foreground">
-        {gated ? <ShieldQuestion className="size-4 text-muted-foreground" /> : <SlidersHorizontal className="size-4 text-muted-foreground" />}
-        {gated ? ta("title") : t("confirmTitle")}
-      </div>
-
-      {awaiting && gated && (
-        <>
-          <div className="mt-2 text-meta text-muted-foreground">{ta("prompt", { tool: gatedToolLabel(toolName, input) })}</div>
-          {/* The skill's only argument IS the label, so a details fold would repeat it. */}
-          {toolName !== "skill" && <GatedArgsFold input={input} label={ta("showArgs")} />}
-          <div className="mt-4 grid grid-cols-[1fr_2fr] gap-2">
-            <Button variant="fill" onClick={() => decide(false)} disabled={submitting}>{ta("decline")}</Button>
-            <Button onClick={() => decide(true)} disabled={submitting}>{ta("allow")}</Button>
+      <Head icon={gated ? ShieldQuestion : SlidersHorizontal} title={subject} live={awaiting} />
+      {/* A gated tool keeps its "what would run" line in every state, so the outcome
+          names its subject (its approved+executed state never reaches this card —
+          the part returns to the activity rail, see isApprovalPart — unless it never ran). */}
+      {gated && <div className="text-meta text-muted-foreground">{ta("prompt", { tool: gatedToolLabel(toolName, input) })}</div>}
+      {/* The skill's only argument IS the label, so a details fold would repeat it. */}
+      {awaiting && gated && toolName !== "skill" && <GatedArgsFold input={input} label={ta("showArgs")} />}
+      {awaiting && !gated && (preview ? <PreviewBody p={preview} t={t} /> : <Working text={t("checking")} />)}
+      {awaiting && (
+        <div>
+          <div className="grid grid-cols-[1fr_2fr] gap-2">
+            <Button variant="fill" onClick={() => decide(false)} disabled={submitting}>{gated ? ta("decline") : t("cancel")}</Button>
+            <Button onClick={() => decide(true)} disabled={submitting}>{gated ? ta("allow") : t("apply")}</Button>
           </div>
-        </>
+          {/* "gone" is not a failure, just a request that has passed: a quiet line.
+              The status region is mounted empty and filled later: one inserted
+              already filled is often not announced. */}
+          <div role="status" className={note === "gone" ? "mt-1.5 text-caption text-muted-foreground" : undefined}>{note === "gone" ? refusal : null}</div>
+          {refusal && note !== "gone" && <div role="alert" className="mt-1.5 text-caption text-state-err">{refusal}</div>}
+        </div>
       )}
-
-      {awaiting && !gated && (
-        <>
-          {preview ? (
-            <>
-              <div className="mt-2 text-meta text-muted-foreground">{preview.title}</div>
-              <Diff before={preview.before} after={preview.after} />
-              {preview.items && preview.items.length > 0 && (
-                <ul className="mt-2 space-y-1 text-meta text-muted-foreground">
-                  {preview.items.map((it) => (
-                    <li key={it} className="flex items-center gap-2">
-                      <span className="size-1 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />
-                      {it}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {preview.details && <div className="mt-2 text-meta text-muted-foreground">{preview.details}</div>}
-              {preview.body && (
-                <details className="mt-2 text-meta">
-                  <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{t("viewInstructions")}</summary>
-                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-chip bg-fill p-2.5 text-caption text-muted-foreground">{preview.body}</pre>
-                </details>
-              )}
-              {preview.impact && (
-                <div className="mt-3 flex items-start gap-2 rounded-row bg-state-need-surface p-2.5 text-caption text-state-need">
-                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                  <span>{preview.impact}</span>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="mt-2 flex items-center gap-1.5 text-meta text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" />{t("checking")}
-            </div>
-          )}
-          <div className="mt-4 grid grid-cols-[1fr_2fr] gap-2">
-            <Button variant="fill" onClick={() => decide(false)} disabled={submitting}>{t("cancel")}</Button>
-            <Button onClick={() => decide(true)} disabled={submitting}>{t("apply")}</Button>
-          </div>
-        </>
-      )}
-      {/* "gone" is not a failure, just a request that has passed: a quiet line. */}
-      {/* The status region is mounted empty and filled later: one inserted already
-          filled is often not announced. */}
-      {awaiting && <div role="status" className={note === "gone" ? "mt-1.5 text-caption text-muted-foreground" : undefined}>{note === "gone" ? refusal : null}</div>}
-      {awaiting && refusal && note !== "gone" && <div role="alert" className="mt-1.5 text-caption text-state-err">{refusal}</div>}
 
       {/* Resolved states — the agent's follow-up text carries the details, so the
           card settles into a quiet confirmation. Approved-but-still-running shows a
-          spinner; a denied call reads "declined"; an applied one shows its summary.
-          A gated tool keeps its "what would run" line so the outcome names its
-          subject (its approved+executed state never reaches this card — the part
-          returns to the activity rail, see isApprovalPart — unless it never ran). */}
-      {gated && !awaiting && (
-        <div className="mt-2 text-meta text-muted-foreground">{ta("prompt", { tool: gatedToolLabel(toolName, input) })}</div>
-      )}
+          spinner; a denied call reads "declined"; an applied change shows itself. */}
       {!awaiting && approval?.approved === true && state !== "output-available" && state !== "output-error" && (
-        <div className="mt-3 flex items-center gap-1.5 text-meta text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" />{gated ? ta("running") : t("applying")}
-        </div>
+        <Working text={gated ? ta("running") : t("applying")} />
       )}
       {/* A card the chat moved past was never decided, so it must not read as declined. */}
       {!awaiting && approval?.approved === false && <Outcome kind="cancelled" text={approval.reason === UNDECIDED_APPROVAL_REASON ? ta("notDecided") : gated ? ta("declined") : t("declined")} />}
       {!awaiting && state === "output-available" && !failed && (
         <>
-          {oo?.summary && <div className="mt-2 text-meta text-muted-foreground">{oo.summary}</div>}
+          {settled ? <Diff {...settled} /> : oo?.summary && <div className="text-meta text-muted-foreground">{oo.summary}</div>}
           <Outcome kind="done" text={t("confirmed")} />
-          {followUp && (
-            <div className="mt-3">
-              <ConnectLink action={followUp} onConnected={onSend ? () => onSend(t("signedIn")) : undefined} />
-            </div>
-          )}
+          {followUp && <ConnectLink action={followUp} onConnected={onSend ? () => onSend(t("signedIn")) : undefined} />}
         </>
       )}
       {/* An output-error is a call cut off by Stop or a failed turn (sealed as
@@ -677,25 +647,16 @@ function SettingCard({ o, t }: { o: ManageOutput; t: T }) {
 
   return (
     <CardShell>
-      <div className="flex items-center gap-2 text-meta font-medium text-foreground">
-        <Check className="size-4 text-state-done" />
-        {t("settingTitle")}
-      </div>
-      <div className="mt-2 text-meta text-muted-foreground">{title}</div>
+      <Head icon={SlidersHorizontal} title={title} />
       <Diff before={before} after={after} />
+      {phase === "idle" && <Outcome kind="done" text={t("settingTitle")} />}
       {undoPendingId && phase === "idle" && (
-        <div className="mt-3">
-          <Button size="default" variant="ghost" onClick={undo}>
-            <Undo2 />
-            {t("undo")}
-          </Button>
-        </div>
+        <Button variant="fill" className="self-start" onClick={undo}>
+          <Undo2 />
+          {t("undo")}
+        </Button>
       )}
-      {phase === "applying" && (
-        <div className="mt-3 flex items-center gap-1.5 text-meta text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" />{t("applying")}
-        </div>
-      )}
+      {phase === "applying" && <Working text={t("applying")} />}
       {phase === "done" && <Outcome kind="done" text={t("reverted")} />}
       {phase === "error" && <Outcome kind="error" text={t("applyError")} />}
     </CardShell>
@@ -710,11 +671,8 @@ function ChoiceCard({ o, t, onSend }: { o: ManageOutput; t: T; onSend?: (text: s
   const { title = "", value, options = [] } = o.data!;
   return (
     <CardShell>
-      <div className="flex items-center gap-2 text-meta font-medium text-foreground">
-        <SlidersHorizontal className="size-4 text-muted-foreground" />
-        {title}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <Head icon={SlidersHorizontal} title={title} live />
+      <div className="flex flex-wrap gap-2">
         {options.map((op) => {
           const active = op.value === value;
           return (
@@ -753,15 +711,10 @@ export function ManageCard({ output, onSend, chatId }: { output: unknown; onSend
     const isPick = o.action.kind === "pick_folder";
     return (
       <CardShell>
-        <div className="flex items-center gap-2 text-meta font-medium text-foreground">
-          {isPick ? <FolderPlus className="size-4 text-muted-foreground" /> : <ExternalLink className="size-4 text-muted-foreground" />}
-          {o.action.description ?? (isPick ? t("pickFolderHint") : t("openHint"))}
-        </div>
-        <div className="mt-3">
-          {isPick
-            ? <PickFolderButton chatId={chatId} action={o.action} onPicked={onSend ? (name) => onSend(t("folderPicked", { name })) : undefined} />
-            : <ConnectLink action={o.action} onConnected={onSend ? () => onSend(t("signedIn")) : undefined} />}
-        </div>
+        <Head icon={isPick ? FolderPlus : ExternalLink} title={o.action.description ?? (isPick ? t("pickFolderHint") : t("openHint"))} live />
+        {isPick
+          ? <PickFolderButton chatId={chatId} action={o.action} onPicked={onSend ? (name) => onSend(t("folderPicked", { name })) : undefined} />
+          : <ConnectLink action={o.action} onConnected={onSend ? () => onSend(t("signedIn")) : undefined} />}
       </CardShell>
     );
   }
@@ -772,19 +725,16 @@ export function ManageCard({ output, onSend, chatId }: { output: unknown; onSend
     const Icon = OP_ICON[o.data.op ?? "added"] ?? Check;
     return (
       <CardShell>
-        <div className="flex items-center gap-2 text-meta font-medium text-foreground">
-          <Icon className="size-4 text-muted-foreground" />
-          {o.summary}
-        </div>
+        <Head icon={Icon} title={o.summary} live={!!o.data.action} />
         {o.data.action && (
-          <div className="mt-3">
+          <>
             {o.data.action.kind === "pick_folder"
               ? <PickFolderButton chatId={chatId} action={o.data.action} onPicked={onSend ? (name) => onSend(t("folderPicked", { name })) : undefined} />
               : <ConnectLink
                   action={o.data.action}
                   onConnected={onSend ? () => onSend(t("recheckMsg", { name: o.data!.itemTitle ?? "" })) : undefined}
                 />}
-          </div>
+          </>
         )}
         {o.data.settingsPath && <SettingsLink href={o.data.settingsPath} t={t} />}
       </CardShell>
@@ -795,31 +745,26 @@ export function ManageCard({ output, onSend, chatId }: { output: unknown; onSend
     const itemTitle = o.data.itemTitle;
     return (
       <CardShell>
-        <div className="flex items-center gap-2 text-meta font-medium text-foreground">
-          <Stethoscope className="size-4 text-muted-foreground" />
-          {t("debugTitle")}: {itemTitle}
-        </div>
-        <div className="mt-2 text-meta">
-          <Badge>{o.data.state}</Badge>
-        </div>
-        {o.data.detail && <div className="mt-2 text-meta text-muted-foreground">{o.data.detail}</div>}
-        {o.data.hint && <div className="mt-1 text-meta text-muted-foreground">{o.data.hint}</div>}
-        {o.data.action && (
-          <div className="mt-3">
-            <ConnectLink
-              action={o.data.action}
-              onConnected={onSend && itemTitle ? () => onSend(t("recheckMsg", { name: itemTitle })) : undefined}
-            />
+        <Head icon={Stethoscope} title={`${t("debugTitle")}: ${itemTitle ?? ""}`} live />
+        <Badge className="self-start">{o.data.state}</Badge>
+        {(o.data.detail || o.data.hint) && (
+          <div className="space-y-1 text-meta text-muted-foreground">
+            {o.data.detail && <div>{o.data.detail}</div>}
+            {o.data.hint && <div>{o.data.hint}</div>}
           </div>
+        )}
+        {o.data.action && (
+          <ConnectLink
+            action={o.data.action}
+            onConnected={onSend && itemTitle ? () => onSend(t("recheckMsg", { name: itemTitle })) : undefined}
+          />
         )}
         {/* Close the OAuth loop: one tap re-runs the live probe via the agent. */}
         {onSend && itemTitle && (
-          <div className="mt-3">
-            <Button size="default" variant="ghost" onClick={() => onSend(t("recheckMsg", { name: itemTitle }))}>
-              <RefreshCw />
-              {t("recheck")}
-            </Button>
-          </div>
+          <Button variant="fill" className="self-start" onClick={() => onSend(t("recheckMsg", { name: itemTitle }))}>
+            <RefreshCw />
+            {t("recheck")}
+          </Button>
         )}
       </CardShell>
     );

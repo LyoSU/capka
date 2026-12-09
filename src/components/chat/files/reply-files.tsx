@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronRight, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { editKey, type EditStat } from "@/lib/chat/edit-stats";
 import { useDisclosureAnchor } from "@/components/chat/use-chat-scroll";
 import { ArtifactCard, FilesCard } from "@/components/chat/artifact-card";
 import { SandboxFileTile } from "./file-thumbs";
-import type { PreviewFile } from "./file-status";
+import { probeFile, type PreviewFile } from "./file-status";
 
 const nameOf = (p: string) => p.split("/").pop() || p;
 const viewableOf = (paths: string[], chatId: string): PreviewFile[] =>
@@ -73,6 +73,15 @@ export function ReplyFiles({ text, chatId, live, touched, stats }: { text: strin
     return { paths: tierOne, folded: rest };
   }, [text, touched]);
   const viewable = useMemo(() => viewableOf(paths, chatId), [paths, chatId]);
+  // Nothing to download once every file is gone (the rows ask the same shared probe).
+  const [allGone, setAllGone] = useState(false);
+  const several = !live && paths.length > 1;
+  useEffect(() => {
+    if (!several) return;
+    let alive = true;
+    void Promise.all(paths.map((p) => probeFile({ path: p, name: nameOf(p), chatId }))).then((v) => alive && setAllGone(v.every((s) => s === "gone")));
+    return () => { alive = false; };
+  }, [several, paths, chatId]);
   if (paths.length === 0) return null;
 
   const downloadAll = () => {
@@ -100,7 +109,7 @@ export function ReplyFiles({ text, chatId, live, touched, stats }: { text: strin
           <FilesCard paths={paths} chatId={chatId} viewable={viewable} live={live} />
           <div className="flex min-h-9 items-center gap-1 pl-1 text-meta text-muted-foreground">
             <span>{tw("count", { count: paths.length })}</span>
-            {!live && (
+            {!live && !allGone && (
               <Button variant="ghost" size="dense" className="text-muted-foreground" onClick={downloadAll}>
                 <Download />
                 {tw("downloadAll")}

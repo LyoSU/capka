@@ -95,6 +95,10 @@ export function plainSnippet(s: string): string {
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\/workspace\/(?:[^\s)]*\/)?([^\s/)]+)/g, "$1")
     .replace(/(^|\n)\s*(?:#{1,6}\s+|>\s+|[-*+]\s+|\d+[.)]\s+)/g, "$1")
+    // A list the server flattened onto one line: its markers become a quiet dot,
+    // and the first one after a colon simply goes.
+    .replace(/:\s+[-*+•]\s+/g, ": ")
+    .replace(/(?<!\d)\s+[-*+•]\s+(?=\S)/g, " · ")
     .replace(/\*\*|__|~~|`+/g, "")
     .replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s.,;:!?)]|$)/g, "$1$2")
     .replace(/\s*\|\s*/g, " · ")

@@ -115,15 +115,18 @@ run("main conversations", () => {
     expect((await got.json()).kind).toBe("main");
   });
 
-  it("deleting a project with a main demotes it to a branch named after the project", async () => {
+  it("deleting a project archives its main as a branch named after the project; its branches stay live", async () => {
     await project("mc-del");
     await app.main.ensureMainConversation(U, null);
     const main = await app.main.ensureMainConversation(U, "mc-del");
+    await app.pool.query(`INSERT INTO chats (id, user_id, project_id, kind, parent_chat_id) VALUES ('mc-del-br', $1, 'mc-del', 'branch', $2)`, [U, main!.id]);
     const res = await app.projectRoute.DELETE(new Request("http://x/api/projects/mc-del", { method: "DELETE" }), { params: Promise.resolve({ id: "mc-del" }) });
     expect(res.status).toBe(204);
     expect((await app.pool.query(`SELECT 1 FROM projects WHERE id = 'mc-del'`)).rowCount).toBe(0);
-    const [row] = (await app.pool.query(`SELECT kind, project_id, title FROM chats WHERE id = $1`, [main!.id])).rows;
-    expect(row).toEqual({ kind: "branch", project_id: null, title: "Project mc-del" });
+    const [row] = (await app.pool.query(`SELECT kind, project_id, title, archived FROM chats WHERE id = $1`, [main!.id])).rows;
+    expect(row).toEqual({ kind: "branch", project_id: null, title: "Project mc-del", archived: true });
+    const [branch] = (await app.pool.query(`SELECT project_id, archived FROM chats WHERE id = 'mc-del-br'`)).rows;
+    expect(branch).toEqual({ project_id: null, archived: false });
   });
 
   it("teardown also demotes a main that appeared after the tombstone", async () => {
@@ -133,8 +136,8 @@ run("main conversations", () => {
     await app.pool.query(`UPDATE projects SET deleted_at = now() WHERE id = 'mc-race'`);
     await app.pool.query(`INSERT INTO chats (id, user_id, project_id, kind) VALUES ('mc-race-main', $1, 'mc-race', 'main')`, [U]);
     await app.teardown.teardownProject({ id: "mc-race", userId: U });
-    const [row] = (await app.pool.query(`SELECT kind, project_id FROM chats WHERE id = 'mc-race-main'`)).rows;
-    expect(row).toEqual({ kind: "branch", project_id: null });
+    const [row] = (await app.pool.query(`SELECT kind, project_id, archived FROM chats WHERE id = 'mc-race-main'`)).rows;
+    expect(row).toEqual({ kind: "branch", project_id: null, archived: true });
   });
 
   it("without the demotion the physical delete would be refused (why retireProjectMain exists)", async () => {

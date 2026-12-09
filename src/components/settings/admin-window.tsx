@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { ShellNav, ShellNavItem, WindowShell } from "@/components/ui/shell";
@@ -22,9 +21,6 @@ const SECTIONS: Record<AdminSection, React.ComponentType> = {
   security: dynamic(() => import("@/components/settings/admin/security"), { loading }),
   updates: dynamic(() => import("@/components/settings/admin/updates"), { loading }),
 };
-
-/** Updates lives in the column's footer, as the version line, not as a section row. */
-const NAV = ADMIN.filter((s) => s !== "updates");
 
 /** The running version and whether it is the newest, for the column's foot. Same cached
  *  check the update banner reads. */
@@ -77,13 +73,10 @@ export function AdminWindow({ section, root }: { section: AdminSection; root: bo
         <ShellNav
           label={t("name")}
           className="max-md:hidden"
-          footer={
-            <Link href={adminHref("updates")} aria-current={section === "updates" ? "page" : undefined} className="hover:text-foreground aria-[current=page]:text-foreground">
-              {version ?? t("nav.updates")}
-            </Link>
-          }
+          // The same sections a phone lists; the running version is the column's foot.
+          footer={version}
         >
-          {NAV.map((s) => (
+          {ADMIN.map((s) => (
             <ShellNavItem key={s} href={adminHref(s)} active={s === section}>
               {t(`nav.${s}`)}
             </ShellNavItem>

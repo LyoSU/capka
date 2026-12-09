@@ -29,6 +29,27 @@ const modal =
 const phoneSheet =
   "overflow-y-auto overscroll-contain pb-0 [&_[data-slot$=dialog-footer]]:sticky [&_[data-slot$=dialog-footer]]:bottom-0 [&_[data-slot$=dialog-footer]]:z-10 [&_[data-slot$=dialog-footer]]:-mx-7 [&_[data-slot$=dialog-footer]]:mt-auto [&_[data-slot$=dialog-footer]]:bg-background [&_[data-slot$=dialog-footer]]:px-7 [&_[data-slot$=dialog-footer]]:pt-3 [&_[data-slot$=dialog-footer]]:pb-7 max-sm:left-2 max-sm:right-2 max-sm:top-auto max-sm:bottom-2 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[calc(100dvh-1rem)] max-sm:translate-x-0 max-sm:translate-y-0 max-sm:p-5 max-sm:pb-0 max-sm:data-starting-style:translate-y-[110%] max-sm:data-starting-style:scale-100 max-sm:data-ending-style:translate-y-[110%] max-sm:data-ending-style:scale-100 max-sm:[&_[data-slot$=dialog-footer]]:-mx-5 max-sm:[&_[data-slot$=dialog-footer]]:px-5 max-sm:[&_[data-slot$=dialog-footer]]:pb-[max(env(safe-area-inset-bottom),1.25rem)]"
 
+/** A modal that belongs to the main area: from `md` up it centres there and dims only
+ *  it, so the sidebar beside it stays as it was. The sidebar's gap element is the one
+ *  box that knows its current width (resized, collapsed to icons, or hidden). Returns
+ *  the backdrop's and the popup's style. */
+function useMainInset(on: boolean) {
+  const [inset, setInset] = React.useState(0)
+  React.useLayoutEffect(() => {
+    if (!on) return
+    const measure = () => {
+      const gap = document.querySelector<HTMLElement>('[data-slot="sidebar-gap"]')
+      setInset(gap && !window.matchMedia("(max-width: 47.99rem)").matches ? Math.round(gap.getBoundingClientRect().right) : 0)
+    }
+    measure()
+    window.addEventListener("resize", measure)
+    return () => window.removeEventListener("resize", measure)
+  }, [on])
+  return inset
+    ? { backdrop: { left: inset }, popup: { left: `calc(50% + ${inset / 2}px)`, width: `calc(100% - ${inset}px - 2rem)` } }
+    : { backdrop: undefined, popup: undefined }
+}
+
 function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
   return <DialogPrimitive.Backdrop data-slot="dialog-overlay" className={cn(scrim, className)} {...props} />
 }
@@ -50,13 +71,16 @@ function DialogContent({
   children,
   size = "default",
   showCloseButton = true,
+  inMain = false,
   ...props
-}: DialogPrimitive.Popup.Props & { size?: "default" | "wide"; showCloseButton?: boolean }) {
+}: DialogPrimitive.Popup.Props & { size?: "default" | "wide"; showCloseButton?: boolean; /** Centre in the main area, beside the sidebar. */ inMain?: boolean }) {
+  const place = useMainInset(inMain)
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay style={place.backdrop} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
+        style={place.popup}
         className={cn(modal, "gap-5 p-7", size === "wide" ? "max-w-[920px]" : "max-w-[460px]", className)}
         {...props}
       >
@@ -110,4 +134,5 @@ export {
   modal,
   phoneSheet,
   scrim,
+  useMainInset,
 }

@@ -878,8 +878,8 @@ function MemoryRow({ item, connect, stagger, onUndone }: { item: TurnWrite; conn
 
 /** A reply's prose, in bubbles (Dense), laid out by `replyLayout` — the same decision
  *  while it streams as at the end, so the reply grows into its final shape instead of
- *  jumping into it: a table being written is its card growing row by row, and a reply
- *  that becomes a document mid-stream is its lead plus the document card, writing.
+ *  jumping into it: a table being written is its card growing row by row, and from the
+ *  line a reply becomes a document on, the rest is the document card, writing.
  *  `data-answer` marks text a reader may highlight and hand to the agent
  *  (selection-actions.tsx). Only the reply's last bubble carries the tail. */
 function TextContent({ text, isStreaming, chatId, touched, sources, editStats, tail }: { text: string; isStreaming?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat> ; tail?: boolean }) {
@@ -1017,24 +1017,33 @@ function TurnActions({ items, label, title, open, onOpenChange, side, children, 
   const visible = items.filter((it) => !it.hidden);
   const root = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<React.CSSProperties>();
+  const [at, setAt] = useState<{ style: React.CSSProperties; float?: boolean }>();
+  // The pane's width the bar was placed for: a reader docked or closed under a resting
+  // pointer moves the turn without a new pointerenter, so a move re-places it then.
+  const placedFor = useRef(0);
   const place = () => {
     const r = root.current?.getBoundingClientRect();
     const edges = root.current?.querySelectorAll<HTMLElement>("[data-edge]");
     const e = edges?.[edges.length - 1]?.getBoundingClientRect();
     if (!r || !e) return setAt(undefined);
     const w = bar.current?.offsetWidth ?? 0;
-    const bottom = r.bottom - e.bottom;
-    // No room beside the edge (a full-width card, a narrow window): under its corner.
-    if (side === "start") {
-      setAt(e.right + 4 + w <= window.innerWidth - 8 ? { left: e.right - r.left + 4, bottom } : { left: e.left - r.left, top: e.bottom - r.top + 2 });
-    } else {
-      setAt(e.left - 4 - w >= 8 ? { right: r.right - e.left + 4, bottom } : { right: r.right - e.right, top: e.bottom - r.top + 2 });
+    const h = bar.current?.offsetHeight ?? 0;
+    // Measured against the conversation pane, not the window: a docked reader or the
+    // branches panel beside it would otherwise cover the bar.
+    const p = root.current?.closest("[role=log]")?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth, top: 0, width: 0 };
+    placedFor.current = p.width;
+    const start = side === "start";
+    if (start ? e.right + 4 + w <= p.right - 8 : e.left - 4 - w >= p.left + 8) {
+      return setAt({ style: start ? { left: e.right - r.left + 4, bottom: r.bottom - e.bottom } : { right: r.right - e.left + 4, bottom: r.bottom - e.bottom } });
     }
+    // No room beside it (a full-width card, a narrow pane): floating on the edge's outer
+    // top corner — never under it, where the composer floats over the last turn.
+    const top = Math.max(e.top - h / 2, p.top) - r.top;
+    setAt({ float: true, style: start ? { right: r.right - e.right + 8, top } : { left: e.left - r.left + 8, top } });
   };
   return (
     <ActionMenu open={open} onOpenChange={onOpenChange} title={title} ariaLabel={label} items={items} contentProps={{ align: side, side: "bottom", className: "min-w-48" }}>
-      <div ref={root} onPointerEnter={place} onFocus={place} className={`relative flex w-fit min-w-0 max-w-[86%] flex-col max-sm:max-w-full ${side === "end" ? "items-end self-end" : "items-start"} [-webkit-touch-callout:none]`}>
+      <div ref={root} onPointerEnter={place} onPointerMove={() => { if (root.current?.closest("[role=log]")?.getBoundingClientRect().width !== placedFor.current) place(); }} onFocus={place} className={`relative flex w-fit min-w-0 max-w-[86%] flex-col max-sm:max-w-full ${side === "end" ? "items-end self-end" : "items-start"} [-webkit-touch-callout:none]`}>
         {/* Anchor for the long-press menu; never opened by a tap. */}
         <DropdownMenuTrigger aria-hidden tabIndex={-1} nativeButton={false} render={<span />} className={`pointer-events-none absolute bottom-1 size-0 ${side === "end" ? "right-2" : "left-2"}`} />
         {children}
@@ -1043,8 +1052,8 @@ function TurnActions({ items, label, title, open, onOpenChange, side, children, 
             ref={bar}
             role="toolbar"
             aria-label={label}
-            style={at}
-            className={`pointer-events-none absolute z-10 flex items-center opacity-0 transition-opacity duration-150 pointer-coarse:hidden group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 ${at ? "" : side === "end" ? "bottom-0 right-full mr-1" : "bottom-0 left-full ml-1"}`}
+            style={at?.style}
+            className={`pointer-events-none absolute z-10 flex items-center opacity-0 transition-opacity duration-150 pointer-coarse:hidden group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 ${at?.float ? "rounded-full bg-popover shadow-float" : ""} ${at ? "" : side === "end" ? "bottom-0 right-full mr-1" : "bottom-0 left-full ml-1"}`}
           >
             {extra}
             {visible.map((it) => (
@@ -1598,6 +1607,7 @@ function CancelBranch({ branchId }: { branchId: string }) {
     if (!ok) return void toast.error(t("cancelBranchFailed"));
     list?.reload();
     toast(t("branchCancelledToast"), {
+      duration: 8000,
       action: { label: t("branchRestore"), onClick: () => void archive(false).then((back) => { list?.reload(); if (back) router.push(`/chat/${branchId}`); }) },
     });
     // Back to where the branch lives: its project's conversation, else the main one.

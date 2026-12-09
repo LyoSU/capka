@@ -10,7 +10,7 @@ import { log } from "@/lib/log";
 /** Finish deleting a tombstoned project: tear down its sandbox + workspace, detach
  *  its folders, then physically remove the row (FK cascades drop its skills,
  *  connectors, policies and memory; its chats fall back to project-less via SET NULL;
- *  automations were already paused and its main conversation demoted in the delete
+ *  automations were already paused and its main conversation archived in the delete
  *  transaction). Idempotent — every step tolerates being run again after
  *  a partial failure, so the worker retry can safely re-drive it. A project's
  *  workspace session key IS the project id (workspaceSessionKey). */

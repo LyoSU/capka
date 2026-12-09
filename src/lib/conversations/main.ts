@@ -69,8 +69,9 @@ export async function ensureMainConversation(
 
 /**
  * The inverse of a project's main: demote it to an ordinary branch named after the
- * project. Must run before the project row is physically deleted — `chats.project_id`
- * is ON DELETE SET NULL, which would otherwise turn the project's main into a SECOND
+ * project, archived — it goes with the project (restorable from the archive) instead
+ * of lingering among the person's live branches. Must run before the project row is
+ * physically deleted — `chats.project_id` is ON DELETE SET NULL, which would otherwise turn the project's main into a SECOND
  * personal main, the unique index would reject it, and the project's tombstone would
  * be stuck forever. Called in the tombstone transaction and again in `teardownProject`
  * (a main can be created between the two only by a request that read the project as
@@ -78,7 +79,7 @@ export async function ensureMainConversation(
  */
 export async function retireProjectMain(projectId: string, tx: Executor = db): Promise<void> {
   await tx.update(chats)
-    .set({ kind: "branch", title: sql`(select ${projects.name} from ${projects} where ${projects.id} = ${projectId})` })
+    .set({ kind: "branch", archived: true, title: sql`(select ${projects.name} from ${projects} where ${projects.id} = ${projectId})` })
     .where(and(eq(chats.projectId, projectId), eq(chats.kind, "main")));
 }
 

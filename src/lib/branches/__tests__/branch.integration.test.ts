@@ -84,7 +84,7 @@ async function wipe() {
   await pool.query(`UPDATE chats SET active_leaf_id = NULL WHERE user_id = $1`, [U]);
   await pool.query(`DELETE FROM messages WHERE chat_id IN (SELECT id FROM chats WHERE user_id = $1)`, [U]);
   await pool.query(`DELETE FROM chats WHERE user_id = $1 AND id NOT IN ($2, $3)`, [U, M, PM]);
-  await pool.query(`UPDATE chats SET kind = 'main', title = NULL WHERE id IN ($1, $2)`, [M, PM]);
+  await pool.query(`UPDATE chats SET kind = 'main', title = NULL, archived = false WHERE id IN ($1, $2)`, [M, PM]);
 }
 
 run("branches started by the main conversation's agent", () => {

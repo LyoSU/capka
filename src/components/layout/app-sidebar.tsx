@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
-import { LogOut, Monitor, Moon, MoreHorizontal, MessageCircle, Rows2, Search, Settings, ShieldCheck, Sun } from "lucide-react";
+import { File, LogOut, Monitor, Moon, MoreHorizontal, MessageCircle, Rows2, Search, Settings, ShieldCheck, Sun } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { RESIZE_HANDLE_CLASS, shouldExpand, useResizableWidth } from "@/hooks/use-resizable-width";
 import {
@@ -43,6 +43,7 @@ import { cn } from "@/lib/utils";
 
 const subscribeNever = () => () => {};
 const openPalette = () => window.dispatchEvent(new Event("open-command-palette"));
+const openFiles = () => window.dispatchEvent(new Event("open-files"));
 const THEMES = [["system", Monitor], ["light", Sun], ["dark", Moon]] as const;
 
 /** Up to two letters for the avatar when a person has no photo. */
@@ -146,6 +147,7 @@ export function AppSidebar() {
   const needsYou = chats.filter((c) => branchState(c) === "needs_you").length;
   const mainNeedsYou = mains.some((m) => !m.projectId && branchState(m) === "needs_you");
   const tb = useTranslations("branches.status");
+  const tf = useTranslations("conversation.header");
 
   // On a phone the nav is a sheet: navigating, or Back, puts it away.
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
@@ -237,6 +239,16 @@ export function AppSidebar() {
                 <NavMark need={needsYou > 0} label={t("branchesNeedYou", { count: needsYou })} />
               </SidebarMenuButton>
             </SidebarMenuItem>
+            {/* A phone's bar has no room for a conversation's files (Phone mockup):
+                they open from here, over the conversation the drawer came from. */}
+            {isMobile && (pathname === "/" || /^\/projects\/[^/]+$/.test(pathname)) && (
+              <SidebarMenuItem>
+                <SidebarMenuButton onClick={() => { setOpenMobile(false); openFiles(); }} aria-haspopup="dialog">
+                  <File />
+                  <span className="min-w-0 flex-1 truncate">{tf("files")}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
           </SidebarMenu>
         </SidebarGroup>
         <ProjectsNav />

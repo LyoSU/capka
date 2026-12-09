@@ -90,7 +90,8 @@ export default function PdfDocument({ data, selectionBar }: {
   useEffect(() => {
     const el = scrollerRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    // Fit is to the width inside the dark theme's margin (below).
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth - 2 * parseFloat(getComputedStyle(el).paddingLeft)));
     ro.observe(el);
     return () => ro.disconnect();
   }, [doc]);
@@ -319,12 +320,15 @@ export default function PdfDocument({ data, selectionBar }: {
         onScroll={onScroll}
         tabIndex={0}
         aria-label={t("pdfDocument")}
-        className="h-full overflow-auto overscroll-contain outline-none [touch-action:pan-x_pan-y]"
+        // In the dark theme the pages stay white, as authored, so they sit on the
+        // dark paper as sheets: a margin round them and a gap between, instead of
+        // one white column filling the pane under a dark band.
+        className="h-full overflow-auto overscroll-contain outline-none [touch-action:pan-x_pan-y] dark:p-3"
       >
         {!doc || !scale ? (
           <ViewerLoading />
         ) : (
-          <div ref={contentRef} className="mx-auto flex w-max min-w-full flex-col items-center" style={{ paddingBottom: 72 }} data-preview-text="">
+          <div ref={contentRef} className="mx-auto flex w-max min-w-full flex-col items-center dark:gap-3" style={{ paddingBottom: 72 }} data-preview-text="">
             {sizes.map(([w, h], i) => (
               <PdfPage
                 key={i}
@@ -447,11 +451,12 @@ function PdfPage({ doc, index, scale, width, height, near, register, onSize }: {
     <div
       ref={setBox}
       data-page={index}
-      className={cn(styles.page, "relative shrink-0 overflow-hidden", !drawn && "animate-pulse bg-fill motion-reduce:animate-none")}
+      className={cn(styles.page, "relative shrink-0 overflow-hidden dark:rounded-mark", !drawn && "animate-pulse bg-fill motion-reduce:animate-none")}
       style={{ width: Math.floor(width * scale), height: Math.floor(height * scale), "--total-scale-factor": scale } as React.CSSProperties}
     >
       {/* The page is the reader's paper continued: no frame, no shadow. It stays
-          white in the dark theme too, as the document was authored. */}
+          white in the dark theme too, as the document was authored (a sheet there,
+          see the scroller). */}
       <div ref={hostRef} className="absolute inset-0" />
       <div ref={textRef} className="textLayer" />
     </div>

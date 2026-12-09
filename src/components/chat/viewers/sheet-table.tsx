@@ -144,19 +144,20 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
   const labelW = totalLabel ? Math.min(176, 28 + 8.5 * totalLabel.length) : 0;
   // A number column fits its longest number as shown (re-set in the locale, so
   // "1004000" grows to "1 004 000") and its total: a number is never cut or wrapped.
+  // A text column fits its longest value up to 220px (a note keeps wrapping), so a label
+  // never wraps when a sort brings its longest value up ("Менеджер 186"). Measured
+  // over the data set, never the order: sorting leaves every width where it was.
   const natural = useMemo(
     () =>
       sheet.widths.map((w, c) => {
         const col = info[c];
-        let need = 0;
-        if (col.numeric) {
-          let len = col.total !== null ? localNumber(col.total, locale, col.frac, { group: col.group }).length : 0;
-          for (const row of sheet.rows.slice(0, 2000)) {
-            const cell = row[c];
-            if (typeof cell === "object" && cell?.n !== undefined) len = Math.max(len, cellNumber(cell, locale, col.group).length);
-          }
-          need = 30 + CHAR_PX * len;
+        let len = col.numeric && col.total !== null ? localNumber(col.total, locale, col.frac, { group: col.group }).length : 0;
+        for (const row of sheet.rows.slice(0, 2000)) {
+          const cell = row[c];
+          if (typeof cell === "object" && cell?.n !== undefined) len = Math.max(len, cellNumber(cell, locale, col.group).length);
+          else if (!col.numeric && !(typeof cell === "object" && (cell?.cs ?? 1) > 1)) len = Math.max(len, cellText(cell).length);
         }
+        const need = col.numeric ? 30 + CHAR_PX * len : Math.min(220, 30 + CHAR_PX * len);
         const head = header ? Math.min(320, 42 + CHAR_PX * Math.max(...names[c].split(/\s+/).map((x) => x.length))) : 0;
         return Math.max(w, need, head, c === 0 ? labelW : 0);
       }),
@@ -359,7 +360,7 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
         onScroll={onScroll}
         className={cn("relative min-h-0 flex-1 overflow-auto overscroll-contain", isMobile && header && "snap-x snap-mandatory")}
         // On a phone the edge is a column boundary, so the fade stays inside the cell padding.
-        style={view.left + view.width < tableW - 1 ? { maskImage: `linear-gradient(to left, transparent, #000 ${isMobile && header ? "0.875rem" : "3rem"})` } : undefined}
+        style={view.left + view.width < tableW - 1 ? { maskImage: `linear-gradient(to left, transparent, #000 ${isMobile && header ? "0.875rem" : "5rem"})` } : undefined}
         data-preview-text=""
       >
         {n === 0 && sheet.rows.length > 0 ? (

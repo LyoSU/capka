@@ -53,8 +53,9 @@ describe("code blocks", () => {
     expect(rule('[data-streamdown="code-block-body"] {')).toMatch(/font-family:\s*var\(--font-mono\)/);
   });
 
-  it("copy is a 44px control, out of the way at rest where a hover exists", () => {
-    expect(rule('[data-streamdown="code-block-actions"] > button,')).toMatch(/width:\s*2\.75rem/);
+  it("copy is a dense control that grows to 44px on touch, out of the way at rest where a hover exists", () => {
+    expect(rule('[data-streamdown="code-block-actions"] > button,')).toMatch(/width:\s*2\.25rem/);
+    expect(css).toMatch(/@media \(pointer: coarse\) \{\s*\[data-streamdown="code-block-actions"\] > button,\s*\[data-streamdown="mermaid-block-actions"\] > button \{\s*width: 2\.75rem;/);
     expect(css).toMatch(/@media \(hover: hover\) \{\s*\[data-streamdown="code-block-actions"\],\s*\[data-streamdown="mermaid-block-actions"\] \{\s*opacity: 0;/);
   });
 });

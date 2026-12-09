@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
-import { replyDoc, replyLayout, replySegments } from "../conversation/reply-doc";
+import { replyLayout, replySegments } from "../conversation/reply-doc";
 import { branchRuns } from "../conversation/use-conv-effects";
 import { digestIndex } from "../conversation/conv-digest";
 import { Markdown } from "../markdown";
@@ -29,34 +29,42 @@ describe("replySegments", () => {
   });
 });
 
-describe("replyDoc", () => {
+const kind = (l: ReturnType<typeof replyLayout>) => (l.doc ? "doc" : l.segments.some((x) => x.kind === "table") ? "table" : "bubble");
+const STUB = `Ось короткий підсумок **квартальних показників**, які ви просили.\n\n${TABLE}\n\nЩоб перерахувати це самостійно:\n\n${CODE}\n\n${LIST}\n\nСкажіть, якщо потрібен графік.`;
+const LONG = `Коротко: все гаразд.\n\n${"Довге пояснення. ".repeat(90)}\n\nА ще ось:\n\n${TABLE}`;
+const HEADED = `## Порівняння постачальників\n\n${"Текст розділу. ".repeat(12)}\n\n## Висновок\n\n${"Ще текст. ".repeat(10)}\n\n${CODE}`;
+const TABLE_FIRST = `${TABLE}\n\n${"Пояснення до таблиці. ".repeat(70)}\n\n# не заголовок у тексті`;
+
+describe("replyLayout", () => {
   it("a short answer stays a bubble", () => {
-    expect(replyDoc("Найвигідніший — «Агро-Захід»: дешевший на 7%, везе за два дні.")).toBeNull();
+    expect(kind(replyLayout("Найвигідніший — «Агро-Захід»: дешевший на 7%, везе за два дні."))).toBe("bubble");
   });
 
-  it("a lead and one table stay in the conversation (the table gets its own card)", () => {
-    expect(replyDoc(`Ось перші рядки, які ви просили, щоб порівняти регіони за кварталами.\n\n${TABLE}\n\nНайбільший — Схід, найшвидше росте Захід, тож варто підтримати Південь.`)).toBeNull();
+  it("a table, code and a list that stay short: bubbles around one table card, no document", () => {
+    const l = replyLayout(STUB);
+    expect(l.doc).toBeNull();
+    expect(l.segments.map((x) => x.kind)).toEqual(["prose", "table", "prose"]);
   });
 
-  it("a table with code and a list is a document, led by its first plain paragraph", () => {
-    const lead = "Ось короткий підсумок квартальних показників, які ви просили.";
-    const d = replyDoc(`${lead}\n\n${TABLE}\n\nЩоб перерахувати це самостійно:\n\n${CODE}\n\n${LIST}\n\nСкажіть, якщо потрібен графік.`);
-    expect(d).not.toBeNull();
-    expect(d!.lead).toBe(lead);
+  it("the second heading starts the document, titled by the first", () => {
+    const l = replyLayout(HEADED);
+    expect(l.doc?.title).toBe("Порівняння постачальників");
+    expect(l.segments.map((x) => x.text.trim().split("\n")[0])).toEqual(["## Порівняння постачальників"]);
   });
 
-  it("two headings make a document, titled by the first", () => {
-    const text = `## Порівняння постачальників\n\n${"Текст розділу. ".repeat(12)}\n\n## Висновок\n\n${"Ще текст. ".repeat(10)}`;
-    expect(replyDoc(text)?.title).toBe("Порівняння постачальників");
-    expect(replyDoc(text)?.lead).toBeNull();
+  it("past the length, the next block starts the document; what came before stays", () => {
+    const l = replyLayout(LONG);
+    expect(l.doc).not.toBeNull();
+    expect(l.segments[0].text.startsWith("Коротко: все гаразд.")).toBe(true);
+    expect(l.segments.some((x) => x.kind === "table")).toBe(false);
   });
 
-  it("a long reply is a document", () => {
-    expect(replyDoc(`Коротко: все гаразд.\n\n${"Довге пояснення. ".repeat(90)}`)?.lead).toBe("Коротко: все гаразд.");
+  it("a heading-like line inside code is code: no title, no cut", () => {
+    expect(replyLayout(`Ось:\n\n\`\`\`python\n# Порахувати\n## ще\nprint(1)\n\`\`\``).doc).toBeNull();
   });
 });
 
-describe("while it streams, a reply takes its final shape", () => {
+describe("while it streams, a reply only grows into its final shape", () => {
   it("a table grows row by row: the row still being written is held back", () => {
     const s = replySegments(`Ось:\n\n${TABLE}\n| Центр | 7`, true);
     expect(s.map((x) => x.kind)).toEqual(["prose", "table"]);
@@ -68,12 +76,27 @@ describe("while it streams, a reply takes its final shape", () => {
     expect(s.map((x) => [x.kind, x.text.trim()])).toEqual([["prose", "Ось:"]]);
   });
 
-  it("the shape it streams in is the shape it ends in", () => {
-    const text = `Ось короткий підсумок квартальних показників, які ви просили.\n\n${TABLE}\n\nЩоб перерахувати це самостійно:\n\n${CODE}\n\n${LIST}\n\nСкажіть, якщо потрібен графік.`;
-    const live = replyLayout(text, { live: true });
-    const done = replyLayout(text, { live: false });
-    expect(live.doc?.lead).toBe(done.doc?.lead);
-    expect(live.segments).toEqual(done.segments);
+  // Every prefix of the final text, character by character: what is on screen is a
+  // prefix of what will be. Earlier segments are final as they are; only the last one
+  // may still grow; once the document card is there the part above it never changes;
+  // and the kind goes only bubble → table card → document, never back.
+  it.each([["stub", STUB], ["long", LONG], ["headed", HEADED], ["table first", TABLE_FIRST]])("%s", (_, text) => {
+    const done = replyLayout(text);
+    const order = ["bubble", "table", "doc"];
+    let prev = "bubble";
+    for (let n = 1; n <= text.length; n++) {
+      const l = replyLayout(text.slice(0, n), { live: n < text.length });
+      const k = kind(l);
+      expect(order.indexOf(k), `${n}`).toBeGreaterThanOrEqual(order.indexOf(prev));
+      if (k === "doc") expect(kind(done)).toBe("doc");
+      prev = k;
+      if (l.doc) { expect(l.segments, `${n}`).toEqual(done.segments); continue; }
+      l.segments.forEach((s, i) => {
+        expect(s.kind, `${n}`).toBe(done.segments[i].kind);
+        if (i < l.segments.length - 1) expect(s.text, `${n}`).toBe(done.segments[i].text);
+        else expect(done.segments[i].text.startsWith(s.text.replace(/\n+$/, "")), `${n}: ${JSON.stringify(s.text.slice(-40))}`).toBe(true);
+      });
+    }
   });
 
   it("a files-only reply is never folded into a document card; its paths become the files card", () => {

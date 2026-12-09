@@ -82,8 +82,8 @@ export const DELETE = apiHandler(async (_req, { params }) => {
   }
 
   // Tombstone transaction: pause automations (so none keeps firing without the
-  // project's files/memory/connectors), demote the project's main conversation to an
-  // ordinary branch (it outlives the project, like every other chat), and set deletedAt — after commit the project
+  // project's files/memory/connectors), archive the project's main conversation (it goes
+  // with the project, restorable from the archive; its branches stay), and set deletedAt — after commit the project
   // vanishes from every query (they all filter deletedAt is null). The active-task
   // check is REPEATED inside the transaction (after the tombstone write): a turn
   // that got enqueued between the pre-check above and here forces a rollback, so we

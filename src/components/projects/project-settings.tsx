@@ -74,7 +74,7 @@ function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent inMain>
         <DialogHeader>
           <DialogTitle>{t("new")}</DialogTitle>
           <DialogDescription>{t("createDesc")}</DialogDescription>
@@ -167,7 +167,7 @@ function ProjectSettingsDialog({ projectId, onClose }: { projectId: string; onCl
   return (
     <>
       <Dialog open={!deleting} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent size="wide">
+        <DialogContent size="wide" inMain>
           <DialogHeader>
             <DialogTitle>{t("settingsTitle")}</DialogTitle>
           </DialogHeader>
@@ -181,8 +181,8 @@ function ProjectSettingsDialog({ projectId, onClose }: { projectId: string; onCl
             <form
               id="project-settings"
               onSubmit={(e) => { e.preventDefault(); void save(); }}
-              // What the project is on the left, what the assistant may do on the right;
-              // one column on a phone.
+              // What the project is and may reach on the left, what the assistant is told
+              // on the right — two columns of about one height; one column on a phone.
               className="-mx-7 grid min-h-0 items-start gap-x-8 gap-y-5 overflow-y-auto px-7 py-1 md:grid-cols-2"
             >
               <div className="flex flex-col gap-5">
@@ -192,11 +192,6 @@ function ProjectSettingsDialog({ projectId, onClose }: { projectId: string; onCl
                 <Field id="project-description" label={t("form.description")}>
                   <Input id="project-description" value={form.description} maxLength={2000} placeholder={t("form.descriptionPlaceholder")} onChange={(e) => set("description", e.target.value)} />
                 </Field>
-                <Field id="project-instructions" label={t("form.systemPrompt")} hint={t("form.systemPromptHint")}>
-                  <Textarea id="project-instructions" value={form.systemPrompt} maxLength={20000} className="min-h-32 max-h-72" placeholder={t("form.systemPromptPlaceholder")} onChange={(e) => set("systemPrompt", e.target.value)} />
-                </Field>
-              </div>
-              <div className="flex flex-col gap-5">
                 <Group>
                   <SettingRow
                     title={t("form.internet")}
@@ -206,6 +201,11 @@ function ProjectSettingsDialog({ projectId, onClose }: { projectId: string; onCl
                     control={<Switch aria-label={t("form.internet")} checked={form.internet} disabled={!form.profile.capabilities.sandbox} onCheckedChange={(v) => set("internet", v)} />}
                   />
                 </Group>
+              </div>
+              <div className="flex flex-col gap-5">
+                <Field id="project-instructions" label={t("form.systemPrompt")} hint={t("form.systemPromptHint")}>
+                  <Textarea id="project-instructions" value={form.systemPrompt} maxLength={20000} className="min-h-32 max-h-72" placeholder={t("form.systemPromptPlaceholder")} onChange={(e) => set("systemPrompt", e.target.value)} />
+                </Field>
                 {/* Which model runs here and how the assistant is composed are plumbing:
                     admins only, folded away so the form reads as plain language. */}
                 {isAdmin && (

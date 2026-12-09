@@ -31,8 +31,9 @@ const INK = { need: "text-state-need", err: "text-state-err", work: "text-state-
  * card and no progress: those live in the branches panel and the branch's own header.
  * Live through the list's event stream (`started`). Until a list holds the branch the
  * line says only what the row itself knows — `state` from a report, working for a call
- * on screen right now, otherwise no glyph at all — so the first paint never shows a
- * state the list then takes back. Gone (deleted) only when the open main's own list of
+ * on screen right now — so the first paint never shows a state the list then takes
+ * back; knowing neither, it waits unseen for the list's first answer and fades in with
+ * its state, rather than painting plain and then popping a colour. Gone (deleted) only when the open main's own list of
  * branches, read after the line appeared, does not hold it.
  */
 export function BranchCard({ branchId, title, live, state }: { branchId?: string; title: string; live?: boolean; state?: "done" | "failed" }) {
@@ -59,7 +60,7 @@ export function BranchCard({ branchId, title, live, state }: { branchId?: string
       {list && chat !== undefined && !cancelled && <span className="sr-only"> — {t(branchCardStatus(chat))}</span>}
     </>
   );
-  const shape = "my-1 flex min-h-11 max-w-full items-center gap-1.5 text-meta font-semibold";
+  const shape = cn("my-1 flex min-h-11 max-w-full items-center gap-1.5 text-meta font-semibold transition-opacity duration-200", list && !list.loaded && !tone && "opacity-0");
   // A published conversation has no list (and no access); a deleted branch has nowhere to go.
   if (!list || !branchId || chat === null) return <p className={cn(shape, "text-muted-foreground")}>{body}</p>;
   return (

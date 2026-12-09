@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { SettingsNote } from "@/components/settings/shell";
 import { useTelegramLink } from "@/components/settings/telegram-link";
 import { useIsAdmin } from "@/hooks/use-is-admin";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 /**
  * Where Capka tells you things. Only real controls are rows: copying questions and
@@ -21,11 +22,17 @@ export default function NotificationsSection() {
   const t = useTranslations("settings.notifications");
   const { link, setPrompts } = useTelegramLink();
   const isAdmin = useIsAdmin();
-  const go = (href: string, label: string) => (
-    <Link href={href} replace className={buttonVariants({ variant: "fill", size: "dense" })}>
-      {label}
-    </Link>
-  );
+  const mobile = useIsMobile();
+  // A row whose action is a link: at the row's end on a wide screen; under the
+  // words on a phone, so the title keeps its line instead of wrapping against it.
+  const linkRow = (title: string, hint: string, href: string, label: string) => {
+    const go = (
+      <Link href={href} replace className={buttonVariants({ variant: "fill", size: "dense" })}>
+        {label}
+      </Link>
+    );
+    return <SettingRow title={title} hint={hint} control={mobile ? undefined : go}>{mobile ? go : undefined}</SettingRow>;
+  };
   const toggle = async (on: boolean) => {
     if (!(await setPrompts(on))) toast.error(t("saveFailed"));
   };
@@ -41,11 +48,11 @@ export default function NotificationsSection() {
             control={<Switch aria-label={t("telegram")} checked={link.prompts} onCheckedChange={toggle} />}
           />
         ) : link?.botUsername ? (
-          <SettingRow title={t("telegram")} hint={t("telegramOff")} control={go("/settings/connectors#telegram", t("connect"))} />
+          linkRow(t("telegram"), t("telegramOff"), "/settings/connectors#telegram", t("connect"))
         ) : link && isAdmin ? (
-          <SettingRow title={t("telegram")} hint={t("telegramSetup")} control={go("/admin/rules", t("setup"))} />
+          linkRow(t("telegram"), t("telegramSetup"), "/admin/rules", t("setup"))
         ) : null}
-        <SettingRow title={t("automations")} hint={t("automationsHint")} control={go("/settings/automations", t("open"))} />
+        {linkRow(t("automations"), t("automationsHint"), "/settings/automations", t("open"))}
       </Group>
       <SettingsNote icon={BellDot}>
         <p className="font-medium">{t("decision")}</p>

@@ -118,18 +118,28 @@ function Bar({ file, index, count, go, onClose, closeLabel, extra, phone, title:
     </Hint>
   );
 
+  // On a phone a document with sections says its name once, as its own title:
+  // the bar keeps the sections (and the paging, when there is a set). The chips
+  // row is solid, so the text passing under it never shows between the chips.
   if (phone)
     return (
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <IconButton label={closeLabel} variant="glass" onClick={onClose}><ChevronLeft /></IconButton>
-          <div className="glass flex min-h-control min-w-0 flex-1 items-center rounded-full pr-1">
-            {name}
-            {paging}
-          </div>
+          {sections && !paging ? (
+            <>
+              <Title className="sr-only">{file.name}</Title>
+              <Chips {...sections} className="flex-1 rounded-full bg-popover p-1 shadow-float" />
+            </>
+          ) : (
+            <div className={cn("glass flex min-h-control min-w-0 items-center rounded-full pr-1", sections ? "ml-auto pl-1" : "flex-1")}>
+              {sections ? <Title className="sr-only">{file.name}</Title> : name}
+              {paging}
+            </div>
+          )}
           {download}
         </div>
-        {sections && <Chips {...sections} className="glass rounded-bar p-1" />}
+        {sections && paging && <Chips {...sections} className="rounded-bar bg-popover p-1 shadow-float" />}
       </div>
     );
 

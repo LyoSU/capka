@@ -205,17 +205,23 @@ export function BranchList({ project, archive }: { project?: string; archive?: b
 
   return (
     <div className="h-full overflow-y-auto">
-      {/* The phone wears the conversation's bar, "Branches" selected (Phone mockup). */}
-      {!archive && (
-        <div className="sticky top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:hidden">
+      {/* The phone wears the conversation's bar, "Branches" selected (Phone mockup); the
+          archive, the glass back pill every window wears. */}
+      <div className="sticky top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:hidden">
+        {archive ? (
+          <Link href="/branches" className={buttonVariants({ variant: "glass", className: "gap-1 pr-4.5 pl-3" })}>
+            <ChevronLeft />
+            {t("back")}
+          </Link>
+        ) : (
           <PhoneBar projectId={project} projectName={projectName} view="branches" />
-        </div>
-      )}
+        )}
+      </div>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-6 pb-16 md:px-6 md:pt-10">
         <header className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
             {archive && (
-              <IconButton label={t("back")} render={<Link href="/branches" />} nativeButton={false} className="-ml-3">
+              <IconButton label={t("back")} render={<Link href="/branches" />} nativeButton={false} className="-ml-3 max-md:hidden">
                 <ChevronLeft />
               </IconButton>
             )}

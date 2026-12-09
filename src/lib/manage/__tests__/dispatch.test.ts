@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { z } from "zod";
 import { createRegistry } from "../registry";
-import { dispatch, applyPending, requiresApproval } from "../dispatch";
+import { dispatch, applyPending, requiresApproval, preview } from "../dispatch";
 import { memPendingStore } from "./mem-pending";
 import type { Control, ManageContext } from "../types";
 
@@ -89,6 +89,20 @@ describe("manage/dispatch", () => {
       expect(res.data.undoPendingId).toBeTruthy();
     }
     expect(audit).toHaveBeenCalledOnce();
+  });
+
+  it("the change card gets prose whole and unquoted; the one-line summary keeps the control's short format", async () => {
+    const cut = (v: string) => `"${v.slice(0, 10)}..."`;
+    const { control, cell } = memControl({ id: "user.note", scope: "user", requiredRole: "user", risk: "safe", format: cut });
+    cell.value = "Be formal and thorough";
+    const long = "Answer briefly and keep every table short";
+    const res = await dispatch(createRegistry([control]), ctx(), { action: "set", target: "user.note", value: long });
+    if (res.status !== "ok" || res.render !== "setting") throw new Error("expected a setting result");
+    expect(res.data.before).toBe("Be formal and thorough");
+    expect(res.data.after).toBe(long);
+    expect(res.summary).toContain(cut(long));
+    const pv = await preview(createRegistry([control]), ctx(), { action: "set", target: "user.note", value: "x".repeat(150) + " " + "y".repeat(60) });
+    expect(pv?.body).toBeTruthy();
   });
 
   it("surfaces reloadOnApply on the setting result so the UI can refresh (e.g. after a locale change)", async () => {
