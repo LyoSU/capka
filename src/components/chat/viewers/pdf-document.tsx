@@ -450,9 +450,9 @@ function PdfPage({ doc, index, scale, width, height, near, register, onSize }: {
       className={cn(styles.page, "relative shrink-0 overflow-hidden", !drawn && "animate-pulse bg-fill motion-reduce:animate-none")}
       style={{ width: Math.floor(width * scale), height: Math.floor(height * scale), "--total-scale-factor": scale } as React.CSSProperties}
     >
-      {/* The page is the reader's paper continued: no frame, no shadow. In the dark
-          its white turns to the dark paper's ink and ground, not a lit sheet. */}
-      <div ref={hostRef} className="absolute inset-0 dark:[filter:invert(.92)_hue-rotate(180deg)]" />
+      {/* The page is the reader's paper continued: no frame, no shadow. It stays
+          white in the dark theme too, as the document was authored. */}
+      <div ref={hostRef} className="absolute inset-0" />
       <div ref={textRef} className="textLayer" />
     </div>
   );
