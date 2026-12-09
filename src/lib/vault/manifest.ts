@@ -33,11 +33,11 @@ async function recentFacts(spaceId: string): Promise<ManifestText[]> {
  *  on the writers themselves, and the projection re-applies it for rows that
  *  predate it — so this fence may keep assuming one bounded line.
  */
-function quoted(s: ManifestText): string {
+export function quoted(s: string): string {
   // `fitStatement` collapses \r and \n; Unicode's own line and paragraph separators
   // end a line too, and a guillemet inside would close the fence early. Both are
-  // neutralised here, the one place a fact or a rule is fenced, not in the stored text
-  // (a person's «…» stays theirs on the memory page).
+  // neutralised here and in extraction's <existing> list, the places a fact or a rule
+  // is fenced, not in the stored text (a person's «…» stays theirs on the memory page).
   return `«${s.replace(/\s*[\u2028\u2029\u0085]+\s*/g, " ").replace(/«/g, "‹").replace(/»/g, "›")}»`;
 }
 

@@ -4,6 +4,7 @@ import { spaceForScope } from "./candidates";
 import { attachEvidence, createClaim, findExactDuplicate, ruleClass, updateClaim } from "./claims";
 import { classify, type Grounding } from "./grounding";
 import { listMemoryToolRows } from "./model-view";
+import { quoted } from "./manifest";
 import { supersedeBlock } from "./write-tools";
 
 /** What the caller's aux-model wrapper looks like from here. The runner builds it on
@@ -193,7 +194,7 @@ export async function extractFromTurn(args: {
   generate: GenerateFn;
 }): Promise<ExtractionOutcome> {
   const existing = args.existing?.length
-    ? `<existing>\n${args.existing.map((f, i) => `[${i + 1}] «${f.statement}»${f.rule ? " (rule)" : ""}`).join("\n")}\n</existing>\n`
+    ? `<existing>\n${args.existing.map((f, i) => `[${i + 1}] ${quoted(f.statement)}${f.rule ? " (rule)" : ""}`).join("\n")}\n</existing>\n`
     : "";
   let result: { text: string; finishReason: string };
   try {

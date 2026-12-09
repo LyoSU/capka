@@ -1319,8 +1319,23 @@
   background: var(--hover);
 }
 /* On touch the 22–24px squares (code, diagram and table controls, in a reply and in
-   the reader) keep their look but take a 44px hit area, centred on the glyph. */
+   the reader) keep their look but take a 44px hit area, centred on the glyph. The
+   squares sit 22px apart so no area covers a neighbour's glyph, and the code bar is
+   44px tall with 10px at its end so the block's clip does not cut the areas. */
 @media (pointer: coarse) {
+  [data-streamdown="code-block-actions"],
+  [data-streamdown="mermaid-block-actions"],
+  [data-streamdown="table-wrapper"] > :first-child:not(:last-child) {
+    gap: 1.375rem;
+  }
+  [data-streamdown="code-block-header"] {
+    height: 2.75rem;
+  }
+  [data-streamdown="code-block"] > div:has(> [data-streamdown="code-block-actions"]) {
+    height: 2.75rem;
+    margin-top: -2.75rem;
+    padding-inline-end: 0.625rem;
+  }
   [data-streamdown="code-block-actions"] > button,
   [data-streamdown="mermaid-block-actions"] > button,
   [data-streamdown="table-wrapper"] > :first-child:not(:last-child) button {
