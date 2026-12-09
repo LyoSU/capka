@@ -46,7 +46,7 @@ import { useIsAdmin } from "@/hooks/use-is-admin";
 import { useBilling } from "@/hooks/use-billing";
 import { useShortcutLabel } from "@/hooks/use-shortcut-label";
 import { useBranchList } from "@/hooks/use-branch-list";
-import { BranchStateBadge } from "@/components/branches/branch-list";
+import { BranchStateBadge } from "@/components/branches/branch-card";
 import { SETTINGS_DIRECTORY, visibleSettings } from "@/lib/settings-directory";
 import { DRAFT_PREFIX } from "@/components/chat/use-chat-draft";
 

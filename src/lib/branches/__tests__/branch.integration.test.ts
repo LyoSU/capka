@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 import { MockLanguageModelV3 } from "ai/test";
 
 /**
@@ -29,7 +29,9 @@ vi.mock("@/lib/rate-limit", async (importOriginal) => ({
 import { pool } from "@/lib/db";
 import { makeBranchTool, BRANCH_MAX_OPEN } from "../tool";
 import { prepareRun } from "@/lib/tasks/run-context";
-import { commitTurnOutcome } from "@/lib/tasks/queue";
+import { commitTurnOutcome, reconcileZombies } from "@/lib/tasks/queue";
+import { mainConversationOrigin } from "@/lib/tasks/runner";
+import { answerAskForUser } from "@/lib/ask/authed";
 import { claimFinishedJobs, dispatchChat, JOB_FOLLOWUP_CHAIN_MAX } from "@/lib/tasks/background-jobs";
 import { retireProjectMain } from "@/lib/conversations/main";
 import { workspaceSessionKey } from "@/lib/sandbox/workspace";
@@ -282,6 +284,68 @@ run("branches started by the main conversation's agent", () => {
       expect(await mainTasks()).toHaveLength(0);
     });
 
+    it("a main and its branches cannot keep each other going: the chain is carried round the loop", async () => {
+      // Each lap: the main's turn (its payload's jobChain) starts a branch, the branch's
+      // turn reports with the chain it was queued with, the main gets a follow-up.
+      let chain = 0;
+      let branches = 0;
+      for (let lap = 0; lap < 10; lap++) {
+        const t = makeBranchTool({ chatKind: "main", chatId: M, userId: U, messageId: `loop-${lap}`, requestModel: "mock/model", jobChain: chain, taint: { seen: () => false } });
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const out = (await (t.start_branch as any).execute({ title: `Lap ${lap}`, brief: "Again." }, { toolCallId: "c", messages: [] })) as Out;
+        branches++;
+        const [task] = await q<{ id: string; payload: { jobChain: number; replyParentId: string } }>(`SELECT id, payload FROM tasks WHERE chat_id = $1`, [out.branchId]);
+        await pool.query(`INSERT INTO messages (id, chat_id, parent_id, role, content, metadata) VALUES ($1,$2,$3,'assistant','','{"status":"running"}')`,
+          [`${task.id}-a`, out.branchId, task.payload.replyParentId]);
+        await pool.query(`UPDATE tasks SET status = 'running', worker_id = 'w' WHERE id = $1`, [task.id]);
+        await commitTurnOutcome({
+          taskId: task.id, workerId: "w", status: "completed",
+          message: { id: `${task.id}-a`, content: "Done.", metadata: { status: "completed" } },
+          report: { state: "done", summary: "Done.", chain: task.payload.jobChain },
+        });
+        await pool.query(`UPDATE tasks SET status = 'completed' WHERE chat_id = $1`, [M]); // the previous follow-up ended
+        await dispatchChat(M);
+        const [followUp] = await q<{ payload: { jobChain: number } }>(`SELECT payload FROM tasks WHERE chat_id = $1 AND status = 'queued'`, [M]);
+        if (!followUp) break;
+        chain = followUp.payload.jobChain;
+      }
+      expect(branches).toBe(JOB_FOLLOWUP_CHAIN_MAX + 1);
+      // Every report was written into the main; the last one waits for the person.
+      expect((await reports(M)).every((r) => r.status === "delivered")).toBe(true);
+    });
+
+    it("the main's follow-up goes back to the channel the branch was asked from, never as prompts-only", async () => {
+      const tg = { platform: "telegram" as const, telegramChatId: 7, locale: "uk" };
+      for (const [call, origin, expected] of [["o-1", tg, tg], ["o-2", { ...tg, promptsOnly: true }, undefined]] as const) {
+        await wipe();
+        const t = makeBranchTool({ chatKind: "main", chatId: M, userId: U, messageId: "o", origin, taint: { seen: () => false } });
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const out = (await (t.start_branch as any).execute({ title: "T", brief: "B" }, { toolCallId: call, messages: [] })) as Out;
+        const [task] = await q<{ id: string; payload: { reportOrigin?: unknown; origin?: unknown; replyParentId: string } }>(`SELECT id, payload FROM tasks WHERE chat_id = $1`, [out.branchId]);
+        // The branch itself never runs as that channel.
+        expect(task.payload.origin).toBeUndefined();
+        expect(task.payload.reportOrigin).toEqual(expected);
+        await pool.query(`INSERT INTO messages (id, chat_id, parent_id, role, content) VALUES ($1,$2,$3,'assistant','')`, [`${task.id}-a`, out.branchId, task.payload.replyParentId]);
+        await pool.query(`UPDATE tasks SET status = 'running', worker_id = 'w' WHERE id = $1`, [task.id]);
+        await commitTurnOutcome({
+          taskId: task.id, workerId: "w", status: "completed", message: { id: `${task.id}-a`, content: "Done.", metadata: {} },
+          report: { state: "done", summary: "Done.", chain: 0, origin: task.payload.reportOrigin as typeof tg | undefined },
+        });
+        await dispatchChat(M);
+        const [followUp] = await mainTasks() as { payload: { origin?: unknown } }[];
+        expect(followUp.payload.origin).toEqual(expected);
+      }
+    });
+
+    it("a stored prompts-only origin is not carried onto a follow-up, which would count it as Telegram", async () => {
+      await pool.query(`INSERT INTO background_jobs (id, chat_id, user_id, session_key, job_id, command, status, result, turn, finished_at)
+        VALUES ('brt-po', $1, $2, $1, 'j1', 'sleep 1', 'finished', '{"outcome":"done","exitCode":0}', $3::jsonb, now())`,
+        [M, U, JSON.stringify({ origin: { platform: "telegram", telegramChatId: 7, promptsOnly: true } })]);
+      await dispatchChat(M);
+      const [followUp] = await mainTasks() as { payload: { origin?: unknown } }[];
+      expect(followUp.payload.origin).toBeUndefined();
+    });
+
     it("past the chain bound the notice is written but no turn is spent", async () => {
       await answeredBranch("brt-d4", M);
       await commitTurnOutcome({
@@ -292,6 +356,48 @@ run("branches started by the main conversation's agent", () => {
       await dispatchChat(M);
       expect(await notices()).toHaveLength(1);
       expect(await mainTasks()).toHaveLength(0);
+    });
+  });
+
+  describe("recovery and Telegram", () => {
+    afterEach(async () => {
+      await pool.query(`DELETE FROM telegram_links WHERE user_id = $1`, [U]);
+    });
+
+    it("a branch turn reaped as a zombie reports the failure once", async () => {
+      await answeredBranch("brt-z1", M);
+      await pool.query(`UPDATE tasks SET lease_expires_at = now() - interval '1 minute', payload = '{"jobChain":2,"requestModel":"mock/model"}' WHERE id = 'brt-z1-t'`);
+      await pool.query(`UPDATE messages SET metadata = '{"status":"running","taskId":"brt-z1-t"}' WHERE id = 'brt-z1-a'`);
+      // A reaped turn the person typed in a branch reports nothing.
+      await answeredBranch("brt-z2", M, { parentPlatform: "web" });
+      await pool.query(`UPDATE tasks SET lease_expires_at = now() - interval '1 minute' WHERE id = 'brt-z2-t'`);
+      await pool.query(`UPDATE messages SET metadata = '{"status":"running","taskId":"brt-z2-t"}' WHERE id = 'brt-z2-a'`);
+      await reconcileZombies();
+      await reconcileZombies();
+      const rows = await reports(M);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ job_id: "brt-z1", chain: 2, turn: { requestModel: "mock/model" }, result: { outcome: "branch", state: "failed" } });
+    });
+
+    it("a branch of the main Telegram is pinned to sends its prompts there, named; another branch does not", async () => {
+      await pool.query(`INSERT INTO telegram_links (id, user_id, telegram_user_id, active_chat_id) VALUES ('brt-link', $1, 4242, $2)`, [U, M]);
+      const out = await start(M, "tg-1", { title: "Draft the letter" });
+      expect(await mainConversationOrigin(out.branchId!, U)).toEqual({ platform: "telegram", telegramChatId: 4242, locale: undefined, promptsOnly: true, branchTitle: "Draft the letter" });
+      expect(await mainConversationOrigin(M, U)).toEqual({ platform: "telegram", telegramChatId: 4242, locale: undefined, promptsOnly: true });
+      const other = await start(PM, "tg-2");
+      expect(await mainConversationOrigin(other.branchId!, U)).toBeUndefined();
+    });
+
+    it("answering a branch's question from Telegram resumes it prompts-only, still reporting to the main's channel", async () => {
+      const tg = { platform: "telegram" as const, telegramChatId: 4242 };
+      await answeredBranch("brt-q1", M);
+      await pool.query(`UPDATE tasks SET status = 'completed', payload = $1::jsonb WHERE id = 'brt-q1-t'`, [JSON.stringify({ requestModel: "mock/model", reportOrigin: tg })]);
+      const parts = [{ type: "tool-call", id: "ask-1", name: "ask", input: {}, answer: { form: { fields: [{ id: "q", label: "Which?", kind: "text" }] } } }];
+      await pool.query(`UPDATE messages SET metadata = $1::jsonb WHERE id = 'brt-q1-a'`, [JSON.stringify({ status: "awaiting_answer", taskId: "brt-q1-t", parts })]);
+      expect(await answerAskForUser(U, { messageId: "brt-q1-a", toolCallId: "ask-1", action: "submit", values: { q: "B" }, origin: tg })).toBe("applied");
+      const [cont] = await q<{ payload: Record<string, unknown> }>(`SELECT payload FROM tasks WHERE chat_id = 'brt-q1' AND status = 'queued'`);
+      expect(cont.payload.origin).toBeUndefined();
+      expect(cont.payload.reportOrigin).toEqual(tg);
     });
   });
 });

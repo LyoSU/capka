@@ -1,0 +1,184 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, createElement, useEffect } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
+import { NextIntlClientProvider } from "next-intl";
+import en from "../../../../messages/en.json";
+import uk from "../../../../messages/uk.json";
+
+/**
+ * A branch the main conversation's agent started is shown three ways: its live card
+ * where the tool was called, the muted notice when it reports back, and — inside the
+ * branch — its brief as a card rather than a bubble the person "said".
+ */
+
+const { events } = vi.hoisted(() => ({ events: { emit: (() => {}) as (e: unknown) => void } }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+// The real one prefetches on idle, which node does not have.
+vi.mock("next/link", async () => {
+  const { createElement: h } = await import("react");
+  return { default: ({ href, ...rest }: { href: string }) => h("a", { href, ...rest }) };
+});
+vi.mock("@/hooks/use-tab-state", () => ({ useTabState: () => {} }));
+vi.mock("@/lib/event-stream", () => ({
+  subscribeEvents: (l: { onMessage: (e: unknown) => void }) => { events.emit = l.onMessage; return () => {}; },
+}));
+
+import { BranchCard, branchCardStatus } from "../branch-card";
+import { BranchListProvider, useBranchList, type BranchItem } from "@/hooks/use-branch-list";
+import { ChatMessage } from "@/components/chat/message";
+import { toUIMessages } from "@/lib/chat/presenter";
+
+const item = (fields: Partial<BranchItem>): BranchItem => ({
+  id: "br_1", title: "Report", projectId: null, pinned: false, archived: false, updatedAt: null,
+  source: null, visibility: null, shareToken: null, ...fields,
+});
+
+describe("branchCardStatus", () => {
+  it("maps each state to its line", () => {
+    expect(branchCardStatus(item({ running: true }))).toBe("status.working");
+    expect(branchCardStatus(item({}))).toBe("status.done");
+    expect(branchCardStatus(item({ attention: { kind: "approval", since: "" } }))).toBe("card.approval");
+    expect(branchCardStatus(item({ attention: { kind: "ask", since: "" } }))).toBe("status.needsYou");
+    expect(branchCardStatus(item({ attention: { kind: "failed", since: "" } }))).toBe("status.failed");
+    // An approved continuation runs before its row stops reading awaiting_*.
+    expect(branchCardStatus(item({ running: true, attention: { kind: "approval", since: "" } }))).toBe("status.working");
+    expect(branchCardStatus(null)).toBe("card.gone");
+  });
+});
+
+const html = (message: unknown, props: Record<string, unknown> = {}, locale: "en" | "uk" = "en") =>
+  // eslint-disable-next-line react/no-children-prop
+  renderToStaticMarkup(createElement(NextIntlClientProvider, {
+    locale, messages: locale === "uk" ? uk : en,
+    children: createElement(ChatMessage, { message, ...props } as never),
+  }));
+
+describe("in the transcript", () => {
+  it("draws a branch report as one muted line, in both languages", () => {
+    const [message] = toUIMessages([{ id: "n", role: "user", content: "[notice]", createdAt: null, platform: "job", metadata: { jobNotice: { outcome: "branch", count: 1 } } }]);
+    expect(html(message)).toContain("A branch reported back");
+    expect(html(message, {}, "uk")).toContain("Гілка повернулася з результатом");
+    expect(html(message)).not.toContain("[notice]");
+  });
+
+  it("draws the brief as a card linking back, never as the person's editable bubble", () => {
+    const [message] = toUIMessages([{ id: "b", role: "user", content: "Sum up **Q3**.", createdAt: null, platform: "branch", metadata: null }]);
+    const out = html(message, { parentChatId: "main_1", onEdit: () => {}, onFork: () => {} });
+    expect(out).toContain(en.branches.brief.title);
+    expect(out).toContain('href="/chat/main_1"');
+    expect(out).toContain('data-streamdown="strong">Q3<');
+    expect(out).not.toContain("bg-bubble");
+    expect(out).not.toContain(en.chat.message.edit);
+  });
+
+  it("a published conversation shows the started branch's title, with no link and no state", () => {
+    const [message] = toUIMessages([{
+      id: "a", role: "assistant", content: "Started.", createdAt: null, platform: null,
+      metadata: { status: "completed", parts: [
+        { type: "tool-call", id: "c1", name: "start_branch", input: { title: "Report", brief: "x" } },
+        { type: "tool-result", id: "c1", output: { branchId: "br_1", title: "Report", status: "started", note: "" } },
+        { type: "text", text: "Started." },
+      ] },
+    }]);
+    const out = html(message);
+    expect(out).toContain("Report");
+    expect(out).not.toContain("/chat/br_1");
+  });
+});
+
+/** Just enough DOM for react-dom to mount into (this repo has no DOM library). */
+class FakeNode {
+  childNodes: FakeNode[] = [];
+  parentNode: FakeNode | null = null;
+  attributes: Record<string, string> = {};
+  style = { setProperty() {}, removeProperty() {} };
+  namespaceURI = "http://www.w3.org/1999/xhtml";
+  constructor(public nodeType: number, public nodeName: string, public ownerDocument: unknown, public nodeValue: string | null = null) {}
+  get tagName() { return this.nodeName; }
+  get textContent(): string { return this.nodeType === 3 ? this.nodeValue ?? "" : this.childNodes.map((c) => c.textContent).join(""); }
+  set textContent(text: string) { this.childNodes = []; if (text) this.appendChild(new FakeNode(3, "#text", this.ownerDocument, text)); }
+  appendChild(c: FakeNode) { return this.insertBefore(c, null); }
+  insertBefore(c: FakeNode, before: FakeNode | null) {
+    c.parentNode?.removeChild(c);
+    const at = before ? this.childNodes.indexOf(before) : -1;
+    if (at < 0) this.childNodes.push(c); else this.childNodes.splice(at, 0, c);
+    c.parentNode = this;
+    return c;
+  }
+  removeChild(c: FakeNode) { this.childNodes = this.childNodes.filter((x) => x !== c); c.parentNode = null; return c; }
+  setAttribute(k: string, v: string) { this.attributes[k] = String(v); }
+  removeAttribute(k: string) { delete this.attributes[k]; }
+  addEventListener() {}
+  removeEventListener() {}
+  all(): FakeNode[] { return [this, ...this.childNodes.flatMap((c) => c.all())]; }
+}
+const doc = {
+  nodeType: 9, body: null, hidden: false, activeElement: null, addEventListener() {}, removeEventListener() {},
+  createElement: (tag: string) => new FakeNode(1, tag.toUpperCase(), doc),
+  createElementNS: (ns: string, tag: string) => Object.assign(new FakeNode(1, tag, doc), { namespaceURI: ns }),
+  createTextNode: (text: string) => new FakeNode(3, "#text", doc, text),
+};
+
+describe("the card in a main conversation", () => {
+  let container: FakeNode;
+  let root: Root;
+  let started: BranchItem[];
+  let asked: string[];
+  beforeEach(() => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.stubGlobal("window", { HTMLIFrameElement: class {}, event: undefined, addEventListener() {}, removeEventListener() {} });
+    vi.stubGlobal("document", doc);
+    asked = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(url);
+      return Response.json(url.startsWith("/api/chats?parent=main_1&archived=all") ? started : []);
+    });
+    container = new FakeNode(1, "DIV", doc);
+    root = createRoot(container as unknown as HTMLElement);
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); });
+  function OpenMain() {
+    const { setOpenMain } = useBranchList();
+    useEffect(() => setOpenMain({ id: "main_1", running: false }), [setOpenMain]);
+    return null;
+  }
+  const mount = async (card: ReturnType<typeof createElement>) => {
+    // eslint-disable-next-line react/no-children-prop
+    await act(async () => { root.render(createElement(NextIntlClientProvider, { locale: "en", messages: en, children: createElement(BranchListProvider, null, createElement(OpenMain), card) })); });
+    await settle();
+  };
+
+  it("reads the open main's branches, archived too, and follows their events", async () => {
+    started = [item({ parentChatId: "main_1", running: true, archived: true })];
+    await mount(createElement(BranchCard, { branchId: "br_1", title: "Report" }));
+    expect(asked).toContain("/api/chats?parent=main_1&archived=all");
+    expect(container.textContent).toContain(en.branches.status.working);
+    // The SSE patch reaches the card without a refetch answering it.
+    started = [];
+    await act(async () => events.emit({ type: "task:finish", chatId: "br_1", status: "failed" }));
+    expect(container.textContent).toContain(en.branches.status.failed);
+    expect(container.all().some((n) => n.attributes.href === "/chat/br_1")).toBe(true);
+  });
+
+  it("falls back to the call's title when the branch was deleted", async () => {
+    started = [];
+    await mount(createElement(BranchCard, { branchId: "br_1", title: "Report" }));
+    expect(container.textContent).toContain("Report");
+    expect(container.textContent).toContain(en.branches.card.gone);
+    expect(container.all().some((n) => n.attributes.href)).toBe(false);
+  });
+
+  it("a card that appears live is working until a read made after it says otherwise", async () => {
+    started = [];
+    await mount(createElement("div"));
+    // eslint-disable-next-line react/no-children-prop
+    await act(async () => { root.render(createElement(NextIntlClientProvider, { locale: "en", messages: en, children: createElement(BranchListProvider, null, createElement(OpenMain), createElement(BranchCard, { branchId: "br_1", title: "Report", live: true })) })); });
+    expect(container.textContent).toContain(en.branches.status.working);
+  });
+});

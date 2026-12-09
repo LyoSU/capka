@@ -165,4 +165,28 @@ run("GET /api/chats attention", () => {
     expect(bucket.map((r) => [r.id, r.kind, r.attention?.kind])).toEqual([["att-main", "main", "approval"]]);
     expect((await list()).map((r) => r.id)).toEqual(["att-branch"]);
   });
+
+  it("parent= lists the branches a main started, archived too with archived=all; never another person's", async () => {
+    const { pool } = await import("@/lib/db");
+    const other = "attention-test-other";
+    await pool.query(`INSERT INTO "user" (id, name, email) VALUES ($1,'B','attention-other@test.local') ON CONFLICT (id) DO NOTHING`, [other]);
+    try {
+      await pool.query(`INSERT INTO chats (id, user_id, kind) VALUES ('att-pmain', $1, 'main'), ('att-omain', $2, 'main')`, [U, other]);
+      await pool.query(
+        `INSERT INTO chats (id, user_id, parent_chat_id, archived, updated_at) VALUES
+           ('att-kid', $1, 'att-pmain', false, now()), ('att-kid-arch', $1, 'att-pmain', true, now() - interval '1 minute'),
+           ('att-okid', $2, 'att-omain', false, now())`,
+        [U, other],
+      );
+      await chat("att-loose");
+      const kids = (await list("?parent=att-pmain")) as (Row & { parentChatId: string | null })[];
+      expect(kids.map((r) => [r.id, r.parentChatId])).toEqual([["att-kid", "att-pmain"]]);
+      expect((await list("?parent=att-pmain&archived=all")).map((r) => r.id)).toEqual(["att-kid", "att-kid-arch"]);
+      expect(await list("?parent=att-omain&archived=all")).toEqual([]);
+      expect((await list()).find((r) => r.id === "att-loose")).toMatchObject({ parentChatId: null });
+    } finally {
+      await pool.query(`DELETE FROM chats WHERE user_id = $1`, [other]);
+      await pool.query(`DELETE FROM "user" WHERE id = $1`, [other]);
+    }
+  });
 });

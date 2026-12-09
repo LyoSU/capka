@@ -308,7 +308,10 @@ export async function dispatchChat(chatId: string): Promise<void> {
       if (!held || lockedChain > JOB_FOLLOWUP_CHAIN_MAX) return { messageId, created: false };
       const { created } = await enqueueTask({
         id: taskId, chatId, userId,
-        payload: { requestModel: turn.requestModel, projectId: turn.projectId, origin: turn.origin, replyParentId: messageId, jobChain: lockedChain },
+        // A prompts-only origin is the runner's run-time resolution for a web turn, not
+        // a channel the turn came from: carried here it would mark the follow-up's reply
+        // and spend as Telegram. The follow-up resolves it afresh.
+        payload: { requestModel: turn.requestModel, projectId: turn.projectId, origin: turn.origin?.promptsOnly ? undefined : turn.origin, replyParentId: messageId, jobChain: lockedChain },
       }, tx);
       return { messageId, created };
     });

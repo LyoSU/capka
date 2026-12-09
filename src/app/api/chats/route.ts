@@ -57,6 +57,8 @@ export const GET = apiHandler(async (req: Request) => {
   const archived = searchParams.get("archived");
   const pinned = searchParams.get("pinned");
   const projectId = searchParams.get("projectId");
+  // The branches a main's agent started (its cards); scoped to the caller like every filter.
+  const parent = searchParams.get("parent");
   // The "needs you" bucket (sidebar dot, branch list) asks for the whole set in one go: the list
   // is paginated, so a chat that stopped for a person can sit pages down and
   // would simply never be seen. Unpaginated and capped instead.
@@ -114,6 +116,7 @@ export const GET = apiHandler(async (req: Request) => {
   else if (pinned === "false") conditions.push(eq(chats.pinned, false));
   if (projectId === "none") conditions.push(isNull(chats.projectId));
   else if (projectId) conditions.push(eq(chats.projectId, projectId));
+  if (parent) conditions.push(eq(chats.parentChatId, parent));
 
   if (attentionOnly) conditions.push(sql`${attentionKind} is not null`);
 
@@ -138,6 +141,7 @@ export const GET = apiHandler(async (req: Request) => {
       pinned: chats.pinned,
       archived: chats.archived,
       projectId: chats.projectId,
+      parentChatId: chats.parentChatId,
       // The owning project's name (LEFT JOIN — null for project-less chats), so the
       // sidebar can badge a chat with its project without a second projects fetch.
       // A dedicated join (not a client-side map of the top-N projects) is required:

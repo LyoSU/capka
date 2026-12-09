@@ -1,6 +1,6 @@
 import { streamText, convertToModelMessages, stepCountIs } from "ai";
 import type { JSONValue, ModelMessage, ToolResultPart, UserModelMessage } from "ai";
-import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import { chats, messages, telegramLinks, users } from "@/lib/db/schema";
@@ -100,6 +100,10 @@ export interface TaskPayload {
    *  turns led here. Absent (0) on a turn a person sent. Bounded by
    *  JOB_FOLLOWUP_CHAIN_MAX — see src/lib/tasks/background-jobs.ts. */
   jobChain?: number;
+  /** On a branch's turn (start_branch): the channel of the main turn that started
+   *  it, which the main's follow-up on the branch's report delivers to. Not this
+   *  turn's own `origin`: the branch's replies stay off that channel. */
+  reportOrigin?: TaskOrigin;
 }
 
 export interface ClaimedTask {
@@ -303,15 +307,21 @@ export function userMessage(msgs: ModelMessage[], note: ModelMessage | null): Us
  * absorbed by this turn), so it goes there in full, wherever the link points now.
  */
 export async function mainConversationOrigin(chatId: string, userId: string, fromTelegram = false): Promise<TaskOrigin | undefined> {
+  // A branch the main's agent started (start_branch) belongs to that conversation too:
+  // its approvals and questions reach the same DM, headed by the branch's title.
+  const [branch] = fromTelegram ? [] : await db.select({ parentChatId: chats.parentChatId, title: chats.title })
+    .from(chats).where(and(eq(chats.id, chatId), isNotNull(chats.parentChatId)));
   const [link] = await db
     .select({ telegramChatId: telegramLinks.telegramUserId, locale: users.locale })
     .from(telegramLinks)
     .innerJoin(chats, eq(chats.id, telegramLinks.activeChatId))
     .innerJoin(users, eq(users.id, telegramLinks.userId))
-    .where(and(eq(telegramLinks.userId, userId), fromTelegram ? undefined : and(eq(telegramLinks.activeChatId, chatId), eq(chats.kind, "main"))))
+    .where(and(eq(telegramLinks.userId, userId), fromTelegram ? undefined : and(eq(telegramLinks.activeChatId, branch?.parentChatId ?? chatId), eq(chats.kind, "main"))))
     .limit(1);
   // A private chat's id is the person's Telegram user id.
-  return link ? { platform: "telegram", telegramChatId: link.telegramChatId, locale: link.locale ?? undefined, promptsOnly: !fromTelegram } : undefined;
+  return link
+    ? { platform: "telegram", telegramChatId: link.telegramChatId, locale: link.locale ?? undefined, promptsOnly: !fromTelegram, ...(branch ? { branchTitle: branch.title ?? "" } : {}) }
+    : undefined;
 }
 
 /**
@@ -442,12 +452,11 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
   let closeMcp: (() => Promise<void>) | undefined;
   // The main conversation that started this branch (start_branch), once prepareRun has
   // read it. A finished turn answering the branch's brief reports there (see the
-  // `report` handed to commitTurnOutcome). Unknown when prepareRun itself threw, and
-  // such a failure does not report: the branch's own failed card still shows it.
+  // `report` handed to commitTurnOutcome). Unknown when prepareRun itself threw: that
+  // failure still reports (the statement finds the parent), but the watcher delivers it.
   let branchParent: string | null = null;
-  const branchReport = (state: "done" | "failed", summary: string) => branchParent
-    ? { state, summary: summary.slice(0, BRANCH_SUMMARY_CHARS), chain: payload.jobChain ?? 0, requestModel: payload.requestModel }
-    : undefined;
+  const branchReport = (state: "done" | "failed", summary: string) =>
+    ({ state, summary: summary.slice(0, BRANCH_SUMMARY_CHARS), chain: payload.jobChain ?? 0, requestModel: payload.requestModel, origin: payload.reportOrigin });
 
   // Run identity + the LIVE usage accumulator, hoisted to the outer scope so the
   // catch path can reconcile REAL spend (not just release the hold) when a turn
@@ -1292,6 +1301,9 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
                   return [];
                 });
                 if (ended.length) {
+                  // A job's output or a branch's summary is text this turn did not author,
+                  // exactly like the notice row dispatchChat marks untrusted.
+                  await taint.mark("job_notice");
                   steerAnchors = [...steerAnchors, { id: `job:${ended[0].jobId}`, text: jobNoticeText(ended), raw: true }];
                   tlog.info("background job notice folded into the running turn", { stepNumber, jobs: ended.length });
                 }
@@ -2669,7 +2681,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // the realtime event, the automation streak, the channel push, the follow-up
     // work — so all of it hangs off the same answer.
     // A suspended turn reports nothing yet: its continuation finishes the work and reports.
-    const report = finalStatus !== "cancelled" && !awaitingApproval && !awaitingAnswer
+    const report = branchParent && finalStatus !== "cancelled" && !awaitingApproval && !awaitingAnswer
       ? branchReport(finalStatus === "completed" ? "done" : "failed", finalStatus === "completed" ? getFullText() : failure?.userMessage ?? "")
       : undefined;
     const owned = await commitTurnOutcome({

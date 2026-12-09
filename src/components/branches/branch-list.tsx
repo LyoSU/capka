@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Check, ChevronRight, Pin, Plus, Rows2, Search } from "lucide-react";
-import { BRANCH_STATES, type BranchState } from "@/lib/branches/types";
+import { ChevronRight, Pin, Plus, Rows2, Search } from "lucide-react";
+import { BRANCH_STATES } from "@/lib/branches/types";
+import { BranchStateBadge, STATE } from "./branch-card";
 import { branchState, useBranchList, type BranchItem } from "@/hooks/use-branch-list";
 import { useLongPress } from "@/hooks/use-long-press";
 import { haptic } from "@/lib/haptics";
@@ -15,48 +16,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-
-/** Per state: the i18n leaf, the tint of the round badge and its glyph — a ring that
- *  turns while working, a dot that waits for you, a check once done. `failed` is not
- *  a group of its own: a failed reply waits in "needs you", only its badge differs. */
-const STATE = {
-  needs_you: {
-    key: "needsYou",
-    surface: "bg-state-need-surface",
-    text: "text-state-need",
-    glyph: <span className="size-2.5 rounded-full bg-current" />,
-  },
-  failed: {
-    key: "failed",
-    surface: "bg-state-err-surface",
-    text: "text-state-err",
-    glyph: <span className="flex size-[18px] items-center justify-center rounded-full border-2 border-current text-xs font-bold leading-none">!</span>,
-  },
-  working: {
-    key: "working",
-    surface: "bg-state-work-surface",
-    text: "text-state-work",
-    glyph: <span className="size-4 animate-spin rounded-full border-[2.5px] border-current border-t-transparent motion-reduce:animate-none" />,
-  },
-  done: {
-    key: "done",
-    surface: "bg-state-done-surface",
-    text: "text-state-done",
-    glyph: <Check className="size-4" strokeWidth={2.6} />,
-  },
-} as const satisfies Record<BranchState | "failed", unknown>;
-
-/** The round state badge; `className` sizes it (44px in a row, 20px in the palette). */
-export function BranchStateBadge({ chat, className }: { chat: BranchItem; className?: string }) {
-  const t = useTranslations("branches");
-  const s = branchState(chat);
-  const state = STATE[s === "needs_you" && chat.attention?.kind === "failed" ? "failed" : s];
-  return (
-    <span role="img" aria-label={t(`status.${state.key}`)} className={cn("flex shrink-0 items-center justify-center rounded-full", state.surface, state.text, className)}>
-      {state.glyph}
-    </span>
-  );
-}
 
 /** One branch. The row a chat had in the sidebar, moved here: long-press opens the
  *  menu on touch, double-click or F2 renames in place, ⋮ on hover. */
@@ -129,7 +88,7 @@ function BranchRow({ chat, showProject, onUpdate }: { chat: BranchItem; showProj
           <BranchStateBadge chat={chat} className="size-11" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
-              <span className="line-clamp-2 text-base font-semibold text-foreground [overflow-wrap:anywhere]">{chat.title || tn("newBranch")}</span>
+              <span className="text-base font-semibold text-foreground [overflow-wrap:anywhere]">{chat.title || tn("newBranch")}</span>
               {/* Pinned rows lead their group; this says why. */}
               {chat.pinned && <Pin role="img" aria-label={t("pinned")} className="size-3.5 shrink-0 text-muted-foreground" />}
               {chat.unread && !chat.attention && (
@@ -142,6 +101,7 @@ function BranchRow({ chat, showProject, onUpdate }: { chat: BranchItem; showProj
               {showProject && chat.projectName && (
                 <span className="rounded-full bg-muted px-2.5 py-0.5 text-[13px]">{chat.projectName}</span>
               )}
+              {chat.parentChatId && <span className="rounded-full bg-muted px-2.5 py-0.5 text-[13px]">{t("fromConversation")}</span>}
               {status && <span>{status}</span>}
             </span>
           </span>

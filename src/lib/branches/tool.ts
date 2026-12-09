@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { chats, messages } from "@/lib/db/schema";
 import { enqueueTask, notifyTaskEnqueued } from "@/lib/tasks/queue";
 import { publishTaskEvent } from "@/lib/tasks/events";
+import type { TaskOrigin } from "@/lib/tasks/delivery";
 import { reserveBudget, releaseHold } from "@/lib/billing/limits";
 import { resolveUserModelInfo } from "@/lib/providers/resolve";
 import { take } from "@/lib/rate-limit";
@@ -37,6 +38,8 @@ type Ctx = {
   messageId: string;
   requestModel?: string;
   jobChain?: number;
+  /** The main turn's channel, where the main's follow-up on the report is delivered. */
+  origin?: TaskOrigin;
   taint: { seen(): boolean };
 };
 
@@ -97,7 +100,11 @@ export function makeBranchTool(ctx: Ctx) {
           await tx.update(chats).set({ activeLeafId: briefId }).where(eq(chats.id, branchId));
           ({ created } = await enqueueTask({
             id: taskId, chatId: branchId, userId,
-            payload: { requestModel, projectId: main.projectId ?? undefined, replyParentId: briefId, jobChain: ctx.jobChain ?? 0 },
+            // A prompts-only origin is resolved per run, never carried (see dispatchChat).
+            payload: {
+              requestModel, projectId: main.projectId ?? undefined, replyParentId: briefId, jobChain: ctx.jobChain ?? 0,
+              reportOrigin: ctx.origin?.promptsOnly ? undefined : ctx.origin,
+            },
           }, tx));
           return { branchId, title };
         }).catch(async (e) => {

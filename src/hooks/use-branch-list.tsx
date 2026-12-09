@@ -20,6 +20,8 @@ export type BranchItem = {
   kind?: string;
   title: string | null;
   projectId: string | null;
+  // Set when the agent of that main conversation started this branch (start_branch).
+  parentChatId?: string | null;
   // The owning project's name (LEFT JOIN) — the project chip. Null for loose branches.
   projectName?: string | null;
   pinned: boolean | null;
@@ -80,6 +82,10 @@ type BranchList = {
   /** The person's main conversations (theirs and their projects') that stopped for
    *  them — from the "needs you" bucket, never mixed into `chats`. */
   mains: BranchItem[];
+  /** The open main's agent-started branches, archived too (its cards), patched live
+   *  like the list; `at` is when the read began, so a card younger than it does not
+   *  take its absence for a deletion. Null until read, or with no main open. */
+  started: { rows: BranchItem[]; at: number } | null;
 };
 
 const BranchListContext = createContext<BranchList | null>(null);
@@ -91,6 +97,9 @@ export function useBranchList(): BranchList {
   if (!ctx) throw new Error("useBranchList outside BranchListProvider");
   return ctx;
 }
+
+/** The same list, or null outside the dashboard (a published conversation's page). */
+export const useBranchListIfAny = () => useContext(BranchListContext);
 
 const page = (cursor?: string | null) =>
   fetch(`/api/chats${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`).then(async (r) =>
@@ -113,6 +122,8 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
   const loadingMoreRef = useRef(false);
   const [openMain, setOpenMain] = useState<{ id: string; running: boolean } | null>(null);
   const [mains, setMains] = useState<BranchItem[]>([]);
+  const [started, setStarted] = useState<BranchList["started"]>(null);
+  const openMainId = openMain?.id;
   const activeChatId = pathname.startsWith("/chat/") ? pathname.split("/")[2] : openMain?.id ?? null;
   // A reply finished in the open branch while this tab was in the background.
   const [doneWhileAway, setDoneWhileAway] = useState(false);
@@ -200,6 +211,17 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
     reload();
   }, [reload]);
 
+  // Kept apart from `chats`: it holds archived rows, which the lists must not show.
+  const refreshStarted = useCallback(() => {
+    if (!openMainId) return setStarted(null);
+    const at = Date.now();
+    fetch(`/api/chats?parent=${encodeURIComponent(openMainId)}&archived=all`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rows: BranchItem[] | null) => rows && setStarted({ rows: reconcileReads(rows), at }))
+      .catch(() => {});
+  }, [openMainId, reconcileReads]);
+  useEffect(() => { refreshStarted(); }, [refreshStarted]);
+
   // Navigation → merge-refresh.
   const refreshHeadRef = useRef(refreshHead);
   useEffect(() => { refreshHeadRef.current = refreshHead; }, [refreshHead]);
@@ -242,6 +264,8 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
   // sent (no route change then), and titles are generated after a turn finishes.
   const refreshAttentionRef = useRef(refreshAttention);
   useEffect(() => { refreshAttentionRef.current = refreshAttention; }, [refreshAttention]);
+  const refreshStartedRef = useRef(refreshStarted);
+  useEffect(() => { refreshStartedRef.current = refreshStarted; }, [refreshStarted]);
   useEffect(() => {
     let debounce: ReturnType<typeof setTimeout>;
     const refresh = () => {
@@ -250,12 +274,14 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
         refreshHeadRef.current();
         // The bucket too: an optimistic flip below only covers rows already loaded.
         refreshAttentionRef.current();
+        refreshStartedRef.current();
       }, 400);
     };
     const patch = (cid: string, fields: Partial<BranchItem>) => {
       const apply = (prev: BranchItem[]) => prev.map((c) => (c.id === cid ? { ...c, ...fields } : c));
       setChats(apply);
       setMains(apply);
+      setStarted((s) => s && { ...s, rows: apply(s.rows) });
     };
     const unsubscribe = subscribeEvents({
       onMessage: (event) => {
@@ -314,7 +340,7 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
   useTabState(deriveTabState([...tabRows.values()], { activeChatId, doneWhileAway, fresh }));
 
   return (
-    <BranchListContext.Provider value={{ chats, loaded, nextCursor, loadingMore, loadMore, reload, setOpenMain, mains }}>
+    <BranchListContext.Provider value={{ chats, loaded, nextCursor, loadingMore, loadMore, reload, setOpenMain, mains, started }}>
       {children}
     </BranchListContext.Provider>
   );

@@ -636,6 +636,7 @@
       "failed": "failed",
       "ranFailed": "Step ended with an error",
       "ranFailedNamed": "Didn't work: {step}",
+      "branchNotStarted": "Branch not started: {title}",
       "stepFailed": "This step couldn't be completed.",
       "connectorSignIn": "{name} needs you to sign in again: its access to the service has expired. Open Settings → Connectors, sign in to {name} again, then retry.",
       "technicalDetails": "Technical details",
@@ -750,6 +751,7 @@
         "showRun": "Show what it did"
       },
       "jobNotice": {
+        "branch": "{count, plural, one {A branch reported back} other {# branches reported back}}",
         "done": "{count, plural, one {A background task finished} other {# background tasks finished}}",
         "lost": "A background task stopped before it finished — its workspace was shut down",
         "unwatched": "A background task is still running after several hours and is no longer being watched"
@@ -961,6 +963,9 @@
     "pinned": "Pinned",
     "search": "Search branches…",
     "all": "All branches",
+    "fromConversation": "From the conversation",
+    "card": { "approval": "Waiting for your confirmation", "gone": "No longer available" },
+    "brief": { "title": "Task from the conversation", "back": "Back to the conversation" },
     "back": "Back to branches"
   },
   "conversation": {
@@ -2541,6 +2546,7 @@
     "statusThinking": "thinking…",
     "noText": "(the assistant returned no text)",
     "genericError": "Something went wrong. Please try again.",
+    "branchPrompt": "In the branch “{title}”:",
     "technicalDetails": "Technical details",
     "doneLog": "✅ {count, plural, one {# tool} other {# tools}} · {secs}s",
     "pendingApproval": "⏳ **Account awaiting approval**\n\nAn administrator needs to approve your account. You'll be able to chat as soon as they do.",

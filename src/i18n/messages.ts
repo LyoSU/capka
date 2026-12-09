@@ -75,8 +75,9 @@ export const SETTINGS_SCOPE = [
 export const SETUP_SCOPE = ["setup", "chat.model"];
 
 /** A shared chat renders the real message components, for a signed-out reader.
- *  "conversation" only because the import graph reaches `forkChat` (a fork of a main). */
-export const SHARE_SCOPE = ["chat", "steps", "conversation"];
+ *  "conversation" only because the import graph reaches `forkChat` (a fork of a main);
+ *  "branches" for a started branch's card and a branch's brief. */
+export const SHARE_SCOPE = ["chat", "steps", "conversation", "branches"];
 
 /** The harnesses under /dev mount chat components directly. */
 export const DEV_SCOPE = ["chat"];

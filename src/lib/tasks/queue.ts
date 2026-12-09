@@ -5,6 +5,7 @@ import { realtime } from "@/lib/realtime";
 import { releaseHold } from "@/lib/billing/limits";
 import { publishTaskEvent } from "@/lib/tasks/events";
 import type { MessageMeta, StoredPart } from "@/lib/chat/contracts";
+import type { TaskOrigin } from "./delivery";
 import { UNDECIDED_APPROVAL_REASON } from "@/lib/chat/tool-results";
 import { INTERRUPTED_ERROR, INTERRUPTED_PARTIAL_ERROR, type LLMErrorCategory } from "@/lib/errors/friendly";
 import { log } from "@/lib/log";
@@ -358,7 +359,7 @@ export async function commitTurnOutcome(input: {
    * typed in the branch) and the parent is still a main conversation (a project's
    * deleted main is retired, a deleted one is gone). Otherwise it inserts nothing.
    */
-  report?: { state: "done" | "failed"; summary: string; chain: number; requestModel?: string };
+  report?: { state: "done" | "failed"; summary: string; chain: number; requestModel?: string; origin?: TaskOrigin };
 }): Promise<boolean> {
   const client = await pool.connect();
   try {
@@ -403,18 +404,18 @@ export async function commitTurnOutcome(input: {
       }
     }
     if (input.report) {
-      const { state, summary, chain, requestModel } = input.report;
+      const { state, summary, chain, requestModel, origin } = input.report;
       await client.query(
         `INSERT INTO background_jobs (id, chat_id, user_id, session_key, job_id, command, chain, turn, status, result, finished_at)
          SELECT $1, m.id, b.user_id, coalesce(m.project_id, m.id), b.id, coalesce(b.title, ''), $3,
-                jsonb_strip_nulls(jsonb_build_object('requestModel', $4::text, 'projectId', m.project_id)),
+                jsonb_strip_nulls(jsonb_build_object('requestModel', $4::text, 'projectId', m.project_id, 'origin', $6::jsonb)),
                 'finished', $5::jsonb, now()
            FROM messages r
            JOIN messages u ON u.id = r.parent_id AND u.platform = 'branch'
            JOIN chats b ON b.id = r.chat_id
-           JOIN chats m ON m.id = b.parent_chat_id AND m.kind = 'main'
+           JOIN chats m ON m.id = b.parent_chat_id AND m.kind = 'main' AND m.user_id = b.user_id
           WHERE r.id = $2`,
-        [nanoid(), id, chain, requestModel ?? null, JSON.stringify({ outcome: "branch", state, summary })],
+        [nanoid(), id, chain, requestModel ?? null, JSON.stringify({ outcome: "branch", state, summary }), origin ? JSON.stringify(origin) : null],
       );
     }
     await client.query("COMMIT");
@@ -762,7 +763,21 @@ export async function reconcileZombies(): Promise<ReconciledZombie[]> {
          -- runner then finalizes again → the user sees "interrupted" flip to the real
          -- answer (double finalize).
          WHERE status = 'running' AND lease_expires_at < now() - interval '15 seconds'
-         RETURNING id, user_id, chat_id, payload->>'resumeMessageId' AS resume_message_id
+         RETURNING id, user_id, chat_id, payload->>'resumeMessageId' AS resume_message_id, payload
+     ), branch_reports AS (
+        -- A reaped branch turn that was answering its brief tells its main it failed,
+        -- as the runner's own failure path would have (commitTurnOutcome's report). The
+        -- task id keys the row: a task is reaped once.
+        INSERT INTO background_jobs (id, chat_id, user_id, session_key, job_id, command, chain, turn, status, result, finished_at)
+        SELECT 'reaped_' || d.id, m.id, b.user_id, coalesce(m.project_id, m.id), b.id, coalesce(b.title, ''),
+               coalesce((d.payload->>'jobChain')::int, 0),
+               jsonb_strip_nulls(jsonb_build_object('requestModel', d.payload->'requestModel', 'projectId', m.project_id, 'origin', d.payload->'reportOrigin')),
+               'finished', jsonb_build_object('outcome', 'branch', 'state', 'failed', 'summary', $1::text), now()
+          FROM dead d
+          JOIN chats b ON b.id = d.chat_id
+          JOIN chats m ON m.id = b.parent_chat_id AND m.kind = 'main' AND m.user_id = b.user_id
+         WHERE EXISTS (SELECT 1 FROM messages r JOIN messages u ON u.id = r.parent_id AND u.platform = 'branch'
+                        WHERE r.chat_id = d.chat_id AND (r.metadata->>'taskId' = d.id OR r.id = d.resume_message_id))
      ), reconciled_messages AS (
         UPDATE messages m
            SET content = ${REPLY_TEXT_SQL},

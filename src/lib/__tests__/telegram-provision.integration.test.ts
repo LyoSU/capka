@@ -170,7 +170,10 @@ run("provisionTelegramUser", () => {
           );
           expect(rows.length).toBeGreaterThanOrEqual(1);
         },
-        { timeout: 5000, interval: 20 },
+        // Reaching that insert takes a transaction, an advisory lock and three reads, which
+        // under a loaded host took longer than 5s once. The wait is a budget, not a race:
+        // nothing commits until the probe sees the insert blocked.
+        { timeout: 15_000, interval: 20 },
       );
       await web.query("COMMIT");
 
@@ -181,7 +184,7 @@ run("provisionTelegramUser", () => {
     }
     expect(await accountCount(id)).toBe(1);
     expect(await linkCount(id)).toBe(1);
-  });
+  }, 30_000);
 
   it("unlink revokes BOTH the delivery link and the login identity (account row)", async () => {
     await setSetting("registration_mode", "open");

@@ -67,6 +67,8 @@ interface ChatPanelProps {
   /** Thinking depth saved on this chat (server-resolved, "balanced" when unset). */
   initialThinkAmount?: ThinkAmount;
   projectId?: string;
+  /** A branch the agent started: its main conversation, linked from the brief. */
+  parentChatId?: string;
   /** The owning project's name (when the chat belongs to one) — drives the calm
    *  read-only breadcrumb linking back to the project hub. */
   projectName?: string;
@@ -136,7 +138,7 @@ function dayKey(d: Date, timeZone: string | undefined) {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
 
-export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId, projectName, isAdmin, main, aside, initialHasHistory, initialMessages, userName, shareImportEnabled, title }: ChatPanelProps) {
+export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId, parentChatId, projectName, isAdmin, main, aside, initialHasHistory, initialMessages, userName, shareImportEnabled, title }: ChatPanelProps) {
   const t = useTranslations("chat");
   const tGreeting = useTranslations("chat.greetings");
   const tConv = useTranslations("conversation");
@@ -1237,6 +1239,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                     <ChatMessage
                       message={message as never}
                       chatId={chatId}
+                      parentChatId={parentChatId}
                       isAdmin={isAdmin}
                       isStreaming={isStreamingMsg}
                       // Building the container happens inside a tool call that is

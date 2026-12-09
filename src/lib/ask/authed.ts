@@ -34,7 +34,7 @@ export type AskDecision = { messageId: string; toolCallId?: string; action: AskA
  */
 export async function answerAskForUser(userId: string, d: AskDecision): Promise<"applied" | "gone" | "busy" | "failed"> {
   const [msg] = await db
-    .select({ chatId: messages.chatId, ownerId: chats.userId, projectId: chats.projectId, leaf: chats.activeLeafId, metadata: messages.metadata })
+    .select({ chatId: messages.chatId, ownerId: chats.userId, projectId: chats.projectId, leaf: chats.activeLeafId, metadata: messages.metadata, parentChatId: chats.parentChatId })
     .from(messages).innerJoin(chats, eq(messages.chatId, chats.id))
     .where(eq(messages.id, d.messageId)).limit(1);
   // A reply the chat has moved past is final — refuse before the rate limit or the budget is touched.
@@ -60,7 +60,9 @@ export async function answerAskForUser(userId: string, d: AskDecision): Promise<
   const orig = meta.taskId
     ? ((await db.select({ payload: tasks.payload }).from(tasks).where(eq(tasks.id, meta.taskId)).limit(1))[0]?.payload as TaskPayload | null)
     : null;
-  const origin = d.origin ?? orig?.origin;
+  // A branch the main's agent started is never delivered to a channel in full, even
+  // when answered from one: its run resolves prompts-only (mainConversationOrigin).
+  const origin = msg.parentChatId ? undefined : d.origin ?? orig?.origin;
   // The resume is a paid turn: reserve its budget hold before anything is written,
   // exactly as approveManageForUser does, and release it unless our task committed.
   // Same flood bucket and refusal as a send, and the same removed-connection rule
@@ -112,7 +114,7 @@ export async function answerAskForUser(userId: string, d: AskDecision): Promise<
         id: taskId, chatId: msg.chatId, userId,
         payload: {
           resumeMessageId: d.messageId,
-          requestModel: orig?.requestModel, projectId: msg.projectId ?? undefined, origin,
+          requestModel: orig?.requestModel, projectId: msg.projectId ?? undefined, origin, reportOrigin: orig?.reportOrigin,
         } satisfies TaskPayload,
       }, tx);
       if (!created) {

@@ -43,7 +43,7 @@ import { db } from "@/lib/db";
 import { messages } from "@/lib/db/schema";
 import { log } from "@/lib/log";
 
-export type TaintReason = "tool_result" | "provider_tool" | "native_attachment" | "replayed_row";
+export type TaintReason = "tool_result" | "provider_tool" | "native_attachment" | "replayed_row" | "job_notice";
 
 export type TurnTaint = {
   seen(): boolean;

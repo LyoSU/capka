@@ -114,7 +114,7 @@ export type ApprovalDecision = { messageId: string; toolCallId?: string; approve
  */
 export async function approveManageForUser(userId: string, d: ApprovalDecision): Promise<"applied" | "gone" | "busy" | "failed"> {
   const [msg] = await db
-    .select({ chatId: messages.chatId, ownerId: chats.userId, projectId: chats.projectId, leaf: chats.activeLeafId, metadata: messages.metadata })
+    .select({ chatId: messages.chatId, ownerId: chats.userId, projectId: chats.projectId, leaf: chats.activeLeafId, metadata: messages.metadata, parentChatId: chats.parentChatId })
     .from(messages)
     .innerJoin(chats, eq(messages.chatId, chats.id))
     .where(eq(messages.id, d.messageId))
@@ -152,7 +152,9 @@ export async function approveManageForUser(userId: string, d: ApprovalDecision):
   const orig = meta.taskId
     ? ((await db.select({ payload: tasks.payload }).from(tasks).where(eq(tasks.id, meta.taskId)).limit(1))[0]?.payload as TaskPayload | null)
     : null;
-  const origin = d.origin ?? orig?.origin;
+  // A branch the main's agent started is never delivered to a channel in full, even
+  // when approved from one: its run resolves prompts-only (mainConversationOrigin).
+  const origin = msg.parentChatId ? undefined : d.origin ?? orig?.origin;
   // The continuation runs the model again — approved or denied — so it is a paid
   // turn and passes the same shared-key budget gate as a send, resolved the way the
   // runner will resolve it. Reserved before anything is written: a refusal records
@@ -233,6 +235,7 @@ export async function approveManageForUser(userId: string, d: ApprovalDecision):
           requestModel: orig?.requestModel,
           projectId: msg.projectId ?? undefined,
           origin,
+          reportOrigin: orig?.reportOrigin,
         } satisfies TaskPayload,
       }, tx);
       if (!created) {

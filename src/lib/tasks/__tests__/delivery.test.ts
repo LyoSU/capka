@@ -681,4 +681,46 @@ describe("TelegramSink for a web turn in a main conversation (promptsOnly)", () 
     expect(startAskCollection).toHaveBeenCalledOnce();
     expect((startAskCollection.mock.calls[0] as unknown[])[1]).toBe(90);
   });
+
+  it("heads a branch's approval and question with the branch's name, flattened", async () => {
+    const branch = { ...origin, branchTitle: "Compare *suppliers*" };
+    await makeDeliverySink(branch, "task-b").finish({
+      status: "completed", text: "Here is my long explanation", toolCount: 3, elapsedMs: 900,
+      approval: { messageId: "msg9", title: "Sandbox network", before: "Isolated", after: "Network access" },
+    });
+    const { markdown } = api.sendRichMessage.mock.calls[0][1];
+    expect(markdown.startsWith("In the branch “Compare suppliers”:\n\n")).toBe(true);
+    expect(markdown).toContain("Isolated → Network access");
+    expect(markdown).not.toContain("long explanation");
+    api.sendRichMessage.mockClear();
+    const form = { fields: [{ id: "q", label: "Which file?", kind: "text" as const }] };
+    await makeDeliverySink({ ...branch, locale: "uk" }, "task-b").finish({ status: "completed", text: "x", toolCount: 1, elapsedMs: 1, ask: { messageId: "msg9", form, userId: "u1" } });
+    expect(api.sendRichMessage.mock.calls[0][1].markdown).toBe("У гілці «Compare suppliers»:");
+    expect(startAskCollection).toHaveBeenCalledOnce();
+    // Still nothing for a branch's finished reply.
+    api.sendRichMessage.mockClear();
+    await makeDeliverySink(branch, "task-b").finish({ status: "completed", text: "Done.", toolCount: 1, elapsedMs: 1 });
+    expect(api.sendRichMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("TelegramSink failure wording", () => {
+  beforeEach(() => api.sendRichMessage.mockClear());
+  const fail = (isAdmin: boolean, errorCategory: string) =>
+    makeDeliverySink({ platform: "telegram", telegramChatId: 17, locale: "en" }).finish({ status: "failed", text: "", toolCount: 0, elapsedMs: 0, errorCategory, isAdmin });
+  const sent = () => api.sendRichMessage.mock.calls[0][1].markdown as string;
+
+  it("gives an admin the admin wording of a category, as the web does", async () => {
+    await fail(true, "invalid_key");
+    expect(sent()).toBe(`⚠️ ${getTranslator("en", "errors.llmAdmin")("invalid_key")}`);
+    api.sendRichMessage.mockClear();
+    await fail(false, "invalid_key");
+    expect(sent()).toBe(`⚠️ ${getTranslator("en", "errors.llm")("invalid_key")}`);
+    expect(sent()).not.toBe(`⚠️ ${getTranslator("en", "errors.llmAdmin")("invalid_key")}`);
+  });
+
+  it("falls back to the regular wording for a category with no admin text", async () => {
+    await fail(true, "rate_limited");
+    expect(sent()).toBe(`⚠️ ${getTranslator("en", "errors.llm")("rate_limited")}`);
+  });
 });

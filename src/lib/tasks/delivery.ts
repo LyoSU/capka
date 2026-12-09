@@ -24,8 +24,9 @@ import { planLines, type PlanStep } from "@/lib/chat/plan";
 // `promptsOnly`: a web turn in a main conversation the person also reaches from
 // Telegram. Its DM gets only an approval or question that blocks the conversation:
 // the reply itself stays in the window it was asked in (see `mainConversationOrigin`
-// in runner.ts).
-export type TaskOrigin = { platform: "telegram"; telegramChatId: number; locale?: string; promptsOnly?: boolean };
+// in runner.ts). `branchTitle`: the turn runs in a branch of that main conversation,
+// so the prompt is headed by the branch's name.
+export type TaskOrigin = { platform: "telegram"; telegramChatId: number; locale?: string; promptsOnly?: boolean; branchTitle?: string };
 
 export interface TaskResult {
   status: "completed" | "failed" | "cancelled";
@@ -152,7 +153,7 @@ export function mayStreamDraft(notifyMode: string | undefined): boolean {
 
 export function makeDeliverySink(origin: TaskOrigin | undefined, taskId?: string, notifyMode?: string): DeliverySink {
   if (origin?.platform === "telegram")
-    return new TelegramSink(origin.telegramChatId, origin.locale, taskId, mayStreamDraft(notifyMode) && !origin.promptsOnly, origin.promptsOnly);
+    return new TelegramSink(origin.telegramChatId, origin.locale, taskId, mayStreamDraft(notifyMode) && !origin.promptsOnly, origin.promptsOnly, origin.branchTitle);
   return NOOP_SINK;
 }
 
@@ -406,6 +407,8 @@ class TelegramSink implements DeliverySink {
    *  reaches a non-English Telegram user localized (matching the web), not in the
    *  English userMessage baked into friendly.ts. */
   private readonly tErr: Translator;
+  /** The admin wording of the same categories, where one exists — as the web shows it. */
+  private readonly tErrAdmin: Translator & { has(key: string): boolean };
   private pending: { answer: string; reasoning: string; status: StreamStatus } | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private inflight = false;
@@ -436,11 +439,13 @@ class TelegramSink implements DeliverySink {
     /** False for a run that may end with nothing to say — see `mayStreamDraft`. */
     private readonly streamDrafts = true,
     private readonly promptsOnly = false,
+    private readonly branchTitle?: string,
   ) {
     this.draftId = draftIdFrom(`tg:${chatId}:${Date.now()}`);
     if (taskId) registerDraft(chatId, this.draftId, taskId);
     this.t = getTranslator(locale, "telegram");
     this.tErr = getTranslator(locale, "errors.llm");
+    this.tErrAdmin = getTranslator(locale, "errors.llmAdmin") as Translator & { has(key: string): boolean };
   }
 
   // Dynamic import keeps the Telegram bot out of contexts that never deliver.
@@ -619,7 +624,9 @@ class TelegramSink implements DeliverySink {
     // Only the prompt, and only when there is one: no reply text, stop or failure.
     if (this.promptsOnly) {
       if (result.status !== "completed" || !(result.ask || result.approval)) return;
-      result = { ...result, text: "", toolCount: 0, blindModalities: undefined };
+      // A branch's prompt names the branch: the DM is the main conversation's window.
+      const text = this.branchTitle === undefined ? "" : this.t("branchPrompt", { title: flatTitle(this.branchTitle) });
+      result = { ...result, text, toolCount: 0, blindModalities: undefined };
     }
     if (result.status === "cancelled") {
       // A user-initiated stop (the web button, or Telegram's own stop button on
@@ -652,7 +659,7 @@ class TelegramSink implements DeliverySink {
       // Prefer the localized category message (matches the web); fall back to the
       // English userMessage, then a generic line.
       const userMessage = result.errorCategory
-        ? this.tErr(result.errorCategory)
+        ? (result.isAdmin && this.tErrAdmin.has(result.errorCategory) ? this.tErrAdmin : this.tErr)(result.errorCategory)
         : result.error || this.t("genericError");
       const markdown = composeError(userMessage, result.errorDetail, result.isAdmin ?? false, this.t);
       await this.sendRich(markdown, userMessage, false);

@@ -5,6 +5,7 @@ import {
   ArrowRight, Clock, BookMarked, CornerDownRight, BellOff,
 } from "lucide-react";
 import { toast } from "sonner";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -40,6 +41,7 @@ import { AskCard } from "./ask-card";
 import { PlanChecklist } from "./plan-checklist";
 import { PLAN_TOOL, latestPlan, type PlanStep } from "@/lib/chat/plan";
 import { ManageCard, ApprovalCard, isManageCard, manageStepLabel } from "./manage-cards";
+import { BranchCard } from "@/components/branches/branch-card";
 import { copyToClipboard } from "@/lib/clipboard";
 import { ACTION_BTN, CopyButton } from "./action-button";
 import { formatValue, ToolDetails, Invocation } from "./tool-details";
@@ -549,7 +551,10 @@ function StepRow({ part, chatId, isAdmin, connect, stagger }: { part: ToolPart; 
   // carries a ready, localized one-liner — show it as the label and drop the raw
   // JSON expander, so the timeline reads cleanly instead of "Manage" + a blob.
   const manageLabel = !isRunning && !isError && rawName === "manage" ? manageStepLabel(part.output, tSteps) : null;
-  const doneLabel = manageLabel ?? d.label;
+  // A branch that was not started (limit, budget, too many at once): its title, said
+  // plainly; the agent's reply carries why.
+  const refused = rawName === "start_branch" && !!(part.output as { error?: unknown } | undefined)?.error;
+  const doneLabel = manageLabel ?? (refused ? t("branchNotStarted", { title: d.label }) : d.label);
   // A step the model named itself keeps its name when it fails — "which one" is the
   // useful half — and says so in words, not by ink alone.
   const summary = (part.input as { summary?: unknown } | undefined)?.summary;
@@ -573,7 +578,7 @@ function StepRow({ part, chatId, isAdmin, connect, stagger }: { part: ToolPart; 
   // Now true when there is only an INVOCATION and no output: "Ran Python" with an
   // empty result used to be an inert row with nothing behind it, which is exactly
   // the step whose code you most want to see.
-  const expandable = !isRunning && rawName !== "manage" && (!!outText || !!inv || !!part.errorText);
+  const expandable = !isRunning && rawName !== "manage" && (!refused || !!isAdmin) && (!!outText || !!inv || !!part.errorText);
 
   // A failed step opens itself for an admin — the error text is something they
   // can act on. Initial state covers a row that mounts already failed (no closed
@@ -1525,6 +1530,8 @@ interface ChatMessageProps {
    *  back with yet. Drawn at the tail of the rail so the user's words appear the
    *  instant they are sent; retired by id once `metadata.steers` carries them. */
   pendingSteers?: { id: string; text: string }[];
+  /** On a branch the agent started: its main conversation, linked from the brief. */
+  parentChatId?: string;
 }
 
 /** A compaction checkpoint in the transcript: a labelled divider where earlier
@@ -1583,12 +1590,36 @@ function QuietRow({ reason, children }: { reason: string; children: ReactNode })
 /** Capka's notice that background tasks ended. Stored as a user-ROLE row (the agent
  *  needs a turn to answer), but nobody typed it — so one muted line, never a bubble
  *  the person "said". The agent's reply below it carries the substance. */
-function JobNoticeRow({ outcome, count }: { outcome: "done" | "lost" | "unwatched"; count: number }) {
+function JobNoticeRow({ outcome, count }: { outcome: "done" | "lost" | "unwatched" | "branch"; count: number }) {
   const t = useTranslations("chat.message.jobNotice");
   return (
     <div className="animate-message-in mx-4 my-2 flex items-baseline gap-2 text-xs text-muted-foreground md:mx-6">
       <Clock className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
       <span>{t(outcome, { count })}</span>
+    </div>
+  );
+}
+
+/** The brief a branch was started with: a quiet card, with the way back. */
+function BranchBrief({ message, parentChatId }: { message: UIMessage; parentChatId?: string }) {
+  const t = useTranslations("branches.brief");
+  const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+  return (
+    <div className="animate-message-in px-4 py-4 md:px-6">
+      <div className="rounded-2xl bg-card px-4 py-3 shadow-hairline">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <p className="text-sm font-medium text-muted-foreground">{t("title")}</p>
+          {parentChatId && (
+            <Link href={`/chat/${parentChatId}`} className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-medium text-link underline decoration-border-strong underline-offset-2 outline-hidden transition-colors hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring">
+              {t("back")}
+              <ArrowRight aria-hidden className="size-4" />
+            </Link>
+          )}
+        </div>
+        <div className="chat-prose mt-1 break-words text-base leading-relaxed">
+          <Markdown>{withHardBreaks(text)}</Markdown>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1656,6 +1687,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     | { kind: "text"; text: string }
     | { kind: "activity"; items: ActivityItem[] }
     | { kind: "manage"; output: unknown }
+    | { kind: "branch"; branchId: string; title: string }
     | { kind: "approval"; part: ToolPart }
     | { kind: "ask"; part: ToolPart };
   const groups: Group[] = [];
@@ -1709,6 +1741,12 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     // escapes the quiet activity rail and renders as its own prominent card.
     if (isToolPart(part) && getToolName(part as ToolPart) === "manage" && isManageCard((part as ToolPart).output)) {
       groups.push({ kind: "manage", output: (part as ToolPart).output });
+      continue;
+    }
+    // A branch this turn started: its card, live, in place of the step.
+    const branch = isToolPart(part) && getToolName(part as ToolPart) === "start_branch" ? (part as ToolPart).output as { branchId?: string; title?: string } | undefined : undefined;
+    if (branch?.branchId) {
+      groups.push({ kind: "branch", branchId: branch.branchId, title: branch.title ?? "" });
       continue;
     }
     if (part.type === "text") {
@@ -1793,7 +1831,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   const noReply =
     !isStreaming &&
     metadata?.taskStatus === "completed" &&
-    !groups.some((g) => g.kind === "text" || g.kind === "ask" || g.kind === "approval" || g.kind === "manage");
+    !groups.some((g) => g.kind === "text" || g.kind === "ask" || g.kind === "approval" || g.kind === "manage" || g.kind === "branch");
   const failure = metadata?.taskStatus === "failed"
     ? metadata.errorCategory ?? ""
     : noReply ? (groups.length ? "no_reply_partial" : "no_reply") : null;
@@ -1865,6 +1903,9 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
             }
             if (g.kind === "manage") {
               return <ManageCard key={gi} output={g.output} onSend={onSend} chatId={chatId} />;
+            }
+            if (g.kind === "branch") {
+              return <BranchCard key={gi} branchId={g.branchId} title={g.title} live={isStreaming} />;
             }
             // No wrapper blur-rise here — the spoiler header animates itself in,
             // and on expand each rail row surfaces with .animate-step-in.
@@ -1985,9 +2026,14 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
 // in the memo wrapper, which calls no hooks itself — keeps ChatMessageImpl free
 // of a conditional return sitting between hook calls (rules-of-hooks).
 export const ChatMessage = memo(function ChatMessage(props: ChatMessageProps) {
-  const rowMeta = props.message.metadata as { compaction?: { summary: string }; quiet?: { reason: string }; jobNotice?: { outcome: "done" | "lost" | "unwatched"; count: number } } | undefined;
+  const rowMeta = props.message.metadata as { compaction?: { summary: string }; quiet?: { reason: string }; jobNotice?: { outcome: "done" | "lost" | "unwatched" | "branch"; count: number }; platform?: string } | undefined;
   if (rowMeta?.compaction) return <CompactionDivider summary={rowMeta.compaction.summary} />;
   if (rowMeta?.jobNotice) return <JobNoticeRow outcome={rowMeta.jobNotice.outcome} count={rowMeta.jobNotice.count} />;
+  // A branch's opening brief, written by the main conversation's agent: not the
+  // person's words, so not their bubble, and nothing to edit or fork.
+  if (rowMeta?.platform === "branch" && props.message.role === "user") {
+    return <BranchBrief message={props.message} parentChatId={props.parentChatId} />;
+  }
   // Same branch point as a checkpoint, and for the same reason: a quiet run is
   // not an assistant bubble with a flag on it, it is a different row. `quiet` is
   // only ever written at finalize, so a still-streaming turn never lands here.

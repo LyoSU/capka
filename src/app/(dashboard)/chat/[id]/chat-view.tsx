@@ -34,7 +34,7 @@ export async function ChatView({ chatId, qsProjectId, home, m }: {
   // (null = empty) — the client uses it to render the right shell on first paint
   // instead of flashing the new-chat greeting while history is still being fetched.
   const [existingChat] = await db
-    .select({ title: chats.title, kind: chats.kind, projectId: chats.projectId, model: chats.model, thinkAmount: chats.thinkAmount, activeLeafId: chats.activeLeafId })
+    .select({ title: chats.title, kind: chats.kind, projectId: chats.projectId, parentChatId: chats.parentChatId, model: chats.model, thinkAmount: chats.thinkAmount, activeLeafId: chats.activeLeafId })
     .from(chats)
     .where(and(eq(chats.id, chatId), eq(chats.userId, session.user.id)))
     .limit(1);
@@ -90,6 +90,7 @@ export async function ChatView({ chatId, qsProjectId, home, m }: {
         defaultModel={defaultModel}
         initialThinkAmount={parseThinkAmount(existingChat?.thinkAmount)}
         projectId={projectId ?? undefined}
+        parentChatId={existingChat?.parentChatId ?? undefined}
         isAdmin={userRow?.role === "admin"}
         projectName={project?.name}
         main={main}

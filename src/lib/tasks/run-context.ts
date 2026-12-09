@@ -395,7 +395,7 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
     const quiet: QuietState = {};
     const quietTools = makeQuietTool(payload, quiet);
     const branchTools = makeBranchTool({
-      chatKind: chat?.kind, chatId, userId, messageId, requestModel: payload.requestModel, jobChain: payload.jobChain, taint,
+      chatKind: chat?.kind, chatId, userId, messageId, requestModel: payload.requestModel, jobChain: payload.jobChain, origin: payload.origin, taint,
     });
     const branching = caps.manage && !!branchTools.start_branch;
     const tools = {

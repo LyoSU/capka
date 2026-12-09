@@ -42,8 +42,13 @@ All notable changes to Capka are documented here. Format follows
 - Spend recorded by a task that lost its lease is no longer dropped.
 - Orphaned sandbox containers and workspaces are collected after a controller restart.
 - Dates render in the viewer's time zone on first paint (no hydration flicker).
+- A branch started from the main conversation sends its approvals and questions to the linked Telegram chat, headed by the branch's name; its result returns to the channel the branch was asked from.
+- A branch whose turn could not start (model removed) or was lost with its worker now reports the failure to its main conversation.
+- Admins on Telegram see the admin wording of a model failure (e.g. invalid key), as on the web.
+- A follow-up turn on a finished background job in a Telegram-linked main conversation is no longer counted as a Telegram turn in usage reports.
 
 ### Security
+- A background-job or branch result delivered into a running turn now marks that turn as having read untrusted content, as a delivered notice already did.
 - Shared chats and chat exports no longer include admin-only message metadata (upstream provider, generation id, provider error detail) for non-admin viewers.
 - Changes to instance settings are written to the audit log (`settings.update`).
 - Price-per-token meters in the model picker are shown to admins only.
