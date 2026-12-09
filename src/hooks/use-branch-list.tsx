@@ -36,6 +36,8 @@ export type BranchItem = {
   running?: boolean;
   // Stopped on an approval card, a question, or a failure — only a person moves it.
   attention?: Attention | null;
+  // The last reply failed, even once seen (then `attention` is gone): the card still says so.
+  failed?: boolean;
 };
 
 /** The state a row shows, read from `running`/`attention`, which SSE flips in place
@@ -304,6 +306,8 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
           // branch being watched, where the error card is already on screen.
           patch(cid, {
             running: false,
+            // Set and cleared here too, or a retry that succeeds reads "failed" until the next refetch.
+            failed: d.status === "failed",
             ...(d.status === "failed" && cid !== activeChatIdRef.current
               ? { attention: { kind: "failed" as const, since: new Date().toISOString() } }
               : {}),

@@ -726,7 +726,9 @@
       "showReasoning": "Show the full reasoning",
       "hideReasoning": "Show less of the reasoning",
       "steer": "You added",
-      "compacted": "Context compressed",
+      "compacted": "Earlier, in brief",
+      "compactedHeader": "What I kept from the conversation up to {date}",
+      "compactedKeeps": "Your rules and what I remember still apply.",
       "imageUnavailable": "Image unavailable",
       "plan": "Plan",
       "planStep": {
@@ -760,9 +762,11 @@
     "memory": {
       "saved": "In memory: {sensitive, select, yes {something marked sensitive} other {<b>“{text}”</b>}}",
       "updated": "Updated in memory: {sensitive, select, yes {something marked sensitive} other {<b>“{text}”</b>}}",
+      "ruleSaved": "New rule: {sensitive, select, yes {something marked sensitive} other {<b>“{text}”</b>}}",
+      "ruleUpdated": "Rule changed: {sensitive, select, yes {something marked sensitive} other {<b>“{text}”</b>}}",
       "undo": "Undo",
       "undoFailed": "Could not undo that. Please try again.",
-      "undoMoved": "That file changed after this notice appeared, so it was left as it is. Open Memory to see it."
+      "undoMoved": "That changed after this notice appeared, so it was left as it is. Open Memory to see it."
     },
     "forkFailed": "Could not create a separate branch",
     "archived": {
@@ -1342,6 +1346,19 @@
       "topicRestoreFailed": "Could not put that back. Please try again.",
       "unfiledTitle": "Not filed under a topic",
       "unfiledHint": "Facts the assistant saved without a subject to file them under.",
+      "rulesTitle": "Rules",
+      "rulesHint": "The assistant follows these every time, however long the conversation gets.",
+      "projectRulesTitle": "Rules for this project",
+      "addRule": "Add a rule",
+      "rulePlaceholder": "For example: reports go to Olena",
+      "editRule": "Edit",
+      "save": "Save",
+      "ruleSaveFailed": "Could not save the rule. Please try again.",
+      "ruleDeleted": "The assistant will stop following that rule.",
+      "rulesCapped": "The assistant follows only the first {n} rules. The ones below are not followed.",
+      "stale": "Not mentioned for a long time, so the assistant no longer relies on it.",
+      "stillTrue": "Still true",
+      "keepFailed": "Could not save that. Please try again.",
       "previewFactCount": "{count, plural, one {# fact} other {# facts}}"
     },
     "integrations": {

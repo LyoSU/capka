@@ -1,4 +1,4 @@
-import { listManifestClaims, listManifestTopics, type ManifestText } from "./model-view";
+import { listManifestClaims, listManifestRules, listManifestTopics, type ManifestText } from "./model-view";
 
 /** Up to 10 facts per section, taken from the ONE model-facing projection.
  *
@@ -56,6 +56,17 @@ function spaceBlock(
   return lines.join("\n");
 }
 
+/** The person's standing rules, above the space's facts; nothing at all when there are none.
+ *  Quoted like facts, and subordinate to the organization's and project's instructions. */
+function rulesBlock(header: string, rules: ManifestText[]): string | null {
+  if (!rules.length) return null;
+  return [
+    header,
+    "Follow these in every reply, within the organization's and project's instructions, unless the person says otherwise in this message.",
+    ...rules.map((s) => `- «${s}»`),
+  ].join("\n");
+}
+
 /*
  * WHERE THE LEGACY FALLBACK WENT. Until this round `legacyDoc` read up to 4096 raw
  * characters out of any `memory_docs` row the migration had not carried yet, and
@@ -94,20 +105,27 @@ export async function buildMemoryManifest(args: {
 }): Promise<string> {
   const blocks: string[] = [];
 
-  const [userTopics, userFacts] = await Promise.all([
+  const [userRules, userTopics, userFacts] = await Promise.all([
+    listManifestRules(args.userSpaceId),
     listManifestTopics(args.userSpaceId),
     recentFacts(args.userSpaceId),
   ]);
-  const userBlock = spaceBlock("## User memory", userTopics, userFacts);
-  if (userBlock) blocks.push(userBlock);
+  for (const b of [rulesBlock("## Rules the person set", userRules), spaceBlock("## User memory", userTopics, userFacts)]) {
+    if (b) blocks.push(b);
+  }
 
   if (args.projectSpaceId) {
-    const [projectTopics, projectFacts] = await Promise.all([
+    const [projectRules, projectTopics, projectFacts] = await Promise.all([
+      listManifestRules(args.projectSpaceId),
       listManifestTopics(args.projectSpaceId),
       recentFacts(args.projectSpaceId),
     ]);
-    const projectBlock = spaceBlock("## Project memory", projectTopics, projectFacts);
-    if (projectBlock) blocks.push(projectBlock);
+    for (const b of [
+      rulesBlock("## Rules for this project", projectRules),
+      spaceBlock("## Project memory", projectTopics, projectFacts),
+    ]) {
+      if (b) blocks.push(b);
+    }
   }
 
   // THE ONLY PLACE THE PROMPT NAMES A WRITER, which is why it names the ones that actually
@@ -137,7 +155,7 @@ export async function buildMemoryManifest(args: {
   // the DEFAULT: a file per subject for anything worth reading, updated rather than
   // duplicated, and a bare fact where a bare fact is genuinely all there is.
   blocks.push(
-    "Use memory_search before assuming facts about the user or project. When you learn something worth keeping, write it with memory_note_write as a short topic file — one file per subject, and edit the existing file rather than adding a second about the same thing; use memory_fact_write only for a single standalone fact.",
+    "Use memory_search before assuming facts about the user or project. When you learn something worth keeping, write it with memory_note_write as a short topic file — one file per subject, and edit the existing file rather than adding a second about the same thing; use memory_fact_write only for a single standalone fact. When the person gives a standing instruction ('always…', 'from now on…'), save it with memory_fact_write and rule: true.",
   );
 
   return blocks.join("\n\n");

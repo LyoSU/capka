@@ -10,6 +10,8 @@ All notable changes to Capka are documented here. Format follows
 
 ### Added
 - The agent in a main conversation can start a branch that works on its own and reports back into the main when it finishes (`start_branch`); migration `0084_branch_parent` adds `chats.parent_chat_id` at boot. `BRANCH_MAX_OPEN` (default 3) caps the branches one main may have working at once.
+- Memory keeps the person's standing instructions as rules, sent every turn (up to 25 per person and per project) and editable on the memory page; a correction in the person's own words replaces the old fact even after the conversation read a file. Migration `0085_vault_claim_rule` adds a `vault_claims.kind` CHECK at boot.
+- The memory page marks an inferred fact unused for 90 days, which the assistant no longer relies on; "Still true" keeps it for good.
 
 ### Changed
 - Redesigned interface throughout: new palette in both themes, floating glass sidebar and composer, message bubbles, and the same shapes on every screen including sign-in, setup, settings and the public share page. No action needed.
@@ -25,6 +27,9 @@ All notable changes to Capka are documented here. Format follows
 - An approval or question raised by a web turn in a main conversation is also sent to the person's linked Telegram chat and can be answered from either side; finished web replies are not sent to Telegram.
 - `GET /api/chat` answers 200 `[]` for a chat that does not exist or is not the caller's (was 404); `GET /api/folders` answers `{"folders":[]}` likewise. `GET /api/search` message hits carry `projectId`.
 - A person who never picked a language has their browser's language saved to `users.locale` on their first web message, so approval cards, manage replies and automations use it instead of English.
+- Converted document previews (docx/pptx/odt) are kept in `/workspace/.capka/previews/` (50 MB cap, counts toward the workspace quota) and open after the sandbox idles out.
+- A turn reads the conversation only from its newest compaction checkpoint on; the transcript divider for it reads "Earlier, in brief" and shows the date it covers.
+- A main conversation no longer shows the context-window meter; admins still see the numbers in a reply's info popover.
 
 ### Fixed
 - A malformed JSON request body is answered with 400 instead of a logged 500.
@@ -46,12 +51,14 @@ All notable changes to Capka are documented here. Format follows
 - A branch whose turn could not start (model removed) or was lost with its worker now reports the failure to its main conversation.
 - Admins on Telegram see the admin wording of a model failure (e.g. invalid key), as on the web.
 - A follow-up turn on a finished background job in a Telegram-linked main conversation is no longer counted as a Telegram turn in usage reports.
+- Capka's own `.capka/` folder copied under a subfolder (a chat moved into a project) no longer shows up as a reply's file or in the agent's workspace listing.
 
 ### Security
 - A background-job or branch result delivered into a running turn now marks that turn as having read untrusted content, as a delivered notice already did.
 - Shared chats and chat exports no longer include admin-only message metadata (upstream provider, generation id, provider error detail) for non-admin viewers.
 - Changes to instance settings are written to the audit log (`settings.update`).
 - Price-per-token meters in the model picker are shown to admins only.
+- Text in an automation run (including a webhook body) and forwarded Telegram messages no longer count as the person's own words for memory, so they cannot set a rule or replace a fact.
 
 ## [0.47.1] - 2026-11-10
 

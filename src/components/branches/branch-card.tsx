@@ -38,11 +38,15 @@ export const STATE = {
   },
 } as const satisfies Record<BranchState | "failed", unknown>;
 
+/** A failure waiting to be seen, or one already seen: it never turns into "done". */
+const failed = (chat: BranchItem, s = branchState(chat)) =>
+  s === "needs_you" ? chat.attention?.kind === "failed" : s === "done" && !!chat.failed;
+
 /** The round state badge; `className` sizes it (44px in a row, 20px in the palette). */
 export function BranchStateBadge({ chat, className }: { chat: BranchItem; className?: string }) {
   const t = useTranslations("branches");
   const s = branchState(chat);
-  const state = STATE[s === "needs_you" && chat.attention?.kind === "failed" ? "failed" : s];
+  const state = STATE[failed(chat, s) ? "failed" : s];
   return (
     <span role="img" aria-label={t(`status.${state.key}`)} className={cn("flex shrink-0 items-center justify-center rounded-full", state.surface, state.text, className)}>
       {state.glyph}
@@ -55,8 +59,9 @@ export function branchCardStatus(chat: BranchItem | null): string {
   if (!chat) return "card.gone";
   const s = branchState(chat);
   if (s === "working") return "status.working";
+  if (failed(chat, s)) return "status.failed";
   if (s === "done") return "status.done";
-  return chat.attention?.kind === "failed" ? "status.failed" : chat.attention?.kind === "approval" ? "card.approval" : "status.needsYou";
+  return chat.attention?.kind === "approval" ? "card.approval" : "status.needsYou";
 }
 
 /**

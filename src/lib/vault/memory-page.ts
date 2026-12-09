@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { inIds } from "@/lib/db/in-ids";
 import { db } from "@/lib/db";
@@ -9,6 +9,7 @@ import {
 import { projectNotDeleted } from "@/lib/projects/live";
 import type { SourceClass } from "./claims";
 import { renderBody } from "./links";
+import { ruleStartedAt } from "./model-view";
 // The tuple lives in its own import-free module because the PAGE needs it as a value, and
 // this module opens a database connection at import — see `memory-sections.ts`.
 import { TOPIC_SECTIONS, type TopicSection } from "./memory-sections";
@@ -160,8 +161,12 @@ export type FactView = {
   /** The immediately previous version. Carries its OWN sensitivity, which is not
    *  derivable from the successor's: `confirmClaim` raises a head's flag in place with no
    *  supersede, so a non-sensitive fact really can hold a predecessor that has since
-   *  become sensitive. */
+   *  become sensitive. `null` when the words did not change (a "Still true", a topic move):
+   *  "what this replaced" over the same sentence tells the reader nothing. */
   previous: FactHistory | null;
+  /** Past its `expires_at`: the model no longer gets it (`liveClaimForModel`), the person
+   *  still sees it and can say it is still true. */
+  stale: boolean;
 };
 
 /**
@@ -261,6 +266,10 @@ export type ScopeView = {
   /** Every live topic file in the space, grouped by the page and sorted by title inside
    *  each group — which is the order this array already carries. */
   topics: TopicView[];
+  /** Every rule in the space (`kind = 'rule'`), in the order the manifest takes them (when
+   *  each was first set; a reworded rule keeps its place), so the rows the page marks past
+   *  the cap are the ones the model does not see. Never under a topic. */
+  rules: FactView[];
   /** LIVE HEADS FILED UNDER NO LIVE TOPIC, newest first, capped like a topic's own list.
    *
    *  It is not a theoretical arm: `runExtraction` and `migrateMemoryDocs` both call
@@ -492,6 +501,10 @@ function headRows(spaceId: string) {
       // deliberately not selected: it is the model's channel, and this page is the
       // owner's surface.
       sourceClass: vaultClaims.sourceClass,
+      kind: vaultClaims.kind,
+      expiresAt: vaultClaims.expiresAt,
+      // The manifest's order for a rule; nothing for a fact, so the walk runs for rules alone.
+      startedAt: sql<number | null>`case when ${vaultClaims.kind} = 'rule' then ${ruleStartedAt} end`,
     })
     .from(vaultClaims)
     .where(and(eq(vaultClaims.spaceId, spaceId), isNull(vaultClaims.supersededAt)))
@@ -551,9 +564,10 @@ async function hydrateFacts(spaceId: string, userId: string, heads: HeadRow[]): 
       recordedAt: f.recordedAt.toISOString(),
       source: sourceOf(evidenceRows.filter((e) => e.claimId === f.id), f.origin),
       trust: trustTagOf(f.sourceClass, f.origin),
-      previous: prev
+      previous: prev && prev.statement !== f.statement
         ? { statement: { text: prev.statement, sensitive: prev.sensitive }, at: prev.recordedAt.toISOString() }
         : null,
+      stale: !!f.expiresAt && f.expiresAt.getTime() < Date.now(),
     });
   }
   return out;
@@ -594,8 +608,14 @@ async function hydrateFacts(spaceId: string, userId: string, heads: HeadRow[]): 
 async function topicsOf(
   spaceId: string,
   userId: string,
-): Promise<{ topics: TopicView[]; unfiled: FactView[]; unfiledTotal: number; factsTotal: number }> {
-  const heads = await headRows(spaceId);
+): Promise<{ topics: TopicView[]; rules: FactView[]; unfiled: FactView[]; unfiledTotal: number; factsTotal: number }> {
+  const all = await headRows(spaceId);
+  // Rules are their own list, in the manifest's order (when each was first set); every
+  // one of them, so the page can show which ones are past what the prompt carries.
+  const ruleRows = all
+    .filter((h) => h.kind === "rule")
+    .sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0) || (a.id < b.id ? -1 : 1));
+  const heads = all.filter((h) => h.kind !== "rule");
   const noteRows = await db
     .select({
       id: vaultNotes.id,
@@ -648,7 +668,7 @@ async function topicsOf(
   const slices = new Map([...filedUnder].map(([id, rows]) => [id, rows.slice(0, FACT_LIMIT)]));
   const looseRows = heads.filter((h) => !anyTopic.has(h.id));
   const unfiledRows = looseRows.slice(0, FACT_LIMIT);
-  const union = [...new Set([...slices.values()].flat().concat(unfiledRows))];
+  const union = [...new Set([...slices.values()].flat().concat(unfiledRows, ruleRows))];
   const hydrated = await hydrateFacts(spaceId, userId, union);
   const viewsOf = (rows: HeadRow[]) => rows.map((r) => hydrated.get(r.id)).filter((v): v is FactView => !!v);
 
@@ -680,9 +700,11 @@ async function topicsOf(
 
   return {
     topics,
+    rules: viewsOf(ruleRows),
     unfiled: viewsOf(unfiledRows),
     unfiledTotal: looseRows.length,
-    factsTotal: heads.length,
+    // Rules included: "forget everything" forgets them too.
+    factsTotal: all.length,
   };
 }
 
@@ -896,10 +918,11 @@ export async function readMemoryPage(
   const userSpace = spaceRows.find((s) => s.type === "user" && s.refId === userId);
   const own = userSpace
     ? await topicsOf(userSpace.id, userId)
-    : { topics: [], unfiled: [], unfiledTotal: 0, factsTotal: 0 };
+    : { topics: [], rules: [], unfiled: [], unfiledTotal: 0, factsTotal: 0 };
   scopes.push({
     scope: "user",
     topics: own.topics,
+    rules: own.rules,
     unfiled: own.unfiled,
     unfiledTotal: own.unfiledTotal,
     factsTotal: own.factsTotal,
@@ -921,7 +944,7 @@ export async function readMemoryPage(
     if (!found.topics.length && !found.factsTotal && !archive.length) continue;
     scopes.push({
       scope: "project", projectId: p.id, projectName: p.name,
-      topics: found.topics, unfiled: found.unfiled, unfiledTotal: found.unfiledTotal,
+      topics: found.topics, rules: found.rules, unfiled: found.unfiled, unfiledTotal: found.unfiledTotal,
       factsTotal: found.factsTotal, conflicts, archive,
     });
   }

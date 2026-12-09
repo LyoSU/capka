@@ -1460,7 +1460,8 @@ export const vaultClaims = pgTable("vault_claims", {
   // meaning. Nothing may assume two claims under one key are the same fact.
   slotKey: text("slot_key"),
   value: jsonb("value"),                      // the structured value (from the tool's JSON string)
-  kind: text("kind").notNull().default("fact"),
+  // `rule` = a standing instruction the person set; only the three manifest classes may hold one.
+  kind: text("kind", { enum: ["fact", "rule"] }).notNull().default("fact"),
   origin: jsonb("origin").notNull(),          // Provenance (Task 5)
   reviewStatus: text("review_status", { enum: ["unverified", "confirmed"] }).notNull().default("unverified"),
   // WHO approved this claim, and when. `review_status` records THAT something was
@@ -1569,6 +1570,7 @@ export const vaultClaims = pgTable("vault_claims", {
     "ck_vault_claims_source_class",
     sql`${t.sourceClass} in ('legacy_confirmed','owner_authored','user_direct','agent_inferred','untrusted_derived')`,
   ),
+  check("ck_vault_claims_kind", sql`${t.kind} in ('fact','rule')`),
   // A composite FK on a NULLABLE column pair is satisfied by any row whose
   // `conflicts_with` is NULL (MATCH SIMPLE, Postgres's default), which is what makes
   // "usually no conflict" legal without a second nullable-friendly constraint.

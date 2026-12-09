@@ -37,9 +37,9 @@ async function capture<T>(fn: () => Promise<T>) {
     spy.mockRestore();
   }
 }
-// The full-row read is the one selecting `content`; the skeleton names four columns.
+// The full-row read is the one selecting every column; the skeleton never names `untrusted_ingress`.
 const fullReadIds = (calls: { text: string; values: unknown[] }[]) => {
-  const reads = calls.filter((c) => /from "messages"/.test(c.text) && /"content"/.test(c.text));
+  const reads = calls.filter((c) => /from "messages"/.test(c.text) && /"untrusted_ingress"/.test(c.text));
   expect(reads).toHaveLength(1);
   return (reads[0].values.find(Array.isArray) as string[]).slice().sort();
 };

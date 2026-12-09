@@ -309,8 +309,12 @@ export async function makeVaultMemoryTools(ctx: {
           .describe("The subject in the user's words, or an n-handle of an existing topic. Default: General"),
         sensitive: z.boolean().optional().describe("Set true for health/politics/religion/private-life facts"),
         value_json: z.string().max(2000).optional().describe("Optional structured value as a JSON string"),
+        rule: z
+          .boolean()
+          .optional()
+          .describe("True for a standing instruction the user gave ('always…', 'from now on…'); quote their words"),
       }),
-      execute: async ({ op, statement, grounding, topic, sensitive, value_json }) =>
+      execute: async ({ op, statement, grounding, topic, sensitive, value_json, rule }) =>
         // Through the SAME per-turn ceiling every vault answer goes through: a write's
         // reply is re-sent on every later step of the tool-calling loop exactly like a
         // search's, so it is spent from one allowance and not from a second.
@@ -326,6 +330,7 @@ export async function makeVaultMemoryTools(ctx: {
               topic,
               sensitive,
               valueJson: value_json,
+              rule,
               ctx: writeCtx,
             }),
           ),

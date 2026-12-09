@@ -28,9 +28,16 @@ describe("what the memory row says and what its Undo does", () => {
       method: "DELETE",
       body: null,
     });
-    // A fact's revision says nothing about its undo: a fact has no earlier version to go
-    // back to, and a supersede is not something the row offers.
-    expect(undoRequest(write({ id: "c1", kind: "fact", revision: 4 }))).toMatchObject({ method: "DELETE" });
+  });
+
+  it("undoes a fact the turn REPLACED by putting the previous version back", () => {
+    // Deleting the successor here would lose both versions: the predecessor is superseded,
+    // not forgotten, and nothing else would bring it back.
+    expect(undoRequest(write({ id: "c1", kind: "fact", revision: 2 }))).toEqual({
+      path: "/api/memory/claims/c1",
+      method: "PATCH",
+      body: { revertTo: 1, expectedRevision: 2 },
+    });
   });
 
   it("undoes a file the turn only EDITED by reverting it, never by deleting it", () => {
@@ -68,6 +75,7 @@ describe("what the memory row says and what its Undo does", () => {
     // shape that made the wrong undo look right.
     expect(edited(write({ revision: 1 }))).toBe(false);
     expect(edited(write({ revision: 3 }))).toBe(true);
-    expect(edited(write({ kind: "fact", revision: 3 }))).toBe(false);
+    expect(edited(write({ kind: "fact", revision: 3 }))).toBe(true);
+    expect(edited(write({ kind: "fact", revision: 1 }))).toBe(false);
   });
 });

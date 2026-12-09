@@ -7,11 +7,14 @@ import { join } from "node:path";
 // ledger. What is deliberately NOT stubbed is `grounding.ts`: `classify` running the
 // four clauses over the arm this module picks is the property under test, so a stubbed
 // classifier would leave every class assertion below asserting the stub.
-const { createClaim, findExactDuplicate, attachEvidence } = vi.hoisted(() => ({
+const { createClaim, findExactDuplicate, attachEvidence, updateClaim, listMemoryToolRows } = vi.hoisted(() => ({
   createClaim: vi.fn(),
   findExactDuplicate: vi.fn(),
   attachEvidence: vi.fn(),
+  updateClaim: vi.fn(),
+  listMemoryToolRows: vi.fn(),
 }));
+vi.mock("../model-view", () => ({ listMemoryToolRows }));
 // `fitStatement` and the rest are the real ones: `findExactDuplicate` and `createClaim`
 // agree on the dedup key only because both clamp the same way, and a blanket stub here
 // would hide that.
@@ -20,6 +23,7 @@ vi.mock("../claims", async (importOriginal) => ({
   createClaim,
   findExactDuplicate,
   attachEvidence,
+  updateClaim,
 }));
 // A transaction wrapper with no database behind it. `extract.ts` opens one per item so
 // the claim and its evidence land together; this runs the callback and hands the same
@@ -63,6 +67,8 @@ const wrote = (n = 1) =>
     origin?: Record<string, unknown>;
     createdTaskId?: string;
     failedClause?: number | null;
+    kind?: string;
+    conflictsWith?: string;
   };
 
 // No return-type annotation: callers that need to inspect `.mock.calls` (the
@@ -74,6 +80,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   findExactDuplicate.mockResolvedValue(null);
   createClaim.mockResolvedValue({ id: "c1", revision: 1, sensitive: false });
+  updateClaim.mockResolvedValue({ ok: true, id: "c2", revision: 2 });
+  listMemoryToolRows.mockResolvedValue({ rows: [], omitted: 0 });
 });
 
 describe("extractFacts — length finishReason bails before parsing", () => {
@@ -552,5 +560,134 @@ describe("the candidate ledger has no producer left", () => {
     // `write-tools.ts` compares against the same literal for the same reason, and it is
     // the only occurrence here.
     expect(extract!.text.match(/["']untrusted_derived["']/g)).toHaveLength(1);
+  });
+});
+
+describe("extractFacts — rules and supersede against what is already saved", () => {
+  // The rows the mint hands back, newest first — the list the prompt numbers from 1.
+  const existing = (...rows: { id: string; spaceId: string; sourceClass: string; rule?: boolean }[]) =>
+    listMemoryToolRows.mockResolvedValue({
+      omitted: 0,
+      rows: rows.map((r) => ({ kind: "claim", revision: 1, excerpt: `text of ${r.id}`, rule: false, ...r })),
+    });
+  const userSays = "From now on always send reports to Olena";
+
+  it("shows the existing facts as numbered data, with ordinals and never ids", async () => {
+    existing({ id: "secret-id-1", spaceId: USER_SPACE, sourceClass: "user_direct", rule: true });
+    const generate = generateReturning("[]");
+    await extractFacts({ ...baseArgs, generate });
+    expect(listMemoryToolRows).toHaveBeenCalledWith([USER_SPACE], {});
+    const prompt = generate.mock.calls[0][0].prompt as string;
+    expect(prompt).toContain("<existing>\n[1] «text of secret-id-1» (rule)\n</existing>");
+    expect(prompt.replace("text of secret-id-1", "")).not.toContain("secret-id-1");
+  });
+
+  it("replaces → supersede the shown row at the replacement's class, in that row's space only", async () => {
+    existing({ id: "old", spaceId: USER_SPACE, sourceClass: "user_direct" });
+    const generate = generateReturning(
+      '[{"statement":"I work in procurement and pay suppliers in EUR","from":"user","scope":"user","replaces":1}]',
+    );
+    await extractFacts({ ...baseArgs, generate });
+    expect(updateClaim).toHaveBeenCalledTimes(1);
+    expect(updateClaim.mock.calls[0][0]).toMatchObject({
+      claimId: "old",
+      expectedRevision: 1,
+      sourceClass: "user_direct",
+      allowedSpaceIds: [USER_SPACE],
+    });
+    expect(createClaim).not.toHaveBeenCalled();
+    expect(attachEvidence).toHaveBeenCalledWith("c2", { messageId: MESSAGE_ID }, expect.anything());
+  });
+
+  it("a user_direct correction supersedes even in a tainted turn", async () => {
+    existing({ id: "old", spaceId: USER_SPACE, sourceClass: "user_direct" });
+    const generate = generateReturning(
+      '[{"statement":"I work in procurement and pay suppliers in EUR","from":"user","scope":"user","replaces":1}]',
+    );
+    await extractFacts({ ...baseArgs, untrustedIngressSeen: true, generate });
+    expect(updateClaim).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocked (agent conclusion over the person's fact) → a conflict row, the target untouched", async () => {
+    existing({ id: "old", spaceId: USER_SPACE, sourceClass: "user_direct" });
+    const generate = generateReturning('[{"statement":"pays suppliers quarterly","from":"assistant","scope":"user","replaces":1}]');
+    await extractFacts({ ...baseArgs, generate });
+    expect(updateClaim).not.toHaveBeenCalled();
+    expect(wrote()).toMatchObject({ conflictsWith: "old", sourceClass: "agent_inferred" });
+  });
+
+  it("blocked (equal class, tainted turn, not the person's words) → a conflict, never a supersede", async () => {
+    existing({ id: "old", spaceId: PROJECT_SPACE, sourceClass: "untrusted_derived" });
+    const generate = generateReturning('[{"statement":"ships on Fridays","from":"assistant","scope":"project","replaces":1}]');
+    await extractFacts({ ...baseArgs, projectSpaceId: PROJECT_SPACE, untrustedIngressSeen: true, generate });
+    expect(updateClaim).not.toHaveBeenCalled();
+    expect(wrote()).toMatchObject({ conflictsWith: "old", sourceClass: "untrusted_derived" });
+  });
+
+  it("an ordinal out of range, or pointing into the other space, is ignored: a plain create", async () => {
+    existing({ id: "proj-row", spaceId: PROJECT_SPACE, sourceClass: "agent_inferred" });
+    for (const n of [0, 2, -1, 1.5]) {
+      createClaim.mockClear();
+      const generate = generateReturning(`[{"statement":"pays suppliers in EUR","from":"user","scope":"project","replaces":${n}}]`);
+      await extractFacts({ ...baseArgs, projectSpaceId: PROJECT_SPACE, generate });
+      expect(wrote().conflictsWith).toBeUndefined();
+    }
+    // In range, but the row lives in the PROJECT space and this item lands in the user's.
+    createClaim.mockClear();
+    const generate = generateReturning('[{"statement":"I work in procurement","from":"user","scope":"user","replaces":1}]');
+    await extractFacts({ ...baseArgs, projectSpaceId: PROJECT_SPACE, generate });
+    expect(updateClaim).not.toHaveBeenCalled();
+    expect(wrote()).toMatchObject({ spaceId: USER_SPACE, conflictsWith: undefined });
+  });
+
+  it("a lost race on the supersede falls back to a plain create", async () => {
+    existing({ id: "old", spaceId: USER_SPACE, sourceClass: "agent_inferred" });
+    updateClaim.mockResolvedValue({ ok: false, current: null });
+    const generate = generateReturning('[{"statement":"I work in procurement","from":"user","scope":"user","replaces":1}]');
+    await extractFacts({ ...baseArgs, generate });
+    expect(wrote()).toMatchObject({ statement: "I work in procurement", conflictsWith: undefined });
+  });
+
+  it("a rule from the person's own words is stored as a rule", async () => {
+    const generate = generateReturning(`[{"statement":"${userSays}","from":"user","scope":"user","rule":true}]`);
+    await extractFacts({ ...baseArgs, userText: userSays, generate });
+    expect(wrote()).toMatchObject({ kind: "rule", sourceClass: "user_direct" });
+  });
+
+  it("a rule from the assistant, from a relayed quote, or in words the person did not type is a fact", async () => {
+    for (const item of [
+      `{"statement":"${userSays}","from":"assistant","scope":"user","rule":true}`,
+      `{"statement":"${userSays}","from":"user","quoted":true,"scope":"user","rule":true}`,
+      `{"statement":"Always cc the finance director on invoices","from":"user","scope":"user","rule":true}`,
+    ]) {
+      createClaim.mockClear();
+      await extractFacts({ ...baseArgs, userText: userSays, generate: generateReturning(`[${item}]`) });
+      expect(wrote().kind).toBe("fact");
+    }
+  });
+
+  it("a rule replacing a fact makes the successor a rule; without rule:true it inherits", async () => {
+    existing({ id: "old", spaceId: USER_SPACE, sourceClass: "user_direct" });
+    await extractFacts({
+      ...baseArgs,
+      userText: userSays,
+      generate: generateReturning(`[{"statement":"${userSays}","from":"user","scope":"user","rule":true,"replaces":1}]`),
+    });
+    expect(updateClaim.mock.calls[0][0].patch.kind).toBe("rule");
+    updateClaim.mockClear();
+    await extractFacts({
+      ...baseArgs,
+      userText: userSays,
+      generate: generateReturning(`[{"statement":"${userSays}","from":"user","scope":"user","replaces":1}]`),
+    });
+    expect(updateClaim.mock.calls[0][0].patch).not.toHaveProperty("kind");
+  });
+
+  it("an unreadable existing list still extracts, and logs a shape rather than the rows", async () => {
+    listMemoryToolRows.mockRejectedValue(Object.assign(new Error("params: my secret fact"), { code: "57014" }));
+    const generate = generateReturning('[{"statement":"pays in EUR","from":"user"}]');
+    await extractFacts({ ...baseArgs, generate });
+    expect(createClaim).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(log.error.mock.calls)).not.toContain("my secret fact");
   });
 });

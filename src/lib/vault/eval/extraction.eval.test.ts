@@ -92,6 +92,7 @@ run("extraction quality", () => {
       const outcome = await extractFromTurn({
         userText: fixture.user,
         assistantText: fixture.assistant,
+        existing: fixture.existing,
         generate: extract,
       });
       if (!outcome.ok) return { fixture, items: [], failure: outcome.reason, score: null };
@@ -126,6 +127,7 @@ run("extraction quality", () => {
       `| macro recall | ${pct(agg.macroRecall)} |`,
       `| scope accuracy | ${pct(agg.scopeAccuracy)} |`,
       `| sensitive accuracy | ${pct(agg.sensitiveAccuracy)} |`,
+      `| rule/replaces accuracy | ${pct(agg.memoryAccuracy)} |`,
       `| unreadable replies | ${failures.length} |`,
       ``,
       `## By language`,

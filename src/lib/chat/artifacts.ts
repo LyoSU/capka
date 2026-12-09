@@ -81,7 +81,8 @@ export function isSafeWorkspaceRel(rel: string): boolean {
  * re-running the command.
  */
 export function isInternalPath(rel: string): boolean {
-  return rel === ".capka" || rel.startsWith(".capka/");
+  // At any depth: a chat moved into a project brings its `.capka/` along under a subfolder.
+  return rel.split("/").includes(".capka");
 }
 
 /** Unique workspace-relative paths the text references, in first-seen order. */

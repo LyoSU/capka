@@ -1052,7 +1052,7 @@ function MemoryRow({ item, connect, stagger, onUndone }: { item: TurnWrite; conn
             transcript scrolls past on its own and has neither, so the row names the
             CATEGORY and the item is read where it can be read deliberately. */}
         <span className="min-w-0 [overflow-wrap:anywhere]">
-          {t.rich(edited(item) ? "updated" : "saved", {
+          {t.rich(item.rule ? (edited(item) ? "ruleUpdated" : "ruleSaved") : edited(item) ? "updated" : "saved", {
             sensitive: item.sensitive ? "yes" : "no",
             text: item.text,
             b: (chunks) => <span className="text-foreground">{chunks}</span>,
@@ -1537,20 +1537,25 @@ interface ChatMessageProps {
 /** A compaction checkpoint in the transcript: a labelled divider where earlier
  *  history was collapsed into a summary. Click to expand the summary the model
  *  now sees in place of those turns — the full history above stays scrollable. */
-function CompactionDivider({ summary }: { summary: string }) {
+function CompactionDivider({ summary, createdAt }: { summary: string; createdAt?: string | null }) {
   const t = useTranslations("chat.message");
+  const locale = useLocale();
+  const timeZone = useTimeZone();
   const anchorDisclosure = useDisclosureAnchor();
+  const date = createdAt ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone }).format(new Date(createdAt)) : "";
   return (
     <Collapsible className="my-4 px-4 md:px-6" onOpenChange={(_, d) => anchorDisclosure(d)}>
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <div className="h-px flex-1 bg-border" />
-        <CollapsibleTrigger className="h-9 rounded-full bg-muted px-3.5 text-sm transition-colors hover:bg-hover-strong pointer-coarse:h-11">
+        <div className="h-px min-w-6 flex-1 bg-border" />
+        <CollapsibleTrigger className="min-h-9 max-w-[75%] text-balance rounded-full bg-muted px-3.5 py-1.5 text-sm transition-colors hover:bg-hover-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none pointer-coarse:min-h-11">
           {t("compacted")}
         </CollapsibleTrigger>
-        <div className="h-px flex-1 bg-border" />
+        <div className="h-px min-w-6 flex-1 bg-border" />
       </div>
       <CollapsibleContent className="mt-2 rounded-[20px] bg-card px-4 py-3 text-sm text-muted-foreground shadow-hairline">
+        {date && <p className="mb-2 font-medium text-foreground">{t("compactedHeader", { date })}</p>}
         <Markdown>{summary}</Markdown>
+        <p className="mt-2">{t("compactedKeeps")}</p>
       </CollapsibleContent>
     </Collapsible>
   );
@@ -2026,8 +2031,8 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
 // in the memo wrapper, which calls no hooks itself — keeps ChatMessageImpl free
 // of a conditional return sitting between hook calls (rules-of-hooks).
 export const ChatMessage = memo(function ChatMessage(props: ChatMessageProps) {
-  const rowMeta = props.message.metadata as { compaction?: { summary: string }; quiet?: { reason: string }; jobNotice?: { outcome: "done" | "lost" | "unwatched" | "branch"; count: number }; platform?: string } | undefined;
-  if (rowMeta?.compaction) return <CompactionDivider summary={rowMeta.compaction.summary} />;
+  const rowMeta = props.message.metadata as { createdAt?: string | null; compaction?: { summary: string }; quiet?: { reason: string }; jobNotice?: { outcome: "done" | "lost" | "unwatched" | "branch"; count: number }; platform?: string } | undefined;
+  if (rowMeta?.compaction) return <CompactionDivider summary={rowMeta.compaction.summary} createdAt={rowMeta.createdAt} />;
   if (rowMeta?.jobNotice) return <JobNoticeRow outcome={rowMeta.jobNotice.outcome} count={rowMeta.jobNotice.count} />;
   // A branch's opening brief, written by the main conversation's agent: not the
   // person's words, so not their bubble, and nothing to edit or fork.

@@ -83,6 +83,11 @@ const tFor = (ctx: Context) => getTranslator(ctx.from?.language_code, "telegram"
  *  literally, so no other Markdown escaping is needed. */
 const escapeCode = (s: string) => s.replace(/`/g, "ʼ");
 
+/** A forwarded message is someone else's words: quoted with `> `, so memory never takes
+ *  them as what the person said (`QUOTED` in `vault/quote-match.ts`) — a rule above all. */
+const forwardedAsQuote = (m: { forward_origin?: unknown }, text: string) =>
+  m.forward_origin && text ? text.replace(/^/gm, "> ") : text;
+
 /** A localized URL button. `label` is a catalog key (so the button text follows
  *  the user's client language); `url` is absolute. */
 type Button = { label: string; url: string };
@@ -650,7 +655,7 @@ async function buildBot(): Promise<Bot | null> {
       const { onAskText } = await import("./ask-collect");
       if (await onAskText(bot, ctx.chat.id, link.userId, ctx.message.text)) return;
     }
-    bufferBurst(ctx, ctx.message.text, []);
+    bufferBurst(ctx, forwardedAsQuote(ctx.message, ctx.message.text), []);
   });
 
   // Any message carrying a file the assistant can use: photo, document, video,
@@ -661,7 +666,7 @@ async function buildBot(): Promise<Bot | null> {
     ["message:photo", "message:document", "message:video", "message:audio", "message:voice", "message:animation", "message:video_note"],
     async (ctx) => {
       const files = extractFiles(ctx.message);
-      const text = ctx.message.caption ?? "";
+      const text = forwardedAsQuote(ctx.message, ctx.message.caption ?? "");
       if (ctx.message.media_group_id) {
         bufferAlbum(ctx, ctx.message.media_group_id, text, files);
         return;

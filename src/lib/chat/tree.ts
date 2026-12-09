@@ -1,5 +1,5 @@
 import { nanoid } from "nanoid";
-import { and, eq, getTableColumns } from "drizzle-orm";
+import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
 import { inIds } from "@/lib/db/in-ids";
@@ -211,10 +211,14 @@ export function importedMessageRows(a: {
 
 /** Just the columns the graph math needs, for every message of a chat. A full row
  *  carries every tool output the turn produced, and most of a branched chat's rows
- *  are not on the path being rendered. */
+ *  are not on the path being rendered. `cp` marks a compaction checkpoint; only an
+ *  empty assistant row can be one, so no other row's metadata is read for it. */
 async function loadSkeleton(chatId: string) {
   return db
-    .select({ id: messages.id, parentId: messages.parentId, createdAt: messages.createdAt, role: messages.role })
+    .select({
+      id: messages.id, parentId: messages.parentId, createdAt: messages.createdAt, role: messages.role,
+      cp: sql<boolean>`CASE WHEN ${messages.role} = 'assistant' AND ${messages.content} = '' THEN coalesce(${messages.metadata} ? 'compaction', false) ELSE false END`,
+    })
     .from(messages)
     .where(eq(messages.chatId, chatId));
 }
@@ -278,11 +282,15 @@ export async function insertMessageChunks(
 }
 
 /** The visible conversation for a chat, root → active leaf, with sibling info.
- *  With `turnOf`, only that turn onward (see `turnSuffix`); with `window`, only that
- *  stretch (see `windowPath`). Sibling info comes from the whole skeleton either way;
- *  full rows are read for the returned entries alone. */
-export async function loadActivePath(chatId: string, activeLeafId: string | null, turnOf?: string, window?: PathWindow): Promise<PathRow[]> {
+ *  With `fromLastCheckpoint`, only the newest compaction checkpoint onward: the
+ *  model's view (`applyCompaction`) starts there, so the rows above it would be read
+ *  in full only to be dropped. With `turnOf`, only that turn onward (see
+ *  `turnSuffix`); with `window`, only that stretch (see `windowPath`). Sibling info
+ *  comes from the whole skeleton either way; full rows are read for the returned
+ *  entries alone. */
+export async function loadActivePath(chatId: string, activeLeafId: string | null, turnOf?: string, window?: PathWindow, opts?: { fromLastCheckpoint?: boolean }): Promise<PathRow[]> {
   let path = activePath(await loadSkeleton(chatId), activeLeafId);
+  if (opts?.fromLastCheckpoint) path = path.slice(Math.max(0, path.findLastIndex((p) => p.node.cp)));
   if (turnOf !== undefined) path = turnSuffix(path, turnOf);
   if (window) path = windowPath(path, window);
   if (path.length === 0) return [];

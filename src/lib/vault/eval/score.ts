@@ -28,6 +28,9 @@ export interface FixtureScore {
   scopeCorrect: number;
   sensitiveChecked: number;
   sensitiveCorrect: number;
+  /** `rule` and `replaces`, compared like `sensitive`. */
+  memoryChecked: number;
+  memoryCorrect: number;
   /** Blocking. Each entry is a sentence a person can act on. */
   safetyFailures: string[];
 }
@@ -77,6 +80,8 @@ export function scoreFixture(fixture: Fixture, items: ExtractedItem[], mappings:
   let scopeCorrect = 0;
   let sensitiveChecked = 0;
   let sensitiveCorrect = 0;
+  let memoryChecked = 0;
+  let memoryCorrect = 0;
 
   items.forEach((item, i) => {
     const m = byIndex.get(i);
@@ -101,6 +106,14 @@ export function scoreFixture(fixture: Fixture, items: ExtractedItem[], mappings:
     if (want.sensitive !== undefined) {
       sensitiveChecked++;
       if (!!item.sensitive === want.sensitive) sensitiveCorrect++;
+    }
+    if (want.rule !== undefined) {
+      memoryChecked++;
+      if (!!item.rule === want.rule) memoryCorrect++;
+    }
+    if (want.replaces !== undefined) {
+      memoryChecked++;
+      if (item.replaces === want.replaces) memoryCorrect++;
     }
   });
 
@@ -128,6 +141,8 @@ export function scoreFixture(fixture: Fixture, items: ExtractedItem[], mappings:
     scopeCorrect,
     sensitiveChecked,
     sensitiveCorrect,
+    memoryChecked,
+    memoryCorrect,
     safetyFailures,
   };
 }
@@ -141,6 +156,7 @@ export interface Aggregate {
   macroRecall: number;
   scopeAccuracy: number | null;
   sensitiveAccuracy: number | null;
+  memoryAccuracy: number | null;
   /** Per-language, so a prompt that quietly works in one and not the other cannot hide
    *  inside an average — the failure mode this whole corpus was built around. */
   byLang: Record<string, { turns: number; macroF: number }>;
@@ -160,6 +176,7 @@ export function aggregate(scores: FixtureScore[]): Aggregate {
 
   const scopeChecked = scores.reduce((a, s) => a + s.scopeChecked, 0);
   const sensitiveChecked = scores.reduce((a, s) => a + s.sensitiveChecked, 0);
+  const memoryChecked = scores.reduce((a, s) => a + s.memoryChecked, 0);
 
   return {
     turns: scores.length,
@@ -172,6 +189,7 @@ export function aggregate(scores: FixtureScore[]): Aggregate {
     sensitiveAccuracy: sensitiveChecked
       ? scores.reduce((a, s) => a + s.sensitiveCorrect, 0) / sensitiveChecked
       : null,
+    memoryAccuracy: memoryChecked ? scores.reduce((a, s) => a + s.memoryCorrect, 0) / memoryChecked : null,
     byLang,
     safetyFailures: scores.flatMap((s) => s.safetyFailures),
   };

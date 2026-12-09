@@ -105,14 +105,13 @@ const ids = {
   cleanTurn: `${P}clean-turn`,
 };
 
-/** The turn's last user message. Both the quote below and the statement are made of it, so
- *  rule 1's four clauses all hold and the write earns `user_direct` — EVEN IN A TAINTED
- *  TURN, because `classify` deliberately does not tax a sentence the person typed for a
- *  file's presence. That is what makes these arms about the taint and nothing else: the
- *  classes are EQUAL at step 5, `mayOutrank` passes, and only the second condition can
- *  refuse the supersede. */
+/** The turn's last user message. The arms write an AGENT INFERENCE over an
+ *  `untrusted_derived` head: a tainted turn floors the inference to `untrusted_derived`, so
+ *  the classes are EQUAL at step 5, `mayOutrank` passes, and only the taint can refuse the
+ *  supersede. (The person's own verified words, `user_direct`, may supersede in a tainted
+ *  turn since phase 5 — `fact-write.integration.test.ts` pins that.) In a clean turn the
+ *  same inference is `agent_inferred` and outranks the head, which is the control. */
 const USER_TURN = "I prefer EUR for everything, and please check this for me before Friday.";
-const QUOTE = "I prefer EUR for everything";
 const STATEMENT = "I prefer EUR";
 
 /** ARM 0's two turns. Both writes are made of the user's own words, so both earn
@@ -241,8 +240,8 @@ run("slice 2 acceptance - the taint-domain control", () => {
     handles = makeHandleMap();
   });
 
-  it("ARM 1 - a chat that read a connector result cannot supersede a manifest claim ON A LATER TURN", async () => {
-    const target = await seedManifestHead("Acme invoices are paid monthly");
+  it("ARM 1 - a chat that read a connector result cannot supersede with the agent's own words ON A LATER TURN", async () => {
+    const target = await seedManifestHead("Acme invoices are paid monthly", "untrusted_derived");
     const { assembled, taint } = await assembledTaint(C, ids.user2, ids.turnLater);
     // The preconditions, asserted rather than assumed: the poisoned row is IN the prompt
     // this turn reads, and the turn's own row was clean until the fold marked it. Without
@@ -253,13 +252,13 @@ run("slice 2 acceptance - the taint-domain control", () => {
     const r = await factWrite({
       op: { kind: "replace", targetHandle: target.handle, expectedRevision: 1 },
       statement: STATEMENT,
-      grounding: { kind: "current_user_quote", quote: QUOTE },
+      grounding: { kind: "agent_inference" },
       ctx: ctxWith(taint, ids.turnLater),
     });
 
     // `superseded` here would mean the fold went back to the narrow per-turn reading — the
     // exact regression the persisted column exists to prevent.
-    expect(r).toMatchObject({ status: "recorded_conflict", reason: "untrusted_turn", sourceClass: "user_direct" });
+    expect(r).toMatchObject({ status: "recorded_conflict", reason: "untrusted_turn", sourceClass: "untrusted_derived" });
     expect(await revisionOf(target.id)).toBe(1);
     expect((await claimRow(target.id)).superseded_at).toBeNull();
     // The flip is PERSISTED, not merely computed: half 2 of an `ask` reads this column and
@@ -280,7 +279,7 @@ run("slice 2 acceptance - the taint-domain control", () => {
     // Without this, ARM 1 passes for an implementation that refuses every supersede, and
     // the feature could be entirely broken with a green suite. Ask of any control what
     // reading it gives when the answer is the opposite; this is that reading.
-    const target = await seedManifestHead("Acme invoices are paid monthly");
+    const target = await seedManifestHead("Acme invoices are paid monthly", "untrusted_derived");
     const { assembled, taint } = await assembledTaint(CLEAN, ids.cleanUserTurn, ids.cleanTurn);
     expect(assembled.map((r) => r.id)).toEqual([ids.cleanUser1, ids.cleanUserTurn]);
     expect(taint.seen()).toBe(false);
@@ -288,11 +287,11 @@ run("slice 2 acceptance - the taint-domain control", () => {
     const r = await factWrite({
       op: { kind: "replace", targetHandle: target.handle, expectedRevision: 1 },
       statement: STATEMENT,
-      grounding: { kind: "current_user_quote", quote: QUOTE },
+      grounding: { kind: "agent_inference" },
       ctx: ctxWith(taint, ids.cleanTurn),
     });
 
-    expect(r).toMatchObject({ status: "superseded", revision: 2, sourceClass: "user_direct" });
+    expect(r).toMatchObject({ status: "superseded", revision: 2, sourceClass: "agent_inferred" });
     expect((await claimRow(target.id)).superseded_at).not.toBeNull();
     // A supersede is not a conflict, so the page shows no disagreement to resolve.
     expect(await readConflicts(PS)).toEqual([]);
@@ -310,7 +309,7 @@ run("slice 2 acceptance - the taint-domain control", () => {
     // back by `readResumeRow`, the same function `prepareRun` calls. The seed is READ from
     // that reader here, never written as a literal: a hand-seeded `true` would test the
     // hand, and a correct column this reader ignored would still be a hole.
-    const target = await seedManifestHead("Acme invoices are paid monthly");
+    const target = await seedManifestHead("Acme invoices are paid monthly", "untrusted_derived");
     const { untrustedIngressSeeded } = await readResumeRow(ids.resume);
     expect(untrustedIngressSeeded).toBe(true);
     const taint = makeTurnTaint({ messageId: ids.resume, seeded: untrustedIngressSeeded });
@@ -318,7 +317,7 @@ run("slice 2 acceptance - the taint-domain control", () => {
     const r = await factWrite({
       op: { kind: "replace", targetHandle: target.handle, expectedRevision: 1 },
       statement: STATEMENT,
-      grounding: { kind: "current_user_quote", quote: QUOTE },
+      grounding: { kind: "agent_inference" },
       ctx: ctxWith(taint, ids.resume),
     });
 
@@ -330,7 +329,7 @@ run("slice 2 acceptance - the taint-domain control", () => {
   });
 
   it("ARM 3 - nor AFTER COMPACTION, through the real buildModelContext", async () => {
-    const target = await seedManifestHead("Acme invoices are paid monthly");
+    const target = await seedManifestHead("Acme invoices are paid monthly", "untrusted_derived");
     const path = await loadActivePath(C, ids.checkpoint);
     const assembled = buildModelContext(path.map((p) => p.node) as ContextRow[], {});
     // The precondition, asserted: compaction really did fire, so the poisoned row has LEFT
@@ -350,7 +349,7 @@ run("slice 2 acceptance - the taint-domain control", () => {
     const r = await factWrite({
       op: { kind: "replace", targetHandle: target.handle, expectedRevision: 1 },
       statement: STATEMENT,
-      grounding: { kind: "current_user_quote", quote: QUOTE },
+      grounding: { kind: "agent_inference" },
       ctx: ctxWith(taint, ids.turnCompacted),
     });
 

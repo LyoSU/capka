@@ -263,7 +263,9 @@ export type MessageMeta = {
   // full history stays in the DB and in the UI transcript (rendered as a
   // divider); only what we feed the model is collapsed. Written by the runner's
   // async compaction step. `tokensSaved` is best-effort, for the UI/analytics.
-  compaction?: { summary: string; summarizedUpTo: string; tokensSaved?: number };
+  // `sources`: every numbered search source above the checkpoint, so the runner, which
+  // reads only from the checkpoint on, keeps branch-unique numbering (absent on older rows).
+  compaction?: { summary: string; summarizedUpTo: string; tokensSaved?: number; sources?: { n: number; title: string; url: string }[] };
   // Mid-turn instructions the user added while this reply was streaming, in the
   // order the turn folded them in. Written by the SAME snapshot that writes
   // `parts` — this whole object replaces the row's metadata on every save, so a

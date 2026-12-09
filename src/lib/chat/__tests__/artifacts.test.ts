@@ -42,6 +42,8 @@ describe("extractWorkspacePaths", () => {
       "Done, the report is in /workspace/Report Q3.xlsx.",
       "Full output (412 KB) is saved at /workspace/.capka/output/1787483216992635450-124.log",
       "job log: /workspace/.capka/jobs/ab12/log.txt",
+      // A chat moved into a project brings its own under a subfolder.
+      "moved: /workspace/old-chat/.capka/output/9-1.log",
     ].join("\n");
     expect(extractWorkspacePaths(text)).toEqual(["Report Q3.xlsx"]);
   });

@@ -186,6 +186,9 @@ export const GET = apiHandler(async (req: Request) => {
           .from(tasks)
           .where(and(eq(tasks.chatId, chats.id), inArray(tasks.status, ["queued", "running"]))),
       ),
+      // Whether the last reply failed, seen or not: `attention` lets a seen failure go,
+      // but a branch's card must keep saying it failed rather than "Done".
+      failed: sql<boolean>`coalesce(${lastMessage.attentionKind} = 'failed', false)`,
       // Folded into the `attention` object below.
       attentionKind,
       attentionSince: lastMessage.attentionSince,

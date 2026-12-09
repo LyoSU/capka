@@ -441,8 +441,10 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   })();
 
   // Context-window fill for the composer meter (hidden below 50%, and hidden
-  // right after a compaction until the next turn re-measures).
-  const contextUsage = deriveContextFill(messages);
+  // right after a compaction until the next turn re-measures). Never in a main
+  // conversation: it is meant to go on forever, so "N% full" only reads as a
+  // countdown; admins still have the numbers in the (i) popover.
+  const contextUsage = main ? null : deriveContextFill(messages);
 
   // One nav entry per user turn — the minimap down the right edge.
   const navItems = messages

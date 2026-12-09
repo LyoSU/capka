@@ -10,11 +10,11 @@ import type { TurnWrite } from "@/lib/vault/turn-writes";
  * destroying a person's data.
  */
 
-/** A file the turn did not create — the one arm whose undo is not a delete. Exported rather
- *  than compared twice because the row's sentence and its button have to agree about it: a
- *  row reading "saved" over a control that reverts, or the reverse, is the shape the whole
- *  split exists to end. */
-export const edited = (w: Pick<TurnWrite, "kind" | "revision">) => w.kind === "note" && w.revision > 1;
+/** A row the turn did not create — a file it edited, or a fact it replaced — the arm whose
+ *  undo is not a delete. Exported rather than compared twice because the row's sentence and
+ *  its button have to agree about it: a row reading "saved" over a control that reverts, or
+ *  the reverse, is the shape the whole split exists to end. */
+export const edited = (w: Pick<TurnWrite, "revision">) => w.revision > 1;
 
 /**
  * WHAT THE ROW'S UNDO ACTUALLY DOES, per item — and it is two different acts.
@@ -54,6 +54,7 @@ export function undoRequest(item: TurnWrite): {
 } {
   const path = `/api/memory/${item.kind === "note" ? "notes" : "claims"}/${encodeURIComponent(item.id)}`;
   return edited(item)
+    // A fact's predecessor is the revision below it, so the same body serves both routes.
     ? { path, method: "PATCH", body: { revertTo: item.revision - 1, expectedRevision: item.revision } }
     : { path, method: "DELETE", body: null };
 }

@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Markdown } from "@/components/chat/markdown";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 // TYPE-ONLY from the projection module, which opens a database connection at import: a
 // type is erased and a VALUE would drag `pg` into this client bundle. The section tuple is
@@ -371,7 +372,7 @@ export function FactRow({ children }: { children: React.ReactNode }) {
  * simply absent on touch. The control is always in the tab order, appears on focus, and
  * is permanently visible where there is no hover to have (`pointer-coarse`).
  */
-function DeleteFact({ fact, onChanged }: { fact: FactView; onChanged: () => void }) {
+function DeleteFact({ fact, rule, onChanged }: { fact: FactView; rule?: boolean; onChanged: () => void }) {
   const t = useTranslations("settings.memory");
   const [busy, setBusy] = useState(false);
 
@@ -380,7 +381,7 @@ function DeleteFact({ fact, onChanged }: { fact: FactView; onChanged: () => void
     try {
       const res = await fetch(`/api/memory/claims/${encodeURIComponent(fact.id)}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
-      toast.success(t("factDeleted"), {
+      toast.success(t(rule ? "ruleDeleted" : "factDeleted"), {
         action: {
           label: t("undo"),
           onClick: () => {
@@ -414,8 +415,8 @@ function DeleteFact({ fact, onChanged }: { fact: FactView; onChanged: () => void
       aria-label={t("deleteFact")}
       className={cn(
         "relative mt-0.5 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-md",
-        // A 28px icon inside a 40px touch target — the row is denser than a finger.
-        "before:absolute before:-inset-1.5 before:content-['']",
+        // A 28px icon inside a 40px target, 44px where the pointer is a finger.
+        "before:absolute before:-inset-1.5 before:content-[''] pointer-coarse:before:-inset-2",
         "text-muted-foreground hover:bg-hover hover:text-destructive-text",
         "opacity-0 transition-opacity motion-reduce:transition-none",
         "focus:opacity-100 group-hover/fact:opacity-100 pointer-coarse:opacity-100",
@@ -474,9 +475,131 @@ function Fact({ fact, onChanged }: { fact: FactView; onChanged: () => void }) {
               explains why the words above are blurred, so hiding it until they are
               readable would withhold the explanation exactly when it is needed. */}
           <TrustBadge trust={fact.trust} value={fact.statement} />
+          {fact.stale && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t("stale")}</p>}
         </div>
+        {fact.stale && <StillTrue fact={fact} onChanged={onChanged} />}
         <DeleteFact fact={fact} onChanged={onChanged} />
       </div>
+    </FactRow>
+  );
+}
+
+/** "Still true" on a fact the assistant stopped relying on: it becomes the person's own
+ *  statement, which never expires (`PATCH {keep}`). A 404 or 409 means the row changed
+ *  under the page, and the re-read is the whole answer. */
+function StillTrue({ fact, onChanged }: { fact: FactView; onChanged: () => void }) {
+  const t = useTranslations("settings.memory");
+  const [busy, setBusy] = useState(false);
+  const keep = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/memory/claims/${encodeURIComponent(fact.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keep: true, expectedRevision: fact.revision }),
+      });
+      if (!res.ok && res.status !== 404 && res.status !== 409) throw new Error();
+      onChanged();
+    } catch {
+      toast.error(t("keepFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button variant="outline" size="sm" disabled={busy} onClick={keep}>
+      {t("stillTrue")}
+    </Button>
+  );
+}
+
+/** Whether a rule reaches the prompt at all: a sensitive one never does (`liveClaimForModel`),
+ *  so it takes no place in the count of rules the assistant follows. */
+export const reachesModel = (rule: FactView) => !rule.statement.sensitive;
+
+/** The one text box rules are typed and reworded in. Enter saves, Shift+Enter is a new line
+ *  (stored as a space — a rule is one line), Escape cancels. 500 is `fitStatement`'s cap,
+ *  stated to the person instead of silently cut. */
+export function RuleEditor({ initial, busy, onSave, onCancel }: {
+  initial: string;
+  busy: boolean;
+  onSave: (text: string) => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslations("settings.memory");
+  const tc = useTranslations("common");
+  const [draft, setDraft] = useState(initial);
+  const save = () => draft.trim() && onSave(draft.trim());
+  return (
+    <div className="space-y-2 py-1">
+      <Textarea
+        data-size="page"
+        autoFocus
+        rows={2}
+        maxLength={500}
+        aria-label={t("rulesTitle")}
+        placeholder={t("rulePlaceholder")}
+        value={draft}
+        disabled={busy}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onCancel();
+          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          save();
+        }}
+      />
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" size="sm" disabled={busy} onClick={onCancel}>{tc("cancel")}</Button>
+        <Button size="sm" disabled={busy || !draft.trim()} onClick={save}>{t("save")}</Button>
+      </div>
+    </div>
+  );
+}
+
+/** One rule: its words, Edit, Delete. Editing a sensitive rule waits for the reveal — the
+ *  text box would otherwise put the words on screen the blur is hiding. */
+export function RuleRow({ rule, onChanged }: { rule: FactView; onChanged: () => void }) {
+  const t = useTranslations("settings.memory");
+  const value = rule.statement;
+  const reveal = useReveal(value);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const save = async (text: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/memory/claims/${encodeURIComponent(rule.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ statement: text, expectedRevision: rule.revision }),
+      });
+      if (!res.ok) throw new Error();
+      setEditing(false);
+    } catch {
+      toast.error(t("ruleSaveFailed"));
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
+
+  return (
+    <FactRow>
+      {editing ? (
+        <RuleEditor initial={value.text} busy={busy} onSave={save} onCancel={() => setEditing(false)} />
+      ) : (
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1 break-words">
+            <Statement value={value} reveal={reveal} />
+            <TrustBadge trust={rule.trust} value={value} />
+          </div>
+          <Button variant="ghost" size="sm" disabled={!reveal.shown} onClick={() => setEditing(true)}>
+            {t("editRule")}
+          </Button>
+          <DeleteFact fact={rule} rule onChanged={onChanged} />
+        </div>
+      )}
     </FactRow>
   );
 }

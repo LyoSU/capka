@@ -10,6 +10,7 @@ import {
   findCurrentHead,
   forgetClaim,
   findExactDuplicate,
+  ruleClass,
   secretShaped,
   updateClaim,
   type Actor,
@@ -224,6 +225,28 @@ const CLASS_RANK = {
 export const mayOutrank = (replacement: SourceClass, target: SourceClass): boolean =>
   CLASS_RANK[replacement] >= CLASS_RANK[target];
 
+/**
+ * §4.5 step 5 as ONE decision, shared by `memory_fact_write` and post-turn extraction: may
+ * `replacement` supersede `target`, and if not, why. A weaker class never may. In a tainted
+ * turn only the person's own verified words (`user_direct`) may — an endless conversation
+ * that once read a file must still let the person correct their own fact — while agent
+ * inference and anything retrieved stays a disagreement the person resolves.
+ */
+export const supersedeBlock = (
+  replacement: SourceClass,
+  target: SourceClass,
+  tainted: boolean,
+): "weaker_class" | "untrusted_turn" | null =>
+  !mayOutrank(replacement, target)
+    ? "weaker_class"
+    : tainted && replacement !== "user_direct"
+      ? "untrusted_turn"
+      : null;
+
+/** Told to the model when it asked for a rule it did not earn; the fact is still saved. */
+export const RULE_NOT_EARNED =
+  "Saved as a fact, not a rule: a rule must be the user's own words from this turn, quoted in 'grounding'.";
+
 /** An arbitrary value travels as a JSON STRING: `asSchema` collapses an open
  *  `z.record`/`z.unknown` into `additionalProperties: false` and the provider receives a
  *  schema the model cannot satisfy. Broken JSON is a RESULT, not a throw — a throw ends the
@@ -310,6 +333,8 @@ export async function factWrite(a: {
   topic?: string;
   sensitive?: boolean;
   valueJson?: string;
+  /** A standing instruction. Kept only at a class `ruleClass` allows; otherwise a fact. */
+  rule?: boolean;
   ctx: WriteCtx;
 }): Promise<FactWriteResult> {
   const { ctx } = a;
@@ -453,14 +478,11 @@ export async function factWrite(a: {
     // Neither condition REFUSES. A correction that may not supersede is stored live at its
     // own class with `conflicts_with` pointing at the target, which is the single-reader
     // mechanism the person resolves on their page; the target row is untouched.
-    let conflictReason: "weaker_class" | "untrusted_turn" | null = null;
-    if (target) {
-      conflictReason = !mayOutrank(verdict.sourceClass, target.sourceClass)
-        ? "weaker_class"
-        : ctx.taint.seen()
-          ? "untrusted_turn"
-          : null;
-    }
+    const conflictReason = target ? supersedeBlock(verdict.sourceClass, target.sourceClass, ctx.taint.seen()) : null;
+    // A rule only at the person's own class; asked for and not earned, it is a fact and the
+    // model is told so. Not asked for, a replace inherits the target's kind.
+    const rule = a.rule === true && ruleClass(verdict.sourceClass);
+    const ruleSaid = a.rule === true && !rule ? ` ${RULE_NOT_EARNED}` : "";
 
     // STEP 6 — the topic, and the `contains` edge beside it, in THIS transaction. A blank
     // topic resolves to General rather than to nothing: a claim under no topic at all is
@@ -506,6 +528,7 @@ export async function factWrite(a: {
             // Silently moving a human-curated attachment would be worse than a successor
             // keeping the topic its predecessor had.
             topicNoteId: topic.id,
+            ...(rule ? { kind: "rule" as const } : {}),
           },
           sourceClass: verdict.sourceClass,
           allowedSpaceIds: [spaceId],
@@ -533,7 +556,7 @@ export async function factWrite(a: {
         handle: ctx.handles.mint({ kind: "m", spaceId, nodeId: upd.id }),
         revision: upd.revision,
         sourceClass: verdict.sourceClass,
-        said: SAID.superseded,
+        said: SAID.superseded + ruleSaid,
       };
     }
 
@@ -553,6 +576,7 @@ export async function factWrite(a: {
         conflictsWith: target?.id,
         // AUDIT ONLY. It is on the write rather than on the return: see `SAID`.
         failedClause: verdict.failedClause,
+        kind: rule ? "rule" : "fact",
       },
       ctx.actor,
       tx,
@@ -579,7 +603,7 @@ export async function factWrite(a: {
         conflictsWith: replacing.targetHandle,
         reason: conflictReason,
         sourceClass: verdict.sourceClass,
-        said: conflictReason === "untrusted_turn" ? CONFLICT_UNTRUSTED_TURN : SAID.recorded_conflict,
+        said: (conflictReason === "untrusted_turn" ? CONFLICT_UNTRUSTED_TURN : SAID.recorded_conflict) + ruleSaid,
       };
     }
 
@@ -621,7 +645,7 @@ export async function factWrite(a: {
       // The class sentence, then the filing sentence. A fallback status IS the filing
       // sentence, so the class half is read off the verdict rather than the status — the
       // older `SAID[status]` put the fallback sentence in twice.
-      said: `${verdict.downgraded ? SAID.downgraded : SAID.created} ${filed}`,
+      said: `${verdict.downgraded ? SAID.downgraded : SAID.created} ${filed}${ruleSaid}`,
     };
   });
 }

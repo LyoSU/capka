@@ -226,14 +226,14 @@ describe("the real corpus", () => {
     // Proof the harness executes at full scale without a provider. The stub answers `none`
     // every time, so the topic list stays empty and nothing here is a claim about a model.
     const corpus = loadCorpus();
-    expect(corpus).toHaveLength(55);
+    expect(corpus).toHaveLength(58);
     const { generate, prompts } = scripted(corpus.map(() => '{"kind":"none"}'));
     const run = await runTopicReuse({ corpus, generate });
-    expect(run.rows).toHaveLength(55);
-    expect(prompts).toHaveLength(55);
+    expect(run.rows).toHaveLength(58);
+    expect(prompts).toHaveLength(58);
     expect(run.topics).toHaveLength(0);
     const s = summarize(run);
-    expect(s.counts.none).toBe(55);
+    expect(s.counts.none).toBe(58);
     expect(s.topicsPerFact).toBe(0);
   });
 
@@ -243,10 +243,10 @@ describe("the real corpus", () => {
     const corpus = loadCorpus();
     const { generate } = scripted(corpus.map((f) => JSON.stringify({ kind: "new", name: `topic for ${f.id}` })));
     const run = await runTopicReuse({ corpus, generate });
-    expect(run.topics).toHaveLength(55);
-    expect(run.curve[54]).toBe(55);
+    expect(run.topics).toHaveLength(58);
+    expect(run.curve[57]).toBe(58);
     const s = summarize(run);
-    expect(s.counts.mint).toBe(55);
+    expect(s.counts.mint).toBe(58);
     expect(s.topicsPerFact).not.toBeNull();
   });
 });

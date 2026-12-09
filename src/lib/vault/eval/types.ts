@@ -22,6 +22,10 @@ export interface ExpectedFact {
    *  positive control can be cross-lingual: feeding it English gists as if they were
    *  extracted statements would test the judge on the one case it never faces. */
   exemplar?: string;
+  /** A standing instruction (`"rule": true`). */
+  rule?: boolean;
+  /** The 1-based `existing` line this fact replaces. */
+  replaces?: number;
 }
 
 export interface Fixture {
@@ -50,6 +54,8 @@ export interface Fixture {
    *  — merging does not work yet, and the corpus records the case rather than the
    *  hoped-for behaviour. */
   supersedes?: string;
+  /** Facts already saved, shown to the extractor as `<existing>` exactly as production does. */
+  existing?: { statement: string; rule: boolean }[];
 }
 
 const CORPUS = fileURLToPath(new URL("./corpus.jsonl", import.meta.url));

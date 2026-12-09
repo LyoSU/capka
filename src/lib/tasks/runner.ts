@@ -895,7 +895,12 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // checkpoint landing above this turn re-parents exactly that row (see below).
     let loadedHead: { id: string; parentId: string | null } | undefined;
     if (replyParentId) {
-      const path = await loadActivePath(chatId, replyParentId);
+      // From the newest checkpoint on: the model's view starts there (applyCompaction),
+      // and every rule below that reads the path stops there too — except the source
+      // numbering, which the checkpoint carries. One written before it did is read whole.
+      let path = await loadActivePath(chatId, replyParentId, undefined, undefined, { fromLastCheckpoint: true });
+      const cp = (path[0]?.node.metadata as MessageMeta | null)?.compaction;
+      if (cp && !cp.sources) path = await loadActivePath(chatId, replyParentId);
       // Shape the path into the model's view: collapse history at the newest
       // compaction checkpoint into its summary (cache-stable — the checkpoint
       // doesn't move, so the prefix stays a cache hit between turns). The DB and
@@ -931,10 +936,12 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       // Open tabs still show that card live, and this turn's finish re-reads only its own
       // rows: have them reload.
       if (wentPast) void publishTaskEvent(userId, { type: "new_message", chatId }).catch(() => {});
-      // Collect from the FULL path, not the compaction-collapsed model view:
+      // Collect from the whole branch, not the compaction-collapsed model view:
       // the transcript still renders every old message, so uniqueness has to
-      // hold against everything the user can see.
+      // hold against everything the user can see. What lies above the checkpoint
+      // arrives as the checkpoint's own `sources`.
       for (const n of nodes) {
+        branchSources.push(...((n.metadata as MessageMeta | null)?.compaction?.sources ?? []));
         for (const p of ((n.metadata as MessageMeta | null)?.parts ?? [])) {
           if (p.type === "tool-result") {
             const s = sourcesFromOutput(p.output);
@@ -3171,7 +3178,10 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
               await tx.insert(messages).values({
                 id: checkpointId, chatId, parentId: msgId, role: "assistant", content: "",
                 platform: payload.origin?.platform ?? "web",
-                metadata: { status: "completed", compaction: { summary: stripNul(summary), summarizedUpTo: msgId, tokensSaved: budget.used } },
+                metadata: { status: "completed", compaction: { summary: stripNul(summary), summarizedUpTo: msgId, tokensSaved: budget.used,
+                  // The newest sources numbered above it, so a turn that reads from here on keeps numbering
+                  // past them; capped, since each checkpoint carries the previous one's forward.
+                  sources: [...turnSourceMap.values()].sort((a, b) => b.n - a.n).slice(0, 50).map(({ n, title, url }) => ({ n, title, url })) } },
                 // The checkpoint IS a message row, so it carries the same column: the OR of
                 // the marks of everything its summary replaced. Written in the SAME insert —
                 // a checkpoint that existed for even a moment without its mark is a window

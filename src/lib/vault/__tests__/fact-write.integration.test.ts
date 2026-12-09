@@ -16,7 +16,15 @@ import { makeTurnTaint } from "@/lib/tasks/turn-taint";
 import { makeVaultBudget } from "../budget";
 import { createClaim, type SourceClass } from "../claims";
 import { makeHandleMap, type HandleMap } from "../handles";
-import { SAID, TAINTED_USER_SPACE_SAID, factWrite, mayOutrank, type WriteCtx } from "../write-tools";
+import {
+  RULE_NOT_EARNED,
+  SAID,
+  TAINTED_USER_SPACE_SAID,
+  factWrite,
+  mayOutrank,
+  supersedeBlock,
+  type WriteCtx,
+} from "../write-tools";
 import { testServerClass } from "./fixtures";
 
 /** Every `SourceClass`, and exhaustive BY CONSTRUCTION rather than by care — written as the
@@ -292,20 +300,110 @@ run("memory_fact_write", () => {
   });
 
   it("step 5 — an equal class in a TAINTED turn does not supersede either (N2)", async () => {
-    const target = await seedHead(PS, "Acme invoices are paid monthly", "user_direct");
+    // Equal classes, so only the turn's taint can refuse: both rows are `untrusted_derived`,
+    // the only class an agent's own words reach in a tainted turn.
+    const target = await seedHead(PS, "Acme ships on Fridays", "untrusted_derived");
+    const r = await factWrite({
+      op: { kind: "replace", targetHandle: target.handle, expectedRevision: 1 },
+      statement: "Acme ships on Mondays",
+      grounding: { kind: "agent_inference" },
+      ctx: tainted(),
+    });
+    expect(r).toMatchObject({ status: "recorded_conflict", reason: "untrusted_turn", sourceClass: "untrusted_derived" });
+    if (r.status !== "recorded_conflict") throw new Error("narrowing");
+    expect(await conflictsWithOf(r.handle)).toBe(target.id);
+    expect((await claimById(target.id)).superseded_at).toBeNull();
+  });
+
+  it("step 5 — in a TAINTED turn an agent inference over the person's fact stays a conflict", async () => {
+    const target = await seedHead(PS, "Acme invoices are paid monthly", "agent_inferred");
+    const r = await factWrite({
+      op: { kind: "replace", targetHandle: target.handle, expectedRevision: 1 },
+      statement: "Acme invoices are paid quarterly",
+      grounding: { kind: "agent_inference" },
+      ctx: tainted(),
+    });
+    expect(r).toMatchObject({ status: "recorded_conflict", sourceClass: "untrusted_derived" });
+    expect((await claimById(target.id)).superseded_at).toBeNull();
+  });
+
+  it("step 5 — the person's own verified words DO supersede in a tainted turn", async () => {
     // The quote earns `user_direct` even in a tainted turn — `classify` deliberately does
-    // not tax a sentence the person typed for a file's presence in the same turn. So the
-    // classes are EQUAL here and only the second condition can refuse the supersede.
+    // not tax a sentence the person typed for a file's presence — and an endless
+    // conversation that once read a file must still let the person correct their own fact.
+    const target = await seedHead(PS, "Acme invoices are paid monthly", "user_direct");
     const r = await factWrite({
       op: { kind: "replace", targetHandle: target.handle, expectedRevision: 1 },
       statement: "I prefer EUR",
       grounding: { kind: "current_user_quote", quote: "I prefer EUR for everything" },
       ctx: tainted(),
     });
-    expect(r).toMatchObject({ status: "recorded_conflict", reason: "untrusted_turn", sourceClass: "user_direct" });
-    if (r.status !== "recorded_conflict") throw new Error("narrowing");
-    expect(await conflictsWithOf(r.handle)).toBe(target.id);
-    expect((await claimById(target.id)).superseded_at).toBeNull();
+    expect(r).toMatchObject({ status: "superseded", sourceClass: "user_direct" });
+    expect((await claimById(target.id)).superseded_at).not.toBeNull();
+  });
+
+  it("supersedeBlock: weaker never; in a tainted turn only user_direct; otherwise equal-or-stronger", () => {
+    for (const r of CLASSES) {
+      for (const t of CLASSES) {
+        const weaker = !mayOutrank(r, t);
+        expect(supersedeBlock(r, t, false)).toBe(weaker ? "weaker_class" : null);
+        expect(supersedeBlock(r, t, true)).toBe(weaker ? "weaker_class" : r === "user_direct" ? null : "untrusted_turn");
+      }
+    }
+  });
+
+  it("rule: true with the person's verified words stores a rule", async () => {
+    const r = await factWrite({
+      op: { kind: "create", scope: "user" },
+      statement: "I prefer EUR",
+      grounding: { kind: "current_user_quote", quote: "I prefer EUR for everything" },
+      rule: true,
+      ctx: clean(),
+    });
+    if (r.status !== "created") throw new Error(`narrowing: ${r.status}`);
+    expect((await rowOf(r.handle)).kind).toBe("rule");
+    expect(r.said).not.toContain(RULE_NOT_EARNED);
+  });
+
+  it("rule: true from inference, a failed quote, or a retrieved row is a FACT, and the model is told", async () => {
+    const seeded = await seedHead(PS, "Reports go to Olena", "user_direct");
+    for (const grounding of [
+      { kind: "agent_inference" as const },
+      { kind: "current_user_quote" as const, quote: "words the person never typed at all" },
+      { kind: "retrieved" as const, handles: [seeded.handle] },
+    ]) {
+      const r = await factWrite({
+        op: { kind: "create", scope: "project" },
+        statement: `Always cc Olena (${grounding.kind})`,
+        grounding,
+        rule: true,
+        ctx: clean(),
+      });
+      if (!("handle" in r)) throw new Error(`narrowing: ${r.status}`);
+      expect((await rowOf(r.handle)).kind).toBe("fact");
+      expect(r.said).toContain(RULE_NOT_EARNED);
+    }
+  });
+
+  it("a replace without rule: true keeps the target's kind; a conflict against a rule is a fact", async () => {
+    const target = await seedHead(PS, "Acme invoices are paid monthly", "user_direct");
+    await q(`UPDATE vault_claims SET kind = 'rule' WHERE id = $1`, [target.id]);
+    const weak = await factWrite({
+      op: { kind: "replace", targetHandle: target.handle, expectedRevision: 1 },
+      statement: "Acme invoices are paid quarterly",
+      grounding: { kind: "agent_inference" },
+      ctx: clean(),
+    });
+    if (weak.status !== "recorded_conflict") throw new Error(`narrowing: ${weak.status}`);
+    expect((await rowOf(weak.handle)).kind).toBe("fact");
+    const mine = await factWrite({
+      op: { kind: "replace", targetHandle: target.handle, expectedRevision: 1 },
+      statement: "I prefer EUR",
+      grounding: { kind: "current_user_quote", quote: "I prefer EUR for everything" },
+      ctx: tainted(),
+    });
+    if (mine.status !== "superseded") throw new Error(`narrowing: ${mine.status}`);
+    expect((await rowOf(mine.handle)).kind).toBe("rule");
   });
 
   it("step 5 — an equal-or-stronger class in a CLEAN turn supersedes, at the REPLACEMENT's class", async () => {

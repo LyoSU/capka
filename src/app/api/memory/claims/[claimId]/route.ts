@@ -1,8 +1,9 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { apiHandler, requireWriter } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { spaces } from "@/lib/db/schema";
-import { findCurrentHead, forgetClaim, restoreClaim } from "@/lib/vault/claims";
+import { claimEvidence, spaces, vaultClaims } from "@/lib/db/schema";
+import { attachEvidence, findCurrentHead, forgetClaim, restoreClaim, revertSupersede, updateClaim } from "@/lib/vault/claims";
+import { ownerAuthored } from "@/lib/vault/grounding";
 
 /**
  * The human's delete — and the far end of the dead end recorded on `memory_forget`.
@@ -85,4 +86,86 @@ export const POST = apiHandler(async (_req: Request, ctx: { params: Promise<{ cl
     actor: { kind: "user", id: userId },
   });
   return res.ok ? Response.json({ ok: true }) : Response.json({ error: "not_found" }, { status: 404 });
+});
+
+/**
+ * THE OWNER'S THREE CHANGES to one row, on the verb the note route uses for its revert.
+ *
+ *   - `{ revertTo, expectedRevision }` — the chat notice's Undo for a fact a turn REPLACED:
+ *     the previous version comes back and this one goes (`revertSupersede`). Deleting here
+ *     instead would lose both versions.
+ *   - `{ statement }` — the person rewords one of their RULES. A fact is refused: facts are
+ *     the assistant's record of what was said, and changing one is done in a chat.
+ *   - `{ keep: true }` — "Still true" on a fact the assistant stopped relying on: it becomes
+ *     the person's own statement (`owner_authored`, which never expires).
+ *
+ * Ownership exactly as the DELETE: the spaces this person owns and has not retired, and one
+ * 404 for "no such row" and "not yours". A head that moved since the page drew it is a 409,
+ * which is only reachable for a row the ownership read already admitted. Length and secret
+ * handling are `updateClaim`'s, as for every writer.
+ */
+export const PATCH = apiHandler(async (req: Request, ctx: { params: Promise<{ claimId: string }> }) => {
+  const { userId } = await requireWriter();
+  const { claimId } = await ctx.params;
+  const actor = { kind: "user", id: userId } as const;
+
+  const body = (await req.json().catch(() => null)) as
+    | { revertTo?: unknown; expectedRevision?: unknown; statement?: unknown; keep?: unknown }
+    | null;
+  const isRevision = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1;
+  const statement = typeof body?.statement === "string" ? body.statement.trim() : "";
+  const expected = body?.expectedRevision;
+  if (
+    !body ||
+    (expected !== undefined && !isRevision(expected)) ||
+    !(isRevision(body.revertTo) ? expected !== undefined : statement || body.keep === true)
+  ) {
+    return Response.json({ error: "bad_request" }, { status: 400 });
+  }
+
+  const mine = await db
+    .select({ id: spaces.id })
+    .from(spaces)
+    .where(and(eq(spaces.ownerUserId, userId), isNull(spaces.retiredAt)));
+  const allowedSpaceIds = mine.map((s) => s.id);
+  const notFound = () => Response.json({ error: "not_found" }, { status: 404 });
+  const moved = () => Response.json({ error: "revision_moved" }, { status: 409 });
+
+  if (isRevision(body.revertTo)) {
+    const res = await revertSupersede({ successorId: claimId, expectedRevision: expected as number, allowedSpaceIds, actor });
+    return res.ok ? Response.json({ ok: true }) : res.reason === "moved" ? moved() : notFound();
+  }
+
+  const head = await findCurrentHead(claimId, allowedSpaceIds);
+  if (!head) return notFound();
+  if (expected !== undefined && (head.id !== claimId || head.revision !== expected)) return moved();
+  if (statement) {
+    const [row] = await db.select({ kind: vaultClaims.kind }).from(vaultClaims).where(eq(vaultClaims.id, head.id));
+    if (row?.kind !== "rule") return Response.json({ error: "not_a_rule" }, { status: 400 });
+  }
+
+  const res = await db.transaction(async (tx) => {
+    const upd = await updateClaim(
+      {
+        claimId: head.id,
+        expectedRevision: head.revision,
+        patch: statement ? { statement } : {},
+        sourceClass: ownerAuthored(),
+        allowedSpaceIds,
+        actor,
+      },
+      tx,
+    );
+    // Same words, so the same conversations they came from: without this the row would
+    // read "the conversation is no longer available" right after the person kept it.
+    if (upd.ok && !statement) {
+      const sources = await tx
+        .select({ messageId: claimEvidence.messageId })
+        .from(claimEvidence)
+        .where(eq(claimEvidence.claimId, head.id));
+      for (const { messageId } of sources) if (messageId) await attachEvidence(upd.id, { messageId }, tx);
+    }
+    return upd;
+  });
+  return res.ok ? Response.json({ ok: true, id: res.id, revision: res.revision }) : moved();
 });

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   knowledgeSourceVersions,
@@ -13,6 +13,7 @@ import {
 import { fitSlotKey, fitStatement, looksLikeSecret, type PromptAccess, type SourceClass } from "./claims";
 import { edgeTargets, substituteTokens } from "./links";
 import type { NodeKind } from "./nodes";
+import { HORIZON_DAYS } from "./grounding";
 import { fitNoteTitle } from "./notes";
 import { type Ex } from "./spaces";
 import { TOPIC_LABELS, fitTopicTitle } from "./topics";
@@ -285,12 +286,55 @@ export async function listManifestClaims(spaceId: string, ex: Ex = db): Promise<
     .from(vaultClaims)
     .innerJoin(vaultNodes, eq(vaultNodes.id, vaultClaims.id))
     .where(
-      and(eq(vaultClaims.spaceId, spaceId), eq(vaultClaims.promptAccess, "manifest"), liveClaimForModel()),
+      and(
+        eq(vaultClaims.spaceId, spaceId),
+        eq(vaultClaims.promptAccess, "manifest"),
+        ne(vaultClaims.kind, "rule"),
+        liveClaimForModel(),
+      ),
     )
     .orderBy(desc(vaultClaims.recordedAt), asc(vaultClaims.id))
     .limit(10);
   return rows.map((r) => mintManifest(fitStatement(r.statement)));
 }
+
+/** The person's standing rules for the always-on tier: the same channel as the facts above,
+ *  oldest first (a rule's place in the list does not move as new ones arrive), at most 25. */
+export async function listManifestRules(spaceId: string, ex: Ex = db): Promise<ManifestText[]> {
+  const rows = await ex
+    .select({ statement: vaultClaims.statement })
+    .from(vaultClaims)
+    .innerJoin(vaultNodes, eq(vaultNodes.id, vaultClaims.id))
+    .where(
+      and(
+        eq(vaultClaims.spaceId, spaceId),
+        eq(vaultClaims.promptAccess, "manifest"),
+        eq(vaultClaims.kind, "rule"),
+        liveClaimForModel(),
+      ),
+    )
+    .orderBy(asc(ruleStartedAt), asc(vaultClaims.id))
+    .limit(RULES_IN_PROMPT);
+  return rows.map((r) => mintManifest(fitStatement(r.statement)));
+}
+
+/** How many rules a space's manifest carries; `memory-rules.tsx` marks the ones past it. */
+const RULES_IN_PROMPT = 25;
+
+/** When a rule's chain began (epoch seconds), so rewording a rule keeps its place in the
+ *  list instead of sending it to the end. Chains are a handful of rows long. */
+export const ruleStartedAt = sql<number>`(with recursive c(sup, at) as (
+    select ${vaultClaims.supersedes}, ${vaultClaims.recordedAt}
+    union all select p.supersedes, p.recorded_at from vault_claims p join c on p.id = c.sup
+  ) select extract(epoch from min(at))::float8 from c)`;
+
+/** The mints' stamp: "the model received this row", and a row still in use keeps its
+ *  horizon ahead of it. A row with no horizon (the person's own words) keeps none. */
+const markUsed = () => ({
+  lastUsedAt: new Date(),
+  expiresAt: sql`case when ${vaultClaims.expiresAt} is null then null
+    else greatest(${vaultClaims.expiresAt}, now() + ${HORIZON_DAYS} * interval '1 day') end`,
+});
 
 /** Reciprocal rank fusion's constant. 60 is the published default and the reason it is a
  *  constant rather than a tuned number: RRF's whole point is that it needs no calibration
@@ -422,6 +466,8 @@ export type MemoryToolRow =
        */
       sourceClass: SourceClass;
       spaceId: string;
+      /** A standing instruction the person set (`vault_claims.kind = 'rule'`). */
+      rule: boolean;
     }
   | {
       id: string;
@@ -458,6 +504,7 @@ const memoryToolColumns = {
   slotKey: vaultClaims.slotKey,
   value: vaultClaims.value,
   sourceClass: vaultClaims.sourceClass,
+  claimKind: vaultClaims.kind,
 };
 
 /** The note arm's columns. `revision` is the NOTE's `current_revision` and not the version
@@ -486,6 +533,7 @@ const asClaimRow = (r: {
   slotKey: string | null;
   value: unknown;
   sourceClass: SourceClass;
+  claimKind: string;
 }): MemoryToolRow => {
   const slot = fitSlotKey(r.slotKey);
   return {
@@ -497,6 +545,7 @@ const asClaimRow = (r: {
     slotKey: slot ? mintMemoryTool(slot) : null,
     value: r.value,
     sourceClass: r.sourceClass,
+    rule: r.claimKind === "rule",
   };
 };
 
@@ -680,7 +729,7 @@ export async function listMemoryToolRows(
   const stampedClaims = rows.filter((r) => r.kind === "claim").map((r) => r.id);
   const stampedNotes = rows.filter((r) => r.kind === "note").map((r) => r.id);
   if (stampedClaims.length) {
-    await ex.update(vaultClaims).set({ lastUsedAt: new Date() }).where(inArray(vaultClaims.id, stampedClaims));
+    await ex.update(vaultClaims).set(markUsed()).where(inArray(vaultClaims.id, stampedClaims));
   }
   if (stampedNotes.length) {
     await ex.update(vaultNotes).set({ lastUsedAt: new Date() }).where(inArray(vaultNotes.id, stampedNotes));
@@ -877,7 +926,7 @@ export async function openClaimForModel(
 
   // THE STAMP IS THE MINT'S (M1), exactly as it is in `listMemoryToolRows`' query branch:
   // `last_used_at` means "the model received this row", and this call is that.
-  await ex.update(vaultClaims).set({ lastUsedAt: new Date() }).where(eq(vaultClaims.id, nodeId));
+  await ex.update(vaultClaims).set(markUsed()).where(eq(vaultClaims.id, nodeId));
 
   return {
     ok: true,

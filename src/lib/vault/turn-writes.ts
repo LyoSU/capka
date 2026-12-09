@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { inIds } from "@/lib/db/in-ids";
 import { db } from "@/lib/db";
@@ -74,11 +74,12 @@ export type TurnWrite = {
    * two `note.revise` events and is at revision 3 by the end, while the state the person
    * wants back is the one before the FIRST of them. So the dedup below keeps the LOWEST.
    *
-   * A fact carries its own row revision. Nothing reads it — a fact's undo is a delete
-   * whatever the number — and it travels because a shape with a field only sometimes
-   * present is a shape every reader has to branch on.
+   * A fact carries its own row revision: 1 is a new fact (undo deletes it), above 1 is
+   * a supersede this turn wrote (undo puts the previous version back).
    */
   revision: number;
+  /** A standing instruction (`vault_claims.kind = 'rule'`) rather than a fact. */
+  rule?: true;
 };
 
 /** Keyed by the message the turn wrote — one entry per assistant row that saved anything,
@@ -103,16 +104,28 @@ export async function readTurnWrites(messageIds: string[], userId: string): Prom
       text: vaultClaims.statement,
       sensitive: vaultClaims.sensitive,
       revision: vaultClaims.revision,
+      rule: sql<boolean>`${vaultClaims.kind} = 'rule'`,
       spaceType: spaces.type,
       at: auditEvents.createdAt,
     })
     .from(auditEvents)
-    .innerJoin(vaultClaims, eq(vaultClaims.id, auditEvents.subjectId))
+    // A create names the row; a supersede names the PREDECESSOR and carries the successor
+    // in its payload — the row this turn wrote, at revision > 1, which the notice's Undo
+    // reverts rather than deletes.
+    .innerJoin(
+      vaultClaims,
+      or(
+        and(eq(auditEvents.action, "claim.create"), eq(vaultClaims.id, auditEvents.subjectId)),
+        and(eq(auditEvents.action, "claim.supersede"), sql`${vaultClaims.id} = ${auditEvents.payload} ->> 'successor'`),
+      ),
+    )
     .innerJoin(vaultNodes, and(eq(vaultNodes.id, vaultClaims.id), isNull(vaultNodes.deletedAt)))
     .innerJoin(spaces, eq(spaces.id, vaultClaims.spaceId))
     .where(
       and(
-        eq(auditEvents.action, "claim.create"),
+        // The person's own supersede on the memory page ("Still true") inherits the
+        // turn's `origin`, and must not turn that turn's notice into "updated".
+        sql`${auditEvents.actor} ->> 'kind' <> 'user'`,
         owned,
         // BOTH flags for a claim, and they are not the same question: `superseded_at`
         // says this row is not the fact any more (a correction replaced it), while the
@@ -201,6 +214,7 @@ export async function readTurnWrites(messageIds: string[], userId: string): Prom
       sensitive: r.sensitive,
       revision: r.revision,
       scope: r.spaceType === "user" || r.spaceType === "project" ? r.spaceType : null,
+      ...("rule" in r && r.rule ? { rule: true as const } : {}),
     });
   }
   return out;

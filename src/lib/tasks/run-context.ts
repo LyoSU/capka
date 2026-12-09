@@ -237,8 +237,9 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
   // and the distinction empty.
   // A background-job notice (platform "job") and a branch's brief (platform "branch",
   // written by the main conversation's agent) are user-ROLE rows nobody typed, so
-  // neither may count as what the person stated.
-  const userTurnText = (turnMessage?.platform === "job" || turnMessage?.platform === "branch" ? "" : turnMessage?.content) || answeredAsk;
+  // neither may count as what the person stated. Nor may an automation's run: it can carry a
+  // webhook body, whose words would otherwise verify as the person's — a rule, or a supersede.
+  const userTurnText = (["job", "branch", "automation"].includes(turnMessage?.platform ?? "") ? "" : turnMessage?.content) || answeredAsk;
 
   // THE TURN'S THREE PER-TURN OBJECTS, constructed once, here, because the tool factory
   // below is called exactly once per turn and all three have exactly its lifetime: the

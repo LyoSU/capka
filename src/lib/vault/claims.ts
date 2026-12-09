@@ -104,7 +104,19 @@ export type ClaimInput = {
    *  different `normalized_hash`, can land `user_direct`, and leaves both rows stored.
    *  It authorizes nothing — the class it explains was already decided by `classify`. */
   failedClause?: 1 | 2 | 3 | 4 | null;
+  /** Default `fact`. A `rule` is refused unless the class is one of the person's own
+   *  (`ruleClass`) — the caller decides, this is the floor under every caller. */
+  kind?: "fact" | "rule";
 };
+
+/** The only classes a rule may be stored at: the person's verified words, their own page,
+ *  or text they reviewed. Agent inference and untrusted text never steer every reply. */
+export const ruleClass = (c: SourceClass) =>
+  c === "user_direct" || c === "owner_authored" || c === "legacy_confirmed";
+
+function assertRuleClass(kind: string, c: SourceClass): void {
+  if (kind === "rule" && !ruleClass(c)) throw new Error(`a rule cannot be stored at class ${c}`);
+}
 
 export type EvidenceInput = {
   relation?: "supports" | "refutes" | "derived_from";
@@ -436,6 +448,7 @@ export async function createClaim(
   // takes — `retireProjectSpace` takes it first too, and a shared order is what keeps
   // the two from deadlocking on each other.
   await assertSpaceLive(input.spaceId, ex);
+  assertRuleClass(input.kind ?? "fact", input.sourceClass);
 
   const id = nanoid();
   // Secret-shaped text is flagged whatever the caller said. Applied HERE rather than at
@@ -456,6 +469,7 @@ export async function createClaim(
     statement,
     slotKey: slotKey ?? null,
     value: input.value ?? null,
+    kind: input.kind ?? "fact",
     origin: input.origin,
     // `review_status` is NOT passed: it takes the column's `unverified` default, and
     // `confirmClaim` is the only thing that moves it. See `ClaimInput`.
@@ -539,6 +553,8 @@ export async function updateClaim(
        *  projection — but silently moving a human-curated section into the default
        *  topic would be worse than that. */
       topicNoteId?: string;
+      /** Inherited from the predecessor when absent. */
+      kind?: "fact" | "rule";
     },
     /** The REPLACEMENT's own class, and it sits outside `patch` on purpose: `patch`'s
      *  contract is "fields not listed are inherited from the predecessor", and inheriting
@@ -597,6 +613,8 @@ export async function updateClaim(
   // "the chain was forgotten" and "no such claim exists for you".
   if (!prev) return { ok: false, current: await findCurrentHead(claimId, allowedSpaceIds, ex) };
 
+  const kind = patch.kind ?? prev.kind;
+  assertRuleClass(kind, sourceClass);
   const id = nanoid();
   const revision = prev.revision + 1;
   // Sensitivity rises, never falls — the same rule `confirmClaim` enforces, for the
@@ -656,7 +674,7 @@ export async function updateClaim(
     statement,
     slotKey,
     value,
-    kind: prev.kind,
+    kind,
     origin: patch.origin ?? prev.origin,
     // `review_status` is NOT settable, and it is inherited ONLY when this supersede
     // rewrites no text. When it does rewrite text the successor takes the column's
@@ -898,6 +916,9 @@ export async function restoreClaim(
         eq(vaultClaims.spaceId, tomb.spaceId),
         isNotNull(vaultClaims.supersededAt),
         sql`not exists (select 1 from ${vaultClaims} s where s.supersedes = ${claimId})`,
+        // A successor `revertSupersede` undid: the version it replaced is current again, and
+        // putting it back would make two current versions of one fact.
+        sql`not exists (select 1 from ${auditEvents} a where a.subject_id = ${claimId} and a.action = 'claim.revert')`,
       ),
     )
     .returning({ revision: vaultClaims.revision });
@@ -918,6 +939,76 @@ export async function restoreClaim(
     // No statement, the same rule `forgetClaim`'s event states: the audit log outlives the
     // space's own content.
     payload: { revision: revived.revision },
+  });
+  return { ok: true };
+}
+
+/**
+ * THE OWNER'S UNDO of a supersede: the replacement is forgotten and the version it replaced
+ * is current again, in one transaction. Undo by plain forget would lose BOTH versions.
+ * `moved` = the successor is no longer that revision's head (CAS); `not_found` = no such
+ * successor in the caller's spaces, or it was already undone. `restoreClaim` refuses to
+ * bring the successor back.
+ */
+export async function revertSupersede(
+  args: { successorId: string; expectedRevision: number; allowedSpaceIds: string[]; actor: Actor },
+  ex?: Ex,
+): Promise<{ ok: true } | { ok: false; reason: "not_found" | "moved" }> {
+  if (!ex || ex === db) return db.transaction((tx) => revertSupersede(args, tx));
+  const { successorId, expectedRevision, allowedSpaceIds, actor } = args;
+  const [target] = await ex
+    .select({ spaceId: vaultClaims.spaceId, supersedes: vaultClaims.supersedes })
+    .from(vaultClaims)
+    .where(and(eq(vaultClaims.id, successorId), inIds(vaultClaims.spaceId, allowedSpaceIds)))
+    .limit(1);
+  if (!target?.supersedes) return { ok: false, reason: "not_found" };
+  const { spaceId, supersedes: predecessorId } = target;
+  // The space row first, the same lock order as every writer here.
+  await assertSpaceLive(spaceId, ex);
+
+  const [succ] = await ex
+    .update(vaultClaims)
+    // Unlinked as well as forgotten: the predecessor is the head again, so the chain walk
+    // (`findCurrentHead`) must end there and its next correction needs the one-successor
+    // slot. The link stays in the audit payload. A second Undo then finds nothing: 404.
+    .set({ supersededAt: new Date(), supersedes: null })
+    .where(
+      and(
+        eq(vaultClaims.id, successorId),
+        eq(vaultClaims.spaceId, spaceId),
+        eq(vaultClaims.revision, expectedRevision),
+        isNull(vaultClaims.supersededAt),
+      ),
+    )
+    .returning({ revision: vaultClaims.revision });
+  if (!succ) return { ok: false, reason: "moved" };
+  const [pred] = await ex
+    .update(vaultClaims)
+    .set({ supersededAt: null })
+    .where(and(eq(vaultClaims.id, predecessorId), eq(vaultClaims.spaceId, spaceId), isNotNull(vaultClaims.supersededAt)))
+    .returning({ id: vaultClaims.id });
+  // Throw, not return: the successor is already stamped in this transaction.
+  if (!pred) throw new Error(`claim ${successorId}: predecessor ${predecessorId} cannot be made current`);
+  await deleteNode(successorId, spaceId, ex);
+  // Topics travel back, the mirror of `updateClaim`'s move (`deleteNode` closed the edges).
+  const moved = await ex
+    .update(noteClaims)
+    .set({ claimId: predecessorId })
+    .where(eq(noteClaims.claimId, successorId))
+    .returning({ noteId: noteClaims.noteId });
+  for (const { noteId } of moved) {
+    await linkNodes({ spaceId, from: noteId, to: predecessorId, relation: "contains", createdBy: actor }, ex);
+  }
+  await assertContainsParity(spaceId, ex);
+  await projectClaimDoc(predecessorId, ex);
+  await ex.insert(auditEvents).values({
+    id: nanoid(),
+    spaceId,
+    actor,
+    action: "claim.revert",
+    subjectType: "claim",
+    subjectId: successorId,
+    payload: { revision: succ.revision, restored: predecessorId },
   });
   return { ok: true };
 }

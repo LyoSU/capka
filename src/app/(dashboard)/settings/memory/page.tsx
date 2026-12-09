@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { MemoryArchive, MemoryConflicts } from "@/components/settings/memory-review";
+import { MemoryRules } from "@/components/settings/memory-rules";
 import { MemoryTopicDetail, MemoryTopicList, MemoryUnfiled, TopicRows } from "@/components/settings/memory-topics";
 import {
   SettingsEmpty,
@@ -118,6 +119,7 @@ function ProjectMemory({ scopes, archiveExpiresAt, onOpen, onChanged }: {
                 project's name is a label over a list, not a heading competing with
                 "Projects" above it. */}
             <h4 className="text-sm font-medium text-muted-foreground">{scope.projectName}</h4>
+            <MemoryRules title={t("projectRulesTitle")} rules={scope.rules} projectId={scope.projectId} onChanged={onChanged} />
             <MemoryConflicts conflicts={scope.conflicts} onChanged={onChanged} />
             <TopicRows topics={scope.topics} onOpen={onOpen} />
             <MemoryUnfiled facts={scope.unfiled} total={scope.unfiledTotal} onChanged={onChanged} />
@@ -339,33 +341,40 @@ export default function MemoryPage() {
         <SettingsError message={error} />
       ) : open ? (
         <MemoryTopicDetail topic={open} onBack={() => setOpenId(null)} onChanged={load} />
-      ) : nothingYet ? (
-        <SettingsEmpty title={t("emptyTitle")} hint={t("empty")} />
       ) : (
         <>
-          {own && (
-            <OwnMemory
-              scope={own}
-              archiveExpiresAt={archiveExpiresAt}
-              onOpen={setOpenId}
-              onChanged={load}
-            />
+          {/* Rules first: they are what the person decides, and the only thing here they
+              can type. Shown even when nothing else is saved yet. */}
+          <MemoryRules title={t("rulesTitle")} rules={own?.rules ?? []} onChanged={load} />
+          {nothingYet ? (
+            <SettingsEmpty title={t("emptyTitle")} hint={t("empty")} />
+          ) : (
+            <>
+              {own && (
+                <OwnMemory
+                  scope={own}
+                  archiveExpiresAt={archiveExpiresAt}
+                  onOpen={setOpenId}
+                  onChanged={load}
+                />
+              )}
+              <ProjectMemory
+                scopes={projects}
+                archiveExpiresAt={archiveExpiresAt}
+                onOpen={setOpenId}
+                onChanged={load}
+              />
+              {/* Last on the page, after everything it would destroy: a reset offered before
+                  the reader has seen what they have is a question asked too early. Its count is
+                  of FACTS across every scope, which is what the dialog's own sentence promises
+                  against — not the number of files, which a person would read as the size of
+                  what goes. */}
+              <ForgetEverything
+                facts={scopes?.reduce((n, s) => n + s.factsTotal, 0) ?? 0}
+                onChanged={load}
+              />
+            </>
           )}
-          <ProjectMemory
-            scopes={projects}
-            archiveExpiresAt={archiveExpiresAt}
-            onOpen={setOpenId}
-            onChanged={load}
-          />
-          {/* Last on the page, after everything it would destroy: a reset offered before
-              the reader has seen what they have is a question asked too early. Its count is
-              of FACTS across every scope, which is what the dialog's own sentence promises
-              against — not the number of files, which a person would read as the size of
-              what goes. */}
-          <ForgetEverything
-            facts={scopes?.reduce((n, s) => n + s.factsTotal, 0) ?? 0}
-            onChanged={load}
-          />
         </>
       )}
 

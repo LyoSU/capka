@@ -1,0 +1,1 @@
+ALTER TABLE "vault_claims" ADD CONSTRAINT "ck_vault_claims_kind" CHECK ("vault_claims"."kind" in ('fact','rule'));

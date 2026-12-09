@@ -1,11 +1,14 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { apiHandler, requireActive, requireWriter } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { spaces, vaultNodes, vaultNotes } from "@/lib/db/schema";
+import { projects, spaces, vaultNodes, vaultNotes } from "@/lib/db/schema";
+import { projectNotDeleted } from "@/lib/projects/live";
 import { rejectAllCandidates } from "@/lib/vault/candidates";
-import { forgetAllClaims } from "@/lib/vault/claims";
+import { createClaim, forgetAllClaims } from "@/lib/vault/claims";
+import { ownerAuthored } from "@/lib/vault/grounding";
 import { readMemoryPage } from "@/lib/vault/memory-page";
 import { forgetNote } from "@/lib/vault/notes";
+import { getOrCreateSpace } from "@/lib/vault/spaces";
 
 /**
  * The memory page's own endpoint. It replaces `/api/memory-docs`, which served a
@@ -78,4 +81,38 @@ export const DELETE = apiHandler(async () => {
     });
   }
   return Response.json({ forgotten });
+});
+
+/**
+ * ADD A RULE, typed on the memory page — `{ statement, projectId? }`.
+ *
+ * Stored `owner_authored` with the person as actor: these are their own words on their own
+ * page, so a rule (which reaches every prompt in the space) is exactly what they may write.
+ * Length and secret handling are `createClaim`'s, as for every writer — a secret-shaped rule
+ * is stored sensitive and so never reaches the model. The space is created on first use; a
+ * project must be the caller's and not deleted, and anything else is the same 404.
+ */
+export const POST = apiHandler(async (req: Request) => {
+  const { userId } = await requireWriter();
+  const body = (await req.json().catch(() => null)) as { statement?: unknown; projectId?: unknown } | null;
+  const statement = typeof body?.statement === "string" ? body.statement.trim() : "";
+  const projectId = body?.projectId;
+  if (!statement || (projectId !== undefined && typeof projectId !== "string")) {
+    return Response.json({ error: "bad_request" }, { status: 400 });
+  }
+  if (projectId) {
+    const [own] = await db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.userId, userId), projectNotDeleted));
+    if (!own) return Response.json({ error: "not_found" }, { status: 404 });
+  }
+  const spaceId = await getOrCreateSpace(
+    projectId ? { type: "project", refId: projectId, ownerUserId: userId } : { type: "user", refId: userId },
+  );
+  const claim = await createClaim(
+    { spaceId, statement, kind: "rule", origin: { kind: "memory_page" }, sourceClass: ownerAuthored() },
+    { kind: "user", id: userId },
+  );
+  return Response.json({ ok: true, id: claim.id, revision: claim.revision });
 });
