@@ -355,7 +355,10 @@ export function composeConfirmPreview(
   // A gated tool call (governance "ask") arrives with only a `tool` label — the
   // localized question is composed here, where the channel's translator lives.
   const title = c.title || (c.tool ? t("approveTool", { tool: c.tool }) : "");
-  const diff = c.before && c.before !== c.after ? `${c.before} → ${c.after}` : c.after;
+  // With a body the new value is read whole there, so the diff line only names the
+  // change — never three copies of one long text. By code point: no split emoji.
+  const clamp = (v: string) => (c.body && [...v].length > 120 ? `${[...v].slice(0, 119).join("")}…` : v);
+  const diff = c.before && c.before !== c.after ? `${clamp(c.before)} → ${clamp(c.after)}` : clamp(c.after);
   // Title + ⚠️ impact are consecutive blockquote lines → one quote block in rich md.
   const quote = [`> ${escapeHtml(title)}${diff ? `: ${escapeHtml(diff)}` : ""}`];
   const plain = [`${title}${diff ? `: ${diff}` : ""}`];

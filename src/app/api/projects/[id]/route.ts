@@ -27,6 +27,8 @@ export const GET = apiHandler(async (_req, { params }) => {
       connectorCount: sql<number>`(select count(*)::int from ${mcpServers} where ${mcpServers.projectId} = ${id})`,
       skillCount: sql<number>`(select count(*)::int from ${skills} where ${skills.projectId} = ${id})`,
       automationCount: sql<number>`(select count(*)::int from ${automations} where ${automations.projectId} = ${id} and ${automations.enabled} = true)`,
+      // A main with a message in it — what a delete would move to the branch archive.
+      hasMain: sql<boolean>`exists(select 1 from ${chats} where ${chats.projectId} = ${id} and ${chats.kind} = 'main' and ${chats.activeLeafId} is not null)`,
     })
     .from(projects)
     .where(eq(projects.id, id))

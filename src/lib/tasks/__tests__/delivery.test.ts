@@ -193,6 +193,17 @@ describe("composeConfirmPreview", () => {
     expect(plain).toContain("Always answer like a pirate.");
   });
 
+  it("a long new value is sent once: clamped in the diff line, whole in the body", () => {
+    const before = "Відповідай коротко. ".repeat(20).trim();
+    const after = "Відповідай докладно, з прикладами. ".repeat(10).trim();
+    const { markdown, plain } = composeConfirmPreview({ title: "Instructions", before, after, body: after }, en);
+    for (const out of [markdown, plain]) {
+      expect(out.split(after).length - 1).toBe(1);
+      expect(out).not.toContain(before);
+      expect(out).toContain(`${before.slice(0, 119)}… → ${after.slice(0, 119)}…`);
+    }
+  });
+
   it("escapes HTML-significant characters in the markdown preview", () => {
     const { markdown } = composeConfirmPreview(
       { title: "Name <x>", before: "a", after: "b & c" },

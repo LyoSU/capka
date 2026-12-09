@@ -25,8 +25,9 @@ const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 // A list item that is only a workspace path: the files card lists it, the bubble need not.
 // Under four columns of indent, so a line of indented code is never one.
 const PATH_ITEM = /^ {0,3}(?:[-*+]|\d+[.)])\s+(?:`\/workspace\/[^`]+`|\/workspace\/\S+)\s*$/;
-// An unfinished last line that may still turn into a row, a heading or a path item.
-const HOLD = /^\s*(?:\||#|(?:[-*+]|\d+[.)])\s+`?\/)/;
+// An unfinished last line that may still turn into a row, a heading or a path item —
+// a bare list marker (`-`, `1`, `1. `) included, so it never shows and then vanishes.
+const HOLD = /^\s*(?:\||#|(?:[-*+]|\d+[.)]?)(?:\s+`?)?$|(?:[-*+]|\d+[.)])\s+`?\/)/;
 
 const closes = (fence: string, f: string | undefined) => !!f && f[0] === fence[0] && f.length >= fence.length;
 

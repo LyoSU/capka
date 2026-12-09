@@ -35,6 +35,9 @@ All notable changes to Capka are documented here. Format follows
 - The composer stays usable while a question or approval waits: sending past a question skips it, sending past an approval leaves it not approved.
 - The spreadsheet viewer shows a number it cannot read unambiguously as written, and totals only amount and count columns.
 - Files shared to Capka from another app ("Share" / "Open with") land in the main conversation.
+- Deleting a project moves its own conversation to the branch archive; its branches stay.
+- A provider's 5xx error now reads as a problem on the AI service's side instead of a generic failure.
+- Approval cards show the old and new value in full; a Telegram approval message shows a long new value once, in full, below a shortened change line.
 
 ### Fixed
 - A malformed JSON request body is answered with 400 instead of a logged 500.

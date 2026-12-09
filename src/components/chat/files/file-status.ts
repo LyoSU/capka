@@ -70,23 +70,26 @@ const fileStatusKey = (f: PreviewFile) => `${f.projectId ?? f.chatId}\0${f.path}
 const probes = new Map<string, Promise<FileStatus>>();
 // A workspace file is looked up in its folder's listing, not fetched: a missing file
 // then answers 200 without it rather than a 404 the browser logs as an error on every
-// load. Files of one folder asked together share one listing.
-const listings = new Map<string, Promise<{ status: number; names?: string[] }>>();
-function listed(f: PreviewFile): Promise<FileStatus> | null {
+// load. Files of one folder asked together share one listing. A listing cut at the
+// controller's cap proves nothing about a file not in it: that one is fetched (null).
+const listings = new Map<string, Promise<{ status: number; names?: string[]; truncated?: boolean }>>();
+async function listed(f: PreviewFile): Promise<FileStatus | null> {
   if (f.shared || (f.path.startsWith("/") && !f.path.startsWith("/workspace/"))) return null;
   const rel = f.path.replace(/^\/workspace\//, "");
   const dir = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : ".";
   const key = `${fileQuery(f)}&path=${encodeURIComponent(dir)}`;
   let listing = listings.get(key);
   if (!listing) {
-    listing = fetch(`/api/sandbox/files?${key}`).then(async (r) => ({
-      status: r.status,
-      names: r.ok ? ((await r.json()) as { entries?: { name: string }[] }).entries?.map((e) => e.name) ?? [] : undefined,
-    }));
+    listing = fetch(`/api/sandbox/files?${key}`).then(async (r) => {
+      const body = r.ok ? ((await r.json()) as { entries?: { name: string }[]; truncated?: boolean }) : undefined;
+      return { status: r.status, names: body && (body.entries?.map((e) => e.name) ?? []), truncated: body?.truncated };
+    });
     listings.set(key, listing);
     void listing.finally(() => listings.delete(key)).catch(() => {});
   }
-  return listing.then(({ status, names }) => (names ? (names.includes(rel.slice(rel.lastIndexOf("/") + 1)) ? "ok" : "gone") : fileStatusFromHttp(status)));
+  const { status, names, truncated } = await listing;
+  if (!names) return fileStatusFromHttp(status);
+  return names.includes(rel.slice(rel.lastIndexOf("/") + 1)) ? "ok" : truncated ? null : "gone";
 }
 let checks = 0;
 const checkListeners = new Set<() => void>();
@@ -167,10 +170,12 @@ export function probeFile(file: PreviewFile): Promise<FileStatus> {
   if (!probe) {
     probe = (async (): Promise<FileStatus> => {
       try {
-        const verdict = await (listed(file) ?? fetch(inlineUrl(file)).then((res) => {
+        let verdict = await listed(file);
+        if (!verdict) {
+          const res = await fetch(inlineUrl(file));
           void res.body?.cancel().catch(() => {});
-          return fileStatusFromHttp(res.status);
-        }));
+          verdict = fileStatusFromHttp(res.status);
+        }
         if (verdict === "ok") remember(presentFiles, key);
         if (verdict === "gone") { remember(goneFiles, key); wakeOnReturn(); }
         return verdict;

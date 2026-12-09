@@ -145,3 +145,25 @@ describe("file status probes", () => {
     expect(fetched).toHaveBeenCalledTimes(502);
   });
 });
+
+// The controller caps a listing at 1000 entries: a file missing from a cut listing may
+// simply be past the cut, so the file itself is asked for, never assumed gone.
+describe("a folder too big to list whole", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const listing = (truncated: boolean) => vi.fn(async (url: string) =>
+    url.startsWith("/api/sandbox/files?") ? Response.json({ entries: [{ name: "a.csv" }], truncated }) : new Response("x", { status: 200 }));
+
+  it("a file absent from a truncated listing is fetched", async () => {
+    const fetch = listing(true);
+    vi.stubGlobal("fetch", fetch);
+    expect(await probeFile({ path: "/workspace/big/z.csv", name: "z.csv", chatId: "big" })).toBe("ok");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("a file absent from a whole listing is gone, in one request", async () => {
+    const fetch = listing(false);
+    vi.stubGlobal("fetch", fetch);
+    expect(await probeFile({ path: "/workspace/small/z.csv", name: "z.csv", chatId: "small" })).toBe("gone");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});

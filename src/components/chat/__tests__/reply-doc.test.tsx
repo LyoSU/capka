@@ -80,17 +80,24 @@ describe("while it streams, a reply only grows into its final shape", () => {
   // prefix of what will be. Earlier segments are final as they are; only the last one
   // may still grow; once the document card is there the part above it never changes;
   // and the kind goes only bubble → table card → document, never back.
-  it.each([["stub", STUB], ["long", LONG], ["headed", HEADED], ["table first", TABLE_FIRST]])("%s", (_, text) => {
-    const done = replyLayout(text);
+  // A list after a table: its bare marker (`-`, `1.`) is held too, or it would show as
+  // a bubble below the card and vanish the moment it turns out to name a file.
+  const LISTED = `Ось:\n\n${TABLE}\n\n- /workspace/a.csv\n1. \`/workspace/b.docx\`\n- Схід росте`;
+  it.each([["stub", STUB, false], ["long", LONG, false], ["headed", HEADED, false], ["table first", TABLE_FIRST, false], ["list after a table", LISTED, false], ["files after a table", LISTED, true]])("%s", (_, text, files) => {
+    const done = replyLayout(text, { files });
     const order = ["bubble", "table", "doc"];
     let prev = "bubble";
+    let shown = 0;
     for (let n = 1; n <= text.length; n++) {
-      const l = replyLayout(text.slice(0, n), { live: n < text.length });
+      const l = replyLayout(text.slice(0, n), { live: n < text.length, files });
       const k = kind(l);
       expect(order.indexOf(k), `${n}`).toBeGreaterThanOrEqual(order.indexOf(prev));
       if (k === "doc") expect(kind(done)).toBe("doc");
       prev = k;
       if (l.doc) { expect(l.segments, `${n}`).toEqual(done.segments); continue; }
+      // A segment once shown never goes away.
+      expect(l.segments.length, `${n}: ${JSON.stringify(text.slice(n - 12, n))}`).toBeGreaterThanOrEqual(shown);
+      shown = l.segments.length;
       l.segments.forEach((s, i) => {
         expect(s.kind, `${n}`).toBe(done.segments[i].kind);
         if (i < l.segments.length - 1) expect(s.text, `${n}`).toBe(done.segments[i].text);
