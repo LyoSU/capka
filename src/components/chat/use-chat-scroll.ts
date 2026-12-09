@@ -308,7 +308,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
       s.current.line = line;
       setReadingLine(line);
     }
-    // Fractional, unlike clientHeight. Text heights are fractional, and a rounded
+    // Fractional, unlike clientHeight. Text heights are fractional, and a rounded-chip
     // viewport height is what let the spacer land exactly on the overflow boundary
     // and flip the scrollbar on and off with every streamed delta.
     const rect = el.getBoundingClientRect();

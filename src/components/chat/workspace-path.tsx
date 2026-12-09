@@ -81,7 +81,7 @@ function WorkspacePathChip({ rel, chatId }: { rel: string; chatId: string }) {
   // Verify once the reply is final (live=false); while streaming stay optimistic.
   const missing = useFileStatus(file, !live) === "gone";
   const cls =
-    "mx-0.5 inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-muted/50 px-1.5 py-px align-baseline text-[0.85em] font-medium leading-tight text-foreground no-underline transition-colors hover:border-primary/40 hover:bg-hover";
+    "mx-0.5 inline-flex max-w-full items-center gap-1 rounded-chip border border-border bg-fill/50 px-1.5 py-px align-baseline text-[0.85em] font-medium leading-tight text-foreground no-underline transition-colors hover:border-primary/40 hover:bg-fill";
   const inner = (
     <>
       <Icon className={`size-3.5 shrink-0 ${color}`} />
@@ -91,7 +91,7 @@ function WorkspacePathChip({ rel, chatId }: { rel: string; chatId: string }) {
   if (missing) {
     return (
       <Hint label={tw("notCreated")}>
-        <span className={cn(cls, "cursor-default border-dashed text-muted-foreground line-through opacity-70 hover:border-border hover:bg-hover")}>
+        <span className={cn(cls, "cursor-default border-dashed text-muted-foreground line-through opacity-70 hover:border-border hover:bg-fill")}>
           {inner}
         </span>
       </Hint>

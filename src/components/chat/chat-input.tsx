@@ -366,7 +366,7 @@ export function ChatInput({
               this very composer, and the file still reaches the sandbox either
               way. Just so the user isn't surprised after sending. */}
           {blindModalities && blindModalities.length > 0 && (
-            <div className="flex items-center gap-1.5 px-3.5 pt-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-1.5 px-3.5 pt-2 text-caption text-muted-foreground">
               <Info className="size-3.5 shrink-0 opacity-70" />
               <span>
                 {t("blindModalities", {
@@ -397,7 +397,7 @@ export function ChatInput({
               // arrangement had `resize()` collapse the textarea to height 0 each
               // keystroke, which clamped the wrapper's scrollTop to 0 and jumped
               // long text back to the top on every character.
-              className="w-full resize-none max-h-52 overflow-y-hidden scrollbar-thin bg-transparent pr-2 text-base leading-relaxed focus-visible:outline-none disabled:opacity-60"
+              className="w-full resize-none max-h-52 overflow-y-hidden scrollbar-thin bg-transparent pr-2 text-body leading-relaxed focus-visible:outline-none disabled:opacity-60"
             />
             {/* Overlay placeholder instead of the native one: a textarea's own
                 placeholder wraps to a second line on a narrow screen and can't be
@@ -405,7 +405,7 @@ export function ChatInput({
             {!value && (
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 top-0 truncate pr-2 text-base leading-relaxed text-muted-foreground"
+                className="pointer-events-none absolute inset-x-0 top-0 truncate pr-2 text-body leading-relaxed text-muted-foreground"
               >
                 {dictation.listening
                   ? t(dictation.phase === "hearing" ? "dictation.listening" : "dictation.starting")
@@ -418,7 +418,7 @@ export function ChatInput({
           {notice && (
             <div
               role="status"
-              className="animate-message-in mx-2.5 mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[18px] bg-state-need-surface px-3 py-2 text-xs text-foreground"
+              className="animate-message-in mx-2.5 mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-tile bg-state-need-surface px-3 py-2 text-caption text-foreground"
             >
               {notice}
             </div>
@@ -448,7 +448,7 @@ export function ChatInput({
                       brightest stroke on the screen. A muted disc says "control"
                       without competing with the text field. Not a Button because
                       ComposerMenu renders this span as its own trigger. */}
-                  <span className="inline-flex size-10 pointer-coarse:size-11 items-center justify-center rounded-full bg-muted text-muted-foreground transition-micro hover:bg-hover-strong hover:text-foreground active:scale-[0.97]">
+                  <span className="inline-flex size-10 pointer-coarse:size-11 items-center justify-center rounded-full bg-fill text-muted-foreground transition-micro hover:bg-fill-strong hover:text-foreground active:scale-[0.97]">
                     <Plus className="size-4" />
                   </span>
                 </Hint>
@@ -471,7 +471,7 @@ export function ChatInput({
               {dictation.canUndo && (
                 <button
                   type="button"
-                  className="shrink-0 rounded-md px-1.5 py-1 text-xs text-muted-foreground underline decoration-border underline-offset-[3px] transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                  className="shrink-0 rounded-chip px-1.5 py-1 text-caption text-muted-foreground underline decoration-border underline-offset-[3px] transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={dictation.undo}
                 >
@@ -487,10 +487,10 @@ export function ChatInput({
                 <div className="flex shrink-0 items-center">
                   <Hint label={t("dictation.start")}>
                     <Button
-                      size="icon"
+                      size="icon-dense"
                       variant="ghost"
                       aria-label={t("dictation.start")}
-                      className="size-10 pointer-coarse:size-11 shrink-0 rounded-full text-muted-foreground hover:bg-hover hover:text-foreground active:bg-hover-strong"
+                      className="size-10 pointer-coarse:size-11 shrink-0 rounded-full text-muted-foreground hover:bg-fill hover:text-foreground active:bg-fill-strong"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={dictation.start}
                     >
@@ -511,8 +511,8 @@ export function ChatInput({
               {slot === "stop" ? (
                 <Hint label={t("stop")}>
                   <Button
-                    size="icon"
-                    variant="outline"
+                    size="icon-dense"
+                    variant="fill"
                     aria-label={t("stop")}
                     className="size-10 pointer-coarse:size-11 shrink-0 rounded-full"
                     // Keep the caret in the composer — a button click would otherwise
@@ -526,7 +526,7 @@ export function ChatInput({
               ) : slot === "dictate-stop" ? (
                 <Hint label={t("dictation.stop")}>
                   <Button
-                    size="icon"
+                    size="icon-dense"
                     variant="ghost"
                     aria-pressed
                     aria-label={t("dictation.stop")}
@@ -540,11 +540,11 @@ export function ChatInput({
               ) : slot === "mic" ? (
                 <Hint label={t("dictation.start")}>
                   <Button
-                    size="icon"
+                    size="icon-dense"
                     variant="ghost"
                     aria-label={t("dictation.start")}
                     // Quiet at rest: a muted disc, not the filled send look.
-                    className="size-10 pointer-coarse:size-11 shrink-0 rounded-full bg-muted text-muted-foreground hover:bg-hover-strong hover:text-foreground"
+                    className="size-10 pointer-coarse:size-11 shrink-0 rounded-full bg-fill text-muted-foreground hover:bg-fill-strong hover:text-foreground"
                     // Keep the caret where the words are going.
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={dictation.start}
@@ -555,7 +555,7 @@ export function ChatInput({
               ) : (
                 <Hint label={isLoading ? t(canSteer ? "queueOrSteer" : "queue") : t("send")}>
                   <Button
-                    size="icon"
+                    size="icon-dense"
                     aria-label={isLoading ? t("queue") : t("send")}
                     className="group/send size-10 pointer-coarse:size-11 shrink-0 rounded-full"
                     disabled={!canSend}

@@ -42,7 +42,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { SettingsEmpty, SettingsError } from "@/components/settings/shell";
+import { SettingsError } from "@/components/settings/shell";
+import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -211,8 +212,8 @@ export default function SkillLibrary({ chrome = true }: { chrome?: boolean }) {
 
       {chrome && (
         <div>
-          <h2 className="text-base font-medium">{t("title")}</h2>
-          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+          <h2 className="text-body font-medium">{t("title")}</h2>
+          <p className="text-meta text-muted-foreground">{t("subtitle")}</p>
         </div>
       )}
 
@@ -222,7 +223,7 @@ export default function SkillLibrary({ chrome = true }: { chrome?: boolean }) {
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button size="sm" variant="outline" disabled={uploading}>
+                <Button size="dense" variant="fill" disabled={uploading}>
                   {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
                   {t("add")}
                   <ChevronDown className="opacity-60" />
@@ -239,7 +240,7 @@ export default function SkillLibrary({ chrome = true }: { chrome?: boolean }) {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <Button size="sm" variant="outline" disabled={uploading} onClick={() => startUpload("user")}>
+          <Button size="dense" variant="fill" disabled={uploading} onClick={() => startUpload("user")}>
             {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
             {t("addPersonal")}
           </Button>
@@ -264,7 +265,7 @@ export default function SkillLibrary({ chrome = true }: { chrome?: boolean }) {
             onValueChange={(v) => setSort(v as SortKey)}
             items={{ name: t("sort.name"), status: t("sort.status") }}
           >
-            <SelectTrigger size="sm" className="w-[8.5rem]" aria-label={t("sortAria")}>
+            <SelectTrigger size="dense" className="w-[8.5rem]" aria-label={t("sortAria")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -280,19 +281,19 @@ export default function SkillLibrary({ chrome = true }: { chrome?: boolean }) {
       {loading && (
         <div className="space-y-2">
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[4.25rem] rounded-3xl" />
+            <Skeleton key={i} className="h-[4.25rem] rounded-card" />
           ))}
         </div>
       )}
 
       {/* Empty state — teaches what skills are + where they come from */}
       {!loading && total === 0 && (
-        <SettingsEmpty
+        <EmptyState card
           icon={Sparkles}
           title={t("emptyTitle")}
           hint={t("emptyHint")}
           action={isAdmin ? (
-            <Link href="/settings/skills?tab=marketplace" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            <Link href="/settings/skills?tab=marketplace" className={cn(buttonVariants({ variant: "fill", size: "dense" }))}>
               <Store className="mr-1.5 size-4" /> {t("browseMarketplace")}
             </Link>
           ) : undefined}
@@ -300,7 +301,7 @@ export default function SkillLibrary({ chrome = true }: { chrome?: boolean }) {
       )}
 
       {!loading && total > 0 && groups.length === 0 && (
-        <p className="py-8 text-center text-sm text-muted-foreground">{t("noMatches", { query })}</p>
+        <p className="py-8 text-center text-meta text-muted-foreground">{t("noMatches", { query })}</p>
       )}
 
       {/* Grouped library — collapsed by default; a search expands groups so matches
@@ -316,7 +317,7 @@ export default function SkillLibrary({ chrome = true }: { chrome?: boolean }) {
       </div>
 
       {!loading && total > 0 && (
-        <p className="text-xs text-muted-foreground">{t("summary", { enabled: enabledCount, total })}</p>
+        <p className="text-caption text-muted-foreground">{t("summary", { enabled: enabledCount, total })}</p>
       )}
     </div>
   );
@@ -325,7 +326,7 @@ export default function SkillLibrary({ chrome = true }: { chrome?: boolean }) {
 function GroupAvatar({ group }: { group: Group }) {
   const Icon = group.kind === "personal" ? UserRound : Users;
   return (
-    <div className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-muted">
+    <div className="flex size-11 shrink-0 items-center justify-center rounded-row bg-fill">
       <Icon className="size-5 text-muted-foreground" />
     </div>
   );
@@ -350,26 +351,26 @@ function SkillGroup({
     <Collapsible defaultOpen={defaultOpen} className="space-y-2">
       <CollapsibleTrigger
         render={
-          <button className="flex w-full items-center gap-3 rounded-[14px] p-1 text-left transition-colors hover:bg-hover [&[data-panel-open]_.chevron]:rotate-180">
+          <button className="flex w-full items-center gap-3 rounded-row p-1 text-left transition-colors hover:bg-fill [&[data-panel-open]_.chevron]:rotate-180">
             <GroupAvatar group={group} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="min-w-0 break-words text-base font-medium">{group.title}</span>
-                <span className="text-xs text-muted-foreground">{group.skills.length}</span>
+                <span className="min-w-0 break-words text-body font-medium">{group.title}</span>
+                <span className="text-caption text-muted-foreground">{group.skills.length}</span>
                 <Badge
-                  variant="secondary"
+                  variant="neutral"
                   className="ml-auto font-normal text-muted-foreground"
                 >
                   {group.kind === "personal" ? t("reach.personal") : t("reach.shared")}
                 </Badge>
               </div>
-              {group.kind === "team" && <p className="text-xs text-muted-foreground">{t("group.teamHint")}</p>}
+              {group.kind === "team" && <p className="text-caption text-muted-foreground">{t("group.teamHint")}</p>}
             </div>
             <ChevronDown className="chevron size-4 shrink-0 text-muted-foreground transition-transform" />
           </button>
         }
       />
-      <CollapsibleContent className="divide-y overflow-hidden rounded-3xl bg-card px-4 shadow-hairline">
+      <CollapsibleContent className="divide-y overflow-hidden rounded-card bg-card px-4 shadow-paper">
         {group.skills.map((s) => (
           <SkillRow key={s.id} skill={s} canDelete={s.mine || isAdmin} onToggle={onToggle} onRemove={onRemove} t={t} />
         ))}
@@ -394,26 +395,26 @@ function SkillRow({
   const noDescription = !skill.description?.trim();
   return (
     <div className="flex items-start gap-3 py-4">
-      <div className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-muted">
+      <div className="flex size-11 shrink-0 items-center justify-center rounded-row bg-fill">
         <Puzzle className="size-5 text-muted-foreground" />
       </div>
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="break-words text-base font-medium">{skill.name}</span>
+          <span className="break-words text-body font-medium">{skill.name}</span>
           {skill.orphaned && (
-            <Badge variant="outline" className="gap-1 border-warning-border text-warning-text">
+            <Badge variant="neutral" className="gap-1 border-border text-state-need">
               <AlertTriangle className="size-3" /> {t("orphaned")}
             </Badge>
           )}
           {/* One badge at a time: for an orphan, a missing description is not the problem
               worth naming. */}
           {!skill.orphaned && noDescription && (
-            <Badge variant="outline" className="gap-1 border-warning-border text-warning-text">
+            <Badge variant="neutral" className="gap-1 border-border text-state-need">
               <AlertTriangle className="size-3" /> {t("noDescription")}
             </Badge>
           )}
         </div>
-        <p className={cn("text-sm", skill.orphaned ? "text-warning-text" : "text-muted-foreground")}>
+        <p className={cn("text-meta", skill.orphaned ? "text-state-need" : "text-muted-foreground")}>
           {skill.orphaned ? t("orphanedHint") : skill.description?.trim() || t("noDescriptionHint")}
         </p>
       </div>
@@ -429,7 +430,7 @@ function SkillRow({
             <Hint label={t("delete")}>
               <AlertDialogTrigger
                 render={
-                  <Button variant="ghost" size="icon-pill" className="text-muted-foreground hover:text-destructive-text" aria-label={t("deleteAria", { name: skill.name })}>
+                  <Button variant="ghost" size="icon-dense" className="text-muted-foreground hover:text-state-err" aria-label={t("deleteAria", { name: skill.name })}>
                     <Trash2 />
                   </Button>
                 }
@@ -446,7 +447,7 @@ function SkillRow({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                <AlertDialogAction variant="destructive-solid" onClick={() => onRemove(skill)}>
+                <AlertDialogAction variant="danger" onClick={() => onRemove(skill)}>
                   {t("delete")}
                 </AlertDialogAction>
               </AlertDialogFooter>

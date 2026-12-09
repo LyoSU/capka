@@ -75,7 +75,7 @@ export function ConnectionRow({
     <div
       ref={rowRef}
       data-dragging={dragging}
-      className="py-1.5 transition-shadow data-[dragging=true]:relative data-[dragging=true]:z-10 data-[dragging=true]:rounded-lg data-[dragging=true]:bg-card data-[dragging=true]:opacity-90 data-[dragging=true]:shadow-raised"
+      className="py-1.5 transition-shadow data-[dragging=true]:relative data-[dragging=true]:z-10 data-[dragging=true]:rounded-inner data-[dragging=true]:bg-card data-[dragging=true]:opacity-90 data-[dragging=true]:shadow-float"
     >
       <Collapsible open={expanded} onOpenChange={onExpandedChange}>
         <div className="flex items-center gap-1.5 px-2.5 py-2">
@@ -83,32 +83,32 @@ export function ConnectionRow({
             <button
               type="button"
               {...dragHandleProps}
-              className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing pointer-coarse:h-11"
+              className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-chip text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing pointer-coarse:h-11"
             >
               <GripVertical className="size-4" />
             </button>
           </Hint>
 
-          <CollapsibleTrigger className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[14px] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring [&[data-panel-open]_.chevron]:rotate-180">
+          <CollapsibleTrigger className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-row text-left outline-none focus-visible:ring-2 focus-visible:ring-ring [&[data-panel-open]_.chevron]:rotate-180">
             <ProviderGlyph slug={c.iconSlug || meta?.iconSlug} size={16} className="shrink-0 text-muted-foreground" />
             {/* Name and badges wrap together: on a phone the badges drop below the
                 name instead of squeezing it to a letter. */}
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
+            <span className="text-meta font-medium [overflow-wrap:anywhere]">{name}</span>
             {c.label?.trim() && (
-              <span className="shrink-0 text-xs text-muted-foreground">{providerLabel(c.provider)}</span>
+              <span className="shrink-0 text-caption text-muted-foreground">{providerLabel(c.provider)}</span>
             )}
             {isDefault && (
-              <Badge className="shrink-0 text-xs">{t("default")}</Badge>
+              <Badge className="shrink-0 text-caption">{t("default")}</Badge>
             )}
             {isAdmin && c.shared && (
-              <Badge variant="secondary" className="shrink-0 text-xs">{t("shared")}</Badge>
+              <Badge variant="neutral" className="shrink-0 text-caption">{t("shared")}</Badge>
             )}
             {!c.isActive && (
-              <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">{t("disabled")}</Badge>
+              <Badge variant="neutral" className="shrink-0 text-caption text-muted-foreground">{t("disabled")}</Badge>
             )}
             </span>
-            <span className="ml-auto hidden max-w-[45%] shrink-0 truncate text-xs text-muted-foreground sm:inline">
+            <span className="ml-auto hidden max-w-[45%] shrink-0 truncate text-caption text-muted-foreground sm:inline">
               {c.defaultModel ? prettyName(c.defaultModel) : t("noModel")}
             </span>
             <ChevronDown className="chevron size-4 shrink-0 text-muted-foreground transition-transform" />
@@ -117,7 +117,7 @@ export function ConnectionRow({
 
         <CollapsibleContent className="space-y-3 px-3 pb-3">
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">{t("defaultModel")}</label>
+            <label className="text-caption text-muted-foreground">{t("defaultModel")}</label>
             <ModelPicker
               variant="field"
               isAdmin={isAdmin}
@@ -126,16 +126,16 @@ export function ConnectionRow({
               onChange={onUpdateModel}
               placeholder={t("pickModel")}
             />
-            {isDefault && <p className="text-xs text-muted-foreground">{t("defaultModelHint")}</p>}
+            {isDefault && <p className="text-caption text-muted-foreground">{t("defaultModelHint")}</p>}
           </div>
 
           {/* OpenAI transport — Responses API by default; flip to Chat
               Completions if a setup needs the classic endpoint. */}
           {c.provider === "openai" && (
-            <div className="flex items-center justify-between gap-3 rounded-[14px] bg-muted/40 px-3 py-2">
+            <div className="flex items-center justify-between gap-3 rounded-row bg-fill/40 px-3 py-2">
               <div className="min-w-0">
-                <p className="text-sm font-medium">{t("chatCompletions")}</p>
-                <p className="text-xs text-muted-foreground">{t("chatCompletionsHint")}</p>
+                <p className="text-meta font-medium">{t("chatCompletions")}</p>
+                <p className="text-caption text-muted-foreground">{t("chatCompletionsHint")}</p>
               </div>
               <Switch
                 checked={c.apiStyle === "chat"}
@@ -148,10 +148,10 @@ export function ConnectionRow({
           {/* Sharing is an admin-only property: whether this key backs other
               users on the shared pool, or stays private to the admin. */}
           {isAdmin && (
-            <div className="flex items-center justify-between gap-3 rounded-[14px] bg-muted/40 px-3 py-2">
+            <div className="flex items-center justify-between gap-3 rounded-row bg-fill/40 px-3 py-2">
               <div className="min-w-0">
-                <p className="text-sm font-medium">{t("shareWithUsers")}</p>
-                <p className="text-xs text-muted-foreground">{t("shareWithUsersHint")}</p>
+                <p className="text-meta font-medium">{t("shareWithUsers")}</p>
+                <p className="text-caption text-muted-foreground">{t("shareWithUsersHint")}</p>
               </div>
               <Switch
                 checked={c.shared ?? true}
@@ -173,7 +173,7 @@ export function ConnectionRow({
           )}
 
           <div className="flex items-center justify-between gap-3 border-t pt-3">
-            <label className="flex items-center gap-2 text-sm font-medium">
+            <label className="flex items-center gap-2 text-meta font-medium">
               <Switch
                 checked={!!c.isActive}
                 onCheckedChange={onToggle}
@@ -182,14 +182,14 @@ export function ConnectionRow({
               {t("enabled")}
             </label>
             <div className="flex items-center gap-1">
-            <Button variant="ghost" size="sm" onClick={onEdit}>
+            <Button variant="ghost" size="dense" onClick={onEdit}>
               <Pencil />
               {t("editProvider")}
             </Button>
             <Button
               variant="ghost"
-              size="sm"
-              className="text-muted-foreground hover:text-destructive-text"
+              size="dense"
+              className="text-muted-foreground hover:text-state-err"
               onClick={onDelete}
             >
               <Trash2 />

@@ -133,7 +133,7 @@ function ConnectLink({ action, onConnected }: { action: RequiredAction; onConnec
     <a
       href={action.url}
       onClick={onClick}
-      className={buttonVariants({ size: "pill" })}
+      className={buttonVariants({ size: "default" })}
     >
       <Plug />
       {action.label}
@@ -178,11 +178,11 @@ function PickFolderButton({ chatId, action, onPicked }: { chatId?: string; actio
   };
   return (
     <div>
-      <Button size="pill" onClick={onClick} disabled={busy} className="gap-1.5">
+      <Button size="default" onClick={onClick} disabled={busy} className="gap-1.5">
         {busy ? <Loader2 className="animate-spin" /> : <FolderPlus />}
         {action.label}
       </Button>
-      {err && <div className="mt-1.5 text-xs text-state-err">{err}</div>}
+      {err && <div className="mt-1.5 text-caption text-state-err">{err}</div>}
     </div>
   );
 }
@@ -195,7 +195,7 @@ function SettingsLink({ href, t }: { href: string; t: T }) {
   return (
     <Link
       href={href}
-      className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+      className="mt-3 inline-flex items-center gap-1 text-caption text-muted-foreground transition-colors hover:text-foreground"
     >
       {t("openInSettings")}
       <ArrowUpRight className="size-3" />
@@ -208,7 +208,7 @@ function SettingsLink({ href, t }: { href: string; t: T }) {
  *  shows, so a first-time set doesn't read as "nothing → x". */
 function Diff({ before, after }: { before: string; after: string }) {
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-meta">
       {before && before !== after && (
         <>
           <span className="text-muted-foreground line-through decoration-muted-foreground/50">{before}</span>
@@ -221,7 +221,7 @@ function Diff({ before, after }: { before: string; after: string }) {
 }
 
 function CardShell({ children }: { children: React.ReactNode }) {
-  return <div className="animate-blur-rise my-3 rounded-2xl bg-card p-4 shadow-panel">{children}</div>;
+  return <div className="animate-blur-rise my-3 rounded-menu bg-card p-4 shadow-paper">{children}</div>;
 }
 
 type T = ReturnType<typeof useTranslations>;
@@ -235,7 +235,7 @@ function Outcome({ kind, text }: { kind: "done" | "expired" | "cancelled" | "err
     : "text-muted-foreground";
   const Icon = kind === "done" ? Check : kind === "error" ? AlertTriangle : Undo2;
   return (
-    <div className={`mt-3 flex items-center gap-1.5 text-sm ${tone}`}>
+    <div className={`mt-3 flex items-center gap-1.5 text-meta ${tone}`}>
       <Icon className="size-3.5 shrink-0" />
       <span>{text}</span>
     </div>
@@ -303,16 +303,16 @@ function ConfirmCard({ o, t, onSend, chatId }: { o: ManageOutput; t: T; onSend?:
 
   return (
     <CardShell>
-      <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+      <div className="flex items-center gap-2 text-meta font-medium text-foreground">
         <SlidersHorizontal className="size-4 text-muted-foreground" />
         {t("confirmTitle")}
       </div>
-      <div className="mt-2 text-sm text-muted-foreground">{title}</div>
+      <div className="mt-2 text-meta text-muted-foreground">{title}</div>
       <Diff before={before} after={after} />
       {/* The full SET being approved (e.g. every skill a repo would install) — so a
           bulk install is never confirmed as an opaque "add repo". */}
       {items && items.length > 0 && (
-        <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+        <ul className="mt-2 space-y-1 text-meta text-muted-foreground">
           {items.map((it) => (
             <li key={it} className="flex items-center gap-2">
               <span className="size-1 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />
@@ -323,27 +323,27 @@ function ConfirmCard({ o, t, onSend, chatId }: { o: ManageOutput; t: T; onSend?:
       )}
       {/* What the user is actually approving — description + the full text (e.g. a
           SKILL.md), collapsed — so a permanent instruction is never confirmed blind. */}
-      {details && <div className="mt-2 text-sm text-muted-foreground">{details}</div>}
+      {details && <div className="mt-2 text-meta text-muted-foreground">{details}</div>}
       {body && (
-        <details className="mt-2 text-sm">
+        <details className="mt-2 text-meta">
           <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{t("viewInstructions")}</summary>
-          <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-2.5 text-xs text-muted-foreground">{body}</pre>
+          <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-chip bg-fill p-2.5 text-caption text-muted-foreground">{body}</pre>
         </details>
       )}
       {impact && (
-        <div className="mt-3 flex items-start gap-2 rounded-[14px] bg-state-need-surface p-2.5 text-xs text-state-need">
+        <div className="mt-3 flex items-start gap-2 rounded-row bg-state-need-surface p-2.5 text-caption text-state-need">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           <span>{impact}</span>
         </div>
       )}
       {phase === "idle" && (
         <div className="mt-3 flex gap-2">
-          <Button size="pill" onClick={confirm}>{t("apply")}</Button>
-          <Button size="pill" variant="ghost" onClick={cancel}>{t("cancel")}</Button>
+          <Button size="default" onClick={confirm}>{t("apply")}</Button>
+          <Button size="default" variant="ghost" onClick={cancel}>{t("cancel")}</Button>
         </div>
       )}
       {phase === "applying" && (
-        <div className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
+        <div className="mt-3 flex items-center gap-1.5 text-meta text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" />{t("applying")}
         </div>
       )}
@@ -397,10 +397,10 @@ function GatedArgsFold({ input, label }: { input: unknown; label: string }) {
   // Cheap emptiness probe, so an argument-less call gets no dead fold.
   if (input == null || (typeof input === "object" && !Array.isArray(input) && Object.keys(input).length === 0)) return null;
   return (
-    <details className="mt-2 text-sm" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+    <details className="mt-2 text-meta" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{label}</summary>
       {open && args && (
-        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-2.5 text-xs text-muted-foreground">{args}</pre>
+        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-chip bg-fill p-2.5 text-caption text-muted-foreground">{args}</pre>
       )}
     </details>
   );
@@ -531,19 +531,19 @@ export function ApprovalCard({
 
   return (
     <CardShell>
-      <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+      <div className="flex items-center gap-2 text-meta font-medium text-foreground">
         {gated ? <ShieldQuestion className="size-4 text-muted-foreground" /> : <SlidersHorizontal className="size-4 text-muted-foreground" />}
         {gated ? ta("title") : t("confirmTitle")}
       </div>
 
       {awaiting && gated && (
         <>
-          <div className="mt-2 text-sm text-muted-foreground">{ta("prompt", { tool: gatedToolLabel(toolName, input) })}</div>
+          <div className="mt-2 text-meta text-muted-foreground">{ta("prompt", { tool: gatedToolLabel(toolName, input) })}</div>
           {/* The skill's only argument IS the label, so a details fold would repeat it. */}
           {toolName !== "skill" && <GatedArgsFold input={input} label={ta("showArgs")} />}
           <div className="mt-3 flex gap-2">
-            <Button size="pill" onClick={() => decide(true)} disabled={submitting}>{ta("allow")}</Button>
-            <Button size="pill" variant="ghost" onClick={() => decide(false)} disabled={submitting}>{ta("decline")}</Button>
+            <Button size="default" onClick={() => decide(true)} disabled={submitting}>{ta("allow")}</Button>
+            <Button size="default" variant="ghost" onClick={() => decide(false)} disabled={submitting}>{ta("decline")}</Button>
           </div>
         </>
       )}
@@ -552,10 +552,10 @@ export function ApprovalCard({
         <>
           {preview ? (
             <>
-              <div className="mt-2 text-sm text-muted-foreground">{preview.title}</div>
+              <div className="mt-2 text-meta text-muted-foreground">{preview.title}</div>
               <Diff before={preview.before} after={preview.after} />
               {preview.items && preview.items.length > 0 && (
-                <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                <ul className="mt-2 space-y-1 text-meta text-muted-foreground">
                   {preview.items.map((it) => (
                     <li key={it} className="flex items-center gap-2">
                       <span className="size-1 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />
@@ -564,36 +564,36 @@ export function ApprovalCard({
                   ))}
                 </ul>
               )}
-              {preview.details && <div className="mt-2 text-sm text-muted-foreground">{preview.details}</div>}
+              {preview.details && <div className="mt-2 text-meta text-muted-foreground">{preview.details}</div>}
               {preview.body && (
-                <details className="mt-2 text-sm">
+                <details className="mt-2 text-meta">
                   <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{t("viewInstructions")}</summary>
-                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-2.5 text-xs text-muted-foreground">{preview.body}</pre>
+                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-chip bg-fill p-2.5 text-caption text-muted-foreground">{preview.body}</pre>
                 </details>
               )}
               {preview.impact && (
-                <div className="mt-3 flex items-start gap-2 rounded-[14px] bg-state-need-surface p-2.5 text-xs text-state-need">
+                <div className="mt-3 flex items-start gap-2 rounded-row bg-state-need-surface p-2.5 text-caption text-state-need">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   <span>{preview.impact}</span>
                 </div>
               )}
             </>
           ) : (
-            <div className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <div className="mt-2 flex items-center gap-1.5 text-meta text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" />{t("checking")}
             </div>
           )}
           <div className="mt-3 flex gap-2">
-            <Button size="pill" onClick={() => decide(true)} disabled={submitting}>{t("apply")}</Button>
-            <Button size="pill" variant="ghost" onClick={() => decide(false)} disabled={submitting}>{t("cancel")}</Button>
+            <Button size="default" onClick={() => decide(true)} disabled={submitting}>{t("apply")}</Button>
+            <Button size="default" variant="ghost" onClick={() => decide(false)} disabled={submitting}>{t("cancel")}</Button>
           </div>
         </>
       )}
       {/* "gone" is not a failure, just a request that has passed: a quiet line. */}
       {/* The status region is mounted empty and filled later: one inserted already
           filled is often not announced. */}
-      {awaiting && <div role="status" className={note === "gone" ? "mt-1.5 text-xs text-muted-foreground" : undefined}>{note === "gone" ? refusal : null}</div>}
-      {awaiting && refusal && note !== "gone" && <div role="alert" className="mt-1.5 text-xs text-state-err">{refusal}</div>}
+      {awaiting && <div role="status" className={note === "gone" ? "mt-1.5 text-caption text-muted-foreground" : undefined}>{note === "gone" ? refusal : null}</div>}
+      {awaiting && refusal && note !== "gone" && <div role="alert" className="mt-1.5 text-caption text-state-err">{refusal}</div>}
 
       {/* Resolved states — the agent's follow-up text carries the details, so the
           card settles into a quiet confirmation. Approved-but-still-running shows a
@@ -602,10 +602,10 @@ export function ApprovalCard({
           subject (its approved+executed state never reaches this card — the part
           returns to the activity rail, see isApprovalPart — unless it never ran). */}
       {gated && !awaiting && (
-        <div className="mt-2 text-sm text-muted-foreground">{ta("prompt", { tool: gatedToolLabel(toolName, input) })}</div>
+        <div className="mt-2 text-meta text-muted-foreground">{ta("prompt", { tool: gatedToolLabel(toolName, input) })}</div>
       )}
       {!awaiting && approval?.approved === true && state !== "output-available" && state !== "output-error" && (
-        <div className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
+        <div className="mt-3 flex items-center gap-1.5 text-meta text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" />{gated ? ta("running") : t("applying")}
         </div>
       )}
@@ -613,7 +613,7 @@ export function ApprovalCard({
       {!awaiting && approval?.approved === false && <Outcome kind="cancelled" text={approval.reason === UNDECIDED_APPROVAL_REASON ? ta("notDecided") : gated ? ta("declined") : t("declined")} />}
       {!awaiting && state === "output-available" && !failed && (
         <>
-          {oo?.summary && <div className="mt-2 text-sm text-muted-foreground">{oo.summary}</div>}
+          {oo?.summary && <div className="mt-2 text-meta text-muted-foreground">{oo.summary}</div>}
           <Outcome kind="done" text={t("confirmed")} />
           {followUp && (
             <div className="mt-3">
@@ -672,22 +672,22 @@ function SettingCard({ o, t }: { o: ManageOutput; t: T }) {
 
   return (
     <CardShell>
-      <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+      <div className="flex items-center gap-2 text-meta font-medium text-foreground">
         <Check className="size-4 text-state-done" />
         {t("settingTitle")}
       </div>
-      <div className="mt-2 text-sm text-muted-foreground">{title}</div>
+      <div className="mt-2 text-meta text-muted-foreground">{title}</div>
       <Diff before={before} after={after} />
       {undoPendingId && phase === "idle" && (
         <div className="mt-3">
-          <Button size="pill" variant="ghost" onClick={undo}>
+          <Button size="default" variant="ghost" onClick={undo}>
             <Undo2 />
             {t("undo")}
           </Button>
         </div>
       )}
       {phase === "applying" && (
-        <div className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
+        <div className="mt-3 flex items-center gap-1.5 text-meta text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" />{t("applying")}
         </div>
       )}
@@ -705,7 +705,7 @@ function ChoiceCard({ o, t, onSend }: { o: ManageOutput; t: T; onSend?: (text: s
   const { title = "", value, options = [] } = o.data!;
   return (
     <CardShell>
-      <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+      <div className="flex items-center gap-2 text-meta font-medium text-foreground">
         <SlidersHorizontal className="size-4 text-muted-foreground" />
         {title}
       </div>
@@ -721,8 +721,8 @@ function ChoiceCard({ o, t, onSend }: { o: ManageOutput; t: T; onSend?: (text: s
               onClick={() => { haptic("tap"); onSend?.(t("setInstruction", { title, value: op.label })); }}
               className={
                 active
-                  ? "rounded-full border border-primary bg-primary/10 px-3 py-1 text-sm font-medium text-primary"
-                  : "rounded-full border border-border px-3 py-1 text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground disabled:opacity-50"
+                  ? "rounded-full border border-primary bg-primary/10 px-3 py-1 text-meta font-medium text-primary"
+                  : "rounded-full border border-border px-3 py-1 text-meta text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground disabled:opacity-50"
               }
             >
               {op.label}
@@ -752,7 +752,7 @@ export function ManageCard({ output, onSend, chatId }: { output: unknown; onSend
     const isPick = o.action.kind === "pick_folder";
     return (
       <CardShell>
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <div className="flex items-center gap-2 text-meta font-medium text-foreground">
           {isPick ? <FolderPlus className="size-4 text-muted-foreground" /> : <ExternalLink className="size-4 text-muted-foreground" />}
           {o.action.description ?? (isPick ? t("pickFolderHint") : t("openHint"))}
         </div>
@@ -771,7 +771,7 @@ export function ManageCard({ output, onSend, chatId }: { output: unknown; onSend
     const Icon = OP_ICON[o.data.op ?? "added"] ?? Check;
     return (
       <CardShell>
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <div className="flex items-center gap-2 text-meta font-medium text-foreground">
           <Icon className="size-4 text-muted-foreground" />
           {o.summary}
         </div>
@@ -794,15 +794,15 @@ export function ManageCard({ output, onSend, chatId }: { output: unknown; onSend
     const itemTitle = o.data.itemTitle;
     return (
       <CardShell>
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <div className="flex items-center gap-2 text-meta font-medium text-foreground">
           <Stethoscope className="size-4 text-muted-foreground" />
           {t("debugTitle")}: {itemTitle}
         </div>
-        <div className="mt-2 text-sm">
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{o.data.state}</span>
+        <div className="mt-2 text-meta">
+          <span className="rounded-full bg-fill px-2 py-0.5 text-caption font-medium text-muted-foreground">{o.data.state}</span>
         </div>
-        {o.data.detail && <div className="mt-2 text-sm text-muted-foreground">{o.data.detail}</div>}
-        {o.data.hint && <div className="mt-1 text-sm text-muted-foreground">{o.data.hint}</div>}
+        {o.data.detail && <div className="mt-2 text-meta text-muted-foreground">{o.data.detail}</div>}
+        {o.data.hint && <div className="mt-1 text-meta text-muted-foreground">{o.data.hint}</div>}
         {o.data.action && (
           <div className="mt-3">
             <ConnectLink
@@ -814,7 +814,7 @@ export function ManageCard({ output, onSend, chatId }: { output: unknown; onSend
         {/* Close the OAuth loop: one tap re-runs the live probe via the agent. */}
         {onSend && itemTitle && (
           <div className="mt-3">
-            <Button size="pill" variant="ghost" onClick={() => onSend(t("recheckMsg", { name: itemTitle }))}>
+            <Button size="default" variant="ghost" onClick={() => onSend(t("recheckMsg", { name: itemTitle }))}>
               <RefreshCw />
               {t("recheck")}
             </Button>

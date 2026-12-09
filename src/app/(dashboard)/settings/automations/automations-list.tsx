@@ -20,7 +20,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { SettingsEmpty, SettingsError, SettingsGroup } from "@/components/settings/shell";
+import { SettingsError } from "@/components/settings/shell";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Group } from "@/components/ui/group";
 import type { AutomationTrigger } from "@/lib/automations/schedule";
 import { Skeleton } from "@/components/ui/skeleton";
 import { relTime } from "../users/format";
@@ -189,7 +191,7 @@ export default function AutomationsList() {
     return (
       <div className="space-y-2">
         {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-[4.5rem] rounded-3xl" />
+          <Skeleton key={i} className="h-[4.5rem] rounded-card" />
         ))}
       </div>
     );
@@ -213,11 +215,11 @@ export default function AutomationsList() {
   if (automations.length === 0) {
     return (
       <>
-        <SettingsEmpty
+        <EmptyState card
           icon={CalendarClock}
           title={t("emptyTitle")}
           hint={t("emptyHint")}
-          action={<Button size="sm" onClick={() => setCreating(true)}><Plus />{t("create")}</Button>}
+          action={<Button size="dense" onClick={() => setCreating(true)}><Plus />{t("create")}</Button>}
         />
         {editor}
       </>
@@ -227,11 +229,11 @@ export default function AutomationsList() {
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
+        <Button variant="fill" size="dense" onClick={() => setCreating(true)}>
           <Plus />{t("create")}
         </Button>
       </div>
-      <SettingsGroup>
+      <Group>
       {automations.map((a) => {
         const status = statusOf(a);
         // Overdue outranks "active": a row that says Active over a stopped worker
@@ -239,7 +241,7 @@ export default function AutomationsList() {
         const shown = status === "active" && isOverdue(a) ? "overdue" : status;
         return (
           <div key={a.id} className="flex items-start gap-3 py-4">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-muted">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-row bg-fill">
               {/* The icon carries the trigger kind, so a list of both reads at a
                   glance without every row spelling it out in words. */}
               {a.trigger.kind === "webhook"
@@ -247,12 +249,12 @@ export default function AutomationsList() {
                 : <CalendarClock className="size-5 text-muted-foreground" />}
             </div>
             <div className="min-w-0 flex-1 space-y-0.5">
-              <p className="break-words text-base font-medium">{a.title}</p>
+              <p className="break-words text-body font-medium">{a.title}</p>
               {/* Status as glyph + word, never colour alone: a check for running,
                   an amber dot for anything that needs the reader. */}
               <p
                 className={cn(
-                  "flex items-center gap-1.5 text-sm",
+                  "flex items-center gap-1.5 text-meta",
                   shown === "active" ? "text-state-done" : shown === "paused" ? "text-muted-foreground" : "text-state-need",
                 )}
               >
@@ -263,29 +265,29 @@ export default function AutomationsList() {
                 ) : null}
                 {t(`status.${shown}`)}
               </p>
-              <p className="truncate text-sm text-muted-foreground">{a.prompt}</p>
+              <p className="truncate text-meta text-muted-foreground">{a.prompt}</p>
               {/* The condition belongs in the subtitle, next to the instruction:
                   a row that reads "runs daily" while quietly refusing most of its
                   firings is the one thing this list must not imply. */}
               {a.runWhen && (
-                <p className="truncate text-xs text-muted-foreground">{t("runWhen.rowLabel", { condition: a.runWhen })}</p>
+                <p className="truncate text-caption text-muted-foreground">{t("runWhen.rowLabel", { condition: a.runWhen })}</p>
               )}
               {isOverdue(a) ? (
-                <p className="text-xs text-state-need">{t("overdueHint")}</p>
+                <p className="text-caption text-state-need">{t("overdueHint")}</p>
               ) : (nextRunText(a) || lastRunText(a)) ? (
-                <p className="text-xs text-muted-foreground">{nextRunText(a) ?? lastRunText(a)}</p>
+                <p className="text-caption text-muted-foreground">{nextRunText(a) ?? lastRunText(a)}</p>
               ) : null}
               {/* An automation the platform switched off has to say why and what
                   to do about it — a grey badge over a dead switch leaves the user
                   guessing whether to flip it back or fix something first. */}
               {status === "autoPaused" && (
-                <p className="text-xs text-state-need">{t("autoPausedHint")}</p>
+                <p className="text-caption text-state-need">{t("autoPausedHint")}</p>
               )}
               {/* A cap that refused runs today has to SAY so. Silently skipping
                   is indistinguishable from a worker that stopped firing, which is
                   the thing the "Not running" badge above exists to warn about. */}
               {a.maxRunsPerDay !== null && a.skippedToday > 0 && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-caption text-muted-foreground">
                   {t("dailyLimitSkipped", { skipped: a.skippedToday, max: a.maxRunsPerDay })}
                 </p>
               )}
@@ -293,13 +295,13 @@ export default function AutomationsList() {
                   this line "no messages" reads as a scheduler that stopped
                   firing — which is the one thing a monitor must never look like. */}
               {a.quietToday > 0 && (
-                <p className="text-xs text-muted-foreground">{t("quietToday", { n: a.quietToday })}</p>
+                <p className="text-caption text-muted-foreground">{t("quietToday", { n: a.quietToday })}</p>
               )}
               {/* One calm line: WHEN it last declined to run and WHY. A counter
                   alone cannot answer "why is this quiet", and neither can an
                   empty row — which is what someone reads as a broken worker. */}
               {a.lastSkip && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-caption text-muted-foreground">
                   {t("skipped", {
                     when: relTime(locale, a.lastSkip.at),
                     reason: t(`skipReason.${a.lastSkip.reason}`),
@@ -307,7 +309,7 @@ export default function AutomationsList() {
                 </p>
               )}
               {a.lastChatId && (
-                <Link href={`/chat/${a.lastChatId}`} className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+                <Link href={`/chat/${a.lastChatId}`} className="inline-flex items-center gap-1 text-caption text-muted-foreground underline underline-offset-2 hover:text-foreground">
                   <ExternalLink className="size-3" /> {a.threadMode === "single" ? t("openThread") : t("openLastRun")}
                 </Link>
               )}
@@ -330,7 +332,7 @@ export default function AutomationsList() {
                 ]}
               >
                 <DropdownMenuTrigger
-                  render={<Button variant="ghost" size="icon-pill" className="text-muted-foreground" aria-label={t("menuAria", { name: a.title })} />}
+                  render={<Button variant="ghost" size="icon-dense" className="text-muted-foreground" aria-label={t("menuAria", { name: a.title })} />}
                 >
                   <MoreVertical />
                 </DropdownMenuTrigger>
@@ -339,7 +341,7 @@ export default function AutomationsList() {
           </div>
         );
       })}
-      </SettingsGroup>
+      </Group>
 
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>
@@ -349,7 +351,7 @@ export default function AutomationsList() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive-solid" onClick={() => { if (deleting) remove(deleting); setDeleting(null); }}>
+            <AlertDialogAction variant="danger" onClick={() => { if (deleting) remove(deleting); setDeleting(null); }}>
               {t("delete")}
             </AlertDialogAction>
           </AlertDialogFooter>

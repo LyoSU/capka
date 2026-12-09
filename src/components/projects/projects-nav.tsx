@@ -127,8 +127,8 @@ function ProjectRow({ project, active, needsYou }: { project: Project; active: b
             // win and keep the button invisible while it holds keyboard focus.
             // On the active row (solid ink) the muted/accent pair has no
             // contrast, so it takes the row's own foreground instead.
-            "absolute right-1 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring before:absolute before:-inset-1.5 before:content-[''] hover:bg-hover-strong hover:text-foreground group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground/70 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:text-primary-foreground pointer-coarse:hidden sm:opacity-0 sm:group-hover/menu-item:opacity-100 sm:focus-visible:opacity-100",
-            menuOpen && "bg-hover-strong text-foreground sm:opacity-100 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground",
+            "absolute right-1 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring before:absolute before:-inset-1.5 before:content-[''] hover:bg-fill-strong hover:text-foreground group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground/70 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:text-primary-foreground pointer-coarse:hidden sm:opacity-0 sm:group-hover/menu-item:opacity-100 sm:focus-visible:opacity-100",
+            menuOpen && "bg-fill-strong text-foreground sm:opacity-100 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground",
           )}
         >
           <MoreVertical className="size-4" />
@@ -173,7 +173,7 @@ export function ProjectsNav() {
           affordance that looked like it should take you there did nothing. */}
       <SidebarGroupLabel
         render={<Link href="/projects" />}
-        className="w-fit transition-colors hover:text-sidebar-foreground"
+        className="w-fit transition-colors hover:text-foreground"
       >
         {t("title")}
       </SidebarGroupLabel>

@@ -4,10 +4,10 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import { Plus, Pencil, Trash2, FolderKanban, FolderOpen, RotateCw } from "lucide-react";
-import { MenuRow } from "@/components/layout/menu-row";
+import { MenuRow } from "@/components/ui/row";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState } from "@/components/shared/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ProjectDialog, type Project } from "@/components/projects/project-dialog";
 import { DeleteProjectDialog } from "@/components/projects/delete-project-dialog";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -62,12 +62,12 @@ export default function ProjectsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <SidebarTrigger className="-ml-1 shrink-0 md:hidden" />
           <div className="mr-auto min-w-0">
-            <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{t("title")}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h1 className="text-page font-semibold md:text-page">{t("title")}</h1>
+            <p className="mt-1 text-meta text-muted-foreground">
               {t("subtitle")}
             </p>
           </div>
-          <Button size="pill" onClick={handleCreate}>
+          <Button size="default" onClick={handleCreate}>
             <Plus />
             {t("new")}
           </Button>
@@ -77,17 +77,17 @@ export default function ProjectsPage() {
           // Rows in the shape of the real ones, inside the real container: the list
           // lands in place instead of replacing a centred spinner from a different
           // height.
-          <div className="space-y-1 rounded-3xl bg-card p-1.5 shadow-hairline" aria-hidden>
+          <div className="space-y-1 rounded-card bg-card p-1.5 shadow-paper" aria-hidden>
             {Array.from({ length: 4 }, (_, i) => (
               <div key={i} className="flex items-center gap-3 px-3 py-2.5">
-                <Skeleton className="size-11 rounded-[14px]" />
+                <Skeleton className="size-11 rounded-row" />
                 <Skeleton className="h-4 w-40" />
               </div>
             ))}
           </div>
         ) : state === "error" ? (
-          <EmptyState icon={FolderKanban} title={t("loadError")} hint={t("loadErrorHint")} className="rounded-3xl bg-card py-16 shadow-hairline">
-            <Button variant="outline" size="pill" onClick={() => { setState("loading"); fetchProjects(); }}>
+          <EmptyState icon={FolderKanban} title={t("loadError")} hint={t("loadErrorHint")} className="rounded-card bg-card py-16 shadow-paper">
+            <Button variant="fill" size="default" onClick={() => { setState("loading"); fetchProjects(); }}>
               <RotateCw />
               {tc("retry")}
             </Button>
@@ -97,9 +97,9 @@ export default function ProjectsPage() {
             icon={FolderKanban}
             title={t("empty")}
             hint={t("emptyHint")}
-            className="animate-blur-rise rounded-3xl bg-card py-16 shadow-hairline"
+            className="animate-blur-rise rounded-card bg-card py-16 shadow-paper"
           >
-            <Button size="pill" onClick={handleCreate}>
+            <Button size="default" onClick={handleCreate}>
               <Plus />
               {t("create")}
             </Button>
@@ -109,19 +109,19 @@ export default function ProjectsPage() {
              so cards spent a lot of border and whitespace making eight of them look
              like eight unrelated things — and the row actions sat in a footer that
              was visible whether you wanted them or not.
-             shadow-hairline, not `border`: the ring draws the same 1px edge without
+             shadow-paper, not `border`: the ring draws the same 1px edge without
              adding to the box, and it's the treatment the hub this navigates to uses
              — the same object rendered in two materials made the two pages read as
-             two different apps. Not shadow-panel: that adds two soft drop-shadow
+             two different apps. Not shadow-paper: that adds two soft drop-shadow
              layers, and a list of rows sits IN the page rather than floating over it. */
-          <ul className="rounded-3xl bg-card p-1.5 shadow-hairline">
+          <ul className="rounded-card bg-card p-1.5 shadow-paper">
             {projects.map((project) => (
               <MenuRow
                 key={project.id}
                 href={`/projects/${project.id}`}
                 title={project.name}
                 leading={
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-muted text-muted-foreground">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-row bg-fill text-muted-foreground">
                     <FolderOpen className="size-5" />
                   </span>
                 }

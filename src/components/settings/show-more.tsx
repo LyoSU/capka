@@ -41,11 +41,11 @@ export function ShowMore({ shown, total, onMore }: { shown: number; total: numbe
       <button
         type="button"
         onClick={onMore}
-        className="h-9 rounded-lg px-3 text-sm shadow-btn transition-micro hover:bg-hover active:scale-[0.98]"
+        className="h-9 rounded-inner px-3 text-meta shadow-paper transition-micro hover:bg-fill active:scale-[0.98]"
       >
         {t("showMore")}
       </button>
-      <span className="text-xs text-muted-foreground tabular-nums">{t("showingOf", { shown, total })}</span>
+      <span className="text-caption text-muted-foreground tabular-nums">{t("showingOf", { shown, total })}</span>
     </div>
   );
 }

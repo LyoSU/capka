@@ -10,7 +10,7 @@ import {
   TrendingDown, TrendingUp, X, SlidersHorizontal, AlertTriangle,
   BarChart3, ArrowUpRight,
 } from "lucide-react";
-import { SettingsEmpty } from "@/components/settings/shell";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ChartTooltip } from "@/components/shared/chart-tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
@@ -178,15 +178,15 @@ export function FiltersControl({
     <Popover>
       <PopoverTrigger
         className={cn(
-          "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm shadow-btn transition-micro hover:bg-hover disabled:opacity-50 pointer-coarse:h-11",
-          activeCount > 0 && "bg-hover-strong",
+          "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-meta shadow-paper transition-micro hover:bg-fill disabled:opacity-50 pointer-coarse:h-11",
+          activeCount > 0 && "bg-fill-strong",
         )}
         disabled={!opts}
       >
         <SlidersHorizontal className="size-3.5" />
         {t("filters")}
         {activeCount > 0 && (
-          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs font-medium text-primary-foreground tabular-nums">
+          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-caption font-medium text-primary-foreground tabular-nums">
             {activeCount}
           </span>
         )}
@@ -251,9 +251,9 @@ function FilterSelect({
   const all = [{ value: "", label: placeholder }, ...items];
   return (
     <div className="space-y-1.5">
-      <label className="text-xs font-medium text-muted-foreground">{label}</label>
+      <label className="text-caption font-medium text-muted-foreground">{label}</label>
       <Select value={value ?? ""} onValueChange={(v) => onChange((v as string) || null)} items={all}>
-        <SelectTrigger className="w-full" size="sm">
+        <SelectTrigger className="w-full" size="dense">
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
@@ -271,7 +271,7 @@ function FilterSelect({
 /** A removable active-filter chip. */
 export function Chip({ label, onClear, t }: { label: string; onClear: () => void; t: T }) {
   return (
-    <span className="flex items-center gap-1 rounded-full border bg-accent/40 py-0.5 pl-2.5 pr-1 text-xs">
+    <span className="flex items-center gap-1 rounded-full border bg-fill/40 py-0.5 pl-2.5 pr-1 text-caption">
       <span className="max-w-[12rem] truncate">{label}</span>
       <button onClick={onClear} className="rounded-full p-0.5 text-muted-foreground transition-colors hover:text-foreground" aria-label={t("removeFilter")}>
         <X className="size-3" />
@@ -308,14 +308,14 @@ export function AttentionBlock({
   };
   return (
     <section
-      className="space-y-1.5 rounded-3xl bg-state-need-surface p-4"
+      className="space-y-1.5 rounded-card bg-state-need-surface p-4"
       role="status"
     >
-      <div className="flex items-center gap-1.5 text-sm font-medium text-state-need">
+      <div className="flex items-center gap-1.5 text-meta font-medium text-state-need">
         <AlertTriangle className="size-3.5" />
         {t("attn.title")}
       </div>
-      <ul className="space-y-1 text-sm text-foreground">
+      <ul className="space-y-1 text-meta text-foreground">
         {triggers.map((a, i) => (
           <li key={i}>{sentence(a)}</li>
         ))}
@@ -330,15 +330,15 @@ export function UsageSkeleton() {
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-[68px] rounded-lg" />
+          <Skeleton key={i} className="h-[68px] rounded-inner" />
         ))}
       </div>
-      <Skeleton className="h-8 w-full rounded-lg" />
-      <Skeleton className="h-[164px] w-full rounded-lg" />
+      <Skeleton className="h-8 w-full rounded-inner" />
+      <Skeleton className="h-[164px] w-full rounded-inner" />
       {Array.from({ length: 2 }).map((_, i) => (
         <div key={i} className="space-y-2">
           <Skeleton className="h-4 w-24" />
-          <Skeleton className="h-[120px] w-full rounded-lg" />
+          <Skeleton className="h-[120px] w-full rounded-inner" />
         </div>
       ))}
     </div>
@@ -348,12 +348,12 @@ export function UsageSkeleton() {
 export function Stat({ label, value, sub, delta }: { label: string; value: string; sub?: string; delta?: React.ReactNode }) {
   return (
     <div className="border-t py-3">
-      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="text-meta text-muted-foreground">{label}</p>
       <div className="mt-1 flex items-baseline justify-between gap-2">
-        <p className="text-xl font-semibold tabular-nums tracking-tight">{value}</p>
+        <p className="text-title font-semibold tabular-nums">{value}</p>
         {delta}
       </div>
-      {sub ? <p className="mt-1 text-xs text-muted-foreground">{sub}</p> : null}
+      {sub ? <p className="mt-1 text-caption text-muted-foreground">{sub}</p> : null}
     </div>
   );
 }
@@ -378,9 +378,9 @@ export function Trend({
   const up = change > 0;
   const Icon = up ? TrendingUp : TrendingDown;
   // For cost, more spend is "bad"; for neutral counts, just hint direction.
-  const color = tone === "cost" ? (up ? "text-destructive-text" : "text-success") : "text-muted-foreground";
+  const color = tone === "cost" ? (up ? "text-state-err" : "text-state-done") : "text-muted-foreground";
   return (
-    <span className={cn("flex items-center gap-0.5 text-xs font-medium tabular-nums", color)} title={t("vsPrevious")}>
+    <span className={cn("flex items-center gap-0.5 text-caption font-medium tabular-nums", color)} title={t("vsPrevious")}>
       <Icon className="size-3" />
       {pct(Math.abs(change))}
     </span>
@@ -417,7 +417,7 @@ export function Breakdown({
     // Its own sentence: this used to borrow the people-search "Nobody found /
     // try another name", under a heading about projects, on a page with no
     // search box in sight.
-    return <SettingsEmpty icon={BarChart3} title={t("emptyBreakdown")} hint={t("emptyBreakdownHint")} />;
+    return <EmptyState card icon={BarChart3} title={t("emptyBreakdown")} hint={t("emptyBreakdownHint")} />;
   }
   return (
     <div>
@@ -431,8 +431,8 @@ export function Breakdown({
               {...(onSelect ? { onClick: () => onSelect(r.key), type: "button" as const } : {})}
               className={cn(
                 "relative block min-w-0 flex-1 px-3.5 py-2.5 text-left",
-                onSelect && "transition-colors hover:bg-hover",
-                selected && "bg-hover-strong",
+                onSelect && "transition-colors hover:bg-fill",
+                selected && "bg-fill-strong",
                 openHref && "pr-1",
               )}
             >
@@ -442,14 +442,14 @@ export function Breakdown({
                 style={{ width: `${max > 0 ? (r.cost / max) * 100 : 0}%` }}
                 aria-hidden
               />
-              <div className="relative flex items-center justify-between gap-3 text-sm">
+              <div className="relative flex items-center justify-between gap-3 text-meta">
                 <div className="flex min-w-0 items-center gap-2">
                   {r.label}
-                  {r.meta ? <span className="shrink-0 text-xs text-muted-foreground">· {r.meta}</span> : null}
+                  {r.meta ? <span className="shrink-0 text-caption text-muted-foreground">· {r.meta}</span> : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <span className="hidden text-muted-foreground sm:inline">{t("callsN", { count: r.calls })}</span>
-                  <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{pct(share)}</span>
+                  <span className="w-10 text-right text-caption tabular-nums text-muted-foreground">{pct(share)}</span>
                   <span className="w-20 text-right font-medium tabular-nums">{money(r.cost)}</span>
                 </div>
               </div>
@@ -521,14 +521,14 @@ export function DailyChart({
   return (
     <section className="space-y-2">
       <div className="flex items-baseline justify-between">
-        <h3 className="text-base font-semibold tracking-tight">{t("dailyTrend")}</h3>
-        <span className="text-xs text-muted-foreground">{t("peakDay", { cost: money(max) })}</span>
+        <h3 className="text-body font-semibold">{t("dailyTrend")}</h3>
+        <span className="text-caption text-muted-foreground">{t("peakDay", { cost: money(max) })}</span>
       </div>
       {/* Pointer x decides the day, so the whole strip is a target — bar-by-bar
           hover meant aiming at a 4px column on a 90-day window, and the browser's
           own <title> tooltip took a second to appear and could not be styled. */}
       <div
-        className="relative rounded-3xl bg-card p-3 shadow-hairline"
+        className="relative rounded-card bg-card p-3 shadow-paper"
         onPointerMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           const ratio = (e.clientX - box.left - 12) / (box.width - 24);
@@ -571,7 +571,7 @@ export function DailyChart({
             <span className="ml-1.5 text-muted-foreground">{dateFmt.format(new Date(active.day))}</span>
           </ChartTooltip>
         )}
-        <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
+        <div className="mt-1.5 flex justify-between text-caption text-muted-foreground">
           <span>{dateFmt.format(new Date(buckets[0].day))}</span>
           <span>{t("avgLine", { cost: money(dailyAvg) })}</span>
           <span>{dateFmt.format(new Date(buckets[buckets.length - 1].day))}</span>
@@ -611,16 +611,16 @@ export function RecentItem({
   const who = row.userName || row.userEmail || t("unknownUser");
   const tokens = Number(row.inputTokens) + Number(row.outputTokens);
   return (
-    <div className={cn("flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm", border && "border-t")}>
+    <div className={cn("flex items-center justify-between gap-3 px-3.5 py-2.5 text-meta", border && "border-t")}>
       <div className="flex min-w-0 flex-col">
         <span className="truncate font-medium">{who}</span>
-        <span className="truncate text-xs text-muted-foreground">
+        <span className="truncate text-caption text-muted-foreground">
           <span className="font-mono">{row.model}</span> · {t("tokensN", { tokens: compact(tokens) })}
         </span>
       </div>
       <div className="flex shrink-0 flex-col items-end">
         <span className="font-medium tabular-nums">{money(row.cost)}</span>
-        <span className="text-xs text-muted-foreground">{relativeTime(row.createdAt, locale)}</span>
+        <span className="text-caption text-muted-foreground">{relativeTime(row.createdAt, locale)}</span>
       </div>
     </div>
   );

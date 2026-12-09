@@ -8,7 +8,7 @@ import { MessagesSquare } from "lucide-react";
 import { toast } from "sonner";
 
 import { ChatMessage } from "@/components/chat/message";
-import { EmptyState } from "@/components/shared/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ClawMark } from "@/components/brand/claw-mark";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -55,20 +55,20 @@ export function SharedChatView({
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="glass sticky top-3 z-10 mx-3 flex min-h-[52px] items-center gap-2 rounded-[26px] px-2">
+      <header className="glass sticky top-3 z-10 mx-3 flex min-h-[52px] items-center gap-2 rounded-bar px-2">
         <Link href="/" aria-label="Capka" className="flex size-11 shrink-0 items-center justify-center rounded-full text-foreground">
           <ClawMark className="size-6" />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[17px] font-semibold">{title || tc("untitled")}</h1>
-          <p className="text-xs text-muted-foreground">{t("readOnly")}</p>
+          <h1 className="truncate text-read font-semibold">{title || tc("untitled")}</h1>
+          <p className="text-caption text-muted-foreground">{t("readOnly")}</p>
         </div>
         {canClone ? (
-          <Button size="pill" onClick={clone} disabled={cloning}>
+          <Button size="default" onClick={clone} disabled={cloning}>
             {cloning ? t("cloning") : t("clone")}
           </Button>
         ) : (
-          <Link href="/login" className={buttonVariants({ variant: "outline", size: "pill" })}>
+          <Link href="/login" className={buttonVariants({ variant: "fill", size: "default" })}>
             {/* The full label does not fit beside a title on a phone. */}
             <span className="sm:hidden">{t("signIn")}</span>
             <span className="max-sm:hidden">{t("signInToClone")}</span>
@@ -76,7 +76,7 @@ export function SharedChatView({
         )}
       </header>
 
-      <main className="flex-1 overflow-y-auto pb-24 pt-6 [scrollbar-gutter:stable_both-edges]">
+      <main className="flex-1 overflow-y-auto pb-24 pt-6">
         <div className="mx-auto max-w-3xl lg:max-w-4xl">
           {/* A conversation can be published before anything is said in it, and
               the header alone over blank space reads as a page that failed. */}

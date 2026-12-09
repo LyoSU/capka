@@ -177,16 +177,16 @@ function StepFileChip({ path, name, chatId, settled }: { path: string; name: str
   // is over, since a step that writes the file has not made it yet. An agent often
   // deletes its scratch files afterwards; a link to one only opens "no such file".
   const status = useFileStatus(file, settled);
-  if (status === "gone") return <span className="relative z-10 min-w-0 truncate text-sm">{name}</span>;
+  if (status === "gone") return <span className="relative z-10 min-w-0 truncate text-meta">{name}</span>;
   return (
     <button
       type="button"
       onClick={() => open([file], 0)}
       title={t("openFile", { name })}
       aria-label={t("openFile", { name })}
-      className="relative z-10 flex min-w-0 items-center gap-1.5 rounded-sm text-sm underline decoration-border-strong underline-offset-2 transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative z-10 flex min-w-0 items-center gap-1.5 rounded-mark text-meta underline decoration-border underline-offset-2 transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <FileThumb file={file} className="size-4 shrink-0 overflow-hidden rounded-sm" />
+      <FileThumb file={file} className="size-4 shrink-0 overflow-hidden rounded-mark" />
       <span className="truncate">{name}</span>
     </button>
   );
@@ -197,7 +197,7 @@ function StepFileChip({ path, name, chatId, settled }: { path: string; name: str
 function TextContent({ text, isStreaming, chatId, touched, sources, editStats, tail }: { text: string; isStreaming?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat>; tail?: boolean }) {
   // `chat-prose` caps flowing text to a ~70ch measure (see globals.css) so long
   // answers stay in the comfortable reading band; code blocks and tables are
-  // exempt and keep the full column width. 16px (text-base) is the readable
+  // exempt and keep the full column width. 16px (text-body) is the readable
   // floor — 15px sat just under it for Cyrillic body with tall diacritics.
   // No caret and no tail treatment while streaming: the deltas are paced word by
   // word on the client (delta-pacer.ts), so the growing text is its own write
@@ -213,8 +213,8 @@ function TextContent({ text, isStreaming, chatId, touched, sources, editStats, t
   // Only the reply's last bubble carries the 6px tail, like the end of a run of
   // speech; the caller knows which one that is.
   return (
-    <div className="chat-prose text-base leading-relaxed" data-answer="">
-      <div data-reply-bubble="" className={`chat-prose-flush w-fit max-w-full rounded-[20px] ${tail ? "rounded-bl-[6px] " : ""}border border-border bg-card px-4 py-[11px] [--background:var(--card)] [--table-bleed:0px] [--table-wide:0px] has-[[data-streamdown=mermaid-block]]:w-full`}>
+    <div className="chat-prose text-body leading-relaxed" data-answer="">
+      <div data-reply-bubble="" className={`chat-prose-flush w-fit max-w-full rounded-menu ${tail ? "rounded-bl-mark " : ""}border border-border bg-card px-4 py-[11px] [--background:var(--card)] [--table-bleed:0px] [--table-wide:0px] has-[[data-streamdown=mermaid-block]]:w-full`}>
         <Markdown isStreaming={isStreaming} chatId={chatId} sources={sources}>{text}</Markdown>
       </div>
       {chatId && <WorkspaceLinks text={text} chatId={chatId} live={isStreaming} touched={touched} stats={editStats} />}
@@ -255,7 +255,7 @@ function AlsoChanged({ paths, chatId }: { paths: string[]; chatId: string }) {
     <Collapsible defaultOpen={false} onOpenChange={(_, d) => anchorDisclosure(d)}>
       {/* Same 40% resting chevron as the activity group and the step rows — one
           quiet level for "there is more here", not a third opacity in the mix. */}
-      <CollapsibleTrigger className="group/also mt-2 inline-flex items-center gap-1.5 rounded-md py-1 text-xs text-muted-foreground transition-micro hover:text-foreground [&[data-panel-open]_.chevron]:rotate-90">
+      <CollapsibleTrigger className="group/also mt-2 inline-flex items-center gap-1.5 rounded-chip py-1 text-caption text-muted-foreground transition-micro hover:text-foreground [&[data-panel-open]_.chevron]:rotate-90">
         <ChevronRight className="chevron size-3.5 shrink-0 opacity-40 transition-transform group-hover/also:opacity-100" />
         <span>{tw("alsoChanged", { count: paths.length })}</span>
       </CollapsibleTrigger>
@@ -341,12 +341,12 @@ function WorkspaceLinks({ text, chatId, live, touched, stats }: { text: string; 
   return (
     <div className="mt-4">
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground">{t("artifacts", { count: paths.length })}</span>
+        <span className="text-caption font-medium text-muted-foreground">{t("artifacts", { count: paths.length })}</span>
         {paths.length > 1 && (
           <button
             type="button"
             onClick={downloadAll}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            className="flex items-center gap-1.5 text-caption text-muted-foreground transition-colors hover:text-foreground"
           >
             <Download className="size-3" />
             <span>{tw("downloadAll")}</span>
@@ -382,7 +382,7 @@ function WorkspaceLinks({ text, chatId, live, touched, stats }: { text: string; 
  *  pseudo-headings, lists and fenced code straight into their thoughts, and left
  *  unparsed those markers are the loudest thing on the row. `reasoning-prose`
  *  (globals.css) flattens the heading scale back to this row's own size —
- *  Streamdown types an `h1` at `text-3xl`, which would set a thought bigger than
+ *  Streamdown types an `h1` at `text-page`, which would set a thought bigger than
  *  the answer it precedes. No `chatId`: /workspace chips belong to the answer,
  *  where a file mention is something to act on, not to a thought about one. */
 function ReasoningRow({ text, isStreaming, live, stagger }: { text: string; isStreaming?: boolean; live?: boolean; stagger?: number }) {
@@ -446,7 +446,7 @@ function ReasoningRow({ text, isStreaming, live, stagger }: { text: string; isSt
             aria-expanded={open}
             aria-label={open ? t("hideReasoning") : t("showReasoning")}
             onClick={() => setOpen((o) => !o)}
-            className="absolute -inset-x-2 inset-y-0 z-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute -inset-x-2 inset-y-0 z-0 rounded-inner focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         )}
         {/* A thought reads as prose in the answer's column, unboxed, but one step
@@ -461,8 +461,8 @@ function ReasoningRow({ text, isStreaming, live, stagger }: { text: string; isSt
           // not narrate every word of it. The step labels announce progress.
           aria-live={ticker ? "off" : undefined}
           className={[
-            "reasoning-prose min-w-0 text-sm text-muted-foreground",
-            clamp && "relative z-10 overflow-hidden text-xs text-muted-foreground/80",
+            "reasoning-prose min-w-0 text-meta text-muted-foreground",
+            clamp && "relative z-10 overflow-hidden text-caption text-muted-foreground/80",
             clamp && !open && "pointer-events-none max-h-[2lh]",
             clamp && !open && overflow && "[mask-image:linear-gradient(to_bottom,black_55%,transparent)]",
             ticker && "relative z-10 flex flex-col justify-end overflow-hidden",
@@ -504,7 +504,7 @@ function StepGlyph({ d, state }: { d: StepDescriptor; state: "running" | "error"
       )}
       {running ? null : d.category === "mcp" && d.brand?.color ? (
         <span
-          className={`${fade}grid size-4 place-items-center rounded-sm text-xs font-bold leading-none text-white`}
+          className={`${fade}grid size-4 place-items-center rounded-mark text-caption font-bold leading-none text-white`}
           style={{ backgroundColor: d.brand.color }}
         >
           {d.brand.letter}
@@ -604,7 +604,7 @@ function StepRow({ part, chatId, isAdmin, connect, stagger }: { part: ToolPart; 
           // foreground (see `has-[button:hover]` on the row) plus the chevron
           // appearing — the same hover the group header above has. The ring
           // bleeds 8px so keyboard focus frames the words with a margin.
-          className="absolute -inset-x-2 inset-y-0 z-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute -inset-x-2 inset-y-0 z-0 rounded-inner focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       )}
       <span className="pointer-events-none relative z-10 flex size-5 shrink-0 items-center justify-center">
@@ -625,7 +625,7 @@ function StepRow({ part, chatId, isAdmin, connect, stagger }: { part: ToolPart; 
       </span>
       {/* The running step's label carries the shimmer — the one place on the rail
           that says "this, right now"; reduced motion freezes it legible. */}
-      <span className={`pointer-events-none relative z-10 min-w-0 truncate text-sm leading-snug ${isRunning ? "text-shimmer" : ""}`}>
+      <span className={`pointer-events-none relative z-10 min-w-0 truncate text-meta leading-snug ${isRunning ? "text-shimmer" : ""}`}>
         {label}
         {isError ? ` · ${t("failed")}` : ""}
       </span>
@@ -635,7 +635,7 @@ function StepRow({ part, chatId, isAdmin, connect, stagger }: { part: ToolPart; 
           When we know WHICH file it is, it gets a thumbnail and opens the file. */}
       {fileChip ??
         ((d.detail ?? (isAdmin ? d.adminDetail : undefined)) && (
-          <span className={`pointer-events-none relative z-10 min-w-0 truncate text-sm ${d.file ? "" : "font-mono"}`}>
+          <span className={`pointer-events-none relative z-10 min-w-0 truncate text-meta ${d.file ? "" : "font-mono"}`}>
             {d.detail ?? d.adminDetail}
           </span>
         ))}
@@ -669,16 +669,16 @@ function StepRow({ part, chatId, isAdmin, connect, stagger }: { part: ToolPart; 
       <div className="group/step">{row}</div>
       {expandable && <CollapsibleContent>
         {/* Sent, then returned, in that order — the order they happened in. */}
-        <div className="mb-2 ml-[30px] mt-1 space-y-2.5 rounded-lg border border-border bg-card px-3 py-2.5">
+        <div className="mb-2 ml-[30px] mt-1 space-y-2.5 rounded-inner border border-border bg-card px-3 py-2.5">
           {inv && <Invocation inv={inv} />}
           {/* The raw error is a provider's or connector's own wording — for an
               admin only; anyone else gets one calm sentence. */}
           {/* …except a connector that needs signing in again: that sentence is
               ours, and the one useful move is the same for both roles. */}
           {signIn ? (
-            <p className="text-sm text-muted-foreground">{t("connectorSignIn", { name: signIn[1] })}</p>
+            <p className="text-meta text-muted-foreground">{t("connectorSignIn", { name: signIn[1] })}</p>
           ) : part.errorText && !isAdmin ? (
-            <p className="text-sm text-muted-foreground">{t("stepFailed")}</p>
+            <p className="text-meta text-muted-foreground">{t("stepFailed")}</p>
           ) : (
             <ToolDetails category={d.category} output={part.output} errorText={part.errorText} chatId={chatId} />
           )}
@@ -714,7 +714,7 @@ function SteerRow({ text, connect, stagger }: { text: string; connect?: boolean;
       {/* Same hairline geometry as MemoryRow — hung from the row, since this text
           wraps — so a steer between two steps keeps the rail one continuous line. */}
       {connect && <span aria-hidden className={`${i < 0 ? "" : "animate-rail-grow "}absolute -bottom-2.5 left-2.5 top-[26px] w-px -translate-x-1/2 bg-border`} />}
-      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 text-sm leading-snug">
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 text-meta leading-snug">
         <span className="shrink-0">{t("steer")}</span>
         <span className="min-w-0 text-foreground [overflow-wrap:anywhere]">{text}</span>
       </span>
@@ -783,7 +783,7 @@ function ActivityRail({ items, writes = [], onUndone, isStreaming, chatId, isAdm
   // "pile of loaders" failure; a dim line at the tail adds the missing sentence
   // and nothing else.
   const note = isStreaming && sandboxPending ? (
-    <div className="animate-step-in pl-[30px] pt-1 text-xs text-muted-foreground">{tStatus("sandbox")}</div>
+    <div className="animate-step-in pl-[30px] pt-1 text-caption text-muted-foreground">{tStatus("sandbox")}</div>
   ) : null;
 
   return (
@@ -926,7 +926,7 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
           shows a spinning node on the running step, so a pulsing header is the
           same fact stated a second time. `tabular-nums` keeps the ticking duration
           from reflowing the row a digit at a time. */}
-      <CollapsibleTrigger className="group/act inline-flex max-w-full items-center gap-1.5 py-1 text-left text-sm text-muted-foreground transition-micro hover:text-foreground [&[data-panel-open]_.chevron]:rotate-180">
+      <CollapsibleTrigger className="group/act inline-flex max-w-full items-center gap-1.5 py-1 text-left text-meta text-muted-foreground transition-micro hover:text-foreground [&[data-panel-open]_.chevron]:rotate-180">
         <span key={labelPhase} className={`${swap}min-w-0 truncate tabular-nums`}>{label}</span>
         {countLabel && (
           <span className={`${swap}shrink-0 text-muted-foreground tabular-nums`}>· {countLabel}</span>
@@ -941,7 +941,7 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
           <span className={`${mounted.writes ? "" : "animate-step-in "}inline-flex shrink-0 items-center gap-1 tabular-nums`}>
             <span className="sr-only">{t("memoryCount", { count: shown.length })}</span>
             <span aria-hidden className="text-muted-foreground/70">·</span>
-            <BookMarked aria-hidden className="size-3.5 text-brand" />
+            <BookMarked aria-hidden className="size-3.5 text-state-work" />
             <span aria-hidden>
               {shown.length}
               <span className="hidden sm:inline"> {t("inMemory")}</span>
@@ -1027,7 +1027,7 @@ function MemoryRow({ item, connect, stagger, onUndone }: { item: TurnWrite; conn
     // dropping to the next line when it must instead of forcing the row wider than the
     // screen.
     <div className={`${i < 0 ? "" : "animate-fade-up "}relative flex min-h-8 max-w-full items-start gap-2.5 py-1.5 text-muted-foreground`} style={{ "--i": i } as React.CSSProperties}>
-      <span className="flex size-5 shrink-0 items-center justify-center text-brand">
+      <span className="flex size-5 shrink-0 items-center justify-center text-state-work">
         <BookMarked className="size-4" />
       </span>
       {/* Hung from the ROW, not the glyph as on a StepRow: this row can be three lines
@@ -1036,7 +1036,7 @@ function MemoryRow({ item, connect, stagger, onUndone }: { item: TurnWrite; conn
           row's edge by the same 4px a StepRow's stub does, so the two kinds of row draw
           one continuous line. */}
       {connect && <span aria-hidden className={`${i < 0 ? "" : "animate-rail-grow "}absolute -bottom-2.5 left-2.5 top-[26px] w-px -translate-x-1/2 bg-border`} />}
-      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 text-sm leading-snug">
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 text-meta leading-snug">
         {/* A sensitive statement is not printed here. The memory page has a reveal
             control and the shoulder-surfing argument that justifies one; a chat
             transcript scrolls past on its own and has neither, so the row names the
@@ -1052,7 +1052,7 @@ function MemoryRow({ item, connect, stagger, onUndone }: { item: TurnWrite; conn
           type="button"
           onClick={undo}
           disabled={busy}
-          className="shrink-0 rounded-md text-sm underline decoration-border underline-offset-[3px] transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 motion-reduce:transition-none"
+          className="shrink-0 rounded-chip text-meta underline decoration-border underline-offset-[3px] transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 motion-reduce:transition-none"
         >
           {t("undo")}
         </button>
@@ -1079,8 +1079,8 @@ export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, c
     // one 20px badge. That badge is the mirror of the rail's "Done ✓" node right
     // above it, which is what makes it legible at a glance rather than alarming.
     // Colour is never the only channel: role="alert", the mark, and the sentence.
-    <div role="alert" className="mt-2 rounded-2xl bg-card px-3.5 py-3 shadow-panel">
-      <div className="flex items-start gap-2.5 text-sm">
+    <div role="alert" className="mt-2 rounded-menu bg-card px-3.5 py-3 shadow-paper">
+      <div className="flex items-start gap-2.5 text-meta">
         {/* The badge is the whole tone of the notice, so it carries the one
             distinction that matters here: did the turn lose everything, or did it
             stop part-way with work still standing? A red mark on a turn that wrote
@@ -1093,7 +1093,7 @@ export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, c
             <span className="size-2.5 rounded-full bg-current" />
           </span>
         ) : (
-          <span aria-hidden className="animate-step-in mt-px grid size-5 shrink-0 place-items-center rounded-full border-2 border-current text-xs font-bold text-state-err">
+          <span aria-hidden className="animate-step-in mt-px grid size-5 shrink-0 place-items-center rounded-full border-2 border-current text-caption font-bold text-state-err">
             !
           </span>
         )}
@@ -1107,7 +1107,7 @@ export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, c
       {partial && onContinue && (
         <div className="mt-2.5 ml-[30px]">
           <Button
-            size="sm"
+            size="dense"
             disabled={continued}
             onClick={() => {
               // Disabled on click so a second press cannot queue a second turn, and
@@ -1132,7 +1132,7 @@ export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, c
           {/* Not red. Opening the raw detail is an ordinary affordance, and
               painting it with the error colour made the notice read as two
               alarms — one of which is just a disclosure triangle. */}
-          <CollapsibleTrigger className="mt-2 ml-[30px] flex items-center gap-1 text-xs text-muted-foreground transition-micro hover:text-foreground [&[data-panel-open]>.chevron]:rotate-90">
+          <CollapsibleTrigger className="mt-2 ml-[30px] flex items-center gap-1 text-caption text-muted-foreground transition-micro hover:text-foreground [&[data-panel-open]>.chevron]:rotate-90">
             <ChevronRight className="chevron size-3 transition-transform" />
             {t("technicalDetails")}
           </CollapsibleTrigger>
@@ -1140,7 +1140,7 @@ export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, c
             {/* Same code treatment as the step chip and the answer's inline code
                 — read-only machine text is one thing throughout, and none of it
                 is a field to type in. */}
-            <pre className="mt-1.5 ml-[30px] max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted p-2 font-mono text-xs text-muted-foreground">
+            <pre className="mt-1.5 ml-[30px] max-h-40 overflow-auto whitespace-pre-wrap rounded-chip border border-border bg-fill p-2 font-mono text-caption text-muted-foreground">
               {detail}
             </pre>
           </CollapsibleContent>
@@ -1164,7 +1164,7 @@ function BranchSwitcher({
   const t = useTranslations("chat.message");
   if (count <= 1) return null;
   return (
-    <div className="flex items-center gap-0.5 text-xs text-muted-foreground" aria-label={t("versions", { count })}>
+    <div className="flex items-center gap-0.5 text-caption text-muted-foreground" aria-label={t("versions", { count })}>
       <Hint label={t("prevVersion")}>
         <button
           type="button"
@@ -1389,7 +1389,7 @@ function UserBubble({
           {/* When the turn is files-only, the thumbnails are the content — skip the
               empty "…" bubble. */}
           {(text || !hasFiles) && (
-            <div className="chat-prose inline-block max-w-full break-words rounded-[22px] rounded-br-[6px] bg-bubble text-bubble-foreground px-[18px] py-3 text-left text-base leading-relaxed">
+            <div className="chat-prose inline-block max-w-full break-words rounded-card rounded-br-mark bg-bubble text-bubble-foreground px-[18px] py-3 text-left text-body leading-relaxed">
               {/* The same renderer as a reply, so what the person typed in Markdown
                   (a list, **bold**, a fence) reads the way they meant it. Hard breaks
                   keep their Enter as a new line — see withHardBreaks. */}
@@ -1413,7 +1413,7 @@ function UserBubble({
                     setExpanded((v) => !v);
                     anchorDisclosure({ reason: "trigger-press", trigger: e.currentTarget });
                   }}
-                  className="mt-1 text-sm text-bubble-foreground/75 underline decoration-current/40 underline-offset-[3px] transition-colors hover:text-bubble-foreground hover:decoration-current"
+                  className="mt-1 text-meta text-bubble-foreground/75 underline decoration-current/40 underline-offset-[3px] transition-colors hover:text-bubble-foreground hover:decoration-current"
                 >
                   {expanded ? tMsg("collapse") : tMsg("expand")}
                 </button>
@@ -1467,7 +1467,7 @@ function UserBubble({
 function TimestampRow({ timestamp, isTelegram }: { timestamp: string; isTelegram: boolean }) {
   const t = useTranslations("chat.message");
   return (
-    <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground sm:opacity-0 transition-opacity duration-200 sm:group-hover/msg:opacity-100">
+    <div className="mt-1 flex items-center gap-1.5 text-caption text-muted-foreground sm:opacity-0 transition-opacity duration-200 sm:group-hover/msg:opacity-100">
       {/* A status marker, not a control — so it carries its own role: the Hint
           puts the label on the span, and a bare <svg> would expose nothing. */}
       {isTelegram && (
@@ -1535,14 +1535,14 @@ function CompactionDivider({ summary, createdAt }: { summary: string; createdAt?
   const date = createdAt ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone }).format(new Date(createdAt)) : "";
   return (
     <Collapsible className="my-4 px-4 md:px-6" onOpenChange={(_, d) => anchorDisclosure(d)}>
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+      <div className="flex items-center gap-3 text-caption text-muted-foreground">
         <div className="h-px min-w-6 flex-1 bg-border" />
-        <CollapsibleTrigger className="min-h-9 max-w-[75%] text-balance rounded-full bg-muted px-3.5 py-1.5 text-sm transition-colors hover:bg-hover-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none pointer-coarse:min-h-11">
+        <CollapsibleTrigger className="min-h-9 max-w-[75%] text-balance rounded-full bg-fill px-3.5 py-1.5 text-meta transition-colors hover:bg-fill-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none pointer-coarse:min-h-11">
           {t("compacted")}
         </CollapsibleTrigger>
         <div className="h-px min-w-6 flex-1 bg-border" />
       </div>
-      <CollapsibleContent className="mt-2 rounded-[20px] bg-card px-4 py-3 text-sm text-muted-foreground shadow-hairline">
+      <CollapsibleContent className="mt-2 rounded-menu bg-card px-4 py-3 text-meta text-muted-foreground shadow-paper">
         {date && <p className="mb-2 font-medium text-foreground">{t("compactedHeader", { date })}</p>}
         {/* An aside, like a thought: `reasoning-prose` sets its headings at body size. */}
         <div className="reasoning-prose">
@@ -1572,7 +1572,7 @@ function QuietRow({ reason, children }: { reason: string; children: ReactNode })
     <Collapsible className="animate-message-in" onOpenChange={(_, d) => anchorDisclosure(d)}>
       <CollapsibleTrigger
         aria-label={t("quiet.showRun")}
-        className="mx-4 my-2 flex w-[calc(100%-2rem)] items-baseline gap-2 rounded-md text-left text-xs text-muted-foreground transition-colors hover:text-foreground md:mx-6 md:w-[calc(100%-3rem)]"
+        className="mx-4 my-2 flex w-[calc(100%-2rem)] items-baseline gap-2 rounded-chip text-left text-caption text-muted-foreground transition-colors hover:text-foreground md:mx-6 md:w-[calc(100%-3rem)]"
       >
         <BellOff className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
         <span className="shrink-0 text-muted-foreground">{t("quiet.title")}</span>
@@ -1591,7 +1591,7 @@ function QuietRow({ reason, children }: { reason: string; children: ReactNode })
 function JobNoticeRow({ outcome, count }: { outcome: "done" | "lost" | "unwatched" | "branch"; count: number }) {
   const t = useTranslations("chat.message.jobNotice");
   return (
-    <div className="animate-message-in mx-4 my-2 flex items-baseline gap-2 text-xs text-muted-foreground md:mx-6">
+    <div className="animate-message-in mx-4 my-2 flex items-baseline gap-2 text-caption text-muted-foreground md:mx-6">
       <Clock className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
       <span>{t(outcome, { count })}</span>
     </div>
@@ -1604,17 +1604,17 @@ function BranchBrief({ message, parentChatId }: { message: UIMessage; parentChat
   const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
   return (
     <div className="animate-message-in px-4 py-4 md:px-6">
-      <div className="rounded-2xl bg-card px-4 py-3 shadow-hairline">
+      <div className="rounded-menu bg-card px-4 py-3 shadow-paper">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <p className="text-sm font-medium text-muted-foreground">{t("title")}</p>
+          <p className="text-meta font-medium text-muted-foreground">{t("title")}</p>
           {parentChatId && (
-            <Link href={`/chat/${parentChatId}`} className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-medium text-link underline decoration-border-strong underline-offset-2 outline-hidden transition-colors hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring">
+            <Link href={`/chat/${parentChatId}`} className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-meta font-medium text-foreground underline decoration-border underline-offset-2 outline-hidden transition-colors hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring">
               {t("back")}
               <ArrowRight aria-hidden className="size-4" />
             </Link>
           )}
         </div>
-        <div className="chat-prose mt-1 break-words text-base leading-relaxed">
+        <div className="chat-prose mt-1 break-words text-body leading-relaxed">
           <Markdown>{withHardBreaks(text)}</Markdown>
         </div>
       </div>
@@ -1929,7 +1929,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
             );
           })
         ) : isStreaming || failure != null ? null : (
-          <span className="text-muted-foreground text-sm">
+          <span className="text-muted-foreground text-meta">
             {metadata?.taskStatus === "cancelled" ? t("cancelled") : "…"}
           </span>
         )}

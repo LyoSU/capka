@@ -29,7 +29,7 @@ An ordinary [link with its own text](https://example.com/page) works as always.`
 export function CitationsHarness() {
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-10">
-      <div className="chat-prose text-base leading-relaxed">
+      <div className="chat-prose text-body leading-relaxed">
         <Markdown chatId="dev" sources={SOURCES}>{TEXT}</Markdown>
       </div>
       <CitedSourcesFooter list={SOURCES} />

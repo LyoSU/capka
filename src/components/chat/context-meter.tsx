@@ -38,7 +38,7 @@ export function ContextMeter({ used, window: limit }: { used: number; window: nu
   // background landed under that, so the only "how full is this" cue was hard to
   // see for exactly the users who most need it. `--muted-foreground` is already
   // tuned for contrast in both themes, and semantically it IS a quiet indicator.
-  const color = warn ? "stroke-warning-text" : "stroke-muted-foreground";
+  const color = warn ? "stroke-state-need" : "stroke-muted-foreground";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -46,11 +46,11 @@ export function ContextMeter({ used, window: limit }: { used: number; window: nu
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
         aria-label={t("contextFull", { pct })}
-        className="flex shrink-0 items-center gap-1 rounded-md text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="flex shrink-0 items-center gap-1 rounded-chip text-caption text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
-        {warn && <span className="tabular-nums text-warning-text">{pct}%</span>}
+        {warn && <span className="tabular-nums text-state-need">{pct}%</span>}
         <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden>
-          <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2" className="stroke-muted" />
+          <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2" className="stroke-fill" />
           <circle
             cx="8"
             cy="8"
@@ -65,8 +65,8 @@ export function ContextMeter({ used, window: limit }: { used: number; window: nu
           />
         </svg>
       </PopoverTrigger>
-      <PopoverContent side="top" align="end" sideOffset={8} className="max-w-56 text-xs">
-        <div className="font-medium text-popover-foreground">{t("contextFull", { pct })}</div>
+      <PopoverContent side="top" align="end" sideOffset={8} className="max-w-56 text-caption">
+        <div className="font-medium text-foreground">{t("contextFull", { pct })}</div>
         {/* What this means for the reader, not the number behind it. The exact
             token pair is telemetry: useful to whoever pays for the key, noise to
             someone who just wants to know whether the conversation is too long.

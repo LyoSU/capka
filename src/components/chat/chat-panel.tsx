@@ -111,7 +111,7 @@ function TranscriptSkeleton() {
       {widths.map((lines, i) => (
         <div key={i} className="space-y-5">
           <div className="flex justify-end">
-            <Skeleton className={`h-11 rounded-2xl ${i % 2 ? "w-36" : "w-52"}`} />
+            <Skeleton className={`h-11 rounded-menu ${i % 2 ? "w-36" : "w-52"}`} />
           </div>
           <div className="space-y-2.5">
             {lines.map((w) => <Skeleton key={w} className="h-4" style={{ width: w }} />)}
@@ -301,7 +301,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   useEffect(() => {
     if (!targetMessageId) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const marks = still ? ["rounded-[20px]", "bg-hover-strong"] : ["rounded-[20px]", "bg-hover-strong", "transition-colors", "duration-700"];
+    const marks = still ? ["rounded-menu", "bg-fill-strong"] : ["rounded-menu", "bg-fill-strong", "transition-colors", "duration-700"];
     const deadline = Date.now() + 5000;
     let frame = 0;
     let unmark = 0;
@@ -1066,13 +1066,13 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
           {/* No header in the greeting state, so the sidebar handle lives in the
               top-left corner on mobile. Pinned outside the scroll area so it
               stays put while the greeting scrolls under it on short screens. */}
-          <SidebarTrigger className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 bg-card shadow-raised md:hidden" />
+          <SidebarTrigger className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 bg-card shadow-float md:hidden" />
           {/* Scroll wrapper: the inner block centers when it fits (min-h-full +
               justify-center) and scrolls when the greeting is taller than the
               viewport — otherwise centering clips the logo off the top with no
               way to scroll back to it (mobile, keyboard open). */}
           <div
-            className="flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]"
+            className="flex-1 overflow-y-auto overflow-x-hidden"
             // Keyboard inset as bottom padding so the centered composer rises above
             // the keyboard instead of being covered (iOS).
             style={{ paddingBottom: "calc(2.5rem + var(--kb, 0px))" }}
@@ -1087,7 +1087,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                 mark holds the eye on its own. */}
             <div className="mb-8 flex flex-col items-center px-6">
               <ClawMark animated className="size-12 text-foreground md:size-14" />
-              <h1 className="animate-claw-greet mt-5 text-balance text-center text-3xl font-semibold tracking-tight text-foreground">
+              <h1 className="animate-claw-greet mt-5 text-balance text-center text-page font-semibold text-foreground">
                 {greeting ?? t("panel.greeting")}
               </h1>
               {/* Where this chat will live. The greeting state has no header, so
@@ -1096,7 +1096,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               {projectId && projectName && (
                 <Link
                   href={main ? `/projects/${projectId}?tab=overview` : `/projects/${projectId}`}
-                  className="animate-claw-greet mt-4 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-sm pointer-coarse:min-h-11 text-muted-foreground transition-colors hover:text-foreground"
+                  className="animate-claw-greet mt-4 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-meta pointer-coarse:min-h-11 text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <FolderOpen className="size-3.5 shrink-0" aria-hidden />
                   <span className="truncate">{main ? tConv("placeholderProject", { name: projectName }) : t("panel.newChatInProject", { name: projectName })}</span>
@@ -1139,9 +1139,9 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
         <div className="relative flex flex-1 flex-col overflow-hidden">
           {/* Scroll area fills the whole panel; the header and input float over
               it as gradients, so messages slide behind a soft fade at both ends.
-              both-edges keeps the centered column aligned with those overlays
-              (which don't know about the gutter) whether or not a classic
-              scrollbar is showing. */}
+              No reserved gutter: `stable both-edges` drew a full-height track
+              under classic scrollbars, which costs more than the few pixels of
+              centring it bought. */}
           {/* `overflow-anchor:none` is load-bearing, not a tidy-up: Chrome and
               Firefox would otherwise ALSO compensate for height changes above the
               reader, on top of the compensation useChatScroll performs — while
@@ -1156,7 +1156,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
             // `container-type: inline-size` lets the column below measure THIS
             // element's width in container units, which is how a wide table learns
             // how much right margin it may run into (see `--table-wide`).
-            className="flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-gutter:stable_both-edges] [container-type:inline-size]"
+            className="flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] [container-type:inline-size]"
             role="log"
             aria-label={t("panel.conversation")}
             // A series of streamed deltas is not a series of announcements. `role="log"`
@@ -1189,7 +1189,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
             <div className="mx-auto max-w-3xl lg:max-w-4xl md:[--table-wide:max(0px,calc((100cqw_-_48rem)_/_2_-_1rem))] lg:[--table-wide:max(0px,calc((100cqw_-_56rem)_/_2_-_1rem))]">
               {importedFrom && !hasEarlier && (
                 <div className="flex justify-center pb-2 pt-1">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1 text-xs text-muted-foreground shadow-hairline">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1 text-caption text-muted-foreground shadow-paper">
                     <SourceGlyph source={importedFrom} size={12} />
                     {t("panel.importedFrom", { service: sourceLabel(importedFrom) })}
                   </span>
@@ -1200,7 +1200,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                 <div className="flex justify-center px-4 pb-2 md:px-6">
                   <Button
                     variant="ghost"
-                    size="sm"
+                    size="dense"
                     className="min-h-11 rounded-full text-muted-foreground hover:text-foreground"
                     disabled={loadingEarlier}
                     aria-busy={loadingEarlier || undefined}
@@ -1237,7 +1237,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                     data-anchor-id={message.id}
                     ref={isLatestUser ? scroll.pinRef : undefined}
                   >
-                    {stamp && <p className="pt-1 text-center text-xs text-muted-foreground">{stamp}</p>}
+                    {stamp && <p className="pt-1 text-center text-caption text-muted-foreground">{stamp}</p>}
                     <ChatMessage
                       message={message as never}
                       chatId={chatId}
@@ -1360,7 +1360,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                     <Hint label={projectName} side="bottom">
                       <Link
                         href={main ? `/projects/${projectId}?tab=overview` : `/projects/${projectId}`}
-                        className="hidden h-11 max-w-[16rem] shrink-0 items-center gap-1 rounded-full px-3 text-[15px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground sm:inline-flex"
+                        className="hidden h-11 max-w-[16rem] shrink-0 items-center gap-1 rounded-full px-3 text-ui text-muted-foreground transition-colors hover:bg-fill hover:text-foreground sm:inline-flex"
                       >
                         <FolderOpen className="size-4 shrink-0" />
                         <span className="truncate">{projectName}</span>
@@ -1373,7 +1373,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               end={
                 !filesOpen && (
                   <Hint label={t("panel.workspaceFiles")}>
-                    <Button variant="ghost" size="icon-pill" className="text-muted-foreground" aria-label={t("panel.workspaceFiles")} onClick={() => setFilesOpen(true)}>
+                    <Button variant="ghost" size="icon-dense" className="text-muted-foreground" aria-label={t("panel.workspaceFiles")} onClick={() => setFilesOpen(true)}>
                       <FolderOpen />
                     </Button>
                   </Hint>
@@ -1421,10 +1421,10 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   jump, so it reads as the panel speaking, not the page failing. */}
               {error && !lastFailed && (
                 <div className="mx-auto flex max-w-3xl justify-center px-4 pb-2 md:px-6 lg:max-w-4xl">
-                  <div role="alert" className="glass animate-pop-in flex max-w-full items-center gap-2 rounded-[26px] py-1 pl-4 pr-1 text-sm text-foreground">
+                  <div role="alert" className="glass animate-pop-in flex max-w-full items-center gap-2 rounded-bar py-1 pl-4 pr-1 text-meta text-foreground">
                     <AlertCircle className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="min-w-0 py-1.5">{error}</span>
-                    <Button variant="ghost" size="pill" className="px-4 text-muted-foreground hover:text-foreground" onClick={reload}>
+                    <Button variant="ghost" size="default" className="px-4 text-muted-foreground hover:text-foreground" onClick={reload}>
                       <RefreshCw aria-hidden="true" />
                       {t("panel.retry")}
                     </Button>

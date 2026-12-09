@@ -24,7 +24,7 @@ function Monogram({ host, className = "" }: { host: string; className?: string }
   return (
     <span
       aria-hidden
-      className={`flex size-4 shrink-0 items-center justify-center rounded-full bg-border/70 text-xs font-semibold uppercase leading-none text-muted-foreground ${className}`}
+      className={`flex size-4 shrink-0 items-center justify-center rounded-full bg-border/70 text-caption font-semibold uppercase leading-none text-muted-foreground ${className}`}
     >
       {letter ?? <Globe className="size-2.5" />}
     </span>
@@ -53,7 +53,7 @@ export function groupByUrl(list: NumberedSource[]): { ns: number[]; source: Numb
  *  surface language matches), so a [N] in the text and its tile read as the
  *  same object. */
 const NUMBER_PILL =
-  "inline-flex items-center justify-center rounded-full bg-muted font-medium leading-none tabular-nums text-muted-foreground ring-1 ring-inset ring-border/60";
+  "inline-flex items-center justify-center rounded-full bg-fill font-medium leading-none tabular-nums text-muted-foreground ring-1 ring-inset ring-border/60";
 
 /**
  * Inline citation: the `[N]` a reply resolved against its search sources,
@@ -81,7 +81,7 @@ export function CitationChip({ n: raw, source }: { n: number; source: NumberedSo
             // Raised into the superscript band but kept in the line (a true
             // `super` detaches the pill from the punctuation after it); the
             // side margins are what keep a [1, 9] group two distinct pills.
-            className={`${NUMBER_PILL} citation-chip mx-[0.15em] h-[1.125rem] min-w-[1.125rem] cursor-pointer px-[5px] text-xs align-[0.18em] no-underline transition-colors hover:bg-primary hover:text-primary-foreground hover:ring-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring`}
+            className={`${NUMBER_PILL} citation-chip mx-[0.15em] h-[1.125rem] min-w-[1.125rem] cursor-pointer px-[5px] text-caption align-[0.18em] no-underline transition-colors hover:bg-primary hover:text-primary-foreground hover:ring-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring`}
           >
             {n}
           </a>
@@ -89,7 +89,7 @@ export function CitationChip({ n: raw, source }: { n: number; source: NumberedSo
       />
       <TooltipContent className="flex max-w-64 flex-col items-start gap-1 px-3 py-2">
         <span className="line-clamp-2 text-left font-medium">{source.title}</span>
-        <span className="flex items-center gap-1 text-xs text-background/70">
+        <span className="flex items-center gap-1 text-caption text-background/70">
           {host}
           {source.date && <span>· {source.date}</span>}
         </span>
@@ -121,7 +121,7 @@ export function CitedSourcesFooter({ list }: { list: NumberedSource[] }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="-mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-micro hover:bg-hover hover:text-foreground"
+        className="-mx-1.5 flex items-center gap-2 rounded-chip px-1.5 py-1 text-caption text-muted-foreground transition-micro hover:bg-fill hover:text-foreground"
       >
         <span className="flex -space-x-0.5">
           {rows.slice(0, STACKED_MARKS).map(({ source: s }) => (
@@ -148,7 +148,7 @@ export function CitedSourcesFooter({ list }: { list: NumberedSource[] }) {
           {/* The hairline is a box-shadow drawn OUTSIDE the box, and the wrapper above
               clips to its own edge — without the 1px margins the outline survived only
               on the top edge, where the gap left it room. */}
-          <ul className="mx-px mb-px mt-1.5 flex list-none flex-col gap-px rounded-lg bg-muted/40 p-1 shadow-hairline">
+          <ul className="mx-px mb-px mt-1.5 flex list-none flex-col gap-px rounded-inner bg-fill/40 p-1 shadow-paper">
             {rows.map(({ source: s }, i) => {
               const host = hostOf(s.url);
               return (
@@ -160,13 +160,13 @@ export function CitedSourcesFooter({ list }: { list: NumberedSource[] }) {
                     target="_blank"
                     rel="noopener noreferrer nofollow"
                     title={s.url}
-                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs no-underline transition-micro hover:bg-hover"
+                    className="flex items-center gap-2 rounded-chip px-2 py-1.5 text-caption no-underline transition-micro hover:bg-fill"
                   >
                     <Monogram host={host ?? ""} />
                     <span className="min-w-0 flex-1 truncate text-foreground">{s.title}</span>
                     {/* The same ordinal the chips in the text show (CitationOrdinals). */}
-                    <span className={`${NUMBER_PILL} h-4 min-w-4 shrink-0 bg-background px-1 text-xs`}>{i + 1}</span>
-                    <span className="hidden shrink-0 font-mono text-xs text-muted-foreground sm:inline">{host ?? s.url}</span>
+                    <span className={`${NUMBER_PILL} h-4 min-w-4 shrink-0 bg-background px-1 text-caption`}>{i + 1}</span>
+                    <span className="hidden shrink-0 font-mono text-caption text-muted-foreground sm:inline">{host ?? s.url}</span>
                   </a>
                 </li>
               );

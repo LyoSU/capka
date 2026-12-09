@@ -139,7 +139,7 @@ export function PluginInstallDialog({ target, scope, onInstalled, onClose }: {
                 onDisposition={(key, value) => setDispositions((d) => ({ ...d, [key]: value }))}
               />
             ) : (
-              <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+              <p className="flex items-center gap-2 py-4 text-meta text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" />{t("reviewLoading")}
               </p>
             )}

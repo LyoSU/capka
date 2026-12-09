@@ -16,7 +16,7 @@ import {
   useReveal,
   useSourceText,
 } from "./memory-topics";
-import { SettingsSection } from "./shell";
+import { Section } from "@/components/ui/group";
 
 /**
  * TWO SECTIONS THAT ARE BOTH DECISIONS, and they are not the same decision.
@@ -58,11 +58,11 @@ function Side({ side, keeping, onKeep }: { side: ConflictSide; keeping: boolean;
     <div className="min-w-0 flex-1 space-y-1.5">
       <Statement value={side.statement} reveal={reveal} />
       <TrustBadge trust={side.trust} value={side.statement} />
-      <p className="text-xs leading-relaxed text-muted-foreground">
+      <p className="text-caption leading-relaxed text-muted-foreground">
         {t("savedOn", { date: formatDay(side.at, locale) })}
       </p>
       <Button
-        size="sm"
+        size="dense"
         variant="ghost"
         // Not disabled-because-sensitive — disabled until the words are legible, the same
         // rule the archive's edit used to hold. Keeping one fact DELETES the other, and
@@ -118,7 +118,7 @@ function Conflict({ conflict, onChanged }: { conflict: ConflictView; onChanged: 
         <Side side={conflict.contested} keeping={busy} onKeep={() => resolve("other")} />
       </div>
       <div className="mt-2">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => resolve("both")}>
+        <Button size="dense" variant="ghost" disabled={busy} onClick={() => resolve("both")}>
           {t("conflictKeepBoth")}
         </Button>
       </div>
@@ -131,13 +131,13 @@ export function MemoryConflicts({ conflicts, onChanged }: { conflicts: ConflictV
   if (!conflicts.length) return null;
 
   return (
-    <SettingsSection title={t("conflictTitle")} description={t("conflictHint")}>
-      <div className="divide-y overflow-hidden rounded-3xl bg-card shadow-hairline">
+    <Section title={t("conflictTitle")} description={t("conflictHint")}>
+      <div className="divide-y overflow-hidden rounded-card bg-card shadow-paper">
         {conflicts.map((c) => (
           <Conflict key={c.claim.id} conflict={c} onChanged={onChanged} />
         ))}
       </div>
-    </SettingsSection>
+    </Section>
   );
 }
 
@@ -186,8 +186,8 @@ function Suggestion({ item, onChanged }: { item: ArchivedView; onChanged: () => 
     <FactRow>
       <Statement value={item.statement} reveal={reveal}>
         {item.state === "conflict" && (
-          <div className="mt-1 flex items-start gap-1.5 text-xs leading-relaxed text-warning-text">
-            <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-warning-text" />
+          <div className="mt-1 flex items-start gap-1.5 text-caption leading-relaxed text-state-need">
+            <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-state-need" />
             {/* The other half, or the bare word when the ledger recorded a contested
                 slot with no head left to point at. Keeping this SUPERSEDES that, so
                 the sentence says so rather than leaving the reader to guess.
@@ -199,7 +199,7 @@ function Suggestion({ item, onChanged }: { item: ArchivedView; onChanged: () => 
             {item.conflictsWith ? (
               <div className="min-w-0">
                 <p>{t("conflictReplacesOn", { date: formatDay(item.conflictsWith.at, locale) })}</p>
-                <Statement value={item.conflictsWith.statement} className="text-xs leading-relaxed" />
+                <Statement value={item.conflictsWith.statement} className="text-caption leading-relaxed" />
               </div>
             ) : (
               <p>{t("reviewConflict")}</p>
@@ -208,10 +208,10 @@ function Suggestion({ item, onChanged }: { item: ArchivedView; onChanged: () => 
         )}
       </Statement>
       <div className="mt-2 flex flex-wrap gap-2">
-        <Button size="sm" disabled={busy || !reveal.shown} title={reveal.shown ? undefined : t("revealFirst")} onClick={() => decide("confirm")}>
+        <Button size="dense" disabled={busy || !reveal.shown} title={reveal.shown ? undefined : t("revealFirst")} onClick={() => decide("confirm")}>
           {t("confirm")}
         </Button>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => decide("reject")}>
+        <Button size="dense" variant="ghost" disabled={busy} onClick={() => decide("reject")}>
           {t("reject")}
         </Button>
       </div>
@@ -231,11 +231,11 @@ export function MemoryArchive({ archive, expiresAt, onChanged }: {
   if (!archive.length) return null;
 
   return (
-    <SettingsSection
+    <Section
       title={t("archiveTitle")}
       description={t("archiveHint", { date: formatDay(expiresAt, locale) })}
     >
-      <div className="divide-y overflow-hidden rounded-3xl bg-card shadow-hairline">
+      <div className="divide-y overflow-hidden rounded-card bg-card shadow-paper">
         {groupBySource(archive, (p) => sourceText(p.source)).map((run) => (
           <div key={`${run.source}:${run.items[0].id}`} className="pb-1.5">
             {/* A link, for the reader who does not recognise a suggestion and wants to go
@@ -247,6 +247,6 @@ export function MemoryArchive({ archive, expiresAt, onChanged }: {
           </div>
         ))}
       </div>
-    </SettingsSection>
+    </Section>
   );
 }

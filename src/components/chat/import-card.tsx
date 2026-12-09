@@ -48,18 +48,18 @@ export function ImportCard({
 
   return (
     <div className="mx-auto mb-2 max-w-3xl px-4 md:px-6 lg:max-w-4xl">
-      <div className="rounded-2xl bg-card px-4 py-3 shadow-panel">
+      <div className="rounded-menu bg-card px-4 py-3 shadow-paper">
         {state.phase === "idle" && (
           <div className="flex flex-col gap-2.5">
             <div className="flex items-start gap-3">
               <SourceGlyph source={detected.source} size={18} className="mt-0.5 shrink-0" />
-              <span className="min-w-0 flex-1 text-sm text-foreground">{t("offer", { service })}</span>
+              <span className="min-w-0 flex-1 text-meta text-foreground">{t("offer", { service })}</span>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button variant="ghost" size="pill" onClick={onDismiss}>
+              <Button variant="ghost" size="default" onClick={onDismiss}>
                 {t("dismiss")}
               </Button>
-              <Button size="pill" onClick={onImport}>
+              <Button size="default" onClick={onImport}>
                 <Download />
                 {t("import")}
               </Button>
@@ -68,7 +68,7 @@ export function ImportCard({
         )}
 
         {(state.phase === "previewing" || state.phase === "committing") && (
-          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+          <div className="flex items-center gap-3 text-meta text-muted-foreground">
             <Loader2 className="size-4 shrink-0 animate-spin" />
             <span>{state.phase === "previewing" ? t("reading", { service }) : t("creating")}</span>
           </div>
@@ -78,13 +78,13 @@ export function ImportCard({
           <div className="flex flex-col gap-2.5">
             <div className="flex items-start gap-3">
               <SourceGlyph source={detected.source} size={18} className="mt-0.5 shrink-0" />
-              <div className="min-w-0 flex-1 text-sm">
+              <div className="min-w-0 flex-1 text-meta">
                 <p className="font-medium text-foreground">{state.data.title || t("untitled", { service })}</p>
                 <p className="text-muted-foreground">
                   {t("summary", { service, count: state.data.messages.length })}
                 </p>
                 {(state.data.droppedRichContent || state.data.truncated) && (
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-caption text-muted-foreground">
                     {state.data.droppedRichContent && t("droppedNote")}
                     {state.data.droppedRichContent && state.data.truncated && " "}
                     {state.data.truncated && t("truncatedNote")}
@@ -93,10 +93,10 @@ export function ImportCard({
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button variant="ghost" size="pill" onClick={onDismiss}>
+              <Button variant="ghost" size="default" onClick={onDismiss}>
                 {t("cancel")}
               </Button>
-              <Button size="pill" onClick={onConfirm}>
+              <Button size="default" onClick={onConfirm}>
                 {t("confirm")}
                 <ArrowRight />
               </Button>
@@ -108,14 +108,14 @@ export function ImportCard({
           <div className="flex flex-col gap-2.5">
             <div className="flex items-start gap-3">
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 text-sm text-foreground">{errorText(t, state.code, service)}</span>
+              <span className="min-w-0 flex-1 text-meta text-foreground">{errorText(t, state.code, service)}</span>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button variant="ghost" size="pill" onClick={onDismiss}>
+              <Button variant="ghost" size="default" onClick={onDismiss}>
                 {t("cancel")}
               </Button>
               {retryable(state.code) && (
-                <Button variant="outline" size="pill" onClick={onRetry}>
+                <Button variant="fill" size="default" onClick={onRetry}>
                   {t("retry")}
                 </Button>
               )}

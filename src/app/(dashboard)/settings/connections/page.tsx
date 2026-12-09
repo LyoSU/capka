@@ -3,20 +3,15 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import type { PointerEvent, KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
-import {
-  SettingsPage,
-  SettingsSection,
-  SettingsGroup,
-  SettingsRow,
-  SettingsEmpty,
-  SettingsError,
-} from "@/components/settings/shell";
+import { SettingsPage, SettingsError } from "@/components/settings/shell";
+import { Group, Section, SettingRow } from "@/components/ui/group";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Loader2, Unplug } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { ConnectionRow, type ProviderConfig } from "@/components/settings/connection-row";
 import { AddProviderDialog } from "@/components/settings/add-provider-dialog";
 import { ModelPicker, clearClientModelsCache } from "@/components/chat/model-picker";
@@ -297,18 +292,18 @@ export default function ConnectionsPage() {
       {/* Provider list — compact, draggable rows that expand to full settings.
           "Add" sits on the section's title line, where every other list on
           these pages keeps its one action. */}
-      <SettingsSection
+      <Section
         title={t("listTitle")}
         action={<AddProviderDialog isAdmin={isAdmin} onAdded={fetchConfigs} />}
       >
         {!loading && configs.length === 0 ? (
-          <SettingsEmpty icon={Unplug} title={t("empty")} hint={t("emptyHint")} />
+          <EmptyState card icon={Unplug} title={t("empty")} hint={t("emptyHint")} />
         ) : (
-        <SettingsGroup>
+        <Group>
           {loading &&
             Array.from({ length: 2 }).map((_, i) => (
               <div key={i} className="flex items-center gap-2 py-3.5">
-                <Skeleton className="size-4 rounded" />
+                <Skeleton className="size-4 rounded-chip" />
                 <Skeleton className="h-4 w-32" />
                 <Skeleton className="ml-auto h-4 w-16" />
               </div>
@@ -343,15 +338,15 @@ export default function ConnectionsPage() {
                 onEdit={() => setEditing(c)}
               />
             ))}
-        </SettingsGroup>
+        </Group>
         )}
-      </SettingsSection>
+      </Section>
 
       {/* Model filter — global governance, admin only. Lives here because it
           shapes which models the picker offers across every connection. */}
       {isAdmin && !minCtx.loading && (
-        <SettingsSection title={t("modelFilter")} description={t("modelFilterDesc")}>
-          <SettingsGroup>
+        <Section title={t("modelFilter")} description={t("modelFilterDesc")}>
+          <Group>
             {/* Number, unit, Save — one row per limit, control on the right like
                 every other row. The unit label reads the number back in words
                 ("100k tokens", "no cap"), which is the part a non-technical
@@ -361,7 +356,7 @@ export default function ConnectionsPage() {
               ["max-price", maxPrice, t("maxPrice"), t("maxPriceHint"), priceLabel(maxPrice.value), saveMaxPrice, { min: "0", step: "1", placeholder: "25" }],
               ["max-context-tokens", maxCtxTokens, t("maxContextTokens"), t("maxContextTokensHint"), ctxTokensLabel(maxCtxTokens.value), saveMaxCtxTokens, { min: "0", step: "1000", placeholder: "0" }],
             ] as const).map(([id, s, title, hint, unit, save, attrs]) => (
-              <SettingsRow key={id} id={id} labelFor={`${id}-input`} title={title} hint={hint}>
+              <SettingRow key={id} id={id} labelFor={`${id}-input`} title={title} hint={hint}>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Input
                     id={`${id}-input`}
@@ -371,19 +366,19 @@ export default function ConnectionsPage() {
                     className="w-32 text-right tabular-nums"
                     {...attrs}
                   />
-                  <span className="text-sm text-muted-foreground">{unit}</span>
+                  <span className="text-meta text-muted-foreground">{unit}</span>
                   {s.dirty && (
-                    <Button size="sm" onClick={save} className="animate-step-in ml-auto">{tc("save")}</Button>
+                    <Button size="dense" onClick={save} className="animate-step-in ml-auto">{tc("save")}</Button>
                   )}
                 </div>
-              </SettingsRow>
+              </SettingRow>
             ))}
 
             {/* Which model does the housekeeping. Its own row rather than a fourth
                 number above, because the answer is a model, and because an empty
                 value is meaningful here — "the same one the conversation uses",
                 which is what `clearable` restores. */}
-            <SettingsRow
+            <SettingRow
               id="aux-model"
               title={t("auxModel")}
               hint={t("auxModelHint")}
@@ -400,18 +395,18 @@ export default function ConnectionsPage() {
               }
             />
 
-            <SettingsRow
+            <SettingRow
               title={t("resyncModels")}
               hint={t("resyncModelsHint")}
               control={
-                <Button size="sm" variant="outline" onClick={handleResync} disabled={resyncing}>
+                <Button size="dense" variant="fill" onClick={handleResync} disabled={resyncing}>
                   {resyncing && <Loader2 className="animate-spin" />}
                   {t("resyncModelsButton")}
                 </Button>
               }
             />
-          </SettingsGroup>
-        </SettingsSection>
+          </Group>
+        </Section>
       )}
 
       {editing && (

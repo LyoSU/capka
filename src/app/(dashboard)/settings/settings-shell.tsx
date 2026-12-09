@@ -83,10 +83,10 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[15px] font-medium transition-micro",
+                "flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-ui font-medium transition-micro",
                 isActiveItem(item.href)
                   ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-hover hover:text-foreground"
+                  : "text-muted-foreground hover:bg-fill hover:text-foreground"
               )}
             >
               <item.icon className="size-5 stroke-[1.7]" />
@@ -102,7 +102,7 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
       <nav className="hidden w-60 shrink-0 flex-col gap-5 overflow-y-auto p-3 pt-8 lg:flex">
         {visibleSections.map((section) => (
           <div key={section.titleKey} className="flex flex-col gap-0.5">
-            <p className="px-3 pb-1.5 text-sm font-medium text-muted-foreground">
+            <p className="px-3 pb-1.5 text-meta font-medium text-muted-foreground">
               {t(`nav.sections.${section.titleKey}`)}
             </p>
             {section.items.map((item) => {
@@ -113,10 +113,10 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex h-11 items-center gap-3 rounded-[14px] px-3 text-[15px] font-medium transition-micro active:scale-[0.99]",
+                    "flex h-11 items-center gap-3 rounded-row px-3 text-ui font-medium transition-micro active:scale-[0.99]",
                     active
                       ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-hover hover:text-foreground"
+                      : "text-muted-foreground hover:bg-fill hover:text-foreground"
                   )}
                 >
                   <item.icon className="size-5 shrink-0 stroke-[1.7]" />

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Github } from "lucide-react";
-import { SettingsGroup, SettingsPage, SettingsRow, SettingsSection } from "@/components/settings/shell";
+import { SettingsPage } from "@/components/settings/shell";
+import { Group, Section, SettingRow } from "@/components/ui/group";
 
 const REPO_URL = "https://github.com/LyoSU/capka";
 import { Input } from "@/components/ui/input";
@@ -48,13 +49,12 @@ function AccountSection() {
   };
 
   return (
-    <SettingsSection title={t("account")} description={t("accountDesc")}>
-      <SettingsGroup>
-        <SettingsRow title={t("name")} labelFor="account-name">
+    <Section title={t("account")} description={t("accountDesc")}>
+      <Group>
+        <SettingRow title={t("name")} labelFor="account-name">
           <div className="flex flex-wrap items-center gap-2">
             <Input
               id="account-name"
-              data-size="page"
               value={value}
               onChange={(e) => setName(e.target.value)}
               placeholder={t("namePlaceholder")}
@@ -62,14 +62,14 @@ function AccountSection() {
               className="max-w-xs"
             />
             {dirty && (
-              <Button size="pill" onClick={save} disabled={saving}>{tc("save")}</Button>
+              <Button size="default" onClick={save} disabled={saving}>{tc("save")}</Button>
             )}
           </div>
-        </SettingsRow>
+        </SettingRow>
         {/* Read-only, so a sentence rather than a greyed-out field that looks broken. */}
-        {user?.email && <SettingsRow title={t("email")} hint={<span className="break-all">{user.email}</span>} />}
-      </SettingsGroup>
-    </SettingsSection>
+        {user?.email && <SettingRow title={t("email")} hint={<span className="break-all">{user.email}</span>} />}
+      </Group>
+    </Section>
   );
 }
 
@@ -92,12 +92,12 @@ export default function GeneralSettingsPage() {
       {/* Account — personal identity, every role */}
       <AccountSection />
 
-      <SettingsSection title={t("appearance")} description={t("appearanceDesc")}>
-        <SettingsGroup>
-          <SettingsRow title={t("theme")} control={<ThemeSwitcher />} />
-          <SettingsRow title={tLang("label")} control={<LanguageSwitcher />} />
-        </SettingsGroup>
-      </SettingsSection>
+      <Section title={t("appearance")} description={t("appearanceDesc")}>
+        <Group>
+          <SettingRow title={t("theme")} control={<ThemeSwitcher />} />
+          <SettingRow title={tLang("label")} control={<LanguageSwitcher />} />
+        </Group>
+      </Section>
 
       {/* Personal budget status — renders itself away when there is nothing to
           report. Visible to every role. */}
@@ -109,8 +109,8 @@ export default function GeneralSettingsPage() {
 
       {/* About — open-source attribution. Every role sees it; the source link
           and license are public anyway. */}
-      <SettingsSection title={t("about")} description={t("aboutDesc")}>
-      <div className="space-y-1.5 text-sm">
+      <Section title={t("about")} description={t("aboutDesc")}>
+      <div className="space-y-1.5 text-meta">
         <p className="text-muted-foreground">
           {t.rich("openSource", {
             license: (chunks) => (
@@ -148,9 +148,9 @@ export default function GeneralSettingsPage() {
           <Github className="size-4" />
           {t("sourceCode")}
         </a>
-        {version && <p className="text-xs text-muted-foreground">{t("version", { version })}</p>}
+        {version && <p className="text-caption text-muted-foreground">{t("version", { version })}</p>}
       </div>
-      </SettingsSection>
+      </Section>
     </SettingsPage>
   );
 }

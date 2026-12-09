@@ -2,14 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import {
-  SettingsPage,
-  SettingsSection,
-  SettingsGroup,
-  SettingsRow,
-  SettingsSkeleton,
-  SettingsEmpty,
-} from "@/components/settings/shell";
+import { SettingsPage, SettingsSkeleton } from "@/components/settings/shell";
+import { Group, Section, SettingRow } from "@/components/ui/group";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ArrowUpCircle, Check, CheckCircle2, Copy, ExternalLink, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Markdown } from "@/components/chat/markdown";
@@ -59,7 +54,7 @@ export default function UpdatesSettingsPage() {
   if (!isAdmin) {
     return (
       <SettingsPage title={t("title")} description={t("subtitle")}>
-        <SettingsEmpty icon={Lock} title={t("adminOnly")} hint={t("adminOnlyHint")} />
+        <EmptyState card icon={Lock} title={t("adminOnly")} hint={t("adminOnlyHint")} />
       </SettingsPage>
     );
   }
@@ -97,27 +92,27 @@ export default function UpdatesSettingsPage() {
       {/* Version state — a row in the same card grammar as every other setting.
           The version is a name, not code: mono only for the real tag and its
           short sha, never for the "development build" sentence. */}
-      <SettingsGroup>
+      <Group>
         <div className="py-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="min-w-0 space-y-0.5">
-            <p className="text-base">{t("running")}</p>
-            <p className={isDev ? "text-sm text-muted-foreground" : "font-mono text-sm text-muted-foreground"}>
+            <p className="text-body">{t("running")}</p>
+            <p className={isDev ? "text-meta text-muted-foreground" : "font-mono text-meta text-muted-foreground"}>
               {isDev ? t("devBuild") : status!.current}
               {status?.sha ? <span className="ml-1.5 opacity-60">({status.sha.slice(0, 7)})</span> : null}
             </p>
           </div>
           {status?.updateAvailable ? (
-            <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-state-need-surface px-2.5 py-1 text-xs font-medium text-state-need">
+            <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-state-need-surface px-2.5 py-1 text-caption font-medium text-state-need">
               <ArrowUpCircle className="size-3.5" />
               {t("updateAvailable", { version: status.latest! })}
             </span>
           ) : status && !status.enabled ? (
-            <span className="shrink-0 text-xs text-muted-foreground">{t("checksOff")}</span>
+            <span className="shrink-0 text-caption text-muted-foreground">{t("checksOff")}</span>
           ) : status?.error ? (
-            <span className="shrink-0 text-xs text-muted-foreground">{t("checkFailed")}</span>
+            <span className="shrink-0 text-caption text-muted-foreground">{t("checkFailed")}</span>
           ) : status?.latest ? (
-            <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-state-done">
+            <span className="flex shrink-0 items-center gap-1.5 text-caption font-medium text-state-done">
               <CheckCircle2 className="size-3.5" />
               {t("upToDate")}
             </span>
@@ -128,13 +123,13 @@ export default function UpdatesSettingsPage() {
         {status?.updateAvailable && (
           <div className="mt-3 border-t pt-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-medium">{status.releaseName || status.latest}</p>
+              <p className="text-meta font-medium">{status.releaseName || status.latest}</p>
               {status.publishedAt && (
-                <span className="shrink-0 text-xs text-muted-foreground">{fmtDate(status.publishedAt)}</span>
+                <span className="shrink-0 text-caption text-muted-foreground">{fmtDate(status.publishedAt)}</span>
               )}
             </div>
             {status.notes && (
-              <div className="chat-prose mt-2 max-h-48 overflow-y-auto rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+              <div className="chat-prose mt-2 max-h-48 overflow-y-auto rounded-inner bg-fill p-3 text-meta text-muted-foreground">
                 <Markdown>{status.notes}</Markdown>
               </div>
             )}
@@ -143,7 +138,7 @@ export default function UpdatesSettingsPage() {
                 href={status.releaseUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4"
+                className="mt-2 inline-flex items-center gap-1 text-meta font-medium underline underline-offset-4"
               >
                 {t("viewChangelog")}
                 <ExternalLink className="size-3" />
@@ -152,28 +147,28 @@ export default function UpdatesSettingsPage() {
           </div>
         )}
         </div>
-      </SettingsGroup>
+      </Group>
 
       {/* How to update */}
-      <SettingsSection title={t("howTo")} description={t("howToHint")}>
-        <div className="flex items-center gap-2 rounded-xl bg-muted p-1.5 pl-3.5">
-          <code className="flex-1 overflow-x-auto whitespace-nowrap font-mono text-sm">{UPDATE_CMD}</code>
-          <Button variant="ghost" size="sm" onClick={copy} className="shrink-0 text-muted-foreground">
+      <Section title={t("howTo")} description={t("howToHint")}>
+        <div className="flex items-center gap-2 rounded-tile bg-fill p-1.5 pl-3.5">
+          <code className="flex-1 overflow-x-auto whitespace-nowrap font-mono text-meta">{UPDATE_CMD}</code>
+          <Button variant="ghost" size="dense" onClick={copy} className="shrink-0 text-muted-foreground">
             {copied ? <Check /> : <Copy />}
             {copied ? t("copied") : t("copy")}
           </Button>
         </div>
-      </SettingsSection>
+      </Section>
 
       {/* Auto-check toggle */}
-      <SettingsGroup>
-        <SettingsRow
+      <Group>
+        <SettingRow
           title={t("autoCheck")}
           hint={t("autoCheckHint")}
           control={<Switch checked={check.value !== "false"} onCheckedChange={toggleCheck} />}
           onLabelClick={() => toggleCheck(check.value === "false")}
         />
-      </SettingsGroup>
+      </Group>
     </SettingsPage>
   );
 }

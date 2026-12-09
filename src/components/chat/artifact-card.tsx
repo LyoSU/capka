@@ -79,16 +79,16 @@ export function ArtifactCard({ file, viewable, live, meta }: { file: PreviewFile
       title={t("open", { name: file.name })}
       aria-current={beside ? "true" : undefined}
       className={cn(
-        "flex min-h-[68px] w-full items-center gap-3 rounded-2xl bg-card px-3 py-2.5 text-left shadow-panel outline-hidden transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring active:bg-hover-strong motion-reduce:transition-none",
+        "flex min-h-[68px] w-full items-center gap-3 rounded-menu bg-card px-3 py-2.5 text-left shadow-paper outline-hidden transition-colors hover:bg-fill focus-visible:ring-2 focus-visible:ring-ring active:bg-fill-strong motion-reduce:transition-none",
         beside && "ring-2 ring-state-work",
       )}
     >
-      <span aria-hidden className={cn("flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[14px]", kind.bg)}>
+      <span aria-hidden className={cn("flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-row", kind.bg)}>
         {kind.labelKey === "image" ? <FileThumb file={file} className="size-full" /> : <kind.Icon className={cn("size-6", kind.color)} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-semibold text-foreground [overflow-wrap:anywhere]">{title}</span>
-        <span className="mt-0.5 block text-sm text-muted-foreground">
+        <span className="block text-body font-semibold text-foreground [overflow-wrap:anywhere]">{title}</span>
+        <span className="mt-0.5 block text-meta text-muted-foreground">
           {subtitle}
           {meta}
         </span>
@@ -121,7 +121,7 @@ export function ArtifactCards({ paths, chatId, viewable, live, meta }: { paths: 
         <button
           type="button"
           onClick={() => setAll(true)}
-          className="min-h-11 self-start rounded-md px-1 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="min-h-11 self-start rounded-chip px-1 text-meta text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("more", { count: paths.length - 3 })}
         </button>

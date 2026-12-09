@@ -12,11 +12,12 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { PluginIcon } from "@/components/plugin-icon";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { PluginInstallDialog } from "@/components/settings/plugin-install-dialog";
 import MembersInstallToggle from "@/components/settings/members-install-toggle";
 import GithubTokenField from "@/components/settings/github-token-field";
-import { SettingsEmpty, SettingsGroup } from "@/components/settings/shell";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Group } from "@/components/ui/group";
 
 interface Marketplace {
   id: string;
@@ -188,7 +189,7 @@ export function MarketplaceBrowser() {
           onChange={(e) => setAddUrl(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && addMarket()}
         />
-        <Button size="sm" onClick={addMarket} disabled={adding || !addUrl.trim()}>
+        <Button size="dense" onClick={addMarket} disabled={adding || !addUrl.trim()}>
           {adding ? <Loader2 className="animate-spin" /> : <Plus />}
           {t("add")}
         </Button>
@@ -201,7 +202,7 @@ export function MarketplaceBrowser() {
       )}
 
       {!loading && markets.length === 0 && (
-        <SettingsEmpty icon={Store} title={t("empty")} hint={t("emptyHint")} />
+        <EmptyState card icon={Store} title={t("empty")} hint={t("emptyHint")} />
       )}
 
       {/* Marketplace selector */}
@@ -210,12 +211,12 @@ export function MarketplaceBrowser() {
           {markets.map((m) => (
             <div
               key={m.id}
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-sm shadow-btn transition-micro ${
-                selected === m.id ? "bg-hover-strong font-medium" : "text-muted-foreground"
+              className={`flex items-center gap-1 rounded-inner px-2.5 py-1 text-meta shadow-paper transition-micro ${
+                selected === m.id ? "bg-fill-strong font-medium" : "text-muted-foreground"
               }`}
             >
               <button onClick={() => setSelected(m.id)} aria-pressed={selected === m.id} className="flex items-center gap-1.5">
-                {m.name} <span className="text-xs text-muted-foreground">({m.pluginCount})</span>
+                {m.name} <span className="text-caption text-muted-foreground">({m.pluginCount})</span>
               </button>
               <Hint label={t("refresh")}>
                 <button onClick={() => refresh(m.id)} className="ml-1 text-muted-foreground hover:text-foreground">
@@ -223,7 +224,7 @@ export function MarketplaceBrowser() {
                 </button>
               </Hint>
               <Hint label={t("remove")}>
-                <button onClick={() => setPendingRemove(m)} className="text-muted-foreground hover:text-destructive-text">
+                <button onClick={() => setPendingRemove(m)} className="text-muted-foreground hover:text-state-err">
                   <Trash2 className="size-3" />
                 </button>
               </Hint>
@@ -250,19 +251,19 @@ export function MarketplaceBrowser() {
         selected &&
         sections.map(({ cat, items }) => (
           <div key={cat} className="space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">{cat}</p>
-            <SettingsGroup>
+            <p className="text-meta font-medium text-muted-foreground">{cat}</p>
+            <Group>
             {items.map((c) => (
               <div key={c.name} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-4">
                 <div className="flex min-w-0 flex-1 basis-60 items-start gap-3">
                   <PluginIcon name={c.name} size={40} />
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="break-words text-base font-medium">{c.name}</span>
-                      {c.author && <span className="text-xs text-muted-foreground">{t("by", { author: c.author })}</span>}
+                      <span className="break-words text-body font-medium">{c.name}</span>
+                      {c.author && <span className="text-caption text-muted-foreground">{t("by", { author: c.author })}</span>}
                     </div>
-                    {c.description && <p className="line-clamp-2 text-xs text-muted-foreground">{c.description}</p>}
-                    {!c.installable && <p className="text-xs text-warning-text">{t("unsupportedSource")}</p>}
+                    {c.description && <p className="line-clamp-2 text-caption text-muted-foreground">{c.description}</p>}
+                    {!c.installable && <p className="text-caption text-state-need">{t("unsupportedSource")}</p>}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
@@ -273,7 +274,7 @@ export function MarketplaceBrowser() {
                     <AlertDialog>
                       <AlertDialogTrigger
                         render={
-                          <Button variant="ghost" size="pill" disabled={busy === c.name}>
+                          <Button variant="ghost" size="default" disabled={busy === c.name}>
                             <Check className="text-state-done" />
                             {t("installedLabel")}
                           </Button>
@@ -286,13 +287,13 @@ export function MarketplaceBrowser() {
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                           <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                          <AlertDialogAction variant="destructive-solid" onClick={() => uninstall(c.name)}>{t("uninstall")}</AlertDialogAction>
+                          <AlertDialogAction variant="danger" onClick={() => uninstall(c.name)}>{t("uninstall")}</AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
                   ) : (
                     <Button
-                      size="pill"
+                      size="default"
                       disabled={!c.installable || busy === c.name}
                       onClick={() => selected && setPendingInstall({ marketplaceId: selected, pluginName: c.name })}
                     >
@@ -303,11 +304,11 @@ export function MarketplaceBrowser() {
                 </div>
               </div>
             ))}
-            </SettingsGroup>
+            </Group>
           </div>
         ))}
       {!catalogLoading && selected && catalog.length > 0 && sections.length === 0 && (
-        <p className="py-6 text-center text-sm text-muted-foreground">{t("noMatches", { query })}</p>
+        <p className="py-6 text-center text-meta text-muted-foreground">{t("noMatches", { query })}</p>
       )}
 
       <ConfirmDialog

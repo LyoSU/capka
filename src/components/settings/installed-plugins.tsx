@@ -16,7 +16,8 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Hint } from "@/components/ui/tooltip";
 import { useIsAdmin } from "@/hooks/use-is-admin";
-import { SettingsEmpty, SettingsGroup } from "@/components/settings/shell";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Group } from "@/components/ui/group";
 import { cn } from "@/lib/utils";
 
 interface Item { id: string; name: string; enabled: boolean }
@@ -119,10 +120,10 @@ export default function InstalledPlugins() {
   const connectorStatus = (c: Item) => {
     if (!c.enabled) return { label: t("status.disabled"), cls: "text-muted-foreground", Icon: PowerOff, detail: undefined as string | undefined };
     const h = health[c.id];
-    if (h?.status === "ok") return { label: t("status.active", { count: h.toolCount ?? 0 }), cls: "text-success", Icon: CheckCircle2, detail: undefined };
+    if (h?.status === "ok") return { label: t("status.active", { count: h.toolCount ?? 0 }), cls: "text-state-done", Icon: CheckCircle2, detail: undefined };
     if (h) {
       const label = h.status === "needs_login" ? t("status.needsLogin") : h.status === "unauthorized" ? t("status.unauthorized") : t("status.error");
-      return { label, cls: "text-warning-text", Icon: AlertTriangle, detail: h.detail };
+      return { label, cls: "text-state-need", Icon: AlertTriangle, detail: h.detail };
     }
     // Enabled but no probe result (stdio connects only inside a run; success isn't recorded).
     return { label: t("status.enabled"), cls: "text-muted-foreground", Icon: Power, detail: undefined };
@@ -230,11 +231,11 @@ export default function InstalledPlugins() {
     return <div className="flex justify-center py-8"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>;
   }
   if (!plugins.length) {
-    return <SettingsEmpty icon={Package} title={t("empty")} hint={t("emptyHint")} />;
+    return <EmptyState card icon={Package} title={t("empty")} hint={t("emptyHint")} />;
   }
 
   const stateVariant = (s: InstalledPlugin["enabledState"]) =>
-    s === "on" ? "default" : s === "off" ? "secondary" : "outline";
+    s === "on" ? "solid" : "neutral";
 
   /**
    * Exhaustive, the way `scopeLabel` in the Connectors list already is — not `t(`state.${s}`)`.
@@ -250,7 +251,7 @@ export default function InstalledPlugins() {
   };
 
   return (
-    <SettingsGroup>
+    <Group>
       {plugins.map((p) => {
         const title = p.displayName || p.pluginName;
         const unfinished = p.applyState?.status === "failed";
@@ -261,23 +262,23 @@ export default function InstalledPlugins() {
                 plugin whose apply did not finish is hidden from every run, and a user
                 staring at a connector that stopped answering has no other way to learn why. */}
             {unfinished && (
-              <div className="rounded-[14px] bg-state-err-surface p-3 text-xs text-state-err">
+              <div className="rounded-row bg-fill p-3 text-caption text-state-err">
                 <p className="font-medium">{tState("needsAttention")}</p>
                 <p className="mt-1">{tState("needsAttentionBody")}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {/* "Review and try again", never bare "Retry": the design requires a FRESH
                       plan, observations, baselines and hash, so there is nothing to repeat. */}
-                  <Button size="sm" variant="outline" disabled={busy === p.id} onClick={() => checkUpdate(p)}>
+                  <Button size="dense" variant="fill" disabled={busy === p.id} onClick={() => checkUpdate(p)}>
                     {tState("reviewAndRetry")}
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={busy === p.id} onClick={() => uninstall(p)}>
+                  <Button size="dense" variant="ghost" disabled={busy === p.id} onClick={() => uninstall(p)}>
                     {t("uninstall")}
                   </Button>
                 </div>
               </div>
             )}
             {inFlight && (
-              <div className="flex items-start gap-2 rounded-[14px] bg-muted p-3 text-xs text-muted-foreground">
+              <div className="flex items-start gap-2 rounded-row bg-fill p-3 text-caption text-muted-foreground">
                 <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin" />
                 <div>
                   <p className="font-medium text-foreground">
@@ -292,11 +293,11 @@ export default function InstalledPlugins() {
               <PluginIcon name={title} />
               <div className="min-w-0 flex-1 basis-48">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="break-words text-base font-medium">{title}</span>
-                  {p.version && <span className="text-xs text-muted-foreground">v{p.version}</span>}
+                  <span className="break-words text-body font-medium">{title}</span>
+                  {p.version && <span className="text-caption text-muted-foreground">v{p.version}</span>}
                   {p.commitSha && (
                     <Hint label={p.commitDate ? `${p.commitSha} · ${new Date(p.commitDate).toLocaleString()}` : p.commitSha}>
-                      <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-muted-foreground">
+                      <code className="rounded-chip bg-fill px-1 py-0.5 font-mono text-caption text-muted-foreground">
                         #{p.commitSha.slice(0, 7)}
                       </code>
                     </Hint>
@@ -306,14 +307,14 @@ export default function InstalledPlugins() {
                       card was the one place that didn't, leaving members unable to tell
                       whether a plugin came from the admin or was their own install. */}
                   <Badge
-                    variant="secondary"
+                    variant="neutral"
                     className="font-normal text-muted-foreground"
                   >
                     {p.scope === "system" ? tReach("reach.shared") : tReach("reach.personal")}
                   </Badge>
                 </div>
-                {p.author && <p className="text-xs text-muted-foreground">{t("by", { author: p.author })}</p>}
-                <p className="mt-0.5 text-xs text-muted-foreground">
+                {p.author && <p className="text-caption text-muted-foreground">{t("by", { author: p.author })}</p>}
+                <p className="mt-0.5 text-caption text-muted-foreground">
                   {t("counts", { skills: p.skills.length, connectors: p.connectors.length })}
                 </p>
               </div>
@@ -322,17 +323,17 @@ export default function InstalledPlugins() {
                   read-only card + per-user sign-in on the connectors. */}
               {(isAdmin || p.mine) && (
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button size="pill" variant="ghost" disabled={busy === p.id} onClick={() => toggle(p)}>
+                  <Button size="default" variant="ghost" disabled={busy === p.id} onClick={() => toggle(p)}>
                     {p.enabledState === "on" ? t("disable") : t("enable")}
                   </Button>
-                  <Button size="icon-pill" variant="ghost" disabled={busy === p.id} onClick={() => checkUpdate(p)} aria-label={t("update")}>
+                  <Button size="icon-dense" variant="ghost" disabled={busy === p.id} onClick={() => checkUpdate(p)} aria-label={t("update")}>
                     {busy === p.id ? <Loader2 className="animate-spin" /> : <RefreshCw />}
                   </Button>
                   <AlertDialog>
                     <AlertDialogTrigger
                       render={
-                        <Button size="icon-pill" variant="ghost" disabled={busy === p.id} aria-label={t("uninstall")}>
-                          <Trash2 className="text-destructive-text" />
+                        <Button size="icon-dense" variant="ghost" disabled={busy === p.id} aria-label={t("uninstall")}>
+                          <Trash2 className="text-state-err" />
                         </Button>
                       }
                     />
@@ -343,7 +344,7 @@ export default function InstalledPlugins() {
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                        <AlertDialogAction variant="destructive-solid" onClick={() => uninstall(p)}>{t("uninstall")}</AlertDialogAction>
+                        <AlertDialogAction variant="danger" onClick={() => uninstall(p)}>{t("uninstall")}</AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
@@ -354,7 +355,7 @@ export default function InstalledPlugins() {
                   themselves (per-user mute of its skills + connectors). */}
               {!isAdmin && !p.mine && p.scope === "system" && (
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-xs text-muted-foreground">{p.mutedByMe ? t("hidden") : t("shown")}</span>
+                  <span className="text-caption text-muted-foreground">{p.mutedByMe ? t("hidden") : t("shown")}</span>
                   <Switch
                     checked={!p.mutedByMe}
                     disabled={busy === p.id}
@@ -368,7 +369,7 @@ export default function InstalledPlugins() {
             {p.skills.length > 0 && (
               <div className="flex flex-wrap gap-1.5 border-t pt-3">
                 {p.skills.map((s) => (
-                  <Badge key={s.id} variant="outline" className={cn("gap-1 font-normal", !s.enabled && "opacity-50")}>
+                  <Badge key={s.id} variant="neutral" className={cn("gap-1 font-normal", !s.enabled && "opacity-50")}>
                     <Sparkles className="size-3" />{s.name}
                   </Badge>
                 ))}
@@ -381,19 +382,19 @@ export default function InstalledPlugins() {
                   const st = connectorStatus(c);
                   const needsLogin = health[c.id]?.status === "needs_login";
                   return (
-                    <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
+                    <div key={c.id} className="flex items-center justify-between gap-2 text-meta">
                       <span className="flex min-w-0 items-center gap-1.5">
                         <Plug className="size-3.5 shrink-0 text-muted-foreground" />
                         <span className="truncate">{c.name}</span>
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
                         <Hint label={st.detail}>
-                          <span className={cn("flex items-center gap-1 text-xs", st.cls)}>
+                          <span className={cn("flex items-center gap-1 text-caption", st.cls)}>
                             <st.Icon className="size-3" />{st.label}
                           </span>
                         </Hint>
                         {needsLogin && (
-                          <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => signIn(c.id)}>
+                          <Button size="dense" variant="fill" className="h-6 px-2 text-caption" onClick={() => signIn(c.id)}>
                             <LogIn />{t("signIn")}
                           </Button>
                         )}
@@ -405,7 +406,7 @@ export default function InstalledPlugins() {
             )}
 
             {p.notes.length > 0 && (
-              <ul className="space-y-1 border-t pt-3 text-xs text-warning-text">
+              <ul className="space-y-1 border-t pt-3 text-caption text-state-need">
                 {p.notes.map((n, i) => (
                   <li key={i} className="flex items-start gap-1.5">
                     <AlertTriangle className="mt-0.5 size-3 shrink-0" />{n}
@@ -451,12 +452,12 @@ export default function InstalledPlugins() {
                   onDisposition={(key, value) => setDispositions((d) => ({ ...d, [key]: value }))}
                 />
               ) : review.preview.touchesConnectors ? (
-                <p className="flex items-start gap-1.5 rounded-[14px] bg-state-need-surface p-2 text-xs text-state-need">
+                <p className="flex items-start gap-1.5 rounded-row bg-state-need-surface p-2 text-caption text-state-need">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                   {t("reviewConnectorsWarning")}
                 </p>
               ) : (
-                <p className="text-xs text-muted-foreground">{t("reviewLoading")}</p>
+                <p className="text-caption text-muted-foreground">{t("reviewLoading")}</p>
               )}
               {/* Provenance, under the fold: the author's commit and the files it touched.
                   Collapsed because it is context for a decision already stated above, and
@@ -464,7 +465,7 @@ export default function InstalledPlugins() {
                   line said "2 changed" and could not say which two. */}
               {(review.preview.diff || review.preview.to.message) && (
                 <Collapsible>
-                  <CollapsibleTrigger className="flex w-full items-center gap-1.5 rounded py-1 text-left text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 [&[data-panel-open]_.chevron]:rotate-180">
+                  <CollapsibleTrigger className="flex w-full items-center gap-1.5 rounded-chip py-1 text-left text-caption text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 [&[data-panel-open]_.chevron]:rotate-180">
                     <ChevronDown className="chevron size-3.5 shrink-0 transition-transform" />
                     <span>{t("diffTitle")}</span>
                     {review.preview.diff && (
@@ -479,7 +480,7 @@ export default function InstalledPlugins() {
                   </CollapsibleTrigger>
                   <CollapsibleContent className="space-y-2 overflow-hidden pt-1">
                     {review.preview.to.message && (
-                      <p className="text-xs text-muted-foreground">{review.preview.to.message}</p>
+                      <p className="text-caption text-muted-foreground">{review.preview.to.message}</p>
                     )}
                     {review.preview.diff && (
                       <div className="max-h-48 space-y-2 overflow-y-auto">
@@ -505,7 +506,7 @@ export default function InstalledPlugins() {
           )}
         </AlertDialogContent>
       </AlertDialog>
-    </SettingsGroup>
+    </Group>
   );
 }
 
@@ -524,14 +525,14 @@ function FileList({ label, paths, t }: { label: string; paths: string[]; t: Retu
   const shown = paths.slice(0, 50);
   return (
     <div className="space-y-0.5">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="text-caption font-medium text-muted-foreground">{label}</p>
       <ul className="space-y-0.5">
         {shown.map((p) => (
-          <li key={p} className="break-all font-mono text-xs text-muted-foreground">{p}</li>
+          <li key={p} className="break-all font-mono text-caption text-muted-foreground">{p}</li>
         ))}
       </ul>
       {paths.length > shown.length && (
-        <p className="text-xs text-muted-foreground">{t("diffMore", { count: paths.length - shown.length })}</p>
+        <p className="text-caption text-muted-foreground">{t("diffMore", { count: paths.length - shown.length })}</p>
       )}
     </div>
   );

@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { AutomationTrigger } from "@/lib/automations/schedule";
@@ -220,7 +220,7 @@ export function AutomationEditor({
             {automation ? automation.title : t("createHint")}
           </DialogDescription>
           {automation && (
-            <label className="flex shrink-0 items-center gap-2.5 text-sm text-muted-foreground">
+            <label className="flex shrink-0 items-center gap-2.5 text-meta text-muted-foreground">
               {t("enabledLabel")}
               <Switch checked={enabled} onCheckedChange={setEnabled} />
             </label>
@@ -233,12 +233,12 @@ export function AutomationEditor({
               exactly what an <Input> (inline-block) is. Flex items are
               blockified, so the label always sits above its control. */}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="automation-title" className="text-sm font-medium">{t("nameLabel")}</label>
+            <label htmlFor="automation-title" className="text-meta font-medium">{t("nameLabel")}</label>
             <Input id="automation-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="automation-prompt" className="text-sm font-medium">{t("promptLabel")}</label>
+            <label htmlFor="automation-prompt" className="text-meta font-medium">{t("promptLabel")}</label>
             <Textarea
               id="automation-prompt"
               value={prompt}
@@ -246,16 +246,16 @@ export function AutomationEditor({
               rows={5}
               className="resize-y"
             />
-            <p className="text-xs text-muted-foreground">{t("promptHint")}</p>
+            <p className="text-caption text-muted-foreground">{t("promptHint")}</p>
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <p className="text-sm font-medium">{t("scheduleLabel")}</p>
+            <p className="text-meta font-medium">{t("scheduleLabel")}</p>
 
             {schedule.freq === "custom" && !scheduleTouched && (
-              <div className="mb-1 space-y-1 rounded-xl bg-muted px-4 py-3">
-                <p className="font-mono text-xs">{schedule.cron}</p>
-                <p className="text-xs text-muted-foreground">{t("customScheduleHint")}</p>
+              <div className="mb-1 space-y-1 rounded-tile bg-fill px-4 py-3">
+                <p className="font-mono text-caption">{schedule.cron}</p>
+                <p className="text-caption text-muted-foreground">{t("customScheduleHint")}</p>
               </div>
             )}
 
@@ -322,9 +322,6 @@ export function AutomationEditor({
                 multiple
                 value={schedule.weekdays}
                 onValueChange={(v) => patchSchedule({ weekdays: (v as string[]).slice().sort() })}
-                variant="outline"
-                size="page"
-                spacing={1.5}
                 aria-label={t("weekdayLabel")}
                 className="flex-wrap pt-1"
               >
@@ -338,29 +335,29 @@ export function AutomationEditor({
 
             {schedule.freq === "webhook" && (
               <div className="space-y-2 pt-1">
-                <p className="text-xs text-muted-foreground">{t("webhook.hint")}</p>
+                <p className="text-caption text-muted-foreground">{t("webhook.hint")}</p>
                 {webhookUrl ? (
                   <>
                     <div className="flex items-center gap-2">
                       {/* Read-only and selectable rather than a styled block: the
                           only thing anyone does with this is copy it, and a real
                           input is what makes select-all work on every platform. */}
-                      <Input readOnly value={webhookUrl} onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" />
-                      <Button variant="outline" size="icon" className="shrink-0" onClick={copyUrl} aria-label={t("webhook.copy")} title={t("webhook.copy")}>
+                      <Input readOnly value={webhookUrl} onFocus={(e) => e.currentTarget.select()} className="font-mono text-caption" />
+                      <Button variant="fill" size="icon-dense" className="shrink-0" onClick={copyUrl} aria-label={t("webhook.copy")} title={t("webhook.copy")}>
                         <Copy />
                       </Button>
                     </div>
-                    <p className="text-xs text-muted-foreground">{t("webhook.secretWarning")}</p>
-                    <Button variant="ghost" size="sm" onClick={rotate} disabled={rotating}>
+                    <p className="text-caption text-muted-foreground">{t("webhook.secretWarning")}</p>
+                    <Button variant="ghost" size="dense" onClick={rotate} disabled={rotating}>
                       {rotating
                         ? <Loader2 className="animate-spin" />
                         : <RefreshCw />}
                       {t("webhook.rotate")}
                     </Button>
-                    <p className="text-xs text-muted-foreground">{t("webhook.rotateHint")}</p>
+                    <p className="text-caption text-muted-foreground">{t("webhook.rotateHint")}</p>
                   </>
                 ) : (
-                  <p className="text-xs text-muted-foreground">{t("webhook.pendingSave")}</p>
+                  <p className="text-caption text-muted-foreground">{t("webhook.pendingSave")}</p>
                 )}
               </div>
             )}
@@ -376,7 +373,7 @@ export function AutomationEditor({
           <div className="flex flex-col gap-1.5">
             {pickingZone ? (
               <>
-                <label htmlFor="automation-timezone" className="text-sm font-medium">{t("timezoneLabel")}</label>
+                <label htmlFor="automation-timezone" className="text-meta font-medium">{t("timezoneLabel")}</label>
                 <Select
                   value={schedule.timezone}
                   onValueChange={(v) => v && patchSchedule({ timezone: v as string })}
@@ -391,7 +388,7 @@ export function AutomationEditor({
                 </Select>
               </>
             ) : (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {schedule.freq === "webhook"
                   ? t("webhook.tzNote", { tz: zoneLabel(schedule.timezone) })
                   : t("tzNote", { tz: zoneLabel(schedule.timezone) })}
@@ -403,7 +400,7 @@ export function AutomationEditor({
             )}
             {schedule.timezone !== browserTz && (
               <div>
-                <Button variant="outline" size="sm" onClick={() => patchSchedule({ timezone: browserTz })}>
+                <Button variant="fill" size="dense" onClick={() => patchSchedule({ timezone: browserTz })}>
                   {t("tzUseMine", { tz: browserTz })}
                 </Button>
               </div>
@@ -415,7 +412,7 @@ export function AutomationEditor({
               running. Optional and empty by default — an automation with no
               condition never pays for a gate call. */}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="automation-run-when" className="text-sm font-medium">{t("runWhen.label")}</label>
+            <label htmlFor="automation-run-when" className="text-meta font-medium">{t("runWhen.label")}</label>
             <Textarea
               id="automation-run-when"
               value={runWhen}
@@ -425,7 +422,7 @@ export function AutomationEditor({
               placeholder={t("runWhen.placeholder")}
               className="resize-y"
             />
-            <p className="text-xs text-muted-foreground">{t("runWhen.hint")}</p>
+            <p className="text-caption text-muted-foreground">{t("runWhen.hint")}</p>
           </div>
 
           {/* Everything above decides when a run happens; everything below,
@@ -433,18 +430,16 @@ export function AutomationEditor({
           <hr className="border-border" />
 
           <div className="space-y-2">
-            <p className="text-sm font-medium">{t("threadModeLabel")}</p>
+            <p className="text-meta font-medium">{t("threadModeLabel")}</p>
             <ToggleGroup
               value={[threadMode]}
               onValueChange={(v) => v.length && setThreadMode(v[0] as string)}
-              variant="outline"
-              size="page"
               className="flex-wrap justify-start"
             >
               <ToggleGroupItem value="fresh">{t("threadMode.fresh")}</ToggleGroupItem>
               <ToggleGroupItem value="single">{t("threadMode.single")}</ToggleGroupItem>
             </ToggleGroup>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {threadMode === "single" ? t("threadMode.singleHint") : t("threadMode.freshHint")}
             </p>
           </div>
@@ -453,18 +448,16 @@ export function AutomationEditor({
               "only when there is something to report" means comparing this run
               with the last one, which is what one ongoing chat gives the agent. */}
           <div className="space-y-2">
-            <p className="text-sm font-medium">{t("notifyModeLabel")}</p>
+            <p className="text-meta font-medium">{t("notifyModeLabel")}</p>
             <ToggleGroup
               value={[notifyMode]}
               onValueChange={(v) => v.length && setNotifyMode(v[0] as string)}
-              variant="outline"
-              size="page"
               className="flex-wrap justify-start"
             >
               <ToggleGroupItem value="always">{t("notifyMode.always")}</ToggleGroupItem>
               <ToggleGroupItem value="when_needed">{t("notifyMode.whenNeeded")}</ToggleGroupItem>
             </ToggleGroup>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {notifyMode === "when_needed" ? t("notifyMode.whenNeededHint") : t("notifyMode.alwaysHint")}
             </p>
           </div>
@@ -476,8 +469,8 @@ export function AutomationEditor({
           {telegramLinked && (
             <div className="flex items-center justify-between gap-4">
               <div className="flex flex-col gap-1">
-                <label htmlFor="automation-telegram" className="text-sm font-medium">{t("deliverTelegramLabel")}</label>
-                <p className="text-xs text-muted-foreground">{t("deliverTelegramHint")}</p>
+                <label htmlFor="automation-telegram" className="text-meta font-medium">{t("deliverTelegramLabel")}</label>
+                <p className="text-caption text-muted-foreground">{t("deliverTelegramHint")}</p>
               </div>
               <Switch
                 id="automation-telegram"
@@ -488,7 +481,7 @@ export function AutomationEditor({
           )}
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="automation-max-runs" className="text-sm font-medium">{t("maxRunsLabel")}</label>
+            <label htmlFor="automation-max-runs" className="text-meta font-medium">{t("maxRunsLabel")}</label>
             <Input
               id="automation-max-runs"
               type="number"
@@ -499,7 +492,7 @@ export function AutomationEditor({
               placeholder={t("maxRunsPlaceholder")}
               className="w-32"
             />
-            <p className="text-xs text-muted-foreground">{t("maxRunsHint")}</p>
+            <p className="text-caption text-muted-foreground">{t("maxRunsHint")}</p>
           </div>
         </div>
 

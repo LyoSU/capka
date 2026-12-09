@@ -9,7 +9,7 @@ import { copyToClipboard } from "@/lib/clipboard";
  *  Quiet at rest — no edge, no fill; the wash and full-strength ink arrive on
  *  hover — but the circle is always there to aim at. */
 export const ACTION_BTN =
-  "grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-micro outline-none pointer-coarse:size-11 hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] active:bg-hover-strong disabled:pointer-events-none disabled:opacity-40";
+  "grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-micro outline-none pointer-coarse:size-11 hover:bg-fill hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] active:bg-fill-strong disabled:pointer-events-none disabled:opacity-40";
 /** Hover-revealed "copy" action for an assistant reply. Swaps to a check for a
  *  beat on success and fires a light haptic — quiet until the user reaches for it. */
 export function CopyButton({ text }: { text: string }) {

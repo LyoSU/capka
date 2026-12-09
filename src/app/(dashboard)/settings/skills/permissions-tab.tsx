@@ -13,13 +13,15 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { useIsAdmin } from "@/hooks/use-is-admin";
-import { SettingsEmpty, SettingsGroup, SettingsNote, SettingsSection, SettingsSkeleton } from "@/components/settings/shell";
+import { SettingsNote, SettingsSkeleton } from "@/components/settings/shell";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Group, Section } from "@/components/ui/group";
 import { ShowMore, useShowMore } from "@/components/settings/show-more";
 import { authClient } from "@/lib/auth-client";
 import { explainPolicy } from "@/lib/governance/matcher";
 import type { PolicyScope } from "@/lib/governance/types";
-import { EffectBadge } from "@/components/shared/effect-badge";
-import { Segmented } from "@/components/settings/segmented";
+import { EffectBadge } from "@/components/ui/status-pill";
+import { Segmented } from "@/components/ui/segmented";
 
 type Effect = "allow" | "deny" | "ask";
 type CapabilityType = "skill" | "connector";
@@ -44,8 +46,8 @@ type T = ReturnType<typeof useTranslations>;
  *  border ran the full width of the dialog with three words huddled at its left
  *  end — an empty box the eye kept trying to read. Same text tones as
  *  `EffectBadge`, so a rule reads the same whether you are setting it or seeing it. */
-function EffectControl({ value, onChange, t, label, size = "default" }: { value: Effect; onChange: (e: Effect) => void; t: T; label: string; size?: "sm" | "default" }) {
-  const tone: Record<Effect, string> = { allow: "text-success", ask: "text-warning-text", deny: "text-destructive-text" };
+function EffectControl({ value, onChange, t, label, size = "default" }: { value: Effect; onChange: (e: Effect) => void; t: T; label: string; size?: "dense" | "default" }) {
+  const tone: Record<Effect, string> = { allow: "text-state-done", ask: "text-state-need", deny: "text-state-err" };
   return (
     <Segmented
       as="radiogroup"
@@ -131,7 +133,7 @@ export function PermissionsTab() {
     await load();
   };
 
-  if (!isAdmin) return <p className="text-sm text-muted-foreground">{t("adminOnly")}</p>;
+  if (!isAdmin) return <p className="text-meta text-muted-foreground">{t("adminOnly")}</p>;
 
   // What this page is actually about: the capabilities somebody has ruled on.
   // Everything else is the default, and listing 140 identical "allowed" rows
@@ -141,25 +143,25 @@ export function PermissionsTab() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+      <p className="text-meta text-muted-foreground">{t("subtitle")}</p>
       {loading && <SettingsSkeleton rows={4} header={false} />}
 
       {!loading && inventory.length === 0 && (
-        <SettingsEmpty icon={ShieldCheck} title={t("empty")} hint={t("emptyHint")} />
+        <EmptyState card icon={ShieldCheck} title={t("empty")} hint={t("emptyHint")} />
       )}
 
       {!loading && inventory.length > 0 && (
         <>
           <SettingsNote icon={ShieldCheck}>
             <p className="font-medium">{t("bannerTitle")}</p>
-            <p className="text-sm text-muted-foreground">{t("bannerBody")}</p>
+            <p className="text-meta text-muted-foreground">{t("bannerBody")}</p>
           </SettingsNote>
 
-          <SettingsSection title={t("configuredTitle")}>
+          <Section title={t("configuredTitle")}>
             {configured.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("configuredEmpty")}</p>
+              <p className="text-meta text-muted-foreground">{t("configuredEmpty")}</p>
             ) : (
-              <SettingsGroup>
+              <Group>
                 {configured.map((i) => (
                   <CapabilityRow
                     key={`${i.capabilityType}:${i.capabilityKey}`}
@@ -168,9 +170,9 @@ export function PermissionsTab() {
                     exceptionCount={exceptionsFor(i).length}
                   />
                 ))}
-              </SettingsGroup>
+              </Group>
             )}
-          </SettingsSection>
+          </Section>
 
           <DefaultsSection items={defaults} t={t} onOpen={setOpen} />
         </>
@@ -217,17 +219,17 @@ function CapabilityRow({
     <button
       type="button"
       onClick={onOpen}
-      className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-3 rounded-md px-3 py-3 text-left transition-micro hover:bg-hover"
+      className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-3 rounded-chip px-3 py-3 text-left transition-micro hover:bg-fill"
     >
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={t(item.capabilityType === "skill" ? "skills" : "connectors")} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm">{item.capabilityKey}</span>
+        <span className="block truncate text-meta">{item.capabilityKey}</span>
         {item.description && (
-          <span className="block truncate text-xs text-muted-foreground">{item.description}</span>
+          <span className="block truncate text-caption text-muted-foreground">{item.description}</span>
         )}
       </span>
       {exceptionCount > 0 && (
-        <span className="shrink-0 text-xs text-muted-foreground">{t("exceptions", { count: exceptionCount })}</span>
+        <span className="shrink-0 text-caption text-muted-foreground">{t("exceptions", { count: exceptionCount })}</span>
       )}
       {ruled ? (
         <EffectBadge effect={effect} label={t(`effect.${effect}`)} />
@@ -257,7 +259,7 @@ function DefaultsSection({ items, t, onOpen }: { items: InvItem[]; t: T; onOpen:
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="flex w-full items-center gap-2 text-left text-base font-semibold tracking-tight"
+        className="flex w-full items-center gap-2 text-left text-body font-semibold"
       >
         <ChevronRight className={cn("size-4 text-muted-foreground transition-transform", expanded && "rotate-90")} />
         {t("defaultsTitle", { count: items.length })}
@@ -269,7 +271,7 @@ function DefaultsSection({ items, t, onOpen }: { items: InvItem[]; t: T; onOpen:
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchCapability")} className="pl-8" />
           </div>
-          {matches.length === 0 && <p className="text-sm text-muted-foreground">{t("noMatches")}</p>}
+          {matches.length === 0 && <p className="text-meta text-muted-foreground">{t("noMatches")}</p>}
           <DefaultsGroup title={t("skills")} items={skillItems} t={t} onOpen={onOpen} />
           <DefaultsGroup title={t("connectors")} items={connectorItems} t={t} onOpen={onOpen} />
         </div>
@@ -286,15 +288,15 @@ function DefaultsGroup({ title, items, t, onOpen }: { title: string; items: InvI
   if (items.length === 0) return null;
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium text-muted-foreground">{title} · {items.length}</p>
-      <SettingsGroup>
+      <p className="text-meta font-medium text-muted-foreground">{title} · {items.length}</p>
+      <Group>
       {page.visible.map((i) => (
         <CapabilityRow
           key={`${i.capabilityType}:${i.capabilityKey}`}
           item={i} t={t} onOpen={() => onOpen(i)} effect="allow" exceptionCount={0}
         />
       ))}
-      </SettingsGroup>
+      </Group>
       <ShowMore shown={page.visible.length} total={page.total} onMore={page.more} />
     </div>
   );
@@ -347,8 +349,8 @@ function CapabilityDrawer({
         {/* Global rule */}
         <section className="space-y-3 py-5">
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold tracking-tight">{t("globalRule")}</h3>
-            <p className="text-sm text-muted-foreground">{t("globalRuleHint")}</p>
+            <h3 className="text-meta font-semibold">{t("globalRule")}</h3>
+            <p className="text-meta text-muted-foreground">{t("globalRuleHint")}</p>
           </div>
           <EffectControl value={globalEffect} onChange={onSetGlobal} t={t} label={t("globalRule")} />
         </section>
@@ -374,13 +376,13 @@ function CapabilityDrawer({
 
         {/* Change history */}
         <section className="space-y-3 py-5">
-          <h3 className="text-sm font-semibold tracking-tight">{t("history")}</h3>
+          <h3 className="text-meta font-semibold">{t("history")}</h3>
           {history.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("noHistory")}</p>
+            <p className="text-meta text-muted-foreground">{t("noHistory")}</p>
           ) : (
             <ul className="divide-y">
               {history.map((h) => (
-                <li key={h.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
+                <li key={h.id} className="flex items-baseline justify-between gap-3 py-2 text-meta">
                   <span className="min-w-0 truncate">
                     {t(h.action === "policy.set" ? "histSet" : "histClear", { effect: t(`effect.${(h.detail.effect as Effect) ?? "allow"}`), scope: t(`scope.${(h.detail.scope as PolicyScope) ?? "system"}`) })}
                     {(h.actorName || h.actorEmail) && <span className="text-muted-foreground"> · {h.actorName || h.actorEmail}</span>}
@@ -411,20 +413,20 @@ function ExceptionSection({
 
   return (
     <section className="space-y-3 py-5">
-      <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
-      {rows.length === 0 && <p className="text-sm text-muted-foreground">{t("noExceptions")}</p>}
+      <h3 className="text-meta font-semibold">{title}</h3>
+      {rows.length === 0 && <p className="text-meta text-muted-foreground">{t("noExceptions")}</p>}
       {rows.length > 0 && (
         <ul className="divide-y border-y">
           {rows.map((r) => (
             <li key={r.id} className="flex items-center gap-3 py-2">
-              <span className="min-w-0 flex-1 truncate text-sm">{r.label}</span>
+              <span className="min-w-0 flex-1 truncate text-meta">{r.label}</span>
               <EffectBadge effect={r.effect} label={t(`effect.${r.effect}`)} />
               {/* Dropping an exception widens or narrows who may use the capability,
                   so the X asks first instead of taking effect on the click. */}
               <AlertDialog>
                 <AlertDialogTrigger
                   render={
-                    <Button variant="ghost" size="icon-sm" aria-label={t("removeException")}>
+                    <Button variant="ghost" size="icon-dense" aria-label={t("removeException")}>
                       <X />
                     </Button>
                   }
@@ -447,7 +449,7 @@ function ExceptionSection({
       {pickerItems.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <Select value={subject} onValueChange={(v) => setSubject(v as string)} items={items}>
-            <SelectTrigger size="sm" className="min-w-40 flex-1">
+            <SelectTrigger size="dense" className="min-w-40 flex-1">
               <SelectValue placeholder={t(scope === "user" ? "pickMember" : "pickProject")} />
             </SelectTrigger>
             <SelectContent>
@@ -456,9 +458,9 @@ function ExceptionSection({
               ))}
             </SelectContent>
           </Select>
-          <EffectControl value={effect} onChange={setEffect} t={t} label={title} size="sm" />
+          <EffectControl value={effect} onChange={setEffect} t={t} label={title} size="dense" />
           <Button
-            variant="outline" size="sm"
+            variant="fill" size="dense"
             disabled={!subject}
             onClick={() => { if (subject) { onAdd(subject, effect); setSubject(null); setEffect("deny"); } }}
           >
@@ -506,12 +508,12 @@ function CheckAccess({
   return (
     <section className="space-y-3 py-5">
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold tracking-tight">{t("checkAccess")}</h3>
-        <p className="text-sm text-muted-foreground">{t("checkAccessHint")}</p>
+        <h3 className="text-meta font-semibold">{t("checkAccess")}</h3>
+        <p className="text-meta text-muted-foreground">{t("checkAccessHint")}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Select value={userId} onValueChange={(v) => { setUserId(v as string); setProjectId(null); }} items={memberItems}>
-          <SelectTrigger size="sm" className="min-w-40 flex-1 sm:max-w-xs">
+          <SelectTrigger size="dense" className="min-w-40 flex-1 sm:max-w-xs">
             <SelectValue placeholder={t("pickMember")} />
           </SelectTrigger>
           <SelectContent>
@@ -520,7 +522,7 @@ function CheckAccess({
         </Select>
         {userId && userProjects.length > 0 && (
           <Select value={projectId} onValueChange={(v) => setProjectId(v as string)} items={projectItems}>
-            <SelectTrigger size="sm" className="min-w-40 flex-1 sm:max-w-xs">
+            <SelectTrigger size="dense" className="min-w-40 flex-1 sm:max-w-xs">
               <SelectValue placeholder={t("pickProjectOptional")} />
             </SelectTrigger>
             <SelectContent>

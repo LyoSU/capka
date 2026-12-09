@@ -13,8 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { SettingsSection, SettingsGroup, SettingsRow } from "@/components/settings/shell";
-import { EmptyState } from "@/components/shared/empty-state";
+import { Group, Section, SettingRow } from "@/components/ui/group";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PreviewProvider } from "@/components/chat/file-preview";
 import { ModelPicker } from "@/components/chat/model-picker";
 import { WorkspaceBrowser, type FileEntry } from "@/components/chat/workspace-browser";
@@ -167,7 +167,7 @@ export function ProjectHub({
             <SidebarTrigger className="-ml-1 shrink-0 md:hidden" />
             <Link
               href="/projects"
-              className="-ml-3 inline-flex h-11 items-center gap-1 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+              className="-ml-3 inline-flex h-11 items-center gap-1 rounded-full px-3 text-meta text-muted-foreground transition-colors hover:bg-fill hover:text-foreground"
             >
               <ChevronLeft className="size-4" />
               {tp("title")}
@@ -176,17 +176,17 @@ export function ProjectHub({
 
           <div className="mt-1.5 flex items-start justify-between gap-3">
             <div className="min-w-0">
-              {/* text-2xl, not text-xl: at 20px the project's name measured the same
+              {/* text-heading, not text-title: at 20px the project's name measured the same
                   as the section headings below it, so the page had no subject — just
                   five things at one level. A settings page can sit at 20px because
                   its title is a category; this one names the object everything else
                   on the page is about. */}
-              <h1 className="break-words text-3xl font-semibold tracking-tight md:text-4xl">{project.name}</h1>
+              <h1 className="break-words text-page font-semibold md:text-page">{project.name}</h1>
               {project.description && (
-                <p className="mt-1 text-sm text-muted-foreground text-pretty">{project.description}</p>
+                <p className="mt-1 text-meta text-muted-foreground text-pretty">{project.description}</p>
               )}
             </div>
-            <Button size="pill" className="shrink-0" nativeButton={false} render={<Link href={newChatHref} />}>
+            <Button size="default" className="shrink-0" nativeButton={false} render={<Link href={newChatHref} />}>
               <Plus />
               {t("newChat")}
             </Button>
@@ -203,7 +203,7 @@ export function ProjectHub({
               instead. "Click the status to change it" also isn't a metaphor office
               staff bring with them. The Settings tab is labelled and sits 40px
               below, so the shortcut cost more confusion than it saved clicks. */}
-          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <FileText className="size-3.5" />
               {project.systemPrompt ? t("hasInstructions") : t("noInstructions")}
@@ -264,10 +264,10 @@ export function ProjectHub({
               tabIndex={tab === tb.key ? 0 : -1}
               onClick={() => setTab(tb.key)}
               className={cn(
-                "h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-[15px] font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-ui font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 tab === tb.key
                   ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-hover hover:text-foreground",
+                  : "text-muted-foreground hover:bg-fill hover:text-foreground",
               )}
             >
               {tb.label}
@@ -305,7 +305,7 @@ export function ProjectHub({
                something to tell the user. A plain fraction of the viewport subtracts
                no chrome it has to keep guessing at, and the page scrolls to reveal
                the rest. min-h keeps it usable on a short laptop window. */
-            <div className="h-[60dvh] min-h-80 overflow-hidden rounded-3xl bg-card shadow-hairline">
+            <div className="h-[60dvh] min-h-80 overflow-hidden rounded-card bg-card shadow-paper">
               <WorkspaceBrowser
                 target={target}
                 folderSync={folderSync}
@@ -317,9 +317,9 @@ export function ProjectHub({
 
           {tab === "chats" && (
             chats === null ? (
-              <Skeleton className="h-16 rounded-3xl" aria-hidden />
+              <Skeleton className="h-16 rounded-card" aria-hidden />
             ) : chats.length === 0 ? (
-              <EmptyState icon={MessageSquare} title={t("noChats")} className="rounded-3xl bg-card shadow-hairline" />
+              <EmptyState icon={MessageSquare} title={t("noChats")} className="rounded-card bg-card shadow-paper" />
             ) : (
               <div className="space-y-6 pb-6"><BranchGroups chats={chats} showProject={false} /></div>
             )
@@ -373,9 +373,9 @@ function OverviewTab({
           icon={FolderKanban}
           title={t("empty")}
           hint={t("emptyExplainer")}
-          className="rounded-3xl bg-card shadow-hairline"
+          className="rounded-card bg-card shadow-paper"
         >
-          <Button size="pill" nativeButton={false} render={<Link href={`/chat?projectId=${project.id}`} />}>
+          <Button size="default" nativeButton={false} render={<Link href={`/chat?projectId=${project.id}`} />}>
             <Plus />
             {t("newChat")}
           </Button>
@@ -385,12 +385,12 @@ function OverviewTab({
       {!empty && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium">{t("recentChats")}</h2>
-            <button onClick={onAllChats} className="-mr-3 h-11 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground">
+            <h2 className="text-meta font-medium">{t("recentChats")}</h2>
+            <button onClick={onAllChats} className="-mr-3 h-11 rounded-full px-3 text-meta text-muted-foreground transition-colors hover:bg-fill hover:text-foreground">
               {t("allChats")}
             </button>
           </div>
-          {chats === null ? <Skeleton className="h-16 rounded-3xl" aria-hidden /> : <BranchGroups chats={chats} showProject={false} doneLimit={3} />}
+          {chats === null ? <Skeleton className="h-16 rounded-card" aria-hidden /> : <BranchGroups chats={chats} showProject={false} doneLimit={3} />}
         </section>
       )}
 
@@ -403,16 +403,16 @@ function OverviewTab({
           matches "All chats" and the row it opens. */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-medium">{t("workspace")}</h2>
-          <button onClick={onOpenFiles} className="-mr-3 h-11 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground">
+          <h2 className="text-meta font-medium">{t("workspace")}</h2>
+          <button onClick={onOpenFiles} className="-mr-3 h-11 rounded-full px-3 text-meta text-muted-foreground transition-colors hover:bg-fill hover:text-foreground">
             {t("openFiles")}
           </button>
         </div>
-        <div className="flex items-center gap-2 rounded-3xl bg-card px-4 py-2.5 text-sm shadow-hairline">
+        <div className="flex items-center gap-2 rounded-card bg-card px-4 py-2.5 text-meta shadow-paper">
           <FolderKanban className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1">{fileCount === null ? "…" : t("fileCount", { n: fileCount })}</span>
           {folderCount > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
               {syncing
                 ? <RefreshCw className="size-3 animate-spin" />
                 : <Check className="size-3 text-state-done" />}
@@ -431,14 +431,14 @@ function OverviewTab({
           project actually wants — start the first chat. Files stay available above
           it, because dropping documents in before the first chat is a real way to
           begin. */}
-      {/* An h2 like its two neighbours, not SettingsSection's h3: as an h3 the
+      {/* An h2 like its two neighbours, not Section's h3: as an h3 the
           markup said memory was a SUBSECTION of the recent chats above it, which
           is what a screen reader read out. */}
       {!empty && (
         <section className="space-y-3">
           <div className="space-y-1">
-            <h2 className="text-sm font-medium">{t("memoryLabel")}</h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">{t("memoryHint")}</p>
+            <h2 className="text-meta font-medium">{t("memoryLabel")}</h2>
+            <p className="text-meta leading-relaxed text-muted-foreground">{t("memoryHint")}</p>
           </div>
           <MemoryEditor projectId={project.id} />
         </section>
@@ -545,9 +545,9 @@ function SettingsTab({
     /* No max-width of its own: the hub gives every tab one column, so Settings
        no longer narrows the page to 672px while Overview stayed at 896px. */
     <div className="space-y-8 pb-4">
-      <SettingsSection title={th("basics")}>
-        <SettingsGroup>
-          <SettingsRow title={t("form.name")} labelFor="project-name">
+      <Section title={th("basics")}>
+        <Group>
+          <SettingRow title={t("form.name")} labelFor="project-name">
             <Input
               id="project-name"
               value={name}
@@ -558,8 +558,8 @@ function SettingsTab({
               // someone who pasted a long document by accident.
               maxLength={200}
             />
-          </SettingsRow>
-          <SettingsRow title={t("form.description")} labelFor="project-description">
+          </SettingRow>
+          <SettingRow title={t("form.description")} labelFor="project-description">
             <Textarea
               id="project-description"
               value={description}
@@ -568,26 +568,26 @@ function SettingsTab({
               maxLength={2000}
               className="max-h-40 min-h-16"
             />
-          </SettingsRow>
-        </SettingsGroup>
-      </SettingsSection>
+          </SettingRow>
+        </Group>
+      </Section>
 
       {/* Not monospaced any more. It's prose a colleague writes about how the
           assistant should behave, and a 12px mono box told them it was code. */}
-      <SettingsSection title={t("form.systemPrompt")} footnote={t("form.systemPromptHint")}>
+      <Section title={t("form.systemPrompt")} footnote={t("form.systemPromptHint")}>
         <Textarea
           id="project-system-prompt"
           value={systemPrompt}
           onChange={(e) => setSystemPrompt(e.target.value)}
           placeholder={t("form.systemPromptPlaceholder")}
           maxLength={20000}
-          className="max-h-[50dvh] min-h-32 text-sm leading-relaxed"
+          className="max-h-[50dvh] min-h-32 text-meta leading-relaxed"
         />
-      </SettingsSection>
+      </Section>
 
-      <SettingsSection title={th("howItWorks")}>
-        <SettingsGroup>
-          <SettingsRow title={t("form.defaultModel")} hint={t("form.defaultModelHint")}>
+      <Section title={th("howItWorks")}>
+        <Group>
+          <SettingRow title={t("form.defaultModel")} hint={t("form.defaultModelHint")}>
             <ModelPicker
               variant="field"
               isAdmin={isAdmin}
@@ -596,8 +596,8 @@ function SettingsTab({
               placeholder={t("form.useGlobalDefault")}
               clearable
             />
-          </SettingsRow>
-          <SettingsRow
+          </SettingRow>
+          <SettingRow
             title={t("form.internet")}
             hint={t("form.internetHint")}
             disabled={!profile.capabilities.sandbox}
@@ -610,7 +610,7 @@ function SettingsTab({
               />
             }
           />
-        </SettingsGroup>
+        </Group>
 
         <AgentModeSection
           profile={profile}
@@ -619,7 +619,7 @@ function SettingsTab({
           hasInstructions={!!systemPrompt.trim()}
           ceiling={orgCeiling}
         />
-      </SettingsSection>
+      </Section>
 
       {/* Not admin-gated. `DELETE /api/projects/[id]` is `requireRole("admin",
           "user")` scoped to the owner, and /projects already gives every owner a
@@ -627,12 +627,12 @@ function SettingsTab({
           could delete their project from the list but not from the project's own
           settings, which is the first place anyone looks. The confirmation dialog,
           not a hidden button, is what protects this. */}
-      <SettingsSection title={th("dangerTitle")} description={th("dangerHint")}>
-        <Button variant="destructive" size="pill" onClick={onDelete}>
+      <Section title={th("dangerTitle")} description={th("dangerHint")}>
+        <Button variant="danger" size="default" onClick={onDelete}>
           <Trash2 />
           {th("delete")}
         </Button>
-      </SettingsSection>
+      </Section>
 
       {/* Sticky, because the form is taller than the pane: the Save button used to
           sit below the fold, so the way to keep an edit was to scroll for it. It
@@ -648,11 +648,11 @@ function SettingsTab({
           <div className="glass relative mx-auto mb-3 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-full py-2 pl-5 pr-2">
             {/* role="status" on the sentence, NOT the bar: a live region containing
                 Save and Discard would re-announce the buttons on every change. */}
-            <span role="status" className="mr-auto text-sm text-muted-foreground">{th("unsaved")}</span>
+            <span role="status" className="mr-auto text-meta text-muted-foreground">{th("unsaved")}</span>
             {/* "Discard", not "Cancel": next to Save, "Cancel" reads as cancelling
                 the save rather than throwing the edits away. */}
-            <Button variant="ghost" size="pill" onClick={reset} disabled={saving}>{tc("discard")}</Button>
-            <Button size="pill" onClick={save} disabled={saving}>
+            <Button variant="ghost" size="default" onClick={reset} disabled={saving}>{tc("discard")}</Button>
+            <Button size="default" onClick={save} disabled={saving}>
               {saving ? tc("saving") : tc("save")}
             </Button>
           </div>
@@ -691,9 +691,9 @@ function MemoryEditor({ projectId }: { projectId: string }) {
             readOnly
             disabled
             placeholder={t("memoryPlaceholder")}
-            className="max-h-64 min-h-20 text-sm"
+            className="max-h-64 min-h-20 text-meta"
           />
-          <p className="mt-2 text-xs text-muted-foreground">{tm("memoryMovedNotice")}</p>
+          <p className="mt-2 text-caption text-muted-foreground">{tm("memoryMovedNotice")}</p>
         </>
       )}
     </div>

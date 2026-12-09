@@ -116,12 +116,12 @@ export function AskCard({
     <div
       className={
         awaiting
-          ? "animate-blur-rise my-3 space-y-3 rounded-2xl bg-card p-4 shadow-raised"
+          ? "animate-blur-rise my-3 space-y-3 rounded-menu bg-card p-4 shadow-float"
           : "animate-blur-rise my-3 space-y-3"
       }
     >
       {awaiting && (
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <div className="flex items-center gap-2 text-meta font-medium text-foreground">
           <CircleQuestionMark className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           {/* Name the state. "Waiting on your decision" is the fact the user needs
               and cannot infer: that the agent has stopped, and that it stops until
@@ -130,7 +130,7 @@ export function AskCard({
         </div>
       )}
       {form.title && (
-        <div className={awaiting ? "text-sm text-foreground" : "text-sm font-medium text-foreground"}>
+        <div className={awaiting ? "text-meta text-foreground" : "text-meta font-medium text-foreground"}>
           {form.title}
         </div>
       )}
@@ -160,7 +160,7 @@ export function AskCard({
           <div className="flex flex-wrap items-center gap-2">
             {paged && <Pager page={page} total={form.fields.length} onGo={setPage} disabled={submitting} />}
             {onLastPage ? (
-              <Button size="pill" onClick={() => send("submit")} disabled={submitting || !complete}>
+              <Button size="default" onClick={() => send("submit")} disabled={submitting || !complete}>
                 {/* The spinner lives INSIDE the button that caused it, not beside the
                     row: one locus of feedback for one action. A question that is no
                     longer current has nothing left in progress, so no spinner. */}
@@ -171,21 +171,21 @@ export function AskCard({
               // Paging is not committing, so this is never disabled: a user is
               // allowed to read ahead, and an optional question they skipped past
               // is still answerable on the way back.
-              <Button size="pill" onClick={() => setPage((p) => p + 1)} disabled={submitting}>{t("next")}</Button>
+              <Button size="default" onClick={() => setPage((p) => p + 1)} disabled={submitting}>{t("next")}</Button>
             )}
-            <Button size="pill" variant="ghost" onClick={() => send("skip")} disabled={submitting}>{t("skip")}</Button>
+            <Button size="default" variant="ghost" onClick={() => send("skip")} disabled={submitting}>{t("skip")}</Button>
             {/* Never disable a primary action without saying why — a dead button
                 with no explanation reads as a broken interface, not as a rule. */}
             {onLastPage && !complete && !submitting && (
-              <span className="text-xs text-muted-foreground">{t("needsAnswer")}</span>
+              <span className="text-caption text-muted-foreground">{t("needsAnswer")}</span>
             )}
             {/* "gone" is not a failure, just a question that has passed: a quiet note by
                 the buttons. Mounted empty and filled later, since a status inserted
                 already filled is often not announced; inside the row, so the empty
                 element adds no space under the card. */}
-            <span role="status" className="text-xs text-muted-foreground">{note === "gone" ? refusal : null}</span>
+            <span role="status" className="text-caption text-muted-foreground">{note === "gone" ? refusal : null}</span>
           </div>
-          {refusal && note !== "gone" && <div role="alert" className="text-xs text-state-err">{refusal}</div>}
+          {refusal && note !== "gone" && <div role="alert" className="text-caption text-state-err">{refusal}</div>}
         </>
       ) : (
         // Settled: each question reads as a quiet label and its answer as a
@@ -194,20 +194,20 @@ export function AskCard({
         <div className="space-y-3">
           {form.fields.map((f) => (
             <div key={f.id} className="space-y-1.5">
-              <div className="text-sm text-muted-foreground">{f.label}</div>
+              <div className="text-meta text-muted-foreground">{f.label}</div>
               {value?.action === "submit" && (
                 <div className="flex justify-end">
-                  <div className="inline-block max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-card px-4 py-2 text-sm text-card-foreground shadow-panel">
+                  <div className="inline-block max-w-[85%] whitespace-pre-wrap break-words rounded-menu bg-card px-4 py-2 text-meta text-foreground shadow-paper">
                     {display(f, value.values[f.id])}
                   </div>
                 </div>
               )}
             </div>
           ))}
-          {value?.action === "skip" && <div className="text-sm text-muted-foreground">{t("skipped")}</div>}
+          {value?.action === "skip" && <div className="text-meta text-muted-foreground">{t("skipped")}</div>}
           {/* Settled answers alone would read as the turn carrying on. `stopped` holds
               across a reload; the reply's own note covers the moment before it. */}
-          {(stopped || note === "stopped") && <div role="alert" className="text-xs text-state-err">{t("stopped")}</div>}
+          {(stopped || note === "stopped") && <div role="alert" className="text-caption text-state-err">{t("stopped")}</div>}
         </div>
       )}
     </div>
@@ -236,7 +236,7 @@ function Pager({ page, total, onGo, disabled }: {
   page: number; total: number; onGo: (i: number) => void; disabled?: boolean;
 }) {
   const t = useTranslations("chat.ask");
-  const arrow = "flex size-11 items-center justify-center rounded-full text-muted-foreground transition-micro enabled:hover:bg-hover enabled:hover:text-foreground disabled:opacity-35";
+  const arrow = "flex size-11 items-center justify-center rounded-full text-muted-foreground transition-micro enabled:hover:bg-fill enabled:hover:text-foreground disabled:opacity-35";
   return (
     <div className="flex items-center gap-1.5" role="group" aria-label={t("progress", { current: page + 1, total })}>
       <button type="button" aria-label={t("prev")} disabled={disabled || page === 0} onClick={() => onGo(page - 1)} className={arrow}>
@@ -288,13 +288,13 @@ function Pager({ page, total, onGo, disabled }: {
  */
 const chipClass = (active: boolean, filled: boolean) =>
   [
-    "relative inline-flex min-h-11 items-center rounded-full px-3.5 text-sm transition-micro",
+    "relative inline-flex min-h-11 items-center rounded-full px-3.5 text-meta transition-micro",
     active
       ? // A multi-select fills each chip itself (bg-primary): several can be on at
         // once, and one glider cannot mark three. A single choice leaves the chip
         // transparent and lets the glider below be the fill.
         `font-medium text-primary-foreground ${filled ? "bg-primary" : "bg-transparent"}`
-      : "bg-background text-muted-foreground shadow-btn hover:bg-hover hover:text-foreground",
+      : "bg-background text-muted-foreground shadow-paper hover:bg-fill hover:text-foreground",
   ].join(" ");
 
 /**
@@ -344,7 +344,7 @@ function Field({ field, value, onSet, onToggle, onEnter }: {
   const single = typeof value === "string" ? value : undefined;
   return (
     <div>
-      <div className="text-sm text-foreground">{field.label}</div>
+      <div className="text-meta text-foreground">{field.label}</div>
       {field.kind === "choice" && field.options ? (
         <div ref={rowRef} className="relative mt-2 flex flex-wrap gap-2">
           {!field.multi && <ChoiceGlider row={rowRef} active={single} />}
@@ -383,7 +383,6 @@ function Field({ field, value, onSet, onToggle, onEnter }: {
       ) : (
         <Input
           type={field.kind === "number" ? "number" : "text"}
-          data-size="page"
           className="mt-2"
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onSet(field.id, e.target.value)}

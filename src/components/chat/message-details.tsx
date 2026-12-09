@@ -181,19 +181,19 @@ export function MessageDetails({
     // not a setting.
     <Popover onOpenChange={(open) => !open && setMore(false)}>
       <Hint label={t("show")}>
-        <PopoverTrigger className={`${ACTION_BTN} data-[popup-open]:bg-hover-strong data-[popup-open]:text-foreground`}>
+        <PopoverTrigger className={`${ACTION_BTN} data-[popup-open]:bg-fill-strong data-[popup-open]:text-foreground`}>
           <Info className="size-4" />
         </PopoverTrigger>
       </Hint>
       {/* Wide enough that the longest admin row (a background pass with its
           tokens and cost) stays on one line; values never wrap. */}
-      <PopoverContent className="w-80 text-xs" side="top" align="start">
+      <PopoverContent className="w-80 text-caption" side="top" align="start">
         {/* Everyone's view, and all of it at a glance: which model answered, when,
             how long it worked, how many steps. Nothing here is a count of tokens or
             a price — an office user opening this is not asking for the machinery
             (PRODUCT.md), and the few who are get it one click below. */}
         {model && (
-          <div className="truncate text-sm font-medium text-foreground" title={model}>
+          <div className="truncate text-meta font-medium text-foreground" title={model}>
             {displayModelName(model)}
           </div>
         )}
@@ -211,7 +211,7 @@ export function MessageDetails({
               type="button"
               aria-expanded={more}
               onClick={toggleMore}
-              className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-muted-foreground transition-micro hover:bg-hover hover:text-foreground pointer-coarse:min-h-11"
+              className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-chip px-1.5 py-1 text-muted-foreground transition-micro hover:bg-fill hover:text-foreground pointer-coarse:min-h-11"
             >
               <span>{t("more")}</span>
               <ChevronDown

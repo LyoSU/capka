@@ -114,7 +114,6 @@ export default function LoginPage() {
             autoFocus
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "signin-error" : undefined}
-            data-size="page"
           />
         </div>
         <div className="space-y-1.5">
@@ -129,15 +128,14 @@ export default function LoginPage() {
             disabled={loading}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "signin-error" : undefined}
-            data-size="page"
           />
         </div>
         {error && (
-          <p id="signin-error" role="alert" className="text-sm text-destructive-text">
+          <p id="signin-error" role="alert" className="text-meta text-state-err">
             {error}
           </p>
         )}
-        <Button type="submit" size="pill" disabled={loading} className="w-full">
+        <Button type="submit" size="default" disabled={loading} className="w-full">
           {loading ? t("login.submitting") : t("login.submit")}
         </Button>
       </form>

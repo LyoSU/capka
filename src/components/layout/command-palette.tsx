@@ -94,7 +94,7 @@ const MIN_SEARCH = 2;
 function highlightSnippet(snippet: string) {
   return snippet.split(/<<(.*?)>>/g).map((part, i) =>
     i % 2 === 1 ? (
-      <mark key={i} className="rounded-sm bg-brand-soft px-0.5 text-foreground">
+      <mark key={i} className="rounded-mark bg-state-work-surface px-0.5 text-foreground">
         {part}
       </mark>
     ) : (
@@ -302,7 +302,7 @@ export function CommandPalette() {
                 {/* What tells two same-titled chats apart: the project it lives in,
                     or failing that the day it was last touched — the same slot the
                     settings rows use for their page name. */}
-                <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                <span className="ml-auto shrink-0 text-caption text-muted-foreground">
                   {c.projectName || (c.updatedAt && dayMonth(c.updatedAt))}
                 </span>
               </CommandItem>
@@ -336,12 +336,12 @@ export function CommandPalette() {
               >
                 {h.role === "user" ? <User className="mt-0.5" /> : <Bot className="mt-0.5" />}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs text-muted-foreground">
+                  <span className="block truncate text-caption text-muted-foreground">
                     {h.chatKind === "main" ? h.projectName ?? tRoot("conversation.main") : h.chatTitle || tRoot("nav.newBranch")}
                   </span>
                   <span className="block truncate">{highlightSnippet(h.snippet)}</span>
                 </span>
-                <span className="shrink-0 self-start text-xs text-muted-foreground">{dayMonth(h.createdAt)}</span>
+                <span className="shrink-0 self-start text-caption text-muted-foreground">{dayMonth(h.createdAt)}</span>
               </CommandItem>
             ))}
           </CommandGroup>
@@ -392,7 +392,7 @@ export function CommandPalette() {
             >
               <Icon />
               {tRoot(entry.label)}
-              <span className="ml-auto text-xs text-muted-foreground">{tRoot(entry.page)}</span>
+              <span className="ml-auto text-caption text-muted-foreground">{tRoot(entry.page)}</span>
             </CommandItem>
             );
           })}
@@ -437,7 +437,7 @@ export function CommandPalette() {
       </CommandList>
       {/* The three keys the palette answers to, named once at the foot. It is what
           tells a first-time reader this is a launcher and not a search box. */}
-      <div className="flex items-center gap-4 border-t border-border px-5 py-2.5 text-xs text-muted-foreground">
+      <div className="flex items-center gap-4 border-t border-border px-5 py-2.5 text-caption text-muted-foreground">
         <span className="flex items-center gap-1.5"><CommandKbd>↑↓</CommandKbd>{t("hints.navigate")}</span>
         <span className="flex items-center gap-1.5"><CommandKbd>↵</CommandKbd>{t("hints.open")}</span>
         {/* Named only once there is text to carry over, so the resting palette

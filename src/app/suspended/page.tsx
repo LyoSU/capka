@@ -46,13 +46,13 @@ export default function SuspendedPage() {
       }
     >
       <div className="flex flex-col items-center gap-4 text-center">
-        <div className="flex size-11 items-center justify-center rounded-full bg-state-err-surface text-state-err">
+        <div className="flex size-11 items-center justify-center rounded-full bg-fill text-state-err">
           <Ban className="size-5" />
         </div>
-        <p className="text-sm text-muted-foreground">{t("hint")}</p>
+        <p className="text-meta text-muted-foreground">{t("hint")}</p>
         <Button
-          variant="outline"
-          size="pill"
+          variant="fill"
+          size="default"
           disabled={checking}
           onClick={() => {
             asked.current = true;

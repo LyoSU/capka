@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 // a value, so it comes from the import-free module that owns it.
 import { TOPIC_SECTIONS, type TopicSection } from "@/lib/vault/memory-sections";
 import type { FactSource, FactView, StatementView, TopicView, TrustTag } from "@/lib/vault/memory-page";
-import { SettingsGroup, SettingsSection } from "./shell";
+import { Group, Section } from "@/components/ui/group";
 
 /** One day, in the reader's language. Shared by the provenance line and the history
  *  disclosure so a page full of dates has ONE format on it — call sites each calling
@@ -97,13 +97,13 @@ export function chatHref(source: FactSource): string | null {
  *  sentence, and slicing a link out of the middle of one means `t.rich` and a second
  *  shape for translators to keep in step, for a target a few pixels wider. */
 export function SourceCaption({ children, href }: { children: React.ReactNode; href?: string | null }) {
-  const className = "px-4 pt-2.5 text-xs leading-relaxed text-muted-foreground";
+  const className = "px-4 pt-2.5 text-caption leading-relaxed text-muted-foreground";
   if (!href) return <p className={className}>{children}</p>;
   return (
     <p className={className}>
       <Link
         href={href}
-        className="rounded-sm underline decoration-border underline-offset-2 transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-mark underline decoration-border underline-offset-2 transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {children}
       </Link>
@@ -154,11 +154,11 @@ const TRUST_KEY = {
 export function TrustBadge({ trust, value }: { trust: TrustTag; value: StatementView }) {
   const t = useTranslations("settings.memory");
   return (
-    <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs leading-relaxed text-muted-foreground">
+    <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-caption leading-relaxed text-muted-foreground">
       {/* The document's name travels as a VALUE, never interpolated here: Ukrainian
           declines the words around a quoted title. */}
       <span>{trust.kind === "untrusted_document" ? t(TRUST_KEY[trust.kind], { name: trust.name }) : t(TRUST_KEY[trust.kind])}</span>
-      {value.sensitive && <span className="text-warning-text">{t("trust.sensitive")}</span>}
+      {value.sensitive && <span className="text-state-need">{t("trust.sensitive")}</span>}
     </p>
   );
 }
@@ -260,7 +260,7 @@ export function Statement({
   const own = useReveal(value);
   const { shown, toggle } = reveal ?? own;
   const textId = useId();
-  const scale = cn("text-sm leading-snug", className);
+  const scale = cn("text-meta leading-snug", className);
 
   if (!value.sensitive) {
     return (
@@ -312,7 +312,7 @@ export function Statement({
           aria-expanded={shown}
           aria-controls={textId}
           onClick={toggle}
-          className="shrink-0 rounded-md text-xs font-normal text-muted-foreground underline decoration-border underline-offset-2 transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="shrink-0 rounded-chip text-caption font-normal text-muted-foreground underline decoration-border underline-offset-2 transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {shown ? t("hide") : t("reveal")}
           {!shown && <span className="sr-only"> — {t("sensitiveBlurred")}</span>}
@@ -414,10 +414,10 @@ function DeleteFact({ fact, rule, onChanged }: { fact: FactView; rule?: boolean;
       onClick={remove}
       aria-label={t("deleteFact")}
       className={cn(
-        "relative mt-0.5 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-md",
+        "relative mt-0.5 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-chip",
         // A 28px icon inside a 40px target, 44px where the pointer is a finger.
         "before:absolute before:-inset-1.5 before:content-[''] pointer-coarse:before:-inset-2",
-        "text-muted-foreground hover:bg-hover hover:text-destructive-text",
+        "text-muted-foreground hover:bg-fill hover:text-state-err",
         "opacity-0 transition-opacity motion-reduce:transition-none",
         "focus:opacity-100 group-hover/fact:opacity-100 pointer-coarse:opacity-100",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -453,7 +453,7 @@ function Fact({ fact, onChanged }: { fact: FactView; onChanged: () => void }) {
                   aria-expanded={open}
                   aria-controls={panelId}
                   onClick={() => setOpen((v) => !v)}
-                  className="-mx-1 mt-1 flex items-center gap-1 rounded-md px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="-mx-1 mt-1 flex items-center gap-1 rounded-chip px-1 py-0.5 text-caption text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ChevronRight
                     aria-hidden
@@ -462,9 +462,9 @@ function Fact({ fact, onChanged }: { fact: FactView; onChanged: () => void }) {
                   {t("showHistory")}
                 </button>
                 {open && (
-                  <div id={panelId} className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  <div id={panelId} className="mt-1 text-caption leading-relaxed text-muted-foreground">
                     <p>{t("replacedOn", { date: formatDay(fact.previous.at, locale) })}</p>
-                    <Statement value={fact.previous.statement} className="text-xs leading-relaxed" />
+                    <Statement value={fact.previous.statement} className="text-caption leading-relaxed" />
                   </div>
                 )}
               </>
@@ -475,7 +475,7 @@ function Fact({ fact, onChanged }: { fact: FactView; onChanged: () => void }) {
               explains why the words above are blurred, so hiding it until they are
               readable would withhold the explanation exactly when it is needed. */}
           <TrustBadge trust={fact.trust} value={fact.statement} />
-          {fact.stale && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t("stale")}</p>}
+          {fact.stale && <p className="mt-1 text-caption leading-relaxed text-muted-foreground">{t("stale")}</p>}
         </div>
         {fact.stale && <StillTrue fact={fact} onChanged={onChanged} />}
         <DeleteFact fact={fact} onChanged={onChanged} />
@@ -507,7 +507,7 @@ function StillTrue({ fact, onChanged }: { fact: FactView; onChanged: () => void 
     }
   };
   return (
-    <Button variant="outline" size="sm" disabled={busy} onClick={keep}>
+    <Button variant="fill" size="dense" disabled={busy} onClick={keep}>
       {t("stillTrue")}
     </Button>
   );
@@ -533,7 +533,6 @@ export function RuleEditor({ initial, busy, onSave, onCancel }: {
   return (
     <div className="space-y-2 py-1">
       <Textarea
-        data-size="page"
         autoFocus
         rows={2}
         maxLength={500}
@@ -550,8 +549,8 @@ export function RuleEditor({ initial, busy, onSave, onCancel }: {
         }}
       />
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" size="sm" disabled={busy} onClick={onCancel}>{tc("cancel")}</Button>
-        <Button size="sm" disabled={busy || !draft.trim()} onClick={save}>{t("save")}</Button>
+        <Button variant="ghost" size="dense" disabled={busy} onClick={onCancel}>{tc("cancel")}</Button>
+        <Button size="dense" disabled={busy || !draft.trim()} onClick={save}>{t("save")}</Button>
       </div>
     </div>
   );
@@ -594,7 +593,7 @@ export function RuleRow({ rule, onChanged }: { rule: FactView; onChanged: () => 
             <Statement value={value} reveal={reveal} />
             <TrustBadge trust={rule.trust} value={value} />
           </div>
-          <Button variant="ghost" size="sm" disabled={!reveal.shown} onClick={() => setEditing(true)}>
+          <Button variant="ghost" size="dense" disabled={!reveal.shown} onClick={() => setEditing(true)}>
             {t("editRule")}
           </Button>
           <DeleteFact fact={rule} rule onChanged={onChanged} />
@@ -618,7 +617,7 @@ function FactLines({ facts, total, onChanged }: { facts: FactView[]; total: numb
   const sourceText = useSourceText();
   return (
     <div className="space-y-2">
-      <div className="divide-y overflow-hidden rounded-3xl bg-card shadow-hairline">
+      <div className="divide-y overflow-hidden rounded-card bg-card shadow-paper">
         {groupBySource(facts, (f) => sourceText(f.source)).map((run) => (
           <div key={`${run.source}:${run.items[0].id}`} className="pb-1.5">
             {/* A run shares one source SENTENCE, so it shares the conversation the
@@ -634,7 +633,7 @@ function FactLines({ facts, total, onChanged }: { facts: FactView[]; total: numb
           more than two hundred facts under it is a subject that needs splitting, which is
           the assistant's job and not a paginator's. */}
       {total > facts.length && (
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <p className="text-caption leading-relaxed text-muted-foreground">
           {t("showingSome", { shown: facts.length, total })}
         </p>
       )}
@@ -690,8 +689,8 @@ function FactLines({ facts, total, onChanged }: { facts: FactView[]; total: numb
  * glyph sits on its edge, while the text column still starts exactly where the section
  * heading above it does. The wrapper's `py-1` is what keeps the highlight off the hairlines
  * `divide-y` draws — a margin on the button itself would collapse through the wrapper and
- * change nothing. `bg-muted` rather than `bg-hover`: on the graphite palette `bg-field` is
- * the page's whitest value and a well is `bg-muted`, and a hovered row is a well.
+ * change nothing. `bg-fill` rather than `bg-fill`: on the graphite palette `bg-card` is
+ * the page's whitest value and a well is `bg-fill`, and a hovered row is a well.
  */
 function TopicRow({ topic, onOpen }: { topic: TopicView; onOpen: () => void }) {
   const t = useTranslations("settings.memory");
@@ -722,7 +721,7 @@ function TopicRow({ topic, onOpen }: { topic: TopicView; onOpen: () => void }) {
                 date: formatDay(topic.updatedAt, locale),
               })
         }
-        className="group/topic -mx-3 grid w-[calc(100%+1.5rem)] grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] items-center gap-x-4 rounded-[14px] px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto] sm:gap-x-6"
+        className="group/topic -mx-3 grid w-[calc(100%+1.5rem)] grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] items-center gap-x-4 rounded-row px-3 py-2.5 text-left transition-colors hover:bg-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto] sm:gap-x-6"
       >
         {/* Through `Statement`, like every other stored string on this page: a title is
             text somebody or something wrote, and `sensitive` has exactly one reader. As a
@@ -736,18 +735,18 @@ function TopicRow({ topic, onOpen }: { topic: TopicView; onOpen: () => void }) {
         {topic.preview.text ? (
           <Statement
             value={topic.preview}
-            className="block truncate text-sm text-muted-foreground"
+            className="block truncate text-meta text-muted-foreground"
             control={false}
             as="span"
           />
         ) : topic.factsTotal ? (
-          <span className="block truncate text-sm text-muted-foreground">
+          <span className="block truncate text-meta text-muted-foreground">
             {t("previewFactCount", { count: topic.factsTotal })}
           </span>
         ) : (
           <span />
         )}
-        <span className="col-start-1 row-start-2 block whitespace-nowrap text-xs text-muted-foreground sm:col-start-3 sm:row-start-1">
+        <span className="col-start-1 row-start-2 block whitespace-nowrap text-caption text-muted-foreground sm:col-start-3 sm:row-start-1">
           {t("updatedOn", { date: formatDay(topic.updatedAt, locale) })}
         </span>
         <ChevronRight
@@ -786,11 +785,11 @@ const SECTION_KEY = {
 export function TopicRows({ topics, onOpen }: { topics: TopicView[]; onOpen: (id: string) => void }) {
   if (!topics.length) return null;
   return (
-    <SettingsGroup>
+    <Group>
       {topics.map((topic) => (
         <TopicRow key={topic.id} topic={topic} onOpen={() => onOpen(topic.id)} />
       ))}
-    </SettingsGroup>
+    </Group>
   );
 }
 
@@ -802,9 +801,9 @@ export function MemoryTopicList({ topics, onOpen }: { topics: TopicView[]; onOpe
         const rows = topics.filter((x) => x.section === section);
         if (!rows.length) return null;
         return (
-          <SettingsSection key={section} title={t(SECTION_KEY[section])}>
+          <Section key={section} title={t(SECTION_KEY[section])}>
             <TopicRows topics={rows} onOpen={onOpen} />
-          </SettingsSection>
+          </Section>
         );
       })}
     </>
@@ -864,7 +863,7 @@ function DeleteTopic({ topic, onDeleted }: { topic: TopicView; onDeleted: () => 
   };
 
   return (
-    <Button variant="ghost" size="sm" disabled={busy} onClick={remove}>
+    <Button variant="ghost" size="dense" disabled={busy} onClick={remove}>
       {t("detailDelete")}
     </Button>
   );
@@ -914,7 +913,7 @@ export function MemoryTopicDetail({
       <button
         type="button"
         onClick={onBack}
-        className="-ml-1 flex items-center gap-1 rounded-md px-1 py-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="-ml-1 flex items-center gap-1 rounded-chip px-1 py-0.5 text-meta text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ChevronLeft aria-hidden className="size-3.5" />
         {t("detailBack")}
@@ -925,7 +924,7 @@ export function MemoryTopicDetail({
           {/* THE SAME reveal the body is gated on, handed in rather than grown here: the
               title and the body carry one head revision's flag, so two controls over them
               would be two controls over one secret. */}
-          <Statement value={topic.title} reveal={reveal} className="text-base font-semibold tracking-tight" />
+          <Statement value={topic.title} reveal={reveal} className="text-body font-semibold" />
           <TrustBadge trust={topic.trust} value={topic.title} />
         </div>
         <div className="shrink-0">
@@ -935,7 +934,7 @@ export function MemoryTopicDetail({
 
       {topic.body.text ? (
         reveal.shown ? (
-          <div className="text-base leading-relaxed">
+          <div className="text-body leading-relaxed">
             <Markdown>{topic.body.text}</Markdown>
           </div>
         ) : (
@@ -944,7 +943,7 @@ export function MemoryTopicDetail({
           <button
             type="button"
             onClick={reveal.toggle}
-            className="rounded-md text-sm text-muted-foreground underline decoration-border underline-offset-2 transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-chip text-meta text-muted-foreground underline decoration-border underline-offset-2 transition-colors hover:text-foreground hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t("reveal")}
             <span className="sr-only"> — {t("sensitiveBlurred")}</span>
@@ -959,7 +958,7 @@ export function MemoryTopicDetail({
             aria-expanded={factsOpen}
             aria-controls={panelId}
             onClick={() => setFactsOpen((v) => !v)}
-            className="-mx-1 flex items-center gap-1.5 rounded-md px-1 py-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="-mx-1 flex items-center gap-1.5 rounded-chip px-1 py-0.5 text-meta text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronRight
               aria-hidden
@@ -973,7 +972,7 @@ export function MemoryTopicDetail({
               {/* Said HERE and nowhere else on the page: it explains the tag on the rows
                   directly under it, and the reader asks what a tag means at the moment they
                   first see one. */}
-              <p className="max-w-prose text-xs leading-relaxed text-muted-foreground">
+              <p className="max-w-prose text-caption leading-relaxed text-muted-foreground">
                 {t("trustExplainer")}
               </p>
               <FactLines facts={topic.facts} total={topic.factsTotal} onChanged={onChanged} />
@@ -1009,8 +1008,8 @@ export function MemoryUnfiled({
   const t = useTranslations("settings.memory");
   if (!facts.length) return null;
   return (
-    <SettingsSection title={t("unfiledTitle")} description={t("unfiledHint")}>
+    <Section title={t("unfiledTitle")} description={t("unfiledHint")}>
       <FactLines facts={facts} total={total} onChanged={onChanged} />
-    </SettingsSection>
+    </Section>
   );
 }

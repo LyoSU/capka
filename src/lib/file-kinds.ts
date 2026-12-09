@@ -196,5 +196,5 @@ export function fileKind(name: string, isDir = false): FileKind {
   // Unrecognized: a warm neutral. The extension is not folded into the label the
   // way it used to be ("DB", "BIN") — it already shows on the thumbnail's chip and
   // in the filename, so a third copy only crowded the line.
-  return { labelKey: "file", Icon: File, color: "text-muted-foreground", bg: "bg-muted/60", badge: "fill-stone-600" };
+  return { labelKey: "file", Icon: File, color: "text-muted-foreground", bg: "bg-fill/60", badge: "fill-stone-600" };
 }

@@ -8,8 +8,9 @@ import { Switch } from "@/components/ui/switch";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { useSetting } from "@/hooks/use-setting";
 import { MasterKeyBanner } from "@/components/settings/master-key-banner";
-import { SettingsPage, SettingsSection, SettingsGroup, SettingsRow, SettingsSkeleton } from "@/components/settings/shell";
-import { Segmented } from "@/components/settings/segmented";
+import { SettingsPage, SettingsSkeleton } from "@/components/settings/shell";
+import { Group, Section, SettingRow } from "@/components/ui/group";
+import { Segmented } from "@/components/ui/segmented";
 
 /**
  * Settings → Security: the PERIMETER only — the stored-key encryption, what the
@@ -86,7 +87,7 @@ export default function SecuritySettingsPage() {
       });
   };
 
-  if (!isAdmin) return <p className="text-sm text-muted-foreground">{t("adminOnly")}</p>;
+  if (!isAdmin) return <p className="text-meta text-muted-foreground">{t("adminOnly")}</p>;
 
   if (loading) {
     return <SettingsSkeleton rows={3} />;
@@ -98,10 +99,10 @@ export default function SecuritySettingsPage() {
           read as a row that had failed to load. */}
       <MasterKeyBanner />
 
-      <SettingsSection title={t("network")} description={t("networkDesc")} footnote={t("networkNote")}>
-        <SettingsGroup>
+      <Section title={t("network")} description={t("networkDesc")} footnote={t("networkNote")}>
+        <Group>
           {sandboxOn && (
-            <SettingsRow
+            <SettingRow
               id="sandbox-network"
               title={t("sandboxNet")}
               hint={t("sandboxNetHint")}
@@ -117,7 +118,7 @@ export default function SecuritySettingsPage() {
               }
             />
           )}
-          <SettingsRow
+          <SettingRow
             id="block-private-urls"
             title={t("blockPrivate")}
             hint={t("blockPrivateHint")}
@@ -129,13 +130,13 @@ export default function SecuritySettingsPage() {
               />
             }
           />
-        </SettingsGroup>
-      </SettingsSection>
+        </Group>
+      </Section>
 
       {sandboxOn && (
-      <SettingsSection title={t("folders")} description={t("foldersDesc")}>
-        <SettingsGroup>
-          <SettingsRow
+      <Section title={t("folders")} description={t("foldersDesc")}>
+        <Group>
+          <SettingRow
             id="host-folders"
             title={t("hostFolders")}
             hint={t("hostFoldersHint")}
@@ -147,25 +148,25 @@ export default function SecuritySettingsPage() {
               />
             }
           />
-          <SettingsRow id="pc-folders" title={t("pcFolders")} hint={t("pcFoldersHint")}>
+          <SettingRow id="pc-folders" title={t("pcFolders")} hint={t("pcFoldersHint")}>
             <Segmented
               as="radiogroup"
               label={t("pcFolders")}
-              size="sm"
+              size="dense"
               value={pcFolders.value as "off" | "admins" | "everyone"}
               onChange={(opt) => save(pcFolders, opt)}
               options={(["off", "admins", "everyone"] as const).map((opt) => ({ key: opt, label: t(`folder_${opt}`) }))}
             />
-          </SettingsRow>
-        </SettingsGroup>
-      </SettingsSection>
+          </SettingRow>
+        </Group>
+      </Section>
       )}
 
       {/* Hiding the sandbox-only controls is deliberate, but hiding them silently
           left a dead end: settings search still offers "attachable folders", and
           landing on a page with no such row reads as broken rather than as off. */}
       {!sandboxOn && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           {t("sandboxOffNote")}{" "}
           <Link href="/settings/agent" className="underline underline-offset-2 hover:text-foreground">
             {t("sandboxOffLink")}

@@ -122,7 +122,7 @@ export function TaskStatus({
   // 15px muted label at the same inset — so the live status reads as the rail's
   // next step still being written, not as a second kind of indicator.
   return (
-    <div role="status" aria-live="polite" className="relative flex min-h-8 animate-in items-center gap-2.5 py-1 text-sm leading-snug text-muted-foreground fade-in duration-300">
+    <div role="status" aria-live="polite" className="relative flex min-h-8 animate-in items-center gap-2.5 py-1 text-meta leading-snug text-muted-foreground fade-in duration-300">
       {/* The last piece of the rail's connecting line, drawn from THIS side of the
           seam. The row is deliberately not a node inside the activity spoiler: it
           is mounted once, in one place, so it never remounts and flickers as the
@@ -159,7 +159,7 @@ export function TaskStatus({
           is worse than knowing. `tabular-nums` stops the row twitching as digits
           change width. */}
       {/* Hidden from the live region: a ticking number would be re-announced every second. */}
-      {time ? <span aria-hidden="true" className="text-xs tabular-nums">· {time}</span> : null}
+      {time ? <span aria-hidden="true" className="text-caption tabular-nums">· {time}</span> : null}
     </div>
   );
 }

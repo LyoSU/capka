@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ShieldAlert, ShieldCheck, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { copyToClipboard } from "@/lib/clipboard";
-import { SettingsGroup, SettingsSection } from "@/components/settings/shell";
+import { Group, Section } from "@/components/ui/group";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface SecurityStatus {
@@ -40,18 +40,18 @@ export function MasterKeyBanner() {
   // `none` (no key configured at all) has nothing to say and says nothing.
   if (status?.source === "none") return null;
   const section = (body: React.ReactNode) => (
-    <SettingsSection title={ts("encryptionKey")} description={ts("encryptionKeyDesc")}>
+    <Section title={ts("encryptionKey")} description={ts("encryptionKeyDesc")}>
       {body}
-    </SettingsSection>
+    </Section>
   );
   if (!status) {
     return section(
-      <SettingsGroup>
+      <Group>
         <div className="flex items-center gap-2.5 py-4">
           <Skeleton className="size-4 rounded-full" />
-          <Skeleton className="h-4 w-56 rounded" />
+          <Skeleton className="h-4 w-56 rounded-chip" />
         </div>
-      </SettingsGroup>,
+      </Group>,
     );
   }
 
@@ -86,24 +86,24 @@ export function MasterKeyBanner() {
   // Insecure: master key lives in the DB. Offer to promote it to the env.
   if (status.source === "db") {
     return section(
-      <div className="space-y-3 rounded-3xl bg-state-need-surface p-4">
+      <div className="space-y-3 rounded-card bg-state-need-surface p-4">
         <div className="flex items-start gap-2.5">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-state-need" />
           <div className="space-y-1">
-            <p className="text-sm font-medium text-foreground">{t("insecureTitle")}</p>
-            <p className="text-sm text-muted-foreground">{t("insecureBody")}</p>
+            <p className="text-meta font-medium text-foreground">{t("insecureTitle")}</p>
+            <p className="text-meta text-muted-foreground">{t("insecureBody")}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <code className="min-w-0 flex-1 break-all rounded-md bg-muted px-2.5 py-2 font-mono text-xs">
+          <code className="min-w-0 flex-1 break-all rounded-chip bg-fill px-2.5 py-2 font-mono text-caption">
             {envLine}
           </code>
-          <Button variant="outline" size="sm" onClick={copyEnv}>
+          <Button variant="fill" size="dense" onClick={copyEnv}>
             {copied ? <Check className="text-state-done" /> : <Copy />}
             {copied ? tc("copied") : tc("copy")}
           </Button>
         </div>
-        <p className="text-sm text-muted-foreground">{t("restartHint")}</p>
+        <p className="text-meta text-muted-foreground">{t("restartHint")}</p>
       </div>,
     );
   }
@@ -111,12 +111,12 @@ export function MasterKeyBanner() {
   // Secure via env, but a stale DB copy remains — offer to finish the cleanup.
   if (status.dbKeyPresent) {
     return section(
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-state-need-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-state-need-surface p-4">
         <div className="flex items-start gap-2.5">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-state-need" />
-          <p className="text-sm text-foreground">{t("secureLeftover")}</p>
+          <p className="text-meta text-foreground">{t("secureLeftover")}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={removeDbCopy} disabled={removing}>
+        <Button variant="fill" size="dense" onClick={removeDbCopy} disabled={removing}>
           {t("removeDbCopy")}
         </Button>
       </div>,
@@ -126,11 +126,11 @@ export function MasterKeyBanner() {
   // Fully secure: one row in the same card grammar as every other setting, so
   // "all is well" looks like a state and not like a footnote.
   return section(
-    <SettingsGroup>
-      <div className="flex items-center gap-2.5 py-4 text-base">
+    <Group>
+      <div className="flex items-center gap-2.5 py-4 text-body">
         <ShieldCheck className="size-4 shrink-0 text-state-done" aria-hidden />
         {t("secureClean")}
       </div>
-    </SettingsGroup>,
+    </Group>,
   );
 }

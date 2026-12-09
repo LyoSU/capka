@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Users, KeyRound } from "lucide-react";
 import { SettingsPage } from "@/components/settings/shell";
-import { Segmented } from "@/components/settings/segmented";
+import { Segmented } from "@/components/ui/segmented";
 import { PeopleTab } from "./people-tab";
 import { SignInTab } from "./signin-tab";
 

@@ -158,15 +158,15 @@ export function ProjectDialog({ open, onOpenChange, onSaved }: ProjectDialogProp
                 maxLength={20000}
                 className="max-h-40 min-h-20"
               />
-              <p className="text-xs text-muted-foreground">{t("form.systemPromptHint")}</p>
+              <p className="text-caption text-muted-foreground">{t("form.systemPromptHint")}</p>
             </div>
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" size="pill" onClick={() => onOpenChange(false)} disabled={saving}>
+            <Button type="button" variant="fill" size="default" onClick={() => onOpenChange(false)} disabled={saving}>
               {tc("cancel")}
             </Button>
-            <Button type="submit" size="pill" disabled={saving}>
+            <Button type="submit" size="default" disabled={saving}>
               {saving ? tc("saving") : tc("create")}
             </Button>
           </DialogFooter>

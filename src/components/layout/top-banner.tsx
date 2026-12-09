@@ -37,7 +37,7 @@ export function TopBanner({
     // right edge holds the close button.
     <div
       role="status"
-      className="relative mx-3 mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-3xl bg-card py-3 pl-4 pr-14 text-sm text-foreground shadow-panel sm:pl-14"
+      className="relative mx-3 mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-card bg-card py-3 pl-4 pr-14 text-meta text-foreground shadow-paper sm:pl-14"
     >
       {icon}
       <span>{children}</span>
@@ -54,7 +54,7 @@ export function TopBanner({
           type="button"
           onClick={onDismiss}
           aria-label={dismissLabel}
-          className="absolute right-1 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+          className="absolute right-1 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-fill hover:text-foreground"
         >
           <X className="size-4" />
         </button>

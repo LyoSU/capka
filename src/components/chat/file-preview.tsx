@@ -434,7 +434,7 @@ function ReaderPage({ bar, pages, children }: {
   pages?: boolean;
   children: React.ReactNode;
 }) {
-  const edge = pages ? "color-mix(in srgb, var(--muted) 40%, var(--card))" : "var(--card)";
+  const edge = pages ? "color-mix(in srgb, var(--fill) 40%, var(--card))" : "var(--card)";
   const barRef = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(74);
   useEffect(() => {
@@ -481,7 +481,7 @@ function ReaderBar({ file, index, count, go, back, title: Title = "p", children 
   // a row of their own under it, and the name stays on the first.
   const ownRow = !!sections && count > 1;
   return (
-    <div className="glass flex min-h-[52px] flex-wrap items-center gap-0.5 rounded-[26px] p-1">
+    <div className="glass flex min-h-[52px] flex-wrap items-center gap-0.5 rounded-bar p-1">
       {back && (
         <HeaderButton onClick={back.onClick} label={back.label}>
           <ChevronLeft className="size-5" />
@@ -493,14 +493,14 @@ function ReaderBar({ file, index, count, go, back, title: Title = "p", children 
           <ContentsChips {...sections} />
         </>
       ) : (
-        <Title className="flex min-w-0 flex-1 px-2 text-sm font-medium first:pl-3" title={file.name}>
+        <Title className="flex min-w-0 flex-1 px-2 text-meta font-medium first:pl-3" title={file.name}>
           <span className="truncate">{head}</span>
           <span className="shrink-0">{tail}</span>
         </Title>
       )}
       {count > 1 && (
         <>
-          <span className="shrink-0 px-1 text-xs tabular-nums text-muted-foreground">
+          <span className="shrink-0 px-1 text-caption tabular-nums text-muted-foreground">
             {index + 1}/{count}
           </span>
           <HeaderButton onClick={() => go(-1)} label={t("prev")}><ChevronLeft className="size-4" /></HeaderButton>
@@ -541,8 +541,8 @@ function ContentsChips({ labels, current, go, className }: ReaderSections & { cl
           aria-current={i === current ? "true" : undefined}
           onClick={() => go(i)}
           className={cn(
-            "min-h-11 shrink-0 whitespace-nowrap rounded-[18px] px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            i === current ? "bg-foreground text-background" : "text-muted-foreground hover:bg-hover hover:text-foreground",
+            "min-h-11 shrink-0 whitespace-nowrap rounded-tile px-3.5 text-meta transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            i === current ? "bg-foreground text-background" : "text-muted-foreground hover:bg-fill hover:text-foreground",
           )}
         >
           {label}
@@ -692,7 +692,7 @@ function HeaderButton({
   target?: string;
 }) {
   const cls =
-    "flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-fill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <Hint label={label} side="bottom">
       {href ? (
@@ -787,24 +787,24 @@ function UnsupportedViewer({ file, onClose }: { file: PreviewFile; onClose: () =
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <BinaryFileThumb name={file.name} className="h-24 w-24 rounded-xl" />
+      <BinaryFileThumb name={file.name} className="h-24 w-24 rounded-tile" />
       <div className="space-y-1">
-        <p className="text-sm font-medium">{t("noPreview")}</p>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-meta font-medium">{t("noPreview")}</p>
+        <p className="text-caption text-muted-foreground">
           {t(`kind.${labelKey}`)}
           {size !== null ? ` · ${formatSize(size)}` : ""}
         </p>
       </div>
-      <p className="max-w-sm text-sm text-muted-foreground">{t("noPreviewHint")}</p>
+      <p className="max-w-sm text-meta text-muted-foreground">{t("noPreviewHint")}</p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {/* A native <a download>, styled as the primary button — the repo's way of
             making a real link look like one (base-ui's Button has no `asChild`). */}
-        <a href={downloadUrl(file)} download={file.name} className={cn(buttonVariants({ size: "sm" }))}>
+        <a href={downloadUrl(file)} download={file.name} className={cn(buttonVariants({ size: "dense" }))}>
           <Download className="size-4" />
           {t("download")}
         </a>
         {file.chatId && (
-          <Button variant="outline" size="sm" onClick={askConvert}>
+          <Button variant="fill" size="dense" onClick={askConvert}>
             <Sparkles className="size-4" />
             {t("askConvert")}
           </Button>
@@ -1227,7 +1227,7 @@ function ImageViewer({ file, onPage }: { file: PreviewFile; onPage?: (delta: num
           <button
             type="button"
             onClick={() => apply(() => 1, ORIGIN, ORIGIN, true)}
-            className="h-11 min-w-12 rounded-full px-2 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-11 min-w-12 rounded-full px-2 text-caption tabular-nums text-muted-foreground transition-colors hover:bg-fill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {Math.round(view.scale * 100)}%
           </button>
@@ -1337,7 +1337,7 @@ function OfficeViewer({ file, selectionBar }: { file: PreviewFile; selectionBar?
   if (bytes.state === "loading")
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-        <div className="relative flex aspect-[4/3] w-56 max-w-[70%] items-center justify-center overflow-hidden rounded-md bg-card shadow-hairline">
+        <div className="relative flex aspect-[4/3] w-56 max-w-[70%] items-center justify-center overflow-hidden rounded-chip bg-card shadow-paper">
           <BinaryFileThumb name={file.name} className="absolute inset-0 bg-transparent" />
           {thumb && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -1349,7 +1349,7 @@ function OfficeViewer({ file, selectionBar }: { file: PreviewFile; selectionBar?
             />
           )}
         </div>
-        <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+        <p className="flex items-center gap-2 text-meta text-muted-foreground" role="status">
           <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
           {t("preparing")}
         </p>
@@ -1362,16 +1362,16 @@ function OfficeViewer({ file, selectionBar }: { file: PreviewFile; selectionBar?
   const reason = bytes.state === "failed" ? bytes.reason : undefined;
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <BinaryFileThumb name={file.name} className="h-24 w-24 rounded-xl" />
-      <p className="max-w-sm text-sm text-muted-foreground">{retry ? t("officeRetry") : t("officeFailed")}</p>
-      {isAdmin && reason && <p className="max-w-sm text-xs text-muted-foreground/80">{t("adminReason", { reason })}</p>}
+      <BinaryFileThumb name={file.name} className="h-24 w-24 rounded-tile" />
+      <p className="max-w-sm text-meta text-muted-foreground">{retry ? t("officeRetry") : t("officeFailed")}</p>
+      {isAdmin && reason && <p className="max-w-sm text-caption text-muted-foreground/80">{t("adminReason", { reason })}</p>}
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <a href={downloadUrl(file)} download={file.name} className={cn(buttonVariants({ size: "sm" }))}>
+        <a href={downloadUrl(file)} download={file.name} className={cn(buttonVariants({ size: "dense" }))}>
           <Download className="size-4" />
           {t("download")}
         </a>
         {retry && (
-          <Button variant="outline" size="sm" onClick={() => setAttempt((a) => a + 1)}>
+          <Button variant="fill" size="dense" onClick={() => setAttempt((a) => a + 1)}>
             <RefreshCw className="size-4" />
             {t("tryAgain")}
           </Button>
@@ -1421,9 +1421,9 @@ function UnavailableNotice({ state, file }: { state: "gone" | "temporary" | "err
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
       <Icon className="h-8 w-8 text-muted-foreground/30" aria-hidden />
-      <p className="max-w-xs text-sm text-muted-foreground">{msg}</p>
+      <p className="max-w-xs text-meta text-muted-foreground">{msg}</p>
       {state === "too-large" && file && (
-        <a href={downloadUrl(file)} download={file.name} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+        <a href={downloadUrl(file)} download={file.name} className={cn(buttonVariants({ variant: "fill", size: "dense" }))}>
           <Download className="size-4" />
           {t("download")}
         </a>
@@ -1677,7 +1677,7 @@ function CodeViewer({ name, text }: { name: string; text: string }) {
       <CopyButton text={text} />
       {html === null ? (
         // Until Shiki arrives (or if it fails), show the raw text — never a blank pane.
-        <div {...codeViewerProps} className="ql-plain h-full overflow-auto p-4 text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        <div {...codeViewerProps} className="ql-plain h-full overflow-auto p-4 text-caption leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
           <pre>{text}</pre>
         </div>
       ) : (
@@ -1686,7 +1686,7 @@ function CodeViewer({ name, text }: { name: string; text: string }) {
         // user-authored (same pattern Streamdown already uses to render code in
         // chat). No raw file HTML is ever interpreted, so no sanitizer is needed.
         // eslint-disable-next-line react/no-danger -- `html` is Shiki output: Shiki HTML-escapes the file text before wrapping it in <span>s, so no raw file HTML is ever interpreted (see note above).
-        <div {...codeViewerProps} className="ql-code h-full overflow-auto text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" dangerouslySetInnerHTML={{ __html: html }} />
+        <div {...codeViewerProps} className="ql-code h-full overflow-auto text-caption leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" dangerouslySetInnerHTML={{ __html: html }} />
       )}
     </div>
   );
@@ -1717,7 +1717,7 @@ function CopyButton({ text }: { text: string }) {
         onClick={() => void copyToClipboard(text).then((ok) => ok && setDone(true))}
         className="glass absolute right-3 top-3 z-10 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {done ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+        {done ? <Check className="size-3.5 text-state-done" /> : <Copy className="size-3.5" />}
       </button>
     </Hint>
   );
@@ -1765,18 +1765,18 @@ export function FileTile({
   // middle ellipsis and could be read as two words.
   const body = (
     <>
-      <span className="relative block h-[76px] w-full overflow-hidden bg-muted">{thumb}</span>
+      <span className="relative block h-[76px] w-full overflow-hidden bg-fill">{thumb}</span>
       <span className="flex items-center gap-2 px-2.5 py-1.5">
         <Icon aria-hidden className={cn("size-4 shrink-0", folder ? "text-muted-foreground" : tintOf(name))} />
         <span className="min-w-0 flex-1">
           <span className="sr-only">{name}</span>
           {/* Middle truncation: the head takes the ellipsis and the extension
               always shows, so `report_v1.docx` and `report_v2.docx` differ. */}
-          <span aria-hidden className="flex text-sm leading-5 text-foreground">
+          <span aria-hidden className="flex text-meta leading-5 text-foreground">
             <span className="truncate">{head}</span>
             <span className="shrink-0 whitespace-pre">{tail}</span>
           </span>
-          <span className="block truncate text-xs leading-4 text-muted-foreground tabular-nums">
+          <span className="block truncate text-caption leading-4 text-muted-foreground tabular-nums">
             {/* The size when a listing gave it, else what the file is — never
                 both, which does not fit a two-across panel. */}
             {size !== undefined ? formatSize(size) : t(`kind.${labelKey}`)}
@@ -1787,9 +1787,9 @@ export function FileTile({
     </>
   );
   const control = cn(
-    "flex w-full flex-col overflow-hidden rounded-lg bg-card text-left shadow-hairline outline-none",
+    "flex w-full flex-col overflow-hidden rounded-inner bg-card text-left shadow-paper outline-none",
     "transition-[translate,scale,box-shadow] duration-140 ease-strong focus-visible:ring-2 focus-visible:ring-ring",
-    (href || onClick) && "cursor-pointer hover:-translate-y-px hover:shadow-raised active:scale-[0.98]",
+    (href || onClick) && "cursor-pointer hover:-translate-y-px hover:shadow-float active:scale-[0.98]",
   );
 
   return (
@@ -1989,9 +1989,9 @@ function DocThumb({ file, className }: { file: PreviewFile; className?: string }
       {shown === "failed" ? <BinaryFileThumb name={file.name} className="absolute inset-0" /> : (
       <div
         className={cn(
-          "absolute overflow-hidden bg-card shadow-hairline",
+          "absolute overflow-hidden bg-card shadow-paper",
           // A slide is a whole object, centred; a page is cut by the well's floor.
-          slide ? "inset-x-0 top-2.5 mx-auto aspect-video h-[56px] rounded-[4px]" : "inset-x-2.5 top-2.5 -bottom-px rounded-t-[4px]",
+          slide ? "inset-x-0 top-2.5 mx-auto aspect-video h-[56px] rounded-mark" : "inset-x-2.5 top-2.5 -bottom-px rounded-t-mark",
           // A sheet goes on to the right as well: its edge fades into the well.
           sheet && "[mask-image:linear-gradient(to_right,#000_80%,transparent)]",
           shown === "loading" && "paper-sheen",
@@ -2015,7 +2015,7 @@ function DocThumb({ file, className }: { file: PreviewFile; className?: string }
       </div>
       )}
       {/* The floor of the well: the page slides under it rather than ending. */}
-      {!slide && shown !== "failed" && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-muted to-transparent" />}
+      {!slide && shown !== "failed" && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-fill to-transparent" />}
     </div>
   );
 }
@@ -2024,7 +2024,7 @@ function DocThumb({ file, className }: { file: PreviewFile; className?: string }
  *  warning glyph, so a phantom artifact reads as "not here" at a glance. */
 function MissingThumb({ className }: { className?: string }) {
   return (
-    <div className={cn("flex items-center justify-center bg-muted/20", className)}>
+    <div className={cn("flex items-center justify-center bg-fill/20", className)}>
       <AlertTriangle className="h-1/3 w-1/3 text-muted-foreground/30" aria-hidden />
     </div>
   );
@@ -2042,7 +2042,7 @@ export function BinaryFileThumb({ name, className }: { name: string; className?:
   // Longer extensions get a smaller label so it never spills past the badge.
   const fontSize = ext.length <= 2 ? 10 : ext.length === 3 ? 8 : 6.5;
   return (
-    <div className={cn("flex items-center justify-center bg-muted/30", className)}>
+    <div className={cn("flex items-center justify-center bg-fill/30", className)}>
       <svg viewBox="0 0 40 48" fill="none" aria-hidden className={cn("h-[68%] w-auto", color)}>
         {/* sheet */}
         <path
@@ -2079,7 +2079,7 @@ function ImageThumb({ file, className }: { file: PreviewFile; className?: string
 
   if (failed)
     return (
-      <div className={cn("flex items-center justify-center bg-muted/30", className)}>
+      <div className={cn("flex items-center justify-center bg-fill/30", className)}>
         <ImageOff className="h-1/3 w-1/3 text-muted-foreground/30" aria-hidden />
       </div>
     );

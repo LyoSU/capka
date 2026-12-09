@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { SettingsSection } from "@/components/settings/shell";
+import { Section } from "@/components/ui/group";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -67,21 +67,21 @@ export function TelegramBotSection() {
     // The id is the deep-link target settings search and the "configure the bot
     // first" hint both jump to, now that this has no page of its own.
     <div id="telegram-bot" className="scroll-mt-24">
-    <SettingsSection
+    <Section
       title={t("telegram.title")}
       description={t("telegram.desc")}
       footnote={t("linkMovedHint")}
     >
       <div className="flex items-center gap-2">
         {!loaded ? (
-          <Badge variant="secondary" className="text-xs text-muted-foreground">
+          <Badge variant="neutral" className="text-caption text-muted-foreground">
             <Loader2 className="mr-1 size-3 animate-spin" />
             {t("checking")}
           </Badge>
         ) : hasToken ? (
-          <Badge variant="outline" className="text-xs">{t("tokenConfigured")}</Badge>
+          <Badge variant="neutral" className="text-caption">{t("tokenConfigured")}</Badge>
         ) : (
-          <Badge variant="secondary" className="text-xs">{t("notConfigured")}</Badge>
+          <Badge variant="neutral" className="text-caption">{t("notConfigured")}</Badge>
         )}
       </div>
 
@@ -97,7 +97,7 @@ export function TelegramBotSection() {
           {tc("save")}
         </Button>
       </div>
-    </SettingsSection>
+    </Section>
     </div>
   );
 }

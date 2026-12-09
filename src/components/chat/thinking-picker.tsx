@@ -76,7 +76,7 @@ export function ThinkingPicker({ value, onChange, provider, reasoning, efforts, 
   // The fill runs to the thumb's TRAILING edge, not its centre: ending at the
   // centre leaves the thumb's right half sitting on empty track, which reads as a
   // seam between the bar and the knob. Overshooting by the same half-thumb keeps
-  // them visually joined at any zoom, and the thumb hides the fill's rounded cap.
+  // them visually joined at any zoom, and the thumb hides the fill's rounded-chip cap.
   const fillTo = (i: number) => `calc(${THUMB}px + ${fraction(i)} * (100% - ${THUMB}px))`;
 
   // The control itself — label row, faster/smarter hints, slider, and the
@@ -88,15 +88,15 @@ export function ThinkingPicker({ value, onChange, provider, reasoning, efforts, 
   const control = (
     <>
       <div className="flex items-baseline justify-between gap-3">
-        <span id={labelId} className="text-sm text-muted-foreground">
+        <span id={labelId} className="text-meta text-muted-foreground">
           {t("label")}
         </span>
-        <span className={`text-sm font-medium transition-colors ${atMax ? "text-foreground" : "text-muted-foreground"}`}>
+        <span className={`text-meta font-medium transition-colors ${atMax ? "text-foreground" : "text-muted-foreground"}`}>
           {t(`amount.${current}`)}
         </span>
       </div>
 
-      <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+      <div className="mt-3 flex items-center justify-between text-caption text-muted-foreground">
         <span>{t("faster")}</span>
         <span>{t("smarter")}</span>
       </div>
@@ -110,7 +110,7 @@ export function ThinkingPicker({ value, onChange, provider, reasoning, efforts, 
       {/* The box is taller than the drawn track so the range input filling it is a
           40px (44px on touch) target; the track and knob stay centred in it. */}
       <div className="group/track relative mt-0.5 h-10 pointer-coarse:h-11">
-        <div className="absolute inset-x-0 top-1/2 h-7 -translate-y-1/2 rounded-full bg-muted" />
+        <div className="absolute inset-x-0 top-1/2 h-7 -translate-y-1/2 rounded-full bg-fill" />
         {/* Fill runs under the knob (see fillTo) so there's no seam between them.
             Deepest stop deepens it — the one bit of emphasis, no accent colour:
             this palette is deliberately calm and a saturated gradient here would
@@ -134,12 +134,12 @@ export function ThinkingPicker({ value, onChange, provider, reasoning, efforts, 
           />
         ))}
         {/* The knob. Full track height, so no sliver of fill shows above or
-            below it and the fill's rounded cap stays hidden underneath. Presses
+            below it and the fill's rounded-chip cap stays hidden underneath. Presses
             in slightly while dragging — the only motion here that isn't just
             position. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-card shadow-btn transition-[left,transform] duration-200 ease-out group-active/track:scale-95 motion-reduce:transition-none"
+          className="pointer-events-none absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-card shadow-paper transition-[left,transform] duration-200 ease-out group-active/track:scale-95 motion-reduce:transition-none"
           style={{ left: centre(index) }}
         />
         <input
@@ -164,7 +164,7 @@ export function ThinkingPicker({ value, onChange, provider, reasoning, efforts, 
           the pill — so a taller hint grows the popup UPWARD and the whole thing
           jumps mid-drag. Stacking them reserves the tallest one's height, and
           it stays correct in every locale (a min-height in px would not). */}
-      <div className="mt-3 grid text-xs leading-snug text-muted-foreground">
+      <div className="mt-3 grid text-caption leading-snug text-muted-foreground">
         {stops.map((s) => (
           <p
             key={s}
@@ -185,12 +185,12 @@ export function ThinkingPicker({ value, onChange, provider, reasoning, efforts, 
     <>
       {/* The separator of "Model · Depth", one line of quiet text. Lives here, not
           in the composer, so it disappears together with the control. */}
-      <span aria-hidden className="shrink-0 text-sm text-muted-foreground">·</span>
+      <span aria-hidden className="shrink-0 text-meta text-muted-foreground">·</span>
       <Popover>
         <PopoverTrigger
           disabled={disabled}
           aria-label={`${t("label")}: ${t(`amount.${current}`)}`}
-          className="flex h-9 pointer-coarse:h-11 items-center rounded-full px-1.5 text-sm text-muted-foreground transition-micro hover:text-foreground disabled:opacity-50 data-popup-open:text-foreground"
+          className="flex h-9 pointer-coarse:h-11 items-center rounded-full px-1.5 text-meta text-muted-foreground transition-micro hover:text-foreground disabled:opacity-50 data-popup-open:text-foreground"
         >
           {/* All labels occupy ONE grid cell, so the slot is as wide as the longest
               one and the pill never changes width. Without this, dragging the

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/segmented";
 import { locales, localeNames, type Locale } from "@/i18n/config";
 
 /**
@@ -45,8 +45,6 @@ export function LanguageSwitcher() {
       onValueChange={(values) => {
         if (values.length > 0) change(values[0] as Locale);
       }}
-      variant="outline"
-      size="page"
     >
       {locales.map((loc) => (
         <ToggleGroupItem

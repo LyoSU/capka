@@ -169,7 +169,7 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
             // The same fixed box the view_file thumbnails reserve, for the same
             // reason: an unsized image decodes late and shoves the page.
             // eslint-disable-next-line @next/next/no-img-element -- inline data URI carried by the tool result, not a static asset
-            <img key={i} src={im.src} alt="" loading="lazy" className="h-40 w-32 rounded-md border border-border bg-muted/40 object-contain" />
+            <img key={i} src={im.src} alt="" loading="lazy" className="h-40 w-32 rounded-chip border border-border bg-fill/40 object-contain" />
           ))}
         </div>
       )}
@@ -183,14 +183,14 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
                   target="_blank"
                   rel="noopener noreferrer"
                   title={r.description ?? r.uri}
-                  className="flex max-w-full items-center rounded-md border border-border bg-muted px-1.5 py-0.5 text-xs text-link transition-colors hover:border-primary/40"
+                  className="flex max-w-full items-center rounded-chip border border-border bg-fill px-1.5 py-0.5 text-caption text-foreground transition-colors hover:border-primary/40"
                 >
                   <span className="truncate">{r.name}</span>
                 </a>
               ) : (
                 // A non-web URI (file://, a custom scheme) is an identifier the
                 // reader can quote, not a place a browser can go — no dead link.
-                <span title={r.description ?? r.uri} className="flex max-w-full items-center rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                <span title={r.description ?? r.uri} className="flex max-w-full items-center rounded-chip border border-border bg-fill px-1.5 py-0.5 font-mono text-caption text-muted-foreground">
                   <span className="truncate">{r.name}</span>
                 </span>
               )}
@@ -225,7 +225,7 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
             src={`/api/sandbox/files/download?chatId=${encodeURIComponent(chatId)}&path=${encodeURIComponent(pg.path)}&inline=1`}
             alt=""
             loading="lazy"
-            className="h-40 w-32 rounded-md border border-border bg-muted/40 object-contain"
+            className="h-40 w-32 rounded-chip border border-border bg-fill/40 object-contain"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
           />
         ))}
@@ -243,7 +243,7 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
         <BlockLabel>{t("result")}</BlockLabel>
         {/* An image- or resource-only result is a real result — "done" is the
             wording for a call that returned NOTHING to show, and only that. */}
-        {extras || <p className="text-xs text-muted-foreground">{t("done")}</p>}
+        {extras || <p className="text-caption text-muted-foreground">{t("done")}</p>}
       </section>
     );
   }
@@ -275,7 +275,7 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
       <section>
         <BlockLabel action={<CopyButton text={full} />}>{t("result")}</BlockLabel>
         {extras}
-        <div className="rounded-lg bg-muted/50 px-2.5 py-1.5">
+        <div className="rounded-inner bg-fill/50 px-2.5 py-1.5">
           <FieldsGrid fields={fields} />
         </div>
       </section>
@@ -298,7 +298,7 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
         {extras}
         <div
           tabIndex={0}
-          className="reasoning-prose max-h-72 overflow-auto rounded-lg bg-muted/50 px-3 py-2 text-sm leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/40 [&_img]:max-h-40 [&_img]:rounded-md"
+          className="reasoning-prose max-h-72 overflow-auto rounded-inner bg-fill/50 px-3 py-2 text-meta leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/40 [&_img]:max-h-40 [&_img]:rounded-chip"
         >
           <Markdown isStreaming={over && !showAll}>{body}</Markdown>
         </div>
@@ -325,15 +325,15 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
       {/* A failed command is a fact worth one calm sentence, not a red flood:
           exit code 1 is routine (grep with no match), so the surface below
           stays neutral and only this line carries the signal. */}
-      {exitCode !== null && <p className="mb-1 text-xs text-destructive">{t("exitCode", { code: exitCode })}</p>}
+      {exitCode !== null && <p className="mb-1 text-caption text-state-err">{t("exitCode", { code: exitCode })}</p>}
       {/* A quiet tinted surface, nothing more. It used to carry a 2px left rule,
-          but an edge butted against a rounded corner reads as a printing defect,
+          but an edge butted against a rounded-chip corner reads as a printing defect,
           not a device — the label above already says "this came back", and the
           tint alone separates it from the page. A failure warms the tint by a
           shade and leaves the text in its own colour: a stack trace set entirely
           in red was the loudest thing in the transcript, on a surface that is
           usually just "grep found nothing". */}
-      <div className={`rounded-lg px-2.5 py-1.5 ${isError ? "bg-destructive/5" : "bg-muted/50"}`}>
+      <div className={`rounded-inner px-2.5 py-1.5 ${isError ? "bg-state-err/5" : "bg-fill/50"}`}>
         {/* tabIndex on a scrollable region: without it a keyboard user cannot reach
             the part of a long output that is scrolled out of view (WCAG 2.1 AA). */}
         {/* A tool that answered in a sentence gets the body face at reading size,
@@ -344,7 +344,7 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
         <pre
           tabIndex={0}
           className={`max-h-56 overflow-auto whitespace-pre-wrap break-words leading-relaxed outline-none focus-visible:ring-1 focus-visible:ring-primary/40 ${
-            mono || pretty ? "font-mono text-xs text-muted-foreground" : "font-sans text-sm text-foreground"
+            mono || pretty ? "font-mono text-caption text-muted-foreground" : "font-sans text-meta text-foreground"
           }`}
         >
           {preBody}
@@ -376,13 +376,13 @@ function RecordList({ records }: { records: TextRecord[] }) {
     return (
       <div
         tabIndex={0}
-        className="max-h-72 overflow-auto rounded-lg bg-muted/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
+        className="max-h-72 overflow-auto rounded-inner bg-fill/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
       >
-        <table className="min-w-full text-xs">
+        <table className="min-w-full text-caption">
           <thead>
             <tr>
               {shown[0].fields.map((f) => (
-                <th key={f.label} className="whitespace-nowrap px-2 py-1 text-left text-xs font-medium text-muted-foreground">
+                <th key={f.label} className="whitespace-nowrap px-2 py-1 text-left text-caption font-medium text-muted-foreground">
                   {f.label}
                 </th>
               ))}
@@ -394,7 +394,7 @@ function RecordList({ records }: { records: TextRecord[] }) {
                 {r.fields.map((f, j) => (
                   <td key={j} className="whitespace-nowrap px-2 py-1 text-muted-foreground">
                     {f.url ? (
-                      <a href={f.value} target="_blank" rel="noopener noreferrer" className="text-link underline decoration-border-strong underline-offset-2 transition-colors hover:decoration-current">
+                      <a href={f.value} target="_blank" rel="noopener noreferrer" className="text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-current">
                         {hostOf(f.value) ?? f.value}
                       </a>
                     ) : (
@@ -407,7 +407,7 @@ function RecordList({ records }: { records: TextRecord[] }) {
           </tbody>
         </table>
         {records.length > shown.length && (
-          <p className="mt-2 text-xs text-muted-foreground">{t("more", { count: records.length - shown.length })}</p>
+          <p className="mt-2 text-caption text-muted-foreground">{t("more", { count: records.length - shown.length })}</p>
         )}
       </div>
     );
@@ -416,7 +416,7 @@ function RecordList({ records }: { records: TextRecord[] }) {
   return (
     <div
       tabIndex={0}
-      className="max-h-72 overflow-auto rounded-lg bg-muted/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
+      className="max-h-72 overflow-auto rounded-inner bg-fill/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
     >
       <ol className="space-y-3">
         {shown.map((r, i) => {
@@ -431,21 +431,21 @@ function RecordList({ records }: { records: TextRecord[] }) {
                   href={link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm font-medium leading-snug text-link [overflow-wrap:anywhere] underline decoration-border-strong underline-offset-2 transition-colors hover:decoration-current"
+                  className="text-meta font-medium leading-snug text-foreground [overflow-wrap:anywhere] underline decoration-border underline-offset-2 transition-colors hover:decoration-current"
                 >
                   {head.value}
                 </a>
               ) : (
-                <div className="text-sm font-medium leading-snug text-foreground [overflow-wrap:anywhere]">{head.value}</div>
+                <div className="text-meta font-medium leading-snug text-foreground [overflow-wrap:anywhere]">{head.value}</div>
               )}
               {body.map((f, j) => (
-                <p key={j} className="mt-0.5 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+                <p key={j} className="mt-0.5 text-caption leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
                   {f.value}
                   {f.clipped ? ` ${t("clippedField")}` : ""}
                 </p>
               ))}
               {meta.length > 0 && (
-                <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                <p className="mt-0.5 text-caption text-muted-foreground [overflow-wrap:anywhere]">
                   {meta.map((f, j) => (
                     <span key={j}>
                       {j > 0 && " · "}
@@ -467,7 +467,7 @@ function RecordList({ records }: { records: TextRecord[] }) {
         })}
       </ol>
       {records.length > shown.length && (
-        <p className="mt-2 text-xs text-muted-foreground">{t("more", { count: records.length - shown.length })}</p>
+        <p className="mt-2 text-caption text-muted-foreground">{t("more", { count: records.length - shown.length })}</p>
       )}
     </div>
   );
@@ -480,12 +480,12 @@ function RecordList({ records }: { records: TextRecord[] }) {
 function TruncationNotice({ shown, total, showAll, onToggle }: { shown: number; total: number; showAll: boolean; onToggle: () => void }) {
   const t = useTranslations("chat.tool");
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
       {!showAll && <span>{t("truncated", { shown, total })}</span>}
       <button
         type="button"
         onClick={onToggle}
-        className="rounded-md font-medium underline-offset-2 transition-colors hover:text-foreground hover:underline"
+        className="rounded-chip font-medium underline-offset-2 transition-colors hover:text-foreground hover:underline"
       >
         {showAll ? t("showLess") : t("showAll")}
       </button>
@@ -501,7 +501,7 @@ function TruncationNotice({ shown, total, showAll, onToggle }: { shown: number; 
 function BlockLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="mb-1 flex min-h-[22px] items-center justify-between gap-2">
-      <span className="text-xs font-medium text-muted-foreground">{children}</span>
+      <span className="text-caption font-medium text-muted-foreground">{children}</span>
       {action}
     </div>
   );
@@ -520,11 +520,11 @@ function fence(text: string, lang: string): string {
 /** One side of an edit. */
 function DiffPane({ label, text, tone }: { label: string; text: string; tone: "before" | "after" }) {
   return (
-    <div className={tone === "before" ? "bg-destructive/10" : "bg-success/10"}>
-      <div className="px-2.5 pt-1.5 text-xs font-medium text-muted-foreground">{label}</div>
+    <div className={tone === "before" ? "bg-state-err/10" : "bg-state-done/10"}>
+      <div className="px-2.5 pt-1.5 text-caption font-medium text-muted-foreground">{label}</div>
       <pre
         tabIndex={0}
-        className="max-h-40 overflow-auto whitespace-pre-wrap break-words px-2.5 pb-2 font-mono text-xs leading-relaxed outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
+        className="max-h-40 overflow-auto whitespace-pre-wrap break-words px-2.5 pb-2 font-mono text-caption leading-relaxed outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
       >
         {/* A replacement that DELETES text leaves this side genuinely empty, which
             is the honest thing to show; the space only keeps the pane's height so
@@ -554,7 +554,7 @@ export function Invocation({ inv }: { inv: StepInvocation }) {
             before/after strings, so there is no line-level diff to draw without
             inventing one. The tints are a SECOND channel only — "Before"/"After"
             carry the meaning on their own, for a reader who cannot separate them. */}
-        <div className="divide-y divide-border overflow-hidden rounded-md border border-border">
+        <div className="divide-y divide-border overflow-hidden rounded-chip border border-border">
           <DiffPane label={t("before")} text={inv.before} tone="before" />
           <DiffPane label={t("after")} text={inv.after} tone="after" />
         </div>
@@ -598,13 +598,13 @@ export function Invocation({ inv }: { inv: StepInvocation }) {
 function FieldsGrid({ fields }: { fields: StepField[] }) {
   const t = useTranslations("chat.tool");
   return (
-    <dl className="grid grid-cols-[fit-content(10rem)_1fr] gap-x-4 gap-y-1 text-sm">
+    <dl className="grid grid-cols-[fit-content(10rem)_1fr] gap-x-4 gap-y-1 text-meta">
       {fields.map((f, i) => (
         <Fragment key={i}>
           <dt className="truncate text-muted-foreground">{f.label}</dt>
-          <dd className={`min-w-0 [overflow-wrap:anywhere] ${f.mono ? "font-mono text-xs leading-relaxed text-muted-foreground" : "text-foreground"}`}>
+          <dd className={`min-w-0 [overflow-wrap:anywhere] ${f.mono ? "font-mono text-caption leading-relaxed text-muted-foreground" : "text-foreground"}`}>
             {f.url ? (
-              <a href={f.value} target="_blank" rel="noopener noreferrer" className="text-link underline decoration-border-strong underline-offset-2 transition-colors hover:decoration-current">
+              <a href={f.value} target="_blank" rel="noopener noreferrer" className="text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-current">
                 {f.value}
               </a>
             ) : (
@@ -637,7 +637,7 @@ function TechDetails({ json }: { json: string }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="rounded-md text-xs text-muted-foreground underline decoration-border underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        className="rounded-chip text-caption text-muted-foreground underline decoration-border underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
         {t("techDetails")}
       </button>
@@ -647,7 +647,7 @@ function TechDetails({ json }: { json: string }) {
             <div className="absolute right-1 top-1"><CopyButton text={json} /></div>
             <pre
               tabIndex={0}
-              className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/50 px-2.5 py-1.5 font-mono text-xs leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
+              className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-inner bg-fill/50 px-2.5 py-1.5 font-mono text-caption leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
             >
               {body}
             </pre>
@@ -665,18 +665,18 @@ function TechDetails({ json }: { json: string }) {
  *  chips point into: number, linked title, domain, clamped snippet. */
 function SourceList({ sources }: { sources: NumberedSource[] }) {
   return (
-    <ol className="space-y-1.5 rounded-lg bg-muted/50 px-3 py-2">
+    <ol className="space-y-1.5 rounded-inner bg-fill/50 px-3 py-2">
       {sources.map((s) => (
-        <li key={s.n} className="flex min-w-0 items-baseline gap-2 text-sm">
+        <li key={s.n} className="flex min-w-0 items-baseline gap-2 text-meta">
           {/* bg-background inverts against the panel's muted/50 so the number is
               findable when matching a [N] chip back to its source; the min-width
               keeps one- and two-digit rows left-aligned. */}
-          <span className="min-w-[1.5rem] shrink-0 rounded-full border border-border bg-background px-1 text-center text-xs font-medium tabular-nums text-muted-foreground">{s.n}</span>
+          <span className="min-w-[1.5rem] shrink-0 rounded-full border border-border bg-background px-1 text-center text-caption font-medium tabular-nums text-muted-foreground">{s.n}</span>
           <span className="min-w-0">
-            <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-link underline decoration-border-strong underline-offset-2 transition-colors hover:decoration-current">{s.title}</a>
-            {hostOf(s.url) && <span className="ml-1.5 text-xs text-muted-foreground">{hostOf(s.url)}</span>}
-            {s.date && <span className="ml-1.5 text-xs text-muted-foreground">· {s.date}</span>}
-            {s.snippet && <span className="line-clamp-2 block text-xs leading-relaxed text-muted-foreground">{s.snippet}</span>}
+            <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-current">{s.title}</a>
+            {hostOf(s.url) && <span className="ml-1.5 text-caption text-muted-foreground">{hostOf(s.url)}</span>}
+            {s.date && <span className="ml-1.5 text-caption text-muted-foreground">· {s.date}</span>}
+            {s.snippet && <span className="line-clamp-2 block text-caption leading-relaxed text-muted-foreground">{s.snippet}</span>}
           </span>
         </li>
       ))}

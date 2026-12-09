@@ -18,7 +18,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { money, shortDate, relTime } from "./format";
-import { EffectBadge } from "@/components/shared/effect-badge";
+import { EffectBadge } from "@/components/ui/status-pill";
 import { ChartTooltip } from "@/components/shared/chart-tooltip";
 
 export type Tier = {
@@ -177,7 +177,7 @@ export function UserDialog({
         <DialogHeader className="gap-1 border-b px-6 py-4 pr-14">
           <DialogTitle className="truncate">{shown.name || shown.email}</DialogTitle>
           <DialogDescription className="truncate">{shown.email}</DialogDescription>
-          <p className="truncate text-sm text-muted-foreground">{meta}</p>
+          <p className="truncate text-meta text-muted-foreground">{meta}</p>
         </DialogHeader>
 
         {/* scrollbar-gutter keeps the reserved track out of the numbers on the
@@ -227,7 +227,7 @@ export function UserDialog({
                   identifies nothing anyway. Once an admin has created tiers of
                   their own, their names show as written. */}
               {tiers.length < 2 ? (
-                <span className="text-sm text-muted-foreground">{t("defaultTier")}</span>
+                <span className="text-meta text-muted-foreground">{t("defaultTier")}</span>
               ) : (
                 <Select
                   value={tierValue}
@@ -250,7 +250,7 @@ export function UserDialog({
                 conversation the chat route deliberately refuses them. */}
             {detail && detail.workload.chats > 0 && (
               <Field label={t("workloadLabel")}>
-                <span className="text-sm tabular-nums text-muted-foreground">
+                <span className="text-meta tabular-nums text-muted-foreground">
                   {t("workloadValue", { chats: detail.workload.chats, projects: detail.workload.projects })}
                 </span>
               </Field>
@@ -258,21 +258,21 @@ export function UserDialog({
             </div>
 
             {exceptions.length === 0 ? (
-              <p className="pt-2 text-sm text-muted-foreground">{t("noExceptions")}</p>
+              <p className="pt-2 text-meta text-muted-foreground">{t("noExceptions")}</p>
             ) : (
               <ul className="divide-y border-t">
                 {exceptions.map((ex) => {
                   const win = explainPolicy(visibleRows, ex.capabilityType as CapabilityType, ex.capabilityKey);
                   const effect = win?.effect ?? ex.effect;
                   return (
-                    <li key={ex.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                    <li key={ex.id} className="flex items-center justify-between gap-2 py-2.5 text-meta">
                       <span className="min-w-0 truncate">
                         <span className="text-muted-foreground">{t(`capType.${ex.capabilityType}`)} · </span>
                         {ex.capabilityKey}
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5">
                         <EffectBadge effect={effect} label={t(`effects.${effect}`)} />
-                        <span className="text-xs text-muted-foreground">{t(`scopeWon.${win?.scope ?? "user"}`)}</span>
+                        <span className="text-caption text-muted-foreground">{t(`scopeWon.${win?.scope ?? "user"}`)}</span>
                       </span>
                     </li>
                   );
@@ -297,7 +297,7 @@ export function UserDialog({
                       {/* Nothing spent is the common case and not news: a column of
                           three black zeros pulled the eye off the one row that had a
                           figure in it. */}
-                      <span className={cn("text-sm tabular-nums", w.used === 0 && "text-muted-foreground")}>
+                      <span className={cn("text-meta tabular-nums", w.used === 0 && "text-muted-foreground")}>
                         {money(locale, w.used)}
                         {w.limit != null && <span className="text-muted-foreground"> / {money(locale, w.limit)}</span>}
                       </span>
@@ -307,31 +307,31 @@ export function UserDialog({
                 ))}
                 <Sparkline series={detail.series} days={30} locale={locale} t={t} />
                 <Field label={t("turnsCompleted")}>
-                  <span className="text-sm tabular-nums">{detail.completed}</span>
+                  <span className="text-meta tabular-nums">{detail.completed}</span>
                 </Field>
                 <Field label={t("turnsFailed")}>
                   {/* Stays a number. Linking it would have led into someone else's
                       chat — a 404 for the admin, and a promise the product does
                       not keep. Failures worth investigating are on the Activity
                       page, which is written for an admin to read. */}
-                  <span className={`text-sm tabular-nums ${detail.failed > 0 ? "text-warning-text" : ""}`}>{detail.failed}</span>
+                  <span className={`text-meta tabular-nums ${detail.failed > 0 ? "text-state-need" : ""}`}>{detail.failed}</span>
                 </Field>
                 {detail.topModels.map((m) => (
                   <Field key={m.model} label={m.model}>
-                    <span className="text-sm tabular-nums text-muted-foreground">{money(locale, m.cost)}</span>
+                    <span className="text-meta tabular-nums text-muted-foreground">{money(locale, m.cost)}</span>
                   </Field>
                 ))}
                 <div className="py-2.5">
                   <Link
                     href={`/settings/usage?userId=${encodeURIComponent(shown.id)}`}
-                    className="text-sm text-link underline underline-offset-4"
+                    className="text-meta text-foreground underline underline-offset-4"
                   >
                     {t("openUsage")}
                   </Link>
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">{t("detailUnavailable")}</p>
+              <p className="text-meta text-muted-foreground">{t("detailUnavailable")}</p>
             )}
           </section>
           </div>
@@ -347,7 +347,7 @@ export function UserDialog({
               type="button"
               onClick={() => setSecurityOpen((v) => !v)}
               aria-expanded={securityOpen}
-              className="flex w-full items-center gap-1.5 rounded-md text-left text-sm font-semibold tracking-tight"
+              className="flex w-full items-center gap-1.5 rounded-chip text-left text-meta font-semibold"
             >
               <ChevronRight className={`size-4 text-muted-foreground transition-transform motion-reduce:transition-none ${securityOpen ? "rotate-90" : ""}`} />
               {t("securityTitle")}
@@ -358,7 +358,7 @@ export function UserDialog({
                   <>
                     <ul className="divide-y">
                       {detail.sessions.map((s) => (
-                        <li key={s.id} className="py-2.5 text-sm">
+                        <li key={s.id} className="py-2.5 text-meta">
                           <div className="flex justify-between gap-2">
                             <span className="text-muted-foreground">{t("sessionSeen", { when: relTime(locale, s.updatedAt) })}</span>
                             <span className="tabular-nums text-muted-foreground">{shortDate(locale, s.createdAt)}</span>
@@ -367,18 +367,18 @@ export function UserDialog({
                         </li>
                       ))}
                     </ul>
-                    <Button variant="outline" size="sm" onClick={revokeSessions} disabled={busy}>{t("revokeAll")}</Button>
+                    <Button variant="fill" size="dense" onClick={revokeSessions} disabled={busy}>{t("revokeAll")}</Button>
                   </>
                 ) : (
-                  <p className="text-sm text-muted-foreground">{t("noSessions")}</p>
+                  <p className="text-meta text-muted-foreground">{t("noSessions")}</p>
                 )}
 
                 {audit.length > 0 && (
                   <div className="space-y-1.5">
-                    <p className="text-sm font-medium text-muted-foreground">{t("historyTitle")}</p>
+                    <p className="text-meta font-medium text-muted-foreground">{t("historyTitle")}</p>
                     <ul className="divide-y">
                       {audit.slice(0, 8).map((e) => (
-                        <li key={e.id} className="flex justify-between gap-3 py-2 text-sm">
+                        <li key={e.id} className="flex justify-between gap-3 py-2 text-meta">
                           <span className="min-w-0 truncate">{historyLabel(e.action, e.detail, t)}{e.actorName ? ` — ${e.actorName}` : ""}</span>
                           <span className="shrink-0 tabular-nums text-muted-foreground">{shortDate(locale, e.createdAt)}</span>
                         </li>
@@ -395,12 +395,12 @@ export function UserDialog({
             a scroll that has to be travelled first. */}
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-t px-6 py-4">
               {shown.status === "suspended" ? (
-                <Button variant="outline" size="sm" onClick={() => mutate({ status: "active" }, { status: "active" }, t("reactivated"))} disabled={busy}>
+                <Button variant="fill" size="dense" onClick={() => mutate({ status: "active" }, { status: "active" }, t("reactivated"))} disabled={busy}>
                   {t("reactivate")}
                 </Button>
               ) : (
                 <AlertDialog>
-                  <AlertDialogTrigger render={<Button variant="outline" size="sm" className="text-warning-text hover:text-warning-text" disabled={busy}>{t("suspend")}</Button>} />
+                  <AlertDialogTrigger render={<Button variant="fill" size="dense" className="text-state-need hover:text-state-need" disabled={busy}>{t("suspend")}</Button>} />
                   <AlertDialogContent>
                     <AlertDialogHeader>
                       <AlertDialogTitle>{t("suspendTitle", { name: shown.name || shown.email })}</AlertDialogTitle>
@@ -415,7 +415,7 @@ export function UserDialog({
               )}
 
               <AlertDialog>
-                <AlertDialogTrigger render={<Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive-text" disabled={busy}><Trash2 />{t("remove")}</Button>} />
+                <AlertDialogTrigger render={<Button variant="ghost" size="dense" className="text-muted-foreground hover:text-state-err" disabled={busy}><Trash2 />{t("remove")}</Button>} />
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>{t("removeTitle", { name: shown.name || shown.email })}</AlertDialogTitle>
@@ -423,7 +423,7 @@ export function UserDialog({
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                    <AlertDialogAction variant="destructive-solid" onClick={remove}>{t("remove")}</AlertDialogAction>
+                    <AlertDialogAction variant="danger" onClick={remove}>{t("remove")}</AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
@@ -440,14 +440,14 @@ export function UserDialog({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-11 items-center justify-between gap-4 py-1">
-      <span className="min-w-0 truncate text-sm text-muted-foreground">{label}</span>
-      <div className="flex shrink-0 items-center text-sm">{children}</div>
+      <span className="min-w-0 truncate text-meta text-muted-foreground">{label}</span>
+      <div className="flex shrink-0 items-center text-meta">{children}</div>
     </div>
   );
 }
 
 function GroupTitle({ children }: { children: React.ReactNode }) {
-  return <h3 className="text-sm font-semibold tracking-tight">{children}</h3>;
+  return <h3 className="text-meta font-semibold">{children}</h3>;
 }
 
 /**
@@ -527,9 +527,9 @@ function Sparkline({ series, days, locale, t }: { series: { day: string; cost: n
 function Bar({ pct }: { pct: number }) {
   const over80 = pct >= 80;
   return (
-    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+    <div className="h-1.5 overflow-hidden rounded-full bg-fill">
       <div
-        className={`h-full rounded-full ${over80 ? "bg-warning-text" : "bg-primary/70"}`}
+        className={`h-full rounded-full ${over80 ? "bg-state-need" : "bg-primary/70"}`}
         style={{ width: `${Math.min(100, pct)}%` }}
       />
     </div>
@@ -542,11 +542,11 @@ function Bar({ pct }: { pct: number }) {
 function StatusBadge({ status, t }: { status: string; t: ReturnType<typeof useTranslations> }) {
   const known = status === "active" || status === "pending" || status === "suspended" || status === "rejected";
   return (
-    <span className="flex items-center gap-2 text-sm">
+    <span className="flex items-center gap-2 text-meta">
       {status === "active" ? (
         <Check className="size-4 shrink-0 text-state-done" aria-hidden />
       ) : status === "suspended" ? (
-        <span className="grid size-4 shrink-0 place-items-center rounded-full bg-state-err text-[11px] font-bold leading-none text-background" aria-hidden>!</span>
+        <span className="grid size-4 shrink-0 place-items-center rounded-full bg-state-err text-caption font-bold leading-none text-background" aria-hidden>!</span>
       ) : (
         <span className={cn("size-2 shrink-0 rounded-full", status === "pending" ? "bg-state-need" : "bg-muted-foreground")} aria-hidden />
       )}

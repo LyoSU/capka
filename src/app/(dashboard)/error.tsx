@@ -1,6 +1,6 @@
 "use client"; // Error boundaries must be Client Components
 
-import { ErrorState } from "@/components/shared/error-state";
+import { ErrorState } from "@/components/ui/error-state";
 
 /**
  * Dashboard error boundary. Because `error.tsx` does not wrap its own segment's

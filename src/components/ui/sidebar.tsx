@@ -3,7 +3,6 @@
 import * as React from "react"
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
-import { cva, type VariantProps } from "class-variance-authority"
 import { useTranslations } from "next-intl"
 
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -27,10 +26,10 @@ import { PanelLeftIcon, XIcon } from "lucide-react"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH = "18rem"
-// Full-screen on mobile: the nav opens as a whole page, not a half-width drawer
-// peeking over the content — reads as a proper screen on a phone.
-const SIDEBAR_WIDTH_MOBILE = "100dvw"
+// A 248px glass panel inside a 12px margin.
+const SIDEBAR_WIDTH = "17rem"
+// A glass panel floating 8px off the phone's edges, the page dimmed behind it.
+const SIDEBAR_WIDTH_MOBILE = "min(20rem, calc(100dvw - 1rem))"
 // 60px: a 44px nav row plus the header/footer's 8px padding each side.
 const SIDEBAR_WIDTH_ICON = "3.75rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
@@ -186,7 +185,7 @@ function Sidebar({
       <div
         data-slot="sidebar"
         className={cn(
-          "flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground",
+          "flex h-full w-(--sidebar-width) flex-col",
           className
         )}
         {...props}
@@ -204,10 +203,8 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="border-0 bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
-          // Inline width/maxWidth beat SheetContent's built-in `w-3/4` +
-          // `sm:max-w-sm` (whose `[data-side=left]` variant out-specifies any
-          // class we'd add), so the mobile nav truly fills the screen.
+          glass
+          className="p-0"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -225,8 +222,8 @@ function Sidebar({
             render={
               <Button
                 variant="ghost"
-                size="icon-pill"
-                className="absolute top-3 right-3 z-10"
+                size="icon"
+                className="absolute top-2.5 right-2.5 z-10"
               />
             }
           >
@@ -241,7 +238,7 @@ function Sidebar({
 
   return (
     <div
-      className="group peer hidden text-sidebar-foreground md:block"
+      className="group peer hidden md:block"
       style={width ? ({ "--sidebar-width": width } as React.CSSProperties) : undefined}
       data-resizing={resizing ? "true" : undefined}
       data-state={state}
@@ -290,7 +287,7 @@ function Sidebar({
           // descendants anyway, so viewport-relative positioning would be wrong.
           className={cn(
             "relative flex size-full flex-col",
-            variant === "floating" ? "glass rounded-4xl" : "bg-sidebar"
+            variant === "floating" ? "glass rounded-panel" : "bg-card"
           )}
         >
           {children}
@@ -317,7 +314,7 @@ function SidebarTrigger({
         data-sidebar="trigger"
         data-slot="sidebar-trigger"
         variant="ghost"
-        size="icon-pill"
+        size="icon-dense"
         className={cn("text-muted-foreground [&_svg]:stroke-[1.7]", className)}
         onClick={(event) => {
           onClick?.(event)
@@ -407,7 +404,7 @@ function SidebarGroupLabel({
     props: mergeProps<"div">(
       {
         className: cn(
-          "flex h-9 pointer-coarse:h-11 shrink-0 items-center rounded-[14px] px-3 text-sm font-medium text-muted-foreground ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-strong group-data-[collapsible=icon]:-mt-9 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+          "flex h-dense shrink-0 items-center rounded-row px-3 text-caption font-medium text-faint outline-hidden transition-[margin,opacity] duration-200 ease-strong group-data-[collapsible=icon]:-mt-9 group-data-[collapsible=icon]:opacity-0 [&>svg]:size-4 [&>svg]:shrink-0",
           className
         ),
       },
@@ -429,7 +426,7 @@ function SidebarGroupContent({
     <div
       data-slot="sidebar-group-content"
       data-sidebar="group-content"
-      className={cn("w-full text-sm", className)}
+      className={cn("w-full text-ui", className)}
       {...props}
     />
   )
@@ -457,48 +454,15 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
   )
 }
 
-const sidebarMenuButtonVariants = cva(
-  // A nav row is drawn by TONE, not by weight: every row is the same 15px/500.
-  // Rest is muted with no fill, hover takes the quiet `--hover` step, press the
-  // `--hover-strong` one, and the current row is a solid ink fill — the
-  // selection language of the whole UI, not a grey tint. Rows are plain fills on
-  // the glass panel, never glass themselves. 44px tall, 14px radius, 12px gap,
-  // 20px icons at a 1.7 stroke.
-  // The row reserves room for its ⋯ action only while that action can show
-  // (hover, focus inside, menu open; always below `sm` with a mouse, where it
-  // never fades — a touch screen hides it and uses long-press instead), so at
-  // rest a long title gets the full width.
-  "peer/menu-button group/menu-button flex w-full items-center gap-3 overflow-hidden rounded-[14px] px-3 py-2 text-left text-sm font-medium text-muted-foreground ring-sidebar-ring outline-hidden transition-[width,height,padding,background-color,color] duration-150 ease-strong motion-reduce:transition-none max-sm:not-pointer-coarse:group-has-data-[sidebar=menu-action]/menu-item:pr-9 sm:group-hover/menu-item:pr-9 sm:group-focus-within/menu-item:pr-9 sm:group-has-data-[popup-open]/menu-item:pr-9 group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:p-3! hover:bg-hover hover:text-foreground focus-visible:ring-2 active:bg-hover-strong active:text-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-hover data-open:hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:hover:text-primary-foreground data-active:active:bg-primary data-active:[&_svg]:text-current [&_svg:not([class*='size-'])]:size-5 [&_svg]:shrink-0 [&_svg]:stroke-[1.7] [&>span:last-child]:truncate",
-  {
-    variants: {
-      variant: {
-        default: "hover:bg-hover hover:text-foreground",
-        // Was `shadow-[0_0_0_1px_hsl(var(--sidebar-border))]` — a leftover from the
-        // HSL-triplet era of these variables. Our tokens hold full `oklch(...)`
-        // colours, so `hsl(oklch(...))` was invalid and the browser dropped the
-        // whole declaration: this variant has been rendering with no edge at all.
-        outline:
-          "bg-background shadow-btn hover:bg-hover hover:text-foreground",
-      },
-      // The navigation rung: 44px by default — a full touch target, above the
-      // menus' 40. `lg` stays a 48px header row.
-      size: {
-        default: "h-11 text-[15px]",
-        lg: "h-12 text-sm group-data-[collapsible=icon]:p-0!",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  }
-)
+/** A nav row: 44px, 14px corner, 15px/500 ink at rest, the fill on hover, solid
+ *  ink when current. The row reserves room for its ⋯ only while that can show,
+ *  so at rest a long title gets the full width. */
+const sidebarMenuButton =
+  "peer/menu-button group/menu-button flex h-control w-full items-center gap-3 overflow-hidden rounded-row px-3 text-left text-ui font-medium text-foreground outline-offset-[-2px] transition-[width,height,padding,background-color,color] duration-150 ease-strong motion-reduce:transition-none max-sm:not-pointer-coarse:group-has-data-[sidebar=menu-action]/menu-item:pr-9 sm:group-hover/menu-item:pr-9 sm:group-focus-within/menu-item:pr-9 sm:group-has-data-[popup-open]/menu-item:pr-9 group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:p-3! hover:bg-fill active:bg-fill-strong disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-fill data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:active:bg-primary data-active:[&_svg]:text-current [&_svg:not([class*='size-'])]:size-5 [&_svg]:shrink-0 [&_svg]:stroke-[1.7] [&_svg]:text-muted-foreground [&>span:last-child]:truncate"
 
 function SidebarMenuButton({
   render,
   isActive = false,
-  variant = "default",
-  size = "default",
   tooltip,
   className,
   ...props
@@ -506,13 +470,13 @@ function SidebarMenuButton({
   React.ComponentProps<"button"> & {
     isActive?: boolean
     tooltip?: string | React.ComponentProps<typeof TooltipContent>
-  } & VariantProps<typeof sidebarMenuButtonVariants>) {
+  }) {
   const { isMobile, state } = useSidebar()
   const comp = useRender({
     defaultTagName: "button",
     props: mergeProps<"button">(
       {
-        className: cn(sidebarMenuButtonVariants({ variant, size }), className),
+        className: cn(sidebarMenuButton, className),
       },
       props
     ),
@@ -520,7 +484,6 @@ function SidebarMenuButton({
     state: {
       slot: "sidebar-menu-button",
       sidebar: "menu-button",
-      size,
       active: isActive,
     },
   })

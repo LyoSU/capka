@@ -63,17 +63,17 @@ export default function GithubTokenField() {
   if (!loaded) return null;
 
   return (
-    <div className="space-y-2 rounded-3xl bg-card p-4 shadow-hairline">
+    <div className="space-y-2 rounded-card bg-card p-4 shadow-paper">
       <div className="flex items-center gap-2">
-        <p className="text-sm font-medium">{t("tokenTitle")}</p>
+        <p className="text-meta font-medium">{t("tokenTitle")}</p>
         {configured && (
-          <span className="flex items-center gap-1 text-xs text-success">
+          <span className="flex items-center gap-1 text-caption text-state-done">
             <Check className="size-3.5" />
             {t("tokenConfigured")}
           </span>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">{t("tokenHint")}</p>
+      <p className="text-caption text-muted-foreground">{t("tokenHint")}</p>
       <div className="flex gap-2">
         <Input
           type="password"
@@ -83,11 +83,11 @@ export default function GithubTokenField() {
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && save()}
         />
-        <Button size="sm" onClick={save} disabled={busy || !value.trim()}>
+        <Button size="dense" onClick={save} disabled={busy || !value.trim()}>
           {busy ? <Loader2 className="animate-spin" /> : t("tokenSave")}
         </Button>
         {configured && (
-          <Button size="sm" variant="ghost" onClick={clear} disabled={busy}>
+          <Button size="dense" variant="ghost" onClick={clear} disabled={busy}>
             {t("tokenClear")}
           </Button>
         )}

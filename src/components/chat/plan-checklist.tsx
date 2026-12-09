@@ -21,7 +21,7 @@ export function PlanChecklist({ steps, live }: { steps: PlanStep[]; live?: boole
       {steps.map((s, i) => (
         <li
           key={`${i}:${s.title}`}
-          className={cn("flex items-start gap-2.5 text-sm", i >= initial && "animate-fade-up")}
+          className={cn("flex items-start gap-2.5 text-meta", i >= initial && "animate-fade-up")}
           style={i >= initial ? ({ "--i": i - initial } as React.CSSProperties) : undefined}
         >
           <span className="sr-only">{t(`planStep.${s.status}`, { title: s.title })}</span>

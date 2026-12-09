@@ -10,7 +10,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { SettingsPage, SettingsSection, SettingsGroup, SettingsRow, SettingsSkeleton } from "@/components/settings/shell";
+import { SettingsPage, SettingsSkeleton } from "@/components/settings/shell";
+import { Group, Section, SettingRow } from "@/components/ui/group";
 import { AgentModeSection } from "@/components/settings/agent-mode";
 import { TelegramBotSection } from "./telegram-bot-section";
 import { useSetting } from "@/hooks/use-setting";
@@ -116,7 +117,7 @@ export default function AgentSettingsPage() {
     else toast.error(t("saveFailed"));
   };
 
-  if (!isAdmin) return <p className="text-sm text-muted-foreground">{t("adminOnly")}</p>;
+  if (!isAdmin) return <p className="text-meta text-muted-foreground">{t("adminOnly")}</p>;
 
   if (profile === null || autonomy.loading || instructions.loading) {
     return <SettingsSkeleton rows={2} />;
@@ -124,7 +125,7 @@ export default function AgentSettingsPage() {
 
   return (
     <SettingsPage title={t("title")} description={t("subtitle")}>
-      <SettingsSection title={t("instructions.title")} description={t("instructions.desc")} footnote={t("instructions.note")}>
+      <Section title={t("instructions.title")} description={t("instructions.desc")} footnote={t("instructions.note")}>
         <Textarea
           id="agent-instructions"
           value={instructions.value}
@@ -134,19 +135,19 @@ export default function AgentSettingsPage() {
         />
         {instructions.dirty && (
           <div className="flex justify-end">
-            <Button size="sm" onClick={saveInstructions} className="animate-step-in">
+            <Button size="dense" onClick={saveInstructions} className="animate-step-in">
               {tc("save")}
             </Button>
           </div>
         )}
-      </SettingsSection>
+      </Section>
 
-      <SettingsSection title={t("abilities.title")} description={t("abilities.desc")}>
-        <SettingsGroup>
+      <Section title={t("abilities.title")} description={t("abilities.desc")}>
+        <Group>
           {/* The ceiling's `sandbox` bit, shown as its own row as well as inside the
               mode section's advanced list. Two views of one value, not two values:
               this is the switch an admin comes here looking for. */}
-          <SettingsRow
+          <SettingRow
             id="sandbox-enabled"
             title={t("abilities.sandbox")}
             hint={t("abilities.sandboxHint")}
@@ -162,17 +163,17 @@ export default function AgentSettingsPage() {
               />
             }
           />
-          <SettingsRow
+          <SettingRow
             id="agent-autonomy"
             title={t("autonomy.title")}
             hint={t("autonomy.hint")}
             onLabelClick={() => toggleAutonomy(autonomy.value !== "autonomous")}
             control={<Switch checked={autonomy.value === "autonomous"} onCheckedChange={toggleAutonomy} />}
           />
-        </SettingsGroup>
-      </SettingsSection>
+        </Group>
+      </Section>
 
-      <SettingsSection title={t("mode.title")} description={t("mode.desc")}>
+      <Section title={t("mode.title")} description={t("mode.desc")}>
         <div id="agent-mode" className="scroll-mt-24">
           <AgentModeSection
             scope="org"
@@ -182,7 +183,7 @@ export default function AgentSettingsPage() {
             hasInstructions={!!instructions.value.trim()}
           />
         </div>
-      </SettingsSection>
+      </Section>
 
       {/* How people reach the assistant, from the retired Integrations page. */}
       <TelegramBotSection />

@@ -80,7 +80,7 @@ export function MessageEditor({
 
   return (
     <div className="w-full">
-      <div className="overflow-hidden rounded-2xl bg-card shadow-panel focus-within:ring-2 focus-within:ring-ring">
+      <div className="overflow-hidden rounded-menu bg-card shadow-paper focus-within:ring-2 focus-within:ring-ring">
         <AttachmentTray
           files={attachments.files}
           chatId={chatId}
@@ -122,7 +122,7 @@ export function MessageEditor({
           // as on a desktop: the box never eats more than a third of the screen.
           // `dvh`, never `vh` — mobile Safari's `vh` ignores the browser chrome,
           // so a third of `vh` is more than a third of what the user can see.
-          className="max-h-[33dvh] w-full resize-none bg-transparent px-4 py-3 text-base focus:outline-none"
+          className="max-h-[33dvh] w-full resize-none bg-transparent px-4 py-3 text-body focus:outline-none"
         />
       </div>
 
@@ -142,21 +142,21 @@ export function MessageEditor({
             optional step, saving is the one being confirmed. */}
         <Button
           variant="ghost"
-          size={isMobile ? "icon-pill" : "pill"}
+          size={isMobile ? "icon" : "default"}
           className="mr-auto"
           onClick={() => fileInputRef.current?.click()}
         >
           <Paperclip />
           <span className={isMobile ? "sr-only" : undefined}>{t("input.attach")}</span>
         </Button>
-        <Button variant="ghost" size="pill" onClick={onCancel}>
+        <Button variant="ghost" size="default" onClick={onCancel}>
           {tCommon("cancel")}
         </Button>
         {/* Held while a file is still in flight, exactly like the composer's send:
             saving now would point the message at a file the sandbox doesn't have
             yet, and the model would be handed a name with nothing behind it. */}
         <Button
-          size="pill"
+          size="default"
           onClick={save}
           disabled={attachments.hasUploading}
           title={attachments.hasUploading ? t("input.uploadingWait") : undefined}

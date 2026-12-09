@@ -2,14 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import {
-  SettingsPage,
-  SettingsSection,
-  SettingsSkeleton,
-  SettingsEmpty,
-  SettingsError,
-  SettingsChoice,
-} from "@/components/settings/shell";
+import { SettingsPage, SettingsSkeleton, SettingsError } from "@/components/settings/shell";
+import { Section } from "@/components/ui/group";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Choice } from "@/components/ui/choice";
 import { Loader2, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -117,28 +113,28 @@ export default function BillingPage() {
   return (
     <SettingsPage title={t("title")} description={t("subtitle")}>
       {/* Provider key mode */}
-      <SettingsSection title={t("mode.title")} description={t("mode.desc")}>
-        <SettingsChoice
+      <Section title={t("mode.title")} description={t("mode.desc")}>
+        <Choice
           value={keyMode}
           onChange={saveMode}
           disabled={savingMode}
           label={t("mode.title")}
           options={MODES.map((m) => ({ key: m, label: t(`mode.${m}.label`), hint: t(`mode.${m}.desc`) }))}
         />
-      </SettingsSection>
+      </Section>
 
       {/* Default spend limits (shared key only) */}
-      <SettingsSection title={t("limits.title")} description={t("limits.desc")}>
+      <Section title={t("limits.title")} description={t("limits.desc")}>
         {keyMode === "own_only" ? (
-          <SettingsEmpty icon={KeyRound} title={t("limits.ownOnlyTitle")} hint={t("limits.ownOnlyNote")} />
+          <EmptyState card icon={KeyRound} title={t("limits.ownOnlyTitle")} hint={t("limits.ownOnlyNote")} />
         ) : (
           <>
             {/* Instance-wide monthly budget — the org's whole shared-key bill.
                 Drives the analytics overrun trigger and "% of budget" line. */}
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">{t("budget.label")}</label>
+              <label className="text-meta font-medium">{t("budget.label")}</label>
               <div className="relative max-w-[12rem]">
-                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
+                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-meta text-muted-foreground">$</span>
                 <Input
                   type="number"
                   min="0"
@@ -149,7 +145,7 @@ export default function BillingPage() {
                   className="pl-6"
                 />
               </div>
-              <p className="text-sm text-muted-foreground">{t("budget.hint")}</p>
+              <p className="text-meta text-muted-foreground">{t("budget.hint")}</p>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {([
@@ -158,9 +154,9 @@ export default function BillingPage() {
                 ["limitMonth", limitMonth, setLimitMonth, t("limits.window.m1")],
               ] as const).map(([key, val, set, lbl]) => (
                 <div key={key} className="space-y-1.5">
-                  <label className="text-sm font-medium">{lbl}</label>
+                  <label className="text-meta font-medium">{lbl}</label>
                   <div className="relative">
-                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-meta text-muted-foreground">$</span>
                     <Input
                       type="number"
                       min="0"
@@ -174,10 +170,10 @@ export default function BillingPage() {
                 </div>
               ))}
             </div>
-            <p className="text-sm text-muted-foreground">{t("limits.hint")}</p>
+            <p className="text-meta text-muted-foreground">{t("limits.hint")}</p>
             {limitsDirty && (
               <div className="flex justify-end">
-                <Button size="sm" onClick={saveLimits} disabled={savingLimits} className="animate-step-in">
+                <Button size="dense" onClick={saveLimits} disabled={savingLimits} className="animate-step-in">
                   {savingLimits && <Loader2 className="animate-spin" />}
                   {tc("save")}
                 </Button>
@@ -185,7 +181,7 @@ export default function BillingPage() {
             )}
           </>
         )}
-      </SettingsSection>
+      </Section>
       {/* The per-user tiers section that stood here was an empty state promising
           a feature "soon". A settings page is not a roadmap: a heading with
           nothing under it to decide is one more thing to read and be unsure of. */}

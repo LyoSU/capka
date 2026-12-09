@@ -12,15 +12,9 @@ import { Switch } from "@/components/ui/switch";
 import { MemoryArchive, MemoryConflicts } from "@/components/settings/memory-review";
 import { MemoryRules } from "@/components/settings/memory-rules";
 import { MemoryTopicDetail, MemoryTopicList, MemoryUnfiled, TopicRows } from "@/components/settings/memory-topics";
-import {
-  SettingsEmpty,
-  SettingsError,
-  SettingsGroup,
-  SettingsPage,
-  SettingsRow,
-  SettingsSection,
-  SettingsSkeleton,
-} from "@/components/settings/shell";
+import { SettingsError, SettingsPage, SettingsSkeleton } from "@/components/settings/shell";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Group, Section, SettingRow } from "@/components/ui/group";
 import { parseAgentProfile, type AgentProfile } from "@/lib/agents/profile";
 import type { ScopeView, TopicView } from "@/lib/vault/memory-page";
 
@@ -111,14 +105,14 @@ function ProjectMemory({ scopes, archiveExpiresAt, onOpen, onChanged }: {
   const t = useTranslations("settings.memory");
   if (!scopes.length) return null;
   return (
-    <SettingsSection title={t("sectionProjects")}>
+    <Section title={t("sectionProjects")}>
       <div className="space-y-8">
         {scopes.map((scope) => (
           <div key={scope.projectId} className="space-y-4">
             {/* One level below a section title, and above rows that share its size: the
                 project's name is a label over a list, not a heading competing with
                 "Projects" above it. */}
-            <h4 className="text-sm font-medium text-muted-foreground">{scope.projectName}</h4>
+            <h4 className="text-meta font-medium text-muted-foreground">{scope.projectName}</h4>
             <MemoryRules title={t("projectRulesTitle")} rules={scope.rules} projectId={scope.projectId} onChanged={onChanged} />
             <MemoryConflicts conflicts={scope.conflicts} onChanged={onChanged} />
             <TopicRows topics={scope.topics} onOpen={onOpen} />
@@ -127,7 +121,7 @@ function ProjectMemory({ scopes, archiveExpiresAt, onOpen, onChanged }: {
           </div>
         ))}
       </div>
-    </SettingsSection>
+    </Section>
   );
 }
 
@@ -183,21 +177,21 @@ function ForgetEverything({ facts, onChanged }: { facts: number; onChanged: () =
   };
 
   return (
-    <SettingsSection title={t("resetTitle")} description={t("resetHint")}>
+    <Section title={t("resetTitle")} description={t("resetHint")}>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogTrigger render={<Button variant="destructive" disabled={busy}>{t("reset")}</Button>} />
-        <AlertDialogContent size="sm">
+        <AlertDialogTrigger render={<Button variant="danger" disabled={busy}>{t("reset")}</Button>} />
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("resetConfirm")}</AlertDialogTitle>
             <AlertDialogDescription>{t("resetConfirmBody", { facts })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive-solid" onClick={forgetAll}>{t("reset")}</AlertDialogAction>
+            <AlertDialogAction variant="danger" onClick={forgetAll}>{t("reset")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </SettingsSection>
+    </Section>
   );
 }
 
@@ -319,8 +313,8 @@ export default function MemoryPage() {
           with one way back, and a settings row left visible above it would read as a
           setting belonging to the file. */}
       {!open && (
-        <SettingsGroup>
-          <SettingsRow
+        <Group>
+          <SettingRow
             id="memory-enabled"
             title={t("enabled")}
             hint={lockedOff ? t("enabledLocked") : t("enabledHint")}
@@ -334,7 +328,7 @@ export default function MemoryPage() {
               />
             }
           />
-        </SettingsGroup>
+        </Group>
       )}
 
       {error ? (
@@ -347,7 +341,7 @@ export default function MemoryPage() {
               can type. Shown even when nothing else is saved yet. */}
           <MemoryRules title={t("rulesTitle")} rules={own?.rules ?? []} onChanged={load} />
           {nothingYet ? (
-            <SettingsEmpty title={t("emptyTitle")} hint={t("empty")} />
+            <EmptyState card title={t("emptyTitle")} hint={t("empty")} />
           ) : (
             <>
               {own && (

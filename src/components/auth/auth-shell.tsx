@@ -30,25 +30,25 @@ export function AuthShell({
       <ClawMark className="pointer-events-none absolute left-1/2 top-1/2 h-[165vmin] w-[165vmin] -translate-x-1/2 -translate-y-1/2 text-foreground opacity-[0.03]" />
 
       <div className="relative flex min-h-dvh items-center justify-center px-5 py-12">
-        <div className="animate-card-morph w-full max-w-md rounded-[28px] bg-card p-7 shadow-raised sm:p-8">
+        <div className="animate-card-morph w-full max-w-md rounded-panel bg-card p-7 shadow-float sm:p-8">
           <div className="flex flex-col items-center gap-3 text-center">
-            <span className="flex size-16 items-center justify-center rounded-3xl bg-primary text-primary-foreground shadow-sm">
+            <span className="flex size-16 items-center justify-center rounded-card bg-primary text-primary-foreground shadow-sm">
               <ClawMark animated className="size-9" />
             </span>
-            <span className="text-sm font-medium tracking-tight text-muted-foreground">Capka</span>
+            <span className="text-meta font-medium text-muted-foreground">Capka</span>
           </div>
 
           <div className="animate-blur-rise mt-7 space-y-6">
             <div className="space-y-1.5">
-              <h1 className="text-3xl font-semibold tracking-tight text-balance">{title}</h1>
+              <h1 className="text-page font-semibold text-balance">{title}</h1>
               {description && (
-                <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{description}</p>
+                <p className="text-meta leading-relaxed text-muted-foreground text-pretty">{description}</p>
               )}
             </div>
             {children}
           </div>
 
-          {footer && <div className="mt-6 text-center text-sm text-muted-foreground">{footer}</div>}
+          {footer && <div className="mt-6 text-center text-meta text-muted-foreground">{footer}</div>}
 
           {/* Open-source attribution — shown on every pre-app surface (login,
               register, pending) since AuthShell wraps them all. */}
@@ -59,7 +59,7 @@ export function AuthShell({
             // Full-strength muted, not /70: at 12px the dimmed variant composited
             // to roughly 3:1 on the card in both themes, under the 4.5:1 that text
             // this small needs. Hover already carries the emphasis.
-            className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-1.5 text-caption text-muted-foreground transition-colors hover:text-foreground"
           >
             <Github className="size-3.5" />
             {t("openSourceShort")}

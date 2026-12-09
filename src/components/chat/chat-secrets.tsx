@@ -126,8 +126,8 @@ export function ChatSecrets({
         {secrets.length > 0 && (
           <ul className="space-y-1">
             {secrets.map((s) => (
-              <li key={s.name} className="flex items-center gap-3 rounded-lg bg-muted/50 px-3 py-2 text-sm">
-                <span className="flex-1 truncate font-mono text-xs text-foreground">{s.name}</span>
+              <li key={s.name} className="flex items-center gap-3 rounded-inner bg-fill/50 px-3 py-2 text-meta">
+                <span className="flex-1 truncate font-mono text-caption text-foreground">{s.name}</span>
                 <button
                   type="button"
                   onClick={() => remove(s.name)}

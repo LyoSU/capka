@@ -18,12 +18,12 @@ import {
   DropdownMenuCheckboxItem, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/segmented";
 import { Hint } from "@/components/ui/tooltip";
 import { formatSize } from "@/lib/constants";
 import { fileCategory, fileKind, previewKind, type FileCategory } from "@/lib/file-kinds";
 import { cn } from "@/lib/utils";
-import { EmptyState } from "@/components/shared/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { type WorkspaceTarget, targetQuery } from "@/lib/workspace-target";
 import { canDownloadAll } from "./workspace-paths";
 import { FileThumb, FileTile, SandboxFileTile, recheckFiles, usePreview, type PreviewFile } from "./file-preview";
@@ -294,7 +294,7 @@ export function WorkspaceBrowser({
     const s = fileStatus(entry);
     if (!s) return null;
     if (s === "syncing") return <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" aria-label={t("statusSyncing")} />;
-    if (s === "synced") return <Check className="size-3 shrink-0 text-success" aria-label={t("statusSynced")} />;
+    if (s === "synced") return <Check className="size-3 shrink-0 text-state-done" aria-label={t("statusSynced")} />;
     return <Cloud className="size-3 shrink-0 text-muted-foreground/70" aria-label={t("statusPending")} />;
   };
 
@@ -362,16 +362,16 @@ export function WorkspaceBrowser({
   const folderRow = (entry: FileEntry) => {
     const { Icon, color, bg } = fileKind(entry.name, true);
     return (
-      <div key={entry.path} className="group flex items-center gap-3 rounded-lg px-1 py-1 transition-colors hover:bg-hover pointer-coarse:min-h-11">
-        <div className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${bg}`}>
+      <div key={entry.path} className="group flex items-center gap-3 rounded-inner px-1 py-1 transition-colors hover:bg-fill pointer-coarse:min-h-11">
+        <div className={`flex size-9 shrink-0 items-center justify-center rounded-inner ${bg}`}>
           <Icon className={`size-4 ${color}`} />
         </div>
         <button type="button" onClick={() => setPath(entry.path)} className="min-w-0 flex-1 text-left">
-          <p className="truncate text-sm font-medium">{entry.name}</p>
+          <p className="truncate text-meta font-medium">{entry.name}</p>
         </button>
         {isSyncedFolder(entry) && (
           <Hint label={t("syncedFolder")}>
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
+            <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-caption font-medium text-primary">
               {syncingNow ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
               {syncingNow && folderSync?.progress && folderSync.progress.total > 0
                 ? `${folderSync.progress.done}/${folderSync.progress.total}`
@@ -387,22 +387,22 @@ export function WorkspaceBrowser({
     const file = fileFor(entry.path, entry.name);
     const canView = previewKind(entry.name) !== null;
     return (
-      <div key={entry.path} className="group flex items-center gap-3 rounded-lg px-1 py-1 transition-colors hover:bg-hover pointer-coarse:min-h-11">
+      <div key={entry.path} className="group flex items-center gap-3 rounded-inner px-1 py-1 transition-colors hover:bg-fill pointer-coarse:min-h-11">
         <button
           type="button"
           disabled={!canView}
           onClick={() => openPreview(viewable, viewable.findIndex((v) => v.path === entry.path))}
           className="flex min-w-0 flex-1 items-center gap-3 text-left enabled:cursor-pointer"
         >
-          <FileThumb file={file} className="size-9 shrink-0 rounded-lg" />
+          <FileThumb file={file} className="size-9 shrink-0 rounded-inner" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
-              <span className="min-w-0 truncate text-sm text-foreground">{entry.name}</span>
+              <span className="min-w-0 truncate text-meta text-foreground">{entry.name}</span>
               {statusIcon(entry)}
             </span>
             {/* No extension here — the thumbnail to the left already carries it on
                 its badge, and printing it twice in one row reads as noise. */}
-            <span className="block truncate text-xs tabular-nums text-muted-foreground">
+            <span className="block truncate text-caption tabular-nums text-muted-foreground">
               {formatSize(entry.size)}
               {entry.modifiedAt ? ` · ${t("modified", { ago: ago(entry.modifiedAt) })}` : ""}
             </span>
@@ -410,7 +410,7 @@ export function WorkspaceBrowser({
         </button>
         <Hint label={t("download", { name: entry.name })}>
           <a href={downloadUrl(entry.path)} download={entry.name}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[opacity,color,background-color] hover:bg-hover hover:text-foreground focus-visible:opacity-100 pointer-coarse:size-11 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100">
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[opacity,color,background-color] hover:bg-fill hover:text-foreground focus-visible:opacity-100 pointer-coarse:size-11 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100">
             <Download className="size-3.5" />
           </a>
         </Hint>
@@ -421,7 +421,7 @@ export function WorkspaceBrowser({
             type="button"
             onClick={() => setPendingDelete(entry)}
             aria-label={t("deleteTitle", { name: entry.name })}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[opacity,color,background-color] hover:bg-destructive/10 hover:text-destructive-text focus-visible:opacity-100 pointer-coarse:size-11 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[opacity,color,background-color] hover:bg-state-err/10 hover:text-state-err focus-visible:opacity-100 pointer-coarse:size-11 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
           >
             <Trash2 className="size-3.5" />
           </button>
@@ -472,7 +472,7 @@ export function WorkspaceBrowser({
           ? tileBadge(
             s === "syncing" ? t("statusSyncing") : s === "synced" ? t("statusSynced") : t("statusPending"),
             s === "syncing" ? <Loader2 className="h-2.5 w-2.5 animate-spin text-muted-foreground" />
-              : s === "synced" ? <Check className="h-2.5 w-2.5 text-success" />
+              : s === "synced" ? <Check className="h-2.5 w-2.5 text-state-done" />
                 : <Cloud className="h-2.5 w-2.5 text-muted-foreground/70" />,
           )
           : undefined}
@@ -486,13 +486,13 @@ export function WorkspaceBrowser({
   const listBody = (
     <div className="space-y-0.5 px-3">
       {folders.length > 0 && grouped === "1" && (
-        <p className="px-1 pb-0.5 pt-2 text-xs font-semibold text-muted-foreground">{t("groupFolders")}</p>
+        <p className="px-1 pb-0.5 pt-2 text-caption font-semibold text-muted-foreground">{t("groupFolders")}</p>
       )}
       {folders.map(folderRow)}
       {fileGroups.map((g) => (
         <div key={g.category} className="space-y-0.5">
           {grouped === "1" && (
-            <p className="px-1 pb-0.5 pt-2 text-xs font-semibold text-muted-foreground">{groupLabel(g.category)}</p>
+            <p className="px-1 pb-0.5 pt-2 text-caption font-semibold text-muted-foreground">{groupLabel(g.category)}</p>
           )}
           {g.files.map(fileRow)}
         </div>
@@ -513,7 +513,7 @@ export function WorkspaceBrowser({
       {folders.length > 0 && (
         <div>
           {grouped === "1" && (
-            <p className="px-1 pb-1 pt-1 text-xs font-semibold text-muted-foreground">{t("groupFolders")}</p>
+            <p className="px-1 pb-1 pt-1 text-caption font-semibold text-muted-foreground">{t("groupFolders")}</p>
           )}
           <div className={gridCols}>{folders.map(folderTile)}</div>
         </div>
@@ -521,7 +521,7 @@ export function WorkspaceBrowser({
       {fileGroups.map((g) => (
         <div key={g.category} className="mt-2">
           {grouped === "1" && (
-            <p className="px-1 pb-1 pt-1 text-xs font-semibold text-muted-foreground">{groupLabel(g.category)}</p>
+            <p className="px-1 pb-1 pt-1 text-caption font-semibold text-muted-foreground">{groupLabel(g.category)}</p>
           )}
           <div className={gridCols}>{g.files.map(fileTile)}</div>
         </div>
@@ -571,18 +571,18 @@ export function WorkspaceBrowser({
       }}
     >
       {dropping && (
-        <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-[28px] border-2 border-dashed border-border-strong bg-card text-center">
+        <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-panel border-2 border-dashed border-border bg-card text-center">
           <Upload className="size-6 text-primary" aria-hidden />
-          <p className="text-sm font-medium">{t("dropHere")}</p>
+          <p className="text-meta font-medium">{t("dropHere")}</p>
         </div>
       )}
 
-      <div className="flex items-center gap-2 border-b border-border bg-muted/20 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3">
-        <h3 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold tracking-tight">
+      <div className="flex items-center gap-2 border-b border-border bg-fill/20 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3">
+        <h3 className="flex min-w-0 flex-1 items-center gap-2 text-meta font-semibold">
           <Folder className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate">{shared ? t("sharedTitle") : t("title")}</span>
           {entryCount > 0 && (
-            <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">{entryCount}</span>
+            <span className="shrink-0 text-caption font-normal tabular-nums text-muted-foreground">{entryCount}</span>
           )}
         </h3>
         {/* `sr-only`, not `hidden`, and a real `htmlFor` pairing. A `<label>` is
@@ -603,7 +603,7 @@ export function WorkspaceBrowser({
         {!shared && <Hint label={t("upload")} side="bottom">
           <label
             htmlFor={uploadId}
-            className="flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring pointer-coarse:size-11"
+            className="flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-fill hover:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring pointer-coarse:size-11"
           >
             {uploading ? (
               <span className="spinner-ring h-3.5 w-3.5 animate-spin rounded-full" aria-hidden="true" />
@@ -614,14 +614,14 @@ export function WorkspaceBrowser({
         </Hint>}
         {!shared && canDownloadAll(folders.length, fileCount) && (
           <Hint label={t("downloadAll")} side="bottom">
-            <button onClick={downloadAll} className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11">
+            <button onClick={downloadAll} className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-fill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11">
               <Download className="size-3.5" />
             </button>
           </Hint>
         )}
         {onClose && (
           <Hint label={t("close")} side="bottom">
-            <Button variant="ghost" size="icon" className="size-9 rounded-full text-muted-foreground hover:text-foreground pointer-coarse:size-11" onClick={onClose}>
+            <Button variant="ghost" size="icon-dense" className="size-9 rounded-full text-muted-foreground hover:text-foreground pointer-coarse:size-11" onClick={onClose}>
               <X className="size-3.5" />
             </Button>
           </Hint>
@@ -635,7 +635,7 @@ export function WorkspaceBrowser({
         <DropdownMenu>
           <DropdownMenuTrigger
             disabled={fileCount === 0}
-            className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[popup-open]:bg-accent data-[popup-open]:text-foreground"
+            className="flex items-center gap-1.5 rounded-chip px-1.5 py-1 text-caption text-muted-foreground transition-colors hover:bg-fill hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[popup-open]:bg-fill data-[popup-open]:text-foreground"
           >
             <ArrowDownUp className="size-3.5" />
             {sortLabel}
@@ -661,16 +661,14 @@ export function WorkspaceBrowser({
           onValueChange={(values) => {
             if (values.length > 0) setView(values[0] as View);
           }}
-          variant="outline"
-          size="sm"
         >
           <Hint label={t("viewList")}>
-            <ToggleGroupItem value="list" className="h-6 w-6">
+            <ToggleGroupItem value="list" size="dense">
               <List className="size-3.5" />
             </ToggleGroupItem>
           </Hint>
           <Hint label={t("viewGrid")}>
-            <ToggleGroupItem value="grid" className="h-6 w-6">
+            <ToggleGroupItem value="grid" size="dense">
               <LayoutGrid className="size-3.5" />
             </ToggleGroupItem>
           </Hint>
@@ -685,12 +683,12 @@ export function WorkspaceBrowser({
           <button
             type="button"
             onClick={() => enterScope("shared")}
-            className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-hover pointer-coarse:min-h-11"
+            className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-3 rounded-inner px-2 py-1.5 text-left transition-colors hover:bg-fill pointer-coarse:min-h-11"
           >
             <FolderSymlink className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm">{t("sharedTitle")}</span>
-              <span className="block truncate text-xs text-muted-foreground">{t("sharedHint")}</span>
+              <span className="block truncate text-meta">{t("sharedTitle")}</span>
+              <span className="block truncate text-caption text-muted-foreground">{t("sharedHint")}</span>
             </span>
             <ChevronRight className="size-3.5 shrink-0 opacity-50" aria-hidden />
           </button>
@@ -699,7 +697,7 @@ export function WorkspaceBrowser({
           <button
             type="button"
             onClick={() => enterScope("workspace")}
-            className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground pointer-coarse:min-h-11"
+            className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-2 rounded-inner px-2 py-1.5 text-left text-caption text-muted-foreground transition-colors hover:bg-fill hover:text-foreground pointer-coarse:min-h-11"
           >
             <ChevronLeft className="size-3.5 shrink-0 opacity-70" aria-hidden />
             <span className="truncate">{t("backToFiles")}</span>
@@ -710,8 +708,8 @@ export function WorkspaceBrowser({
           // The whole trail, not just "back": inside a nested folder the user needs
           // to see where they are and jump out in one step. A named <nav>, so the
           // row announces as a path rather than as a handful of loose buttons.
-          <nav aria-label={t("breadcrumb")} className="mx-3 mb-1 flex min-w-0 items-center gap-0.5 overflow-hidden text-xs text-muted-foreground">
-            <button type="button" onClick={() => setPath(".")} className="shrink-0 rounded px-1 py-0.5 hover:bg-hover hover:text-foreground">
+          <nav aria-label={t("breadcrumb")} className="mx-3 mb-1 flex min-w-0 items-center gap-0.5 overflow-hidden text-caption text-muted-foreground">
+            <button type="button" onClick={() => setPath(".")} className="shrink-0 rounded-chip px-1 py-0.5 hover:bg-fill hover:text-foreground">
               {t("root")}
             </button>
             {crumbs.length < segments.length && (
@@ -732,7 +730,7 @@ export function WorkspaceBrowser({
                     <button
                       type="button"
                       onClick={() => setPath(segments.slice(0, depth + 1).join("/"))}
-                      className="truncate rounded px-1 py-0.5 hover:bg-hover hover:text-foreground"
+                      className="truncate rounded-chip px-1 py-0.5 hover:bg-fill hover:text-foreground"
                     >
                       {seg}
                     </button>
@@ -750,17 +748,17 @@ export function WorkspaceBrowser({
             {view === "grid" ? (
               <div className={gridCols}>
                 {Array.from({ length: 6 }, (_, i) => (
-                  <Skeleton key={i} className="h-[124px] w-full rounded-lg" />
+                  <Skeleton key={i} className="h-[124px] w-full rounded-inner" />
                 ))}
               </div>
             ) : (
               <div className="space-y-0.5">
                 {Array.from({ length: 5 }, (_, i) => (
                   <div key={i} className="flex items-center gap-3 px-1 py-1">
-                    <Skeleton className="h-9 w-9 shrink-0 rounded-lg" />
+                    <Skeleton className="h-9 w-9 shrink-0 rounded-inner" />
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <Skeleton className="h-3 w-1/2" />
-                      <Skeleton className="h-2 w-1/4 bg-muted/60" />
+                      <Skeleton className="h-2 w-1/4 bg-fill/60" />
                     </div>
                   </div>
                 ))}
@@ -786,7 +784,7 @@ export function WorkspaceBrowser({
           <EmptyState icon={Folder} title={t("emptyTitle")} hint={t("emptyHint")}>
             {/* sr-only rather than hidden so the input stays keyboard-reachable and
                 the label names it — a display:none input can't be tabbed to. */}
-            <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), "cursor-pointer focus-within:ring-2 focus-within:ring-ring")}>
+            <label className={cn(buttonVariants({ variant: "fill", size: "dense" }), "cursor-pointer focus-within:ring-2 focus-within:ring-ring")}>
               <input type="file" multiple className="sr-only" onChange={(e) => e.target.files && upload(e.target.files)} />
               <Upload className="size-3.5" aria-hidden />
               {t("upload")}
@@ -805,7 +803,7 @@ export function WorkspaceBrowser({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>{tc("cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive-solid" onClick={confirmDelete} disabled={deleting}>
+            <AlertDialogAction variant="danger" onClick={confirmDelete} disabled={deleting}>
               {deleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
               {t("delete")}
             </AlertDialogAction>

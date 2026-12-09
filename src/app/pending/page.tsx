@@ -52,10 +52,10 @@ export default function PendingPage() {
         <div className="flex size-11 items-center justify-center rounded-full bg-state-need-surface text-state-need">
           <Clock className="size-5" />
         </div>
-        <p className="text-sm text-muted-foreground">{t("hint")}</p>
+        <p className="text-meta text-muted-foreground">{t("hint")}</p>
         <Button
-          variant="outline"
-          size="pill"
+          variant="fill"
+          size="default"
           disabled={checking}
           onClick={() => {
             asked.current = true;

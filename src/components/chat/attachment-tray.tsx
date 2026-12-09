@@ -60,11 +60,11 @@ export function AttachmentTray({
                 // uploading → ready does not re-enter.
                 style={{ animationDelay: `${Math.min(i, 4) * 60}ms` }}
                 className={cn(
-                  "group/chip relative flex h-14 w-[220px] max-w-[220px] shrink-0 animate-pop-in items-center gap-2.5 rounded-xl border bg-card py-1.5 pl-1.5 pr-3",
-                  failed ? "border-destructive/60" : "border-border",
+                  "group/chip relative flex h-14 w-[220px] max-w-[220px] shrink-0 animate-pop-in items-center gap-2.5 rounded-tile border bg-card py-1.5 pl-1.5 pr-3",
+                  failed ? "border-state-err/60" : "border-border",
                 )}
               >
-                <span className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
+                <span className="relative size-11 shrink-0 overflow-hidden rounded-inner bg-fill">
                   <ChipThumb af={af} file={pf} />
                   {af.status === "uploading" && (
                     <span aria-hidden className="absolute inset-0 grid place-items-center bg-background/60">
@@ -78,7 +78,7 @@ export function AttachmentTray({
                       <button
                         type="button"
                         onClick={() => onRetry(af.id)}
-                        className="absolute inset-0 z-[2] grid place-items-center bg-destructive/20 text-destructive transition hover:bg-destructive/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        className="absolute inset-0 z-[2] grid place-items-center bg-state-err/20 text-state-err transition hover:bg-state-err/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         aria-label={t("retryUpload", { name: af.name })}
                       >
                         <RotateCw className="size-4" />
@@ -92,7 +92,7 @@ export function AttachmentTray({
                   <button
                     type="button"
                     onClick={() => open(ready, Math.max(0, ready.indexOf(pf)))}
-                    className="absolute inset-0 z-[1] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="absolute inset-0 z-[1] rounded-tile focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     title={af.name}
                   >
                     <span className="sr-only">{af.name}</span>
@@ -103,11 +103,11 @@ export function AttachmentTray({
                 <span className="min-w-0 flex-1">
                   {/* Middle truncation: the extension always shows, so
                       report_v1.docx and report_v2.docx stay apart. */}
-                  <span aria-hidden className="flex text-sm leading-5 text-foreground">
+                  <span aria-hidden className="flex text-meta leading-5 text-foreground">
                     <span className="truncate">{head}</span>
                     <span className="shrink-0 whitespace-pre">{tail}</span>
                   </span>
-                  <span className="flex items-center gap-1.5 text-xs leading-4 text-muted-foreground">
+                  <span className="flex items-center gap-1.5 text-caption leading-4 text-muted-foreground">
                     <span aria-hidden className="truncate tabular-nums">
                       {tp(`kind.${labelKey}`)}
                       {size !== undefined ? ` · ${formatSize(size)}` : ""}
@@ -120,7 +120,7 @@ export function AttachmentTray({
                         <button
                           type="button"
                           onClick={() => onInsertText(af)}
-                          className="relative z-[2] shrink-0 rounded-sm font-medium text-muted-foreground underline-offset-2 transition-colors before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="relative z-[2] shrink-0 rounded-mark font-medium text-muted-foreground underline-offset-2 transition-colors before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {t("pastedAsText")}
                         </button>
@@ -134,7 +134,7 @@ export function AttachmentTray({
                   // 20px, under the 24px minimum target: `before:-inset-2` grows the
                   // hit area without moving the dot (WCAG 2.5.8 counts the target).
                   // On a mouse it waits for hover or focus; on touch it is always there.
-                  className="absolute -right-1.5 -top-1.5 z-[3] flex size-5 items-center justify-center rounded-full bg-background text-muted-foreground shadow-hairline transition before:absolute before:-inset-2 before:content-[''] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-fine:opacity-0 pointer-fine:group-hover/chip:opacity-100 pointer-fine:group-focus-within/chip:opacity-100"
+                  className="absolute -right-1.5 -top-1.5 z-[3] flex size-5 items-center justify-center rounded-full bg-background text-muted-foreground shadow-paper transition before:absolute before:-inset-2 before:content-[''] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-fine:opacity-0 pointer-fine:group-hover/chip:opacity-100 pointer-fine:group-focus-within/chip:opacity-100"
                   aria-label={t("remove", { name: af.name })}
                 >
                   <X className="size-3" />

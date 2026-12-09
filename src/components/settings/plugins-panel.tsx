@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Package, Store } from "lucide-react";
-import { Segmented } from "@/components/settings/segmented";
+import { Segmented } from "@/components/ui/segmented";
 import InstalledPlugins from "@/components/settings/installed-plugins";
 import { MarketplaceBrowser } from "@/components/settings/marketplace-browser";
 import MemberPluginBrowser from "@/components/settings/member-plugin-browser";

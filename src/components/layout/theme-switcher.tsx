@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { useTheme } from "@/components/providers";
 import { Monitor, Sun, Moon } from "lucide-react";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/segmented";
 import { Hint } from "@/components/ui/tooltip";
 
 const subscribeNever = () => () => {};
@@ -22,8 +22,6 @@ export function ThemeSwitcher() {
       onValueChange={(values) => {
         if (values.length > 0) setTheme(values[0] as "light" | "dark" | "system");
       }}
-      variant="outline"
-      size="page"
     >
       {/* `Hint` renders each item in place (no wrapper node), so the group's
           first/last rounding and roving focus still see three direct children. */}

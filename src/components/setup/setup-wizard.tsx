@@ -259,12 +259,12 @@ export function SetupWizard({
       <ClawMark className="pointer-events-none absolute left-1/2 top-1/2 h-[165vmin] w-[165vmin] -translate-x-1/2 -translate-y-1/2 text-foreground opacity-[0.03]" />
 
       <div className="relative flex min-h-dvh items-center justify-center px-5 py-12">
-        <div className="animate-card-morph w-full max-w-md rounded-[28px] bg-card p-7 shadow-raised sm:p-8">
+        <div className="animate-card-morph w-full max-w-md rounded-panel bg-card p-7 shadow-float sm:p-8">
           <div className="flex flex-col items-center gap-2.5 text-center">
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+            <span className="flex size-11 items-center justify-center rounded-menu bg-primary text-primary-foreground shadow-sm">
               <ClawMark className="h-[22px] w-[22px]" />
             </span>
-            <span className="text-sm font-medium tracking-tight text-muted-foreground">{t("brand.wordmark")}</span>
+            <span className="text-meta font-medium text-muted-foreground">{t("brand.wordmark")}</span>
           </div>
 
           {!bootstrapBlocked && (
@@ -275,12 +275,12 @@ export function SetupWizard({
 
             <div key={step} className="animate-blur-rise mt-6 space-y-6">
               <div className="space-y-1.5">
-                <h1 className="text-3xl font-semibold tracking-tight text-balance">
+                <h1 className="text-page font-semibold text-balance">
                   {bootstrapBlocked
                     ? t("blocked.title")
                     : step === 0 ? (signedIn ? t("account.claimTitle") : t("account.title")) : t("provider.title")}
                 </h1>
-                <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
+                <p className="text-meta leading-relaxed text-muted-foreground text-pretty">
                   {bootstrapBlocked
                     ? t("blocked.subtitle")
                     : step === 0 ? (signedIn ? t("account.claimSubtitle") : t("account.subtitle")) : t("provider.subtitle")}
@@ -291,15 +291,15 @@ export function SetupWizard({
                   pressing Enter in any of them used to do nothing at all. */}
               {bootstrapBlocked && (
                 <div className="space-y-4">
-                  <div className="rounded-[18px] bg-muted p-4">
-                    <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{t("blocked.why")}</p>
+                  <div className="rounded-tile bg-fill p-4">
+                    <p className="text-meta leading-relaxed text-muted-foreground text-pretty">{t("blocked.why")}</p>
                   </div>
-                  <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
+                  <ol className="list-decimal space-y-2 pl-5 text-meta leading-relaxed text-muted-foreground">
                     <li>{t("blocked.step1")}</li>
                     <li>{t("blocked.step2")}</li>
                     <li>{t("blocked.step3")}</li>
                   </ol>
-                  <p className="text-xs leading-relaxed text-muted-foreground text-pretty">{t("blocked.hint")}</p>
+                  <p className="text-caption leading-relaxed text-muted-foreground text-pretty">{t("blocked.hint")}</p>
                 </div>
               )}
 
@@ -316,7 +316,6 @@ export function SetupWizard({
                           placeholder={t("account.namePlaceholder")}
                           autoComplete="name"
                           required
-                          data-size="page"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -329,7 +328,6 @@ export function SetupWizard({
                           placeholder={t("account.emailPlaceholder")}
                           autoComplete="email"
                           required
-                          data-size="page"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -343,7 +341,6 @@ export function SetupWizard({
                           autoComplete="new-password"
                           required
                           minLength={8}
-                          data-size="page"
                         />
                       </div>
                     </>
@@ -356,14 +353,13 @@ export function SetupWizard({
                         value={setupToken}
                         onChange={(e) => setSetupToken(e.target.value)}
                         placeholder={t("account.setupTokenPlaceholder")}
-                        data-size="page"
                         autoComplete="off"
                         spellCheck={false}
                       />
-                      <p className="text-xs leading-snug text-muted-foreground">{t("account.setupTokenHint")}</p>
+                      <p className="text-caption leading-snug text-muted-foreground">{t("account.setupTokenHint")}</p>
                     </div>
                   )}
-                  <Button type="submit" size="pill" className="w-full" disabled={loading}>
+                  <Button type="submit" size="default" className="w-full" disabled={loading}>
                     {loading ? t("account.submitting") : t("account.submit")}
                   </Button>
                 </form>
@@ -389,7 +385,7 @@ export function SetupWizard({
                         })
                       )}
                     >
-                      <SelectTrigger id="provider" size="page" className="w-full">
+                      <SelectTrigger id="provider" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
               <SelectContent className="max-w-(--anchor-width)">
@@ -403,10 +399,10 @@ export function SetupWizard({
                           <span className="flex flex-wrap items-center gap-1.5 font-medium">
                             {p.label}
                             {p.recommended && (
-                              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">{t("provider.recommended")}</span>
+                              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-caption font-medium text-primary">{t("provider.recommended")}</span>
                             )}
                           </span>
-                          <span className="text-xs leading-snug text-muted-foreground">{tc(`providerBlurb.${p.value}`)}</span>
+                          <span className="text-caption leading-snug text-muted-foreground">{tc(`providerBlurb.${p.value}`)}</span>
                         </span>
                       </span>
                     </SelectItem>
@@ -426,14 +422,13 @@ export function SetupWizard({
                           value={apiKey}
                           onChange={(e) => setApiKey(e.target.value)}
                           placeholder={t("provider.apiKeyPlaceholder")}
-                          data-size="page"
                           className="pr-12"
                         />
                         <button
                           type="button"
                           onClick={() => setShowApiKey((v) => !v)}
                           aria-label={showApiKey ? t("provider.hideKey") : t("provider.showKey")}
-                          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[14px] text-muted-foreground hover:text-foreground"
+                          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-row text-muted-foreground hover:text-foreground"
                         >
                           {showApiKey ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
@@ -449,7 +444,6 @@ export function SetupWizard({
                         value={baseUrl}
                         onChange={(e) => setBaseUrl(e.target.value)}
                         placeholder={meta.baseUrlPlaceholder}
-                        data-size="page"
                       />
                     </div>
                   )}
@@ -461,7 +455,7 @@ export function SetupWizard({
                       isAdmin
                       // The page-field rung, matching the inputs stacked above;
                       // the picker's own trigger is the standard h-9 control.
-                      className="h-11 rounded-[14px] border-input bg-field px-4 text-base"
+                      className="h-11 rounded-row border-border bg-card px-4 text-body"
                       value={defaultModel}
                       onChange={setDefaultModel}
                       provider={provider}
@@ -474,11 +468,11 @@ export function SetupWizard({
 
                   <div className="flex gap-2">
                     {!signedIn && (
-                      <Button variant="ghost" size="pill" onClick={() => setStep(0)} disabled={loading}>
+                      <Button variant="ghost" size="default" onClick={() => setStep(0)} disabled={loading}>
                         {t("back")}
                       </Button>
                     )}
-                    <Button type="submit" size="pill" className="flex-1" disabled={loading}>
+                    <Button type="submit" size="default" className="flex-1" disabled={loading}>
                       {loading ? t("provider.submitting") : t("provider.submit")}
                     </Button>
                   </div>
@@ -486,7 +480,7 @@ export function SetupWizard({
               )}
             </div>
 
-            <p className="mt-7 text-center text-xs text-muted-foreground">{t("brand.footnote")}</p>
+            <p className="mt-7 text-center text-caption text-muted-foreground">{t("brand.footnote")}</p>
           </div>
         </div>
       </div>

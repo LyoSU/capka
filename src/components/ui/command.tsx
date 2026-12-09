@@ -2,166 +2,83 @@
 
 import * as React from "react"
 import { Command as CommandPrimitive } from "cmdk"
+import { CheckIcon, SearchIcon } from "lucide-react"
 
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { menuRow } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { SearchIcon, CheckIcon } from "lucide-react"
 
-function Command({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive>) {
-  return (
-    <CommandPrimitive
-      data-slot="command"
-      className={cn(
-        "flex size-full flex-col overflow-hidden bg-popover text-popover-foreground",
-        className
-      )}
-      {...props}
-    />
-  )
+function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
+  return <CommandPrimitive className={cn("flex size-full flex-col overflow-hidden", className)} {...props} />
 }
 
-/** The palette is a launcher, not a form: it sits in the upper third of the
- *  window (the eye's resting line, and clear of whatever the reader was doing),
- *  wide enough that a setting's name and the page it lives on share one row, and
- *  its only chrome is the hairline under the search field. */
+/** A launcher in the upper third of the window: a search capsule over the list,
+ *  no rules between them. */
 function CommandDialog({
   title,
   description,
   children,
   className,
-  showCloseButton = false,
   ...props
 }: Omit<React.ComponentProps<typeof Dialog>, "children"> & {
-  /** Screen-reader only; required so the caller passes translated text. */
   title: string
   description: string
   className?: string
-  showCloseButton?: boolean
   children: React.ReactNode
 }) {
   return (
     <Dialog {...props}>
-      <DialogContent
-        className={cn(
-          "top-[18%] translate-y-0 gap-0 overflow-hidden rounded-[28px]! p-0 sm:max-w-[640px]",
-          className
-        )}
-        showCloseButton={showCloseButton}
-      >
-        <DialogHeader className="sr-only">
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
+      <DialogContent showCloseButton={false} className={cn("top-[18%] max-w-[640px] translate-y-0 gap-0 p-2", className)}>
+        <DialogTitle className="sr-only">{title}</DialogTitle>
+        <DialogDescription className="sr-only">{description}</DialogDescription>
         <Command>{children}</Command>
       </DialogContent>
     </Dialog>
   )
 }
 
-/** Borderless: a bordered field inside a bordered dialog is a frame in a frame.
- *  The row's height and the hairline beneath it are what say "type here". */
-function CommandInput({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+function CommandInput({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
-    <div data-slot="command-input-wrapper" className="flex h-14 items-center gap-3 border-b border-border px-5">
-      <SearchIcon className="size-5 shrink-0 text-muted-foreground" />
+    <div className="flex h-control shrink-0 items-center gap-2.5 rounded-full bg-fill px-4 focus-within:ring-2 focus-within:ring-ring">
+      <SearchIcon className="size-4.5 shrink-0 text-faint" />
       <CommandPrimitive.Input
-        data-slot="command-input"
-        className={cn(
-          "h-full w-full bg-transparent text-base outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
-          className
-        )}
+        className={cn("h-full w-full bg-transparent text-body outline-none placeholder:text-faint", className)}
         {...props}
       />
     </div>
   )
 }
 
-function CommandList({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.List>) {
+function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
   return (
     <CommandPrimitive.List
-      data-slot="command-list"
-      className={cn(
-        "no-scrollbar max-h-[min(60vh,26rem)] scroll-py-2 overflow-x-hidden overflow-y-auto p-2 outline-none",
-        className
-      )}
+      className={cn("no-scrollbar max-h-[min(60vh,26rem)] scroll-py-2 overflow-y-auto pt-2 outline-none", className)}
       {...props}
     />
   )
 }
 
-function CommandEmpty({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.Empty>) {
-  return (
-    <CommandPrimitive.Empty
-      data-slot="command-empty"
-      className={cn("py-10 text-center text-sm text-muted-foreground", className)}
-      {...props}
-    />
-  )
+function CommandEmpty({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Empty>) {
+  return <CommandPrimitive.Empty className={cn("py-10 text-center text-meta text-muted-foreground", className)} {...props} />
 }
 
-function CommandGroup({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.Group>) {
+function CommandGroup({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Group>) {
   return (
     <CommandPrimitive.Group
-      data-slot="command-group"
-      className={cn(
-        "overflow-hidden text-foreground **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:pt-3 **:[[cmdk-group-heading]]:pb-1.5 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-muted-foreground",
-        className
-      )}
+      className={cn("**:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:pt-3 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-caption **:[[cmdk-group-heading]]:text-faint", className)}
       {...props}
     />
   )
 }
 
-function CommandSeparator({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.Separator>) {
-  return (
-    <CommandPrimitive.Separator
-      data-slot="command-separator"
-      className={cn("my-1.5 h-px bg-border", className)}
-      {...props}
-    />
-  )
+function CommandSeparator({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Separator>) {
+  return <CommandPrimitive.Separator className={cn("mx-3 my-1.5 h-px bg-border", className)} {...props} />
 }
 
-/** A row the height of a sidebar row. The selection is the same `--hover` tone
- *  as a focused menu row, so "the row you're on" means one thing everywhere.
- *  The check mark exists only for checked items and takes
- *  no space otherwise, so trailing metadata can right-align. */
-function CommandItem({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.Item>) {
+function CommandItem({ className, children, ...props }: React.ComponentProps<typeof CommandPrimitive.Item>) {
   return (
     <CommandPrimitive.Item
-      data-slot="command-item"
-      className={cn(
-        "group/command-item relative flex min-h-11 cursor-default items-center gap-3 rounded-[14px] px-3 text-sm outline-hidden select-none transition-colors duration-100 data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-hover data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_svg:not([class*='size-'])]:size-5 data-selected:[&_svg]:text-foreground",
-        className
-      )}
+      className={cn(menuRow, "group/command-item data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-fill [&_svg]:text-muted-foreground", className)}
       {...props}
     >
       {children}
@@ -170,41 +87,22 @@ function CommandItem({
   )
 }
 
-/** A key cap: the same pill wherever a key is named — a row's shortcut, the
- *  footer's hints — so the reader learns the shape once. */
+/** A key cap, the same wherever a key is named. */
 function CommandKbd({ className, ...props }: React.ComponentProps<"kbd">) {
   return (
     <kbd
-      data-slot="command-kbd"
-      className={cn(
-        "inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-lg border border-border bg-background px-1.5 font-sans text-[13px] leading-none text-muted-foreground",
-        className
-      )}
+      className={cn("inline-flex h-6.5 min-w-6.5 items-center justify-center rounded-chip border bg-fill px-1.5 font-sans text-caption font-medium text-muted-foreground", className)}
       {...props}
     />
   )
 }
 
-function CommandShortcut({
-  className,
-  ...props
-}: React.ComponentProps<"span">) {
+function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) {
   return (
-    <span data-slot="command-shortcut" className={cn("ml-auto flex items-center", className)}>
+    <span className={cn("ml-auto flex items-center", className)}>
       <CommandKbd {...props} />
     </span>
   )
 }
 
-export {
-  Command,
-  CommandDialog,
-  CommandInput,
-  CommandList,
-  CommandEmpty,
-  CommandGroup,
-  CommandItem,
-  CommandKbd,
-  CommandShortcut,
-  CommandSeparator,
-}
+export { Command, CommandDialog, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem, CommandKbd, CommandShortcut, CommandSeparator }

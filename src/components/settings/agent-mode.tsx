@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { ChevronRight, Lock } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Segmented } from "@/components/settings/segmented";
+import { Segmented } from "@/components/ui/segmented";
 import {
   ASSISTANT_PROFILE, RAW_PROFILE, CAPABILITY_GROUPS, BACKGROUND_PASSES, presetOf, type AgentProfile,
 } from "@/lib/agents/profile";
@@ -63,7 +63,7 @@ export function AgentModeSection({
     <div className="space-y-3">
       <div className="space-y-0.5">
         <Label>{t("label")}</Label>
-        <p className="text-xs text-muted-foreground">{t(scope === "org" ? "hintOrg" : `hint.${preset}`)}</p>
+        <p className="text-caption text-muted-foreground">{t(scope === "org" ? "hintOrg" : `hint.${preset}`)}</p>
       </div>
 
       {/* The shared segmented skin, declared as a radiogroup: this picks a VALUE,
@@ -87,13 +87,13 @@ export function AgentModeSection({
           At org scope it's a narrower claim — a project can still supply its own
           text — so it speaks only about chats that have none. */}
       {profile.persona === "replace" && !hasInstructions && (
-        <p className="text-xs text-warning-text">{t(scope === "org" ? "rawEmptyOrg" : "rawEmpty")}</p>
+        <p className="text-caption text-state-need">{t(scope === "org" ? "rawEmptyOrg" : "rawEmpty")}</p>
       )}
 
       {/* Says WHY a switch below is immovable, so a capped project doesn't read as
           a broken one. Only when something is actually capped. */}
       {anyLocked && (
-        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+        <p className="flex items-start gap-1.5 text-caption text-muted-foreground">
           <Lock className="mt-0.5 size-3 shrink-0" />
           {t("cappedByAdmin")}
         </p>
@@ -104,7 +104,7 @@ export function AgentModeSection({
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
+            className="flex items-center gap-1 text-meta text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
             aria-expanded={open}
           >
             <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} />
@@ -114,7 +114,7 @@ export function AgentModeSection({
           {open && (
             <div className="mt-3 space-y-2.5">
               {CAPABILITY_GROUPS.map((g) => (
-                <label key={g} className={cn("flex items-center justify-between gap-3 text-sm", lockedGroup(g) && "text-muted-foreground")}>
+                <label key={g} className={cn("flex items-center justify-between gap-3 text-meta", lockedGroup(g) && "text-muted-foreground")}>
                   <span>{t(`cap.${g}`)}</span>
                   <Switch
                     checked={profile.capabilities[g] && !lockedGroup(g)}
@@ -130,12 +130,12 @@ export function AgentModeSection({
                   text, they add REQUESTS — which is the thing an operator watching a
                   shared key actually wants a lever on. */}
               <div className="space-y-2.5 border-t pt-2.5">
-                <div className="text-xs text-muted-foreground">{t("background.title")}</div>
+                <div className="text-caption text-muted-foreground">{t("background.title")}</div>
                 {BACKGROUND_PASSES.map((k) => (
-                  <label key={k} className={cn("flex items-start justify-between gap-3 text-sm", lockedPass(k) && "text-muted-foreground")}>
+                  <label key={k} className={cn("flex items-start justify-between gap-3 text-meta", lockedPass(k) && "text-muted-foreground")}>
                     <span className="space-y-0.5">
                       <span className="block">{t(`background.${k}`)}</span>
-                      <span className="block text-xs text-muted-foreground">{t(`background.${k}Hint`)}</span>
+                      <span className="block text-caption text-muted-foreground">{t(`background.${k}Hint`)}</span>
                     </span>
                     <Switch
                       checked={profile.background[k] && !lockedPass(k)}
@@ -148,7 +148,7 @@ export function AgentModeSection({
                 ))}
               </div>
               <div className="space-y-2.5 border-t pt-2.5">
-                <label className={cn("flex items-center justify-between gap-3 text-sm", personaLocked && "text-muted-foreground")}>
+                <label className={cn("flex items-center justify-between gap-3 text-meta", personaLocked && "text-muted-foreground")}>
                   <span>{t("persona")}</span>
                   <Switch
                     checked={profile.persona === "replace" || personaLocked}
@@ -156,7 +156,7 @@ export function AgentModeSection({
                     onCheckedChange={(v) => onChange({ ...profile, persona: v ? "replace" : "append" })}
                   />
                 </label>
-                <label className={cn("flex items-center justify-between gap-3 text-sm", sessionLocked && "text-muted-foreground")}>
+                <label className={cn("flex items-center justify-between gap-3 text-meta", sessionLocked && "text-muted-foreground")}>
                   <span>{t("sessionContext")}</span>
                   <Switch
                     checked={profile.sessionContext && !sessionLocked}
@@ -165,7 +165,7 @@ export function AgentModeSection({
                   />
                 </label>
               </div>
-              <p className="pt-1 text-xs text-muted-foreground">{t(scope === "org" ? "advancedNoteOrg" : "advancedNote")}</p>
+              <p className="pt-1 text-caption text-muted-foreground">{t(scope === "org" ? "advancedNoteOrg" : "advancedNote")}</p>
             </div>
           )}
         </div>

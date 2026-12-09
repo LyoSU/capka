@@ -286,13 +286,13 @@ export default function PdfDocument({ data, selectionBar }: {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
         {failure === "password" && <Lock className="h-8 w-8 text-muted-foreground/30" aria-hidden />}
-        <p className="max-w-xs text-sm text-muted-foreground">{failure === "password" ? t("pdfPassword") : t("loadError")}</p>
+        <p className="max-w-xs text-meta text-muted-foreground">{failure === "password" ? t("pdfPassword") : t("loadError")}</p>
       </div>
     );
 
   const total = sizes.length;
   const btn =
-    "flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-fill hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <div className="relative h-full">
@@ -300,7 +300,7 @@ export default function PdfDocument({ data, selectionBar }: {
           across the top would be a second header under the reader's bar. */}
       <div className="glass absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full p-1">
         {total > 0 && (
-          <span className="px-3 text-xs tabular-nums whitespace-nowrap text-muted-foreground" aria-label={t("pdfPage", { current, total })}>
+          <span className="px-3 text-caption tabular-nums whitespace-nowrap text-muted-foreground" aria-label={t("pdfPage", { current, total })}>
             {current} / {total}
           </span>
         )}
@@ -314,7 +314,7 @@ export default function PdfDocument({ data, selectionBar }: {
             type="button"
             onClick={() => zoomTo(1)}
             disabled={!doc}
-            className="h-11 min-w-12 rounded-full px-2 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-11 min-w-12 rounded-full px-2 text-caption tabular-nums text-muted-foreground transition-colors hover:bg-fill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -460,7 +460,7 @@ function PdfPage({ doc, index, scale, width, height, near, register, onSize }: {
     <div
       ref={setBox}
       data-page={index}
-      className={cn(styles.page, "relative shrink-0 bg-white shadow-panel dark:brightness-[.92]", !drawn && "animate-pulse motion-reduce:animate-none")}
+      className={cn(styles.page, "relative shrink-0 bg-white shadow-paper dark:brightness-[.92]", !drawn && "animate-pulse motion-reduce:animate-none")}
       style={{ width: Math.floor(width * scale), height: Math.floor(height * scale), "--total-scale-factor": scale } as React.CSSProperties}
     >
       <div ref={hostRef} className="absolute inset-0" />

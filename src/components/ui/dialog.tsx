@@ -2,145 +2,88 @@
 
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
-
-import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+import { IconButton } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+
+const Dialog = DialogPrimitive.Root
+const DialogTrigger = DialogPrimitive.Trigger
+const DialogClose = DialogPrimitive.Close
+const DialogPortal = DialogPrimitive.Portal
+
+/** Dims the page behind a modal. A plain dim, no blur: the page stays legible
+ *  as the place you will return to. */
+const scrim =
+  "fixed inset-0 z-50 bg-scrim transition-opacity duration-300 data-starting-style:opacity-0 data-ending-style:opacity-0"
+
+/** The modal surface: the page's own ground lifted on the dialog rung. Panels
+ *  leave the way they came, 300ms, no bounce. */
+const modal =
+  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-dialog bg-background text-foreground shadow-dialog outline-none transition-[opacity,scale,translate] duration-300 ease-out data-starting-style:scale-[0.985] data-starting-style:opacity-0 data-ending-style:scale-[0.985] data-ending-style:opacity-0"
+
+function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
+  return <DialogPrimitive.Backdrop data-slot="dialog-overlay" className={cn(scrim, className)} {...props} />
 }
 
-function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
-}
-
-function DialogOverlay({
-  className,
-  ...props
-}: DialogPrimitive.Backdrop.Props) {
+/** The round fill close in a modal's top-right corner. */
+function DialogCloseButton({ className }: { className?: string }) {
+  const tc = useTranslations("common")
   return (
-    <DialogPrimitive.Backdrop
-      data-slot="dialog-overlay"
-      className={cn(
-        // fill-mode-forwards: base-ui keeps the backdrop mounted until the
-        // popup's (longer) exit animation ends, so once the backdrop's own
-        // fade-out finishes it must hold opacity 0 — without it the backdrop
-        // reverts to the tinted backdrop for the gap and visibly flashes back on close.
-        // `--scrim` dims the page to FOCUS it, not to hide it; the blur does the
-        // separating. One token for every overlay (dialog, alert, sheet).
-        "fixed inset-0 isolate z-50 bg-scrim duration-150 fill-mode-forwards supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
-        className
-      )}
-      {...props}
-    />
+    <DialogPrimitive.Close
+      render={<IconButton label={tc("close")} variant="fill" hint={false} className={cn("absolute top-5 right-5", className)} />}
+    >
+      <XIcon />
+    </DialogPrimitive.Close>
   )
 }
 
 function DialogContent({
   className,
   children,
+  size = "default",
   showCloseButton = true,
   ...props
-}: DialogPrimitive.Popup.Props & {
-  showCloseButton?: boolean
-}) {
-  const tc = useTranslations("common")
+}: DialogPrimitive.Popup.Props & { size?: "default" | "wide"; showCloseButton?: boolean }) {
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
-        className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[28px] bg-background p-6 text-sm shadow-overlay duration-200 fill-mode-forwards ease-out outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-          className
-        )}
+        className={cn(modal, "gap-5 p-7", size === "wide" ? "max-w-[920px]" : "max-w-[460px]", className)}
         {...props}
       >
         {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            render={
-              <Button
-                variant="ghost"
-                className="absolute top-3 right-3"
-                size="icon-pill"
-              />
-            }
-          >
-            <XIcon
-            />
-            <span className="sr-only">{tc("close")}</span>
-          </DialogPrimitive.Close>
-        )}
+        {showCloseButton && <DialogCloseButton />}
       </DialogPrimitive.Popup>
     </DialogPortal>
   )
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
-      {...props}
-    />
-  )
+  return <div data-slot="dialog-header" className={cn("flex flex-col gap-1.5 pr-12", className)} {...props} />
 }
 
-function DialogFooter({
-  className,
-  showCloseButton = false,
-  children,
-  ...props
-}: React.ComponentProps<"div"> & {
-  showCloseButton?: boolean
-}) {
+function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn(
-        "flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:flex-wrap sm:justify-end",
-        className
-      )}
+      className={cn("flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end", className)}
       {...props}
-    >
-      {children}
-      {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" size="pill" />}>
-          Close
-        </DialogPrimitive.Close>
-      )}
-    </div>
+    />
   )
 }
 
 function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
-  return (
-    <DialogPrimitive.Title
-      data-slot="dialog-title"
-      className={cn(
-        "font-heading text-xl font-semibold tracking-tight",
-        className
-      )}
-      {...props}
-    />
-  )
+  return <DialogPrimitive.Title data-slot="dialog-title" className={cn("text-page font-semibold", className)} {...props} />
 }
 
-function DialogDescription({
-  className,
-  ...props
-}: DialogPrimitive.Description.Props) {
+function DialogDescription({ className, ...props }: DialogPrimitive.Description.Props) {
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn(
-        "text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
-        className
-      )}
+      className={cn("text-body text-muted-foreground *:[a]:underline *:[a]:underline-offset-3", className)}
       {...props}
     />
   )
@@ -148,6 +91,8 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogClose,
+  DialogCloseButton,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -155,4 +100,7 @@ export {
   DialogOverlay,
   DialogPortal,
   DialogTitle,
+  DialogTrigger,
+  modal,
+  scrim,
 }

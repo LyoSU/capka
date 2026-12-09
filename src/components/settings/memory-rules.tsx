@@ -6,7 +6,7 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { FactView } from "@/lib/vault/memory-page";
 import { FactRow, reachesModel, RuleEditor, RuleRow } from "./memory-topics";
-import { SettingsSection } from "./shell";
+import { Section } from "@/components/ui/group";
 
 /** How many rules the manifest prints per space (`listManifestRules`, in the order shown here). */
 const RULES_IN_PROMPT = 25;
@@ -46,15 +46,15 @@ export function MemoryRules({ title, rules, projectId, onChanged }: {
   };
 
   return (
-    <SettingsSection title={title} description={t("rulesHint")}>
-      <div className="overflow-hidden rounded-3xl bg-card shadow-hairline">
+    <Section title={title} description={t("rulesHint")}>
+      <div className="overflow-hidden rounded-card bg-card shadow-paper">
         {rules.map((rule) => {
           const first = reachesModel(rule) && ++served === RULES_IN_PROMPT + 1;
           return (
             <Fragment key={rule.id}>
               {first && (
                 <FactRow>
-                  <p className="text-xs leading-relaxed text-muted-foreground">{t("rulesCapped", { n: RULES_IN_PROMPT })}</p>
+                  <p className="text-caption leading-relaxed text-muted-foreground">{t("rulesCapped", { n: RULES_IN_PROMPT })}</p>
                 </FactRow>
               )}
               <RuleRow rule={rule} onChanged={onChanged} />
@@ -68,7 +68,7 @@ export function MemoryRules({ title, rules, projectId, onChanged }: {
             <button
               type="button"
               onClick={() => setAdding(true)}
-              className="-mx-2 flex min-h-9 w-[calc(100%+1rem)] items-center gap-2 rounded-[14px] px-2 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none pointer-coarse:min-h-11"
+              className="-mx-2 flex min-h-9 w-[calc(100%+1rem)] items-center gap-2 rounded-row px-2 text-left text-meta text-muted-foreground transition-colors hover:bg-fill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none pointer-coarse:min-h-11"
             >
               <Plus aria-hidden className="size-4" />
               {t("addRule")}
@@ -76,6 +76,6 @@ export function MemoryRules({ title, rules, projectId, onChanged }: {
           )}
         </FactRow>
       </div>
-    </SettingsSection>
+    </Section>
   );
 }

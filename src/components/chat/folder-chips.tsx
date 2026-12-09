@@ -52,8 +52,8 @@ export function FolderChips({ folders }: { folders: FolderSync }) {
         return (
           <div
             key={f.id}
-            className={`group/folder flex h-8 max-w-full items-center gap-1.5 rounded-lg border pl-2 pr-1 text-sm ${
-              lapsed ? "border-transparent bg-state-need-surface" : "border-border bg-muted/40"
+            className={`group/folder flex h-8 max-w-full items-center gap-1.5 rounded-inner border pl-2 pr-1 text-meta ${
+              lapsed ? "border-transparent bg-state-need-surface" : "border-border bg-fill/40"
             }`}
           >
             {folders.phase === "syncing" && !lapsed ? (
@@ -72,7 +72,7 @@ export function FolderChips({ folders }: { folders: FolderSync }) {
               <button
                 type="button"
                 onClick={() => reconnect(f.id, f.name)}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-md px-1 text-xs text-state-need hover:underline"
+                className="inline-flex shrink-0 items-center gap-0.5 rounded-chip px-1 text-caption text-state-need hover:underline"
               >
                 {folders.reconnectKind[f.id] === "gone" ? (
                   <>
@@ -87,14 +87,14 @@ export function FolderChips({ folders }: { folders: FolderSync }) {
                 )}
               </button>
             ) : (
-              status && <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">· {status}</span>
+              status && <span className="hidden shrink-0 text-caption text-muted-foreground sm:inline">· {status}</span>
             )}
             <Hint label={t("disconnect")}>
               <button
                 type="button"
                 onClick={() => folders.remove(f.id)}
                 aria-label={t("disconnect")}
-                className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded-chip text-muted-foreground transition-colors hover:bg-fill hover:text-foreground"
               >
                 <X className="size-3.5" />
               </button>
@@ -103,7 +103,7 @@ export function FolderChips({ folders }: { folders: FolderSync }) {
         );
       })}
       {folders.conflicts > 0 && (
-        <span className="text-xs text-warning-text">{t("conflicts", { n: folders.conflicts })}</span>
+        <span className="text-caption text-state-need">{t("conflicts", { n: folders.conflicts })}</span>
       )}
     </div>
   );

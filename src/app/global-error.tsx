@@ -49,13 +49,13 @@ export default function GlobalError({
       >
         <div className="flex min-h-[100dvh] w-full flex-col items-center justify-center gap-5 p-6 text-center">
           <div className="space-y-1.5">
-            <h1 className="text-lg font-semibold">{t.title}</h1>
-            <p className="mx-auto max-w-sm text-sm" style={{ color: "#55555E" }}>{t.message}</p>
+            <h1 className="text-read font-semibold">{t.title}</h1>
+            <p className="mx-auto max-w-sm text-meta" style={{ color: "#55555E" }}>{t.message}</p>
           </div>
           <button
             type="button"
             onClick={retry}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-foreground px-5 text-[15px] font-semibold text-background"
+            className="inline-flex h-11 items-center justify-center rounded-full bg-foreground px-5 text-ui font-semibold text-background"
           >
             {t.retry}
           </button>

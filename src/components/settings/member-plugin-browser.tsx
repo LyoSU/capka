@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PluginIcon } from "@/components/plugin-icon";
 import { PluginInstallDialog } from "@/components/settings/plugin-install-dialog";
-import { SettingsEmpty, SettingsGroup } from "@/components/settings/shell";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Group } from "@/components/ui/group";
 
 interface Marketplace { id: string; name: string; owner: string | null }
 interface CatalogItem {
@@ -69,7 +70,7 @@ export default function MemberPluginBrowser() {
 
   if (loading) return <div className="flex justify-center py-8"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>;
   if (!markets.length) {
-    return <SettingsEmpty icon={Store} title={t("empty")} hint={t("emptyHint")} />;
+    return <EmptyState card icon={Store} title={t("empty")} hint={t("emptyHint")} />;
   }
 
   const filtered = items.filter((c) => {
@@ -82,7 +83,7 @@ export default function MemberPluginBrowser() {
       {markets.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
           {markets.map((m) => (
-            <Button key={m.id} size="sm" variant={selected === m.id ? "default" : "outline"} aria-pressed={selected === m.id} onClick={() => setSelected(m.id)}>
+            <Button key={m.id} size="dense" variant={selected === m.id ? "solid" : "fill"} aria-pressed={selected === m.id} onClick={() => setSelected(m.id)}>
               {m.name}
             </Button>
           ))}
@@ -97,25 +98,25 @@ export default function MemberPluginBrowser() {
       {catalogLoading ? (
         <div className="flex justify-center py-8"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>
       ) : (
-        <SettingsGroup>
+        <Group>
           {filtered.map((c) => (
             <div key={c.name} className="flex flex-wrap items-center gap-3 py-3">
               <PluginIcon name={c.name} size={36} />
               <div className="min-w-0 flex-1 basis-48">
                 <div className="flex flex-wrap items-center gap-x-2">
-                  <span className="break-words text-base font-medium">{c.name}</span>
-                  {c.author && <span className="text-xs text-muted-foreground">{t("by", { author: c.author })}</span>}
+                  <span className="break-words text-body font-medium">{c.name}</span>
+                  {c.author && <span className="text-caption text-muted-foreground">{t("by", { author: c.author })}</span>}
                 </div>
-                {c.description && <p className="text-xs text-muted-foreground">{c.description}</p>}
+                {c.description && <p className="text-caption text-muted-foreground">{c.description}</p>}
               </div>
               {c.installed ? (
-                <span className="flex shrink-0 items-center gap-1 text-xs text-state-done">
+                <span className="flex shrink-0 items-center gap-1 text-caption text-state-done">
                   <Check className="size-3.5" />{t("installedLabel")}
                 </span>
               ) : (
                 <Button
-                  size="pill"
-                  variant="outline"
+                  size="default"
+                  variant="fill"
                   disabled={!c.installable}
                   onClick={() => selected && setPendingInstall({ marketplaceId: selected, pluginName: c.name })}
                 >
@@ -125,8 +126,8 @@ export default function MemberPluginBrowser() {
               )}
             </div>
           ))}
-          {filtered.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t("noMatches", { query })}</p>}
-        </SettingsGroup>
+          {filtered.length === 0 && <p className="py-6 text-center text-meta text-muted-foreground">{t("noMatches", { query })}</p>}
+        </Group>
       )}
 
       <PluginInstallDialog

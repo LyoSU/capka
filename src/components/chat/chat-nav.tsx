@@ -99,7 +99,7 @@ export function ChatNav({
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`group/rail flex max-h-[70dvh] flex-col items-end gap-[7px] overflow-hidden rounded-lg py-2 outline-none transition-opacity duration-150 focus-visible:ring-2 focus-visible:ring-ring ${
+        className={`group/rail flex max-h-[70dvh] flex-col items-end gap-[7px] overflow-hidden rounded-inner py-2 outline-none transition-opacity duration-150 focus-visible:ring-2 focus-visible:ring-ring ${
           open ? "pointer-events-none opacity-0" : "group-hover:pointer-events-none group-hover:opacity-0"
         }`}
       >
@@ -130,7 +130,7 @@ export function ChatNav({
           buttons stay out of the tab order until the list is actually shown. */}
       <nav
         aria-label={label}
-        className={`absolute right-0 top-1/2 flex max-h-[70dvh] w-72 max-w-[60vw] -translate-y-1/2 flex-col gap-px overflow-y-auto rounded-[20px] bg-popover p-2 shadow-overlay transition-opacity duration-150 ${
+        className={`absolute right-0 top-1/2 flex max-h-[70dvh] w-72 max-w-[60vw] -translate-y-1/2 flex-col gap-px overflow-y-auto rounded-menu bg-popover p-2 shadow-float transition-opacity duration-150 ${
           open ? "visible opacity-100" : "invisible opacity-0 group-hover:visible group-hover:opacity-100"
         }`}
       >
@@ -141,8 +141,8 @@ export function ChatNav({
             spans exactly a row. */}
         <span
           aria-hidden
-          className={`pointer-events-none absolute left-2 right-2 rounded-[14px] transition-[top,height,background-color,opacity] duration-200 ease-strong ${
-            hot != null && hot !== activeIndex ? "bg-hover" : "bg-hover-strong"
+          className={`pointer-events-none absolute left-2 right-2 rounded-row transition-[top,height,background-color,opacity] duration-200 ease-strong ${
+            hot != null && hot !== activeIndex ? "bg-fill" : "bg-fill-strong"
           } ${glide ? "opacity-100" : "opacity-0"}`}
           style={glide ? { top: glide.top, height: glide.height } : undefined}
         />
@@ -163,14 +163,14 @@ export function ChatNav({
               // and a long first sentence is exactly the one you need whole to
               // tell two similar turns apart.
               title={it.text || undefined}
-              className="relative flex min-h-10 w-full items-center rounded-[14px] px-3 py-1.5 text-left transition-micro"
+              className="relative flex min-h-10 w-full items-center rounded-row px-3 py-1.5 text-left transition-micro"
             >
               {/* No bullet beside the text: the rail's marks were repeated here
                   once, and because the active one is longer, every row's text
                   started at a different x — a ragged left edge in a list whose
                   whole job is to be scanned down. The glider marks the active row;
                   the text weight says it again. */}
-              <span className={`truncate text-sm ${active ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+              <span className={`truncate text-meta ${active ? "font-medium text-foreground" : "text-muted-foreground"}`}>
                 {it.text || "…"}
               </span>
             </button>

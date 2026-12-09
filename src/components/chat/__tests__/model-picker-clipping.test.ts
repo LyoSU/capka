@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
  * The model picker's panel must escape its ancestors, not negotiate with them.
  *
  * An `absolute` panel is still clipped by the nearest ancestor whose overflow
- * isn't `visible`. The `field` variant sits inside a `SettingsGroup`, whose
+ * isn't `visible`. The `field` variant sits inside a settings `Group`, whose
  * `overflow-hidden` chopped a 480px panel down to what was left of a 66px card
  * row — the project Settings tab showed a sliver with no way to pick a model.
  * The fix (portal to <body> + position:fixed) is invisible to types and lint,
@@ -26,9 +26,9 @@ describe("model picker panel", () => {
   });
 
   it("is portaled out, and excluded from the outside-click check that would eat its own clicks", () => {
-    // `bg-popover shadow-overlay` is the panel surface itself — plain `bg-popover`
+    // `bg-popover shadow-float` is the panel surface itself — plain `bg-popover`
     // also matches the sticky group header rendered inside its list.
-    const panel = src.indexOf("bg-popover shadow-overlay");
+    const panel = src.indexOf("bg-popover shadow-float");
     expect(panel).toBeGreaterThan(-1);
     // The panel is no longer a DOM descendant of containerRef, so a click on a
     // model row counts as "outside" unless popoverRef marks the portaled subtree.

@@ -221,13 +221,13 @@ export function WorkspacePanel({
         // branches panel: inset, rounded, on the `panel` rung. Paper, not glass —
         // it holds content. Its left border stays, transparent, as the resize
         // handle's line.
-        "z-40 flex h-full shrink-0 justify-end overflow-hidden border-l bg-card shadow-overlay transition-[width,transform,margin] duration-300 ease-out",
+        "z-40 flex h-full shrink-0 justify-end overflow-hidden border-l bg-card shadow-float transition-[width,transform,margin] duration-300 ease-out",
         // `md:relative`, stated on purpose: the resize handle is an absolute child and
         // needs this box as its containing block. A bare `relative` beside `fixed`
         // is dropped by the class merger (they conflict), and the handle then only
         // held its place because `translate-x-0` happens to create a containing
         // block too — a side effect of the slide animation, not a decision.
-        "fixed inset-y-0 right-0 w-full md:relative md:z-auto md:h-auto md:w-(--workspace-w) md:my-3 md:mr-3 md:rounded-[28px] md:border-l-transparent md:shadow-panel",
+        "fixed inset-y-0 right-0 w-full md:relative md:z-auto md:h-auto md:w-(--workspace-w) md:my-3 md:mr-3 md:rounded-panel md:border-l-transparent md:shadow-paper",
         open
           ? "translate-x-0"
           : "pointer-events-none translate-x-full md:m-0 md:w-0 md:translate-x-0 md:border-l-0 md:shadow-none",

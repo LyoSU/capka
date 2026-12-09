@@ -8,9 +8,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { MenuRow } from "@/components/layout/menu-row";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { EmptyState } from "@/components/shared/empty-state";
+import { MenuRow } from "@/components/ui/row";
+import { ConfirmDialog } from "@/components/ui/alert-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type ArchivedChat = {
   id: string;
@@ -86,19 +86,19 @@ export default function ArchivedChatsPage() {
           <div>
             <Link
               href="/branches"
-              className="-ml-3 inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+              className="-ml-3 inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-meta text-muted-foreground transition-colors hover:bg-fill hover:text-foreground"
             >
               <ArrowLeft className="size-4" />
               {t("archived.back")}
             </Link>
             <div className="flex flex-wrap items-center gap-3">
               <SidebarTrigger className="-ml-1 shrink-0 md:hidden" />
-              <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{t("archived.title")}</h1>
+              <h1 className="text-page font-semibold md:text-page">{t("archived.title")}</h1>
             </div>
           </div>
 
           {state === "loading" ? (
-            <div className="space-y-1 rounded-3xl bg-card p-1.5 shadow-hairline" aria-hidden>
+            <div className="space-y-1 rounded-card bg-card p-1.5 shadow-paper" aria-hidden>
               {Array.from({ length: 4 }, (_, i) => (
                 <div key={i} className="space-y-2 px-3 py-3">
                   <Skeleton className="h-4 w-48" />
@@ -107,20 +107,20 @@ export default function ArchivedChatsPage() {
               ))}
             </div>
           ) : state === "error" ? (
-            <EmptyState icon={Archive} title={t("archived.loadError")} hint={t("archived.loadErrorHint")} className="rounded-3xl bg-card py-16 shadow-hairline">
-              <Button variant="outline" size="pill" onClick={() => { setState("loading"); fetchArchived(); }}>
+            <EmptyState icon={Archive} title={t("archived.loadError")} hint={t("archived.loadErrorHint")} className="rounded-card bg-card py-16 shadow-paper">
+              <Button variant="fill" size="default" onClick={() => { setState("loading"); fetchArchived(); }}>
                 <RotateCw />
                 {tc("retry")}
               </Button>
             </EmptyState>
           ) : chats.length === 0 ? (
-            <EmptyState icon={Archive} title={t("archived.empty")} hint={t("archived.emptyHint")} className="rounded-3xl bg-card py-16 shadow-hairline">
-              <Button variant="outline" size="pill" nativeButton={false} render={<Link href="/branches" />}>
+            <EmptyState icon={Archive} title={t("archived.empty")} hint={t("archived.emptyHint")} className="rounded-card bg-card py-16 shadow-paper">
+              <Button variant="fill" size="default" nativeButton={false} render={<Link href="/branches" />}>
                 {t("archived.back")}
               </Button>
             </EmptyState>
           ) : (
-            <ul className="rounded-3xl bg-card p-1.5 shadow-hairline">
+            <ul className="rounded-card bg-card p-1.5 shadow-paper">
               {chats.map((chat) => (
                 <MenuRow
                   key={chat.id}

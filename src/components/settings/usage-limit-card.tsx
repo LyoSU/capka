@@ -19,7 +19,7 @@ function Bar({ committedPct, reservedPct }: { committedPct: number; reservedPct:
   const committedW = Math.min(100, committedPct);
   const reservedW = Math.min(100 - committedW, Math.max(0, reservedPct));
   return (
-    <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+    <div className="flex h-2 w-full overflow-hidden rounded-full bg-fill">
       <div className={cn("h-full transition-[width]", barColor(committedPct + reservedPct))} style={{ width: `${committedW}%` }} />
       <div className={cn("h-full opacity-40 transition-[width]", barColor(committedPct + reservedPct))} style={{ width: `${reservedW}%` }} />
     </div>
@@ -50,9 +50,9 @@ export function UsageLimitCard() {
   const capped = billing.limits?.windows.filter((w) => w.limit !== null) ?? [];
   if (capped.length === 0) {
     return (
-      <div className="flex items-center gap-2 rounded-3xl bg-card p-4 shadow-hairline">
+      <div className="flex items-center gap-2 rounded-card bg-card p-4 shadow-paper">
         <Gauge className="size-4 shrink-0 text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           {t("turns30d", { turns: billing.turns30d })}
         </p>
       </div>
@@ -69,21 +69,21 @@ export function UsageLimitCard() {
     <section className="space-y-3">
       <div className="flex items-center gap-2">
         <Gauge className="size-4 text-muted-foreground" />
-        <h3 className="text-base font-semibold tracking-tight">{t("title")}</h3>
+        <h3 className="text-body font-semibold">{t("title")}</h3>
         {billing.limits?.blocked && (
-          <span className="ml-auto rounded-full bg-state-err-surface px-2 py-0.5 text-xs font-medium text-state-err">
+          <span className="ml-auto rounded-full bg-fill px-2 py-0.5 text-caption font-medium text-state-err">
             {t("reached")}
           </span>
         )}
       </div>
 
-      <div className="space-y-3 rounded-3xl bg-card p-4 shadow-hairline">
+      <div className="space-y-3 rounded-card bg-card p-4 shadow-paper">
         {capped.map((w) => {
           const committedPct = w.limit ? Math.min(999, Math.round((w.committed / w.limit) * 100)) : 0;
           const reservedPct = w.limit ? Math.round((w.reserved / w.limit) * 100) : 0;
           return (
             <div key={w.window} className="space-y-1.5">
-              <div className="flex items-baseline justify-between text-sm">
+              <div className="flex items-baseline justify-between text-meta">
                 <span className="text-muted-foreground">{label(w)}</span>
                 <span className="font-medium tabular-nums">
                   {t("usedPct", { pct: committedPct })}
@@ -98,7 +98,7 @@ export function UsageLimitCard() {
         })}
       </div>
 
-      <p className="text-sm leading-relaxed text-muted-foreground">{t("hint")}</p>
+      <p className="text-meta leading-relaxed text-muted-foreground">{t("hint")}</p>
     </section>
   );
 }

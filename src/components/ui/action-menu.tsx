@@ -137,7 +137,6 @@ function ActionSheet({
   items: ActionItem[];
   onOpenChange: (open: boolean) => void;
 }) {
-  const dragRef = React.useRef<HTMLDivElement>(null);
   const start = React.useRef<number | null>(null);
   const [dragY, setDragY] = React.useState(0);
 
@@ -161,69 +160,38 @@ function ActionSheet({
   };
 
   return (
-    <SheetContent
-      side="bottom"
-      showCloseButton={false}
-      aria-label={ariaLabel}
-      className="gap-0 rounded-t-[28px] p-0 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
-    >
+    <SheetContent side="bottom" aria-label={ariaLabel} className="pb-[max(env(safe-area-inset-bottom),0.5rem)]">
       <SheetTitle className="sr-only">{ariaLabel}</SheetTitle>
       <div
-        ref={dragRef}
         style={{ transform: dragY ? `translateY(${dragY}px)` : undefined }}
-        className={cn(
-          // Snap-back animates via a class so it honors prefers-reduced-motion;
-          // during an active drag the transform must track the finger with no
-          // transition at all.
-          dragY
-            ? "transition-none"
-            : "transition-transform duration-200 ease-out motion-reduce:transition-none",
-        )}
+        className={cn(dragY ? "transition-none" : "transition-transform duration-200 ease-out motion-reduce:transition-none")}
       >
-        {/* Grab strip — the drag gesture lives only here so taps on the action
-            rows are never turned into a drag. */}
-        <div
-          onTouchStart={onTouchStart}
-          onTouchMove={onTouchMove}
-          onTouchEnd={onTouchEnd}
-          className="touch-none"
-        >
-          <div className="flex justify-center pt-2.5 pb-1">
-            <div className="h-1 w-9 rounded-full bg-muted-foreground/30" />
-          </div>
-          {title && (
-            <div className="truncate px-5 pb-2 pt-1 text-center text-sm font-medium text-muted-foreground">
-              {title}
-            </div>
-          )}
+        {/* The drag lives on this strip only, so taps on the rows never become a drag. */}
+        <div onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} className="-mt-6 touch-none pt-6">
+          {title && <div className="truncate px-5 pb-2 text-center text-meta font-medium text-muted-foreground">{title}</div>}
         </div>
-        <div className={cn("flex flex-col px-2 pt-1", !title && "pt-2")}>
-          {items.map((it, i) => {
-            const needsSeparator = separatorBefore(it, items[i - 1]);
-            return (
-              <React.Fragment key={it.key}>
-                {needsSeparator && <div className="my-1.5 h-px bg-border" />}
-                <button
-                  type="button"
-                  disabled={it.disabled}
-                  onClick={() => {
-                    haptic("tap");
-                    onOpenChange(false);
-                    it.onSelect();
-                  }}
-                  className={cn(
-                    "flex min-h-12 items-center gap-3 rounded-[14px] px-3 text-sm leading-5 outline-none transition-colors focus-visible:bg-hover active:bg-hover-strong disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-5 [&_svg]:shrink-0",
-                    it.variant === "destructive"
-                      ? "text-destructive-text [&_svg]:text-destructive-text"
-                      : "text-foreground [&_svg]:text-muted-foreground",
-                  )}
-                >
-                  {it.icon}
-                  {it.label}
-                </button>
-              </React.Fragment>
-            );
-          })}
+        <div className="flex flex-col px-2">
+          {items.map((it, i) => (
+            <React.Fragment key={it.key}>
+              {separatorBefore(it, items[i - 1]) && <div className="mx-3 my-1.5 h-px bg-border" />}
+              <button
+                type="button"
+                disabled={it.disabled}
+                onClick={() => {
+                  haptic("tap");
+                  onOpenChange(false);
+                  it.onSelect();
+                }}
+                className={cn(
+                  "flex min-h-bar items-center gap-3 rounded-row px-3 text-body font-medium outline-none transition-micro focus-visible:bg-fill active:bg-fill-strong disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:stroke-[1.7]",
+                  it.variant === "destructive" ? "text-state-err" : "text-foreground [&_svg]:text-muted-foreground",
+                )}
+              >
+                {it.icon}
+                {it.label}
+              </button>
+            </React.Fragment>
+          ))}
         </div>
       </div>
     </SheetContent>

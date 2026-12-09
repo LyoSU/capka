@@ -5,8 +5,9 @@ import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Search, X, BarChart3, SearchX, Clock } from "lucide-react";
 import { useIsAdmin } from "@/hooks/use-is-admin";
-import { Segmented } from "@/components/settings/segmented";
-import { SettingsPage, SettingsEmpty } from "@/components/settings/shell";
+import { Segmented } from "@/components/ui/segmented";
+import { SettingsPage } from "@/components/settings/shell";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ShowMore, useShowMore } from "@/components/settings/show-more";
 import { Input } from "@/components/ui/input";
 import {
@@ -162,7 +163,7 @@ export default function UsagePage() {
           )}
           <button
             onClick={() => setFilter(EMPTY_FILTERS)}
-            className="ml-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            className="ml-1 text-caption text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
           >
             {t("clearFilters")}
           </button>
@@ -173,9 +174,9 @@ export default function UsagePage() {
         <UsageSkeleton />
       ) : !hasActivity ? (
         activeFilterCount > 0 ? (
-          <SettingsEmpty icon={SearchX} title={t("emptyFiltered")} hint={t("emptyFilteredHint")} />
+          <EmptyState card icon={SearchX} title={t("emptyFiltered")} hint={t("emptyFilteredHint")} />
         ) : (
-          <SettingsEmpty icon={BarChart3} title={t("empty")} hint={t("emptyHint")} />
+          <EmptyState card icon={BarChart3} title={t("empty")} hint={t("emptyHint")} />
         )
       ) : (
         <>
@@ -217,8 +218,8 @@ export default function UsagePage() {
               <DailyChart series={data.series} days={data.days} dailyAvg={dailyAvg} money={money} locale={locale} t={t} />
 
               <section className="space-y-2">
-                <h3 className="text-base font-semibold tracking-tight">{t("byProject")}</h3>
-                <p className="text-sm text-muted-foreground">{t("byProjectHint")}</p>
+                <h3 className="text-body font-semibold">{t("byProject")}</h3>
+                <p className="text-meta text-muted-foreground">{t("byProjectHint")}</p>
                 <Breakdown
                   rows={data.byProject.map((p) => ({
                     key: p.projectId ?? "__none__",
@@ -234,8 +235,8 @@ export default function UsagePage() {
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-semibold tracking-tight">{t("byConnection")}</h3>
-                <p className="text-sm text-muted-foreground">{t("byConnectionHint")}</p>
+                <h3 className="text-body font-semibold">{t("byConnection")}</h3>
+                <p className="text-meta text-muted-foreground">{t("byConnectionHint")}</p>
                 <Breakdown
                   rows={data.byConnection.map((c) => ({
                     key: c.configId ?? "__none__",
@@ -251,7 +252,7 @@ export default function UsagePage() {
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-semibold tracking-tight">{t("byChannel")}</h3>
+                <h3 className="text-body font-semibold">{t("byChannel")}</h3>
                 <Breakdown
                   rows={data.byChannel.map((c) => ({
                     key: c.channel,
@@ -268,10 +269,10 @@ export default function UsagePage() {
 
               {/* Technical detail — token counts and per-million rates. Collapsed by
                   default: engineer metrics, not what an admin acts on day to day. */}
-              <details className="group rounded-3xl bg-card shadow-hairline">
-                <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-sm font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
+              <details className="group rounded-card bg-card shadow-paper">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-meta font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
                   {t("technicalDetails")}
-                  <span className="text-xs text-muted-foreground group-open:hidden">{t("tokensSummary", { tokens: compact(totalTok) })}</span>
+                  <span className="text-caption text-muted-foreground group-open:hidden">{t("tokensSummary", { tokens: compact(totalTok) })}</span>
                 </summary>
                 <div className="grid grid-cols-3 gap-3 border-t p-3">
                   <Stat label={t("totalTokens")} value={compact(totalTok)} sub={t("tokenSplit", { input: compact(promptTok), output: compact(outTok) })} />
@@ -284,14 +285,14 @@ export default function UsagePage() {
 
           {tab === "models" && (
             <section className="space-y-2">
-              <h3 className="text-base font-semibold tracking-tight">{t("byModel")}</h3>
+              <h3 className="text-body font-semibold">{t("byModel")}</h3>
               <Breakdown
                 rows={data.byModel.map((m) => {
                   const tok = Number(m.inputTokens) + Number(m.cachedInputTokens) + Number(m.outputTokens);
                   const perM = tok > 0 ? (m.cost / tok) * 1_000_000 : 0;
                   return {
                     key: m.model,
-                    label: <span className="truncate font-mono text-xs">{m.model}</span>,
+                    label: <span className="truncate font-mono text-caption">{m.model}</span>,
                     meta: t("modelMeta", { rate: money(perM), tokens: compact(tok) }),
                     calls: m.calls,
                     cost: m.cost,
@@ -309,7 +310,7 @@ export default function UsagePage() {
             <>
               <section className="space-y-2">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-base font-semibold tracking-tight">{t("byUser")}</h3>
+                  <h3 className="text-body font-semibold">{t("byUser")}</h3>
                   {data.byUser.length > 5 && (
                     <div className="relative w-44">
                       <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -358,11 +359,11 @@ export default function UsagePage() {
               {data.recent?.length ? (
                 <section className="space-y-2">
                   <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-base font-semibold tracking-tight">{t("recentActivity")}</h3>
+                    <h3 className="text-body font-semibold">{t("recentActivity")}</h3>
                     {selectedUser && (
                       <button
                         onClick={() => setSelectedUser(null)}
-                        className="flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                        className="flex items-center gap-1 rounded-full bg-fill px-2 py-0.5 text-caption text-muted-foreground transition-colors hover:text-foreground"
                       >
                         {selectedUser.name}<X className="size-3" />
                       </button>
@@ -371,7 +372,7 @@ export default function UsagePage() {
                   {(() => {
                     const rows = selectedUser ? data.recent.filter((r) => r.userId === selectedUser.id) : data.recent;
                     if (rows.length === 0) {
-                      return <SettingsEmpty icon={Clock} title={t("noRecentForUser")} hint={t("noRecentForUserHint")} />;
+                      return <EmptyState card icon={Clock} title={t("noRecentForUser")} hint={t("noRecentForUserHint")} />;
                     }
                     return (
                       <div>

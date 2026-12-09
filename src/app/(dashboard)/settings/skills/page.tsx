@@ -9,7 +9,7 @@ import SkillLibrary from "@/components/settings/skill-library";
 import ConnectorList from "@/components/settings/connector-list";
 import PluginsPanel, { type PluginsView } from "@/components/settings/plugins-panel";
 import { SettingsPage } from "@/components/settings/shell";
-import { Segmented } from "@/components/settings/segmented";
+import { Segmented } from "@/components/ui/segmented";
 import { PermissionsTab } from "./permissions-tab";
 
 type Tab = "library" | "connectors" | "plugins" | "permissions";
@@ -65,7 +65,7 @@ export default function CustomizePage() {
       {/* A tip, not an instruction, so it reads last: the reader came for the
           list, and a sentence about the chat before the list made them look for
           the list somewhere else. */}
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      <p className="flex items-center gap-2 text-meta text-muted-foreground">
         <MessageSquare className="size-4 shrink-0" aria-hidden />
         {t("chatHint")}
       </p>

@@ -96,7 +96,7 @@ export function DeleteProjectDialog({
         </DialogHeader>
 
         {counts ? (
-          <ul className="space-y-1.5 text-sm text-muted-foreground">
+          <ul className="space-y-1.5 text-meta text-muted-foreground">
             {lines.map((line, i) => (
               <li key={i} className="flex gap-2">
                 <span aria-hidden className="text-muted-foreground/50">·</span>
@@ -110,17 +110,17 @@ export function DeleteProjectDialog({
 
         <a
           href={`/api/sandbox/files/archive?${targetQuery(projectTarget(project.id))}`}
-          className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline pointer-coarse:min-h-11"
+          className="inline-flex items-center gap-2 text-meta font-medium text-primary hover:underline pointer-coarse:min-h-11"
         >
           <Download className="size-4" />
           {t("downloadFirst")}
         </a>
 
         <DialogFooter>
-          <Button variant="outline" size="pill" onClick={() => onOpenChange(false)} disabled={deleting}>
+          <Button variant="fill" size="default" onClick={() => onOpenChange(false)} disabled={deleting}>
             {tc("cancel")}
           </Button>
-          <Button variant="destructive-solid" size="pill" onClick={handleDelete} disabled={deleting}>
+          <Button variant="danger" size="default" onClick={handleDelete} disabled={deleting}>
             {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
             {t("confirm")}
           </Button>

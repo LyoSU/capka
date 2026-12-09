@@ -118,8 +118,8 @@ export function MoveToProjectDialog({
               type="button"
               onClick={() => setChoice(null)}
               className={cn(
-                "flex min-h-11 w-full items-center gap-3 rounded-[14px] px-3 py-2 text-left text-[15px] transition-colors",
-                choice === null ? "bg-hover-strong" : "hover:bg-hover",
+                "flex min-h-11 w-full items-center gap-3 rounded-row px-3 py-2 text-left text-ui transition-colors",
+                choice === null ? "bg-fill-strong" : "hover:bg-fill",
               )}
             >
               <MinusCircle className="size-4 shrink-0 text-muted-foreground" />
@@ -130,7 +130,7 @@ export function MoveToProjectDialog({
           {projects === null ? (
             <div className="flex justify-center py-6"><Loader2 className="size-4 animate-spin text-muted-foreground/40" /></div>
           ) : options.length === 0 && !chat.projectId ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">{t("noProjects")}</p>
+            <p className="py-4 text-center text-meta text-muted-foreground">{t("noProjects")}</p>
           ) : (
             options.map((p) => (
               <button
@@ -138,8 +138,8 @@ export function MoveToProjectDialog({
                 type="button"
                 onClick={() => setChoice(p.id)}
                 className={cn(
-                  "flex min-h-11 w-full items-center gap-3 rounded-[14px] px-3 py-2 text-left text-[15px] transition-colors",
-                  choice === p.id ? "bg-hover-strong" : "hover:bg-hover",
+                  "flex min-h-11 w-full items-center gap-3 rounded-row px-3 py-2 text-left text-ui transition-colors",
+                  choice === p.id ? "bg-fill-strong" : "hover:bg-fill",
                 )}
               >
                 <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
@@ -150,11 +150,11 @@ export function MoveToProjectDialog({
           )}
         </div>
 
-        {message && <p className="rounded-[14px] bg-muted px-3 py-2 text-sm text-muted-foreground text-pretty">{message}</p>}
+        {message && <p className="rounded-row bg-fill px-3 py-2 text-meta text-muted-foreground text-pretty">{message}</p>}
 
         <DialogFooter>
-          <Button variant="outline" size="pill" onClick={() => onOpenChange(false)} disabled={moving}>{tc("cancel")}</Button>
-          <Button size="pill" onClick={move} disabled={moving || choice === undefined}>
+          <Button variant="fill" size="default" onClick={() => onOpenChange(false)} disabled={moving}>{tc("cancel")}</Button>
+          <Button size="default" onClick={move} disabled={moving || choice === undefined}>
             {moving ? <Loader2 className="animate-spin" /> : null}
             {t("moveButton")}
           </Button>

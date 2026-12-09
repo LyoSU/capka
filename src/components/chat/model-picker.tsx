@@ -94,7 +94,7 @@ function Caps({ model }: { model: ModelInfo }) {
     </Hint>
   );
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-1.5 py-0.5">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-fill/60 px-1.5 py-0.5">
       {caps.vision && cap("vision", <Eye className="size-3.5" />)}
       {hasPdf && cap("pdf", <FileText className="size-3.5" />)}
       {hasAudio && cap("audio", <AudioLines className="size-3.5" />)}
@@ -142,7 +142,7 @@ function PriceMeter({ model, isAdmin }: { model: ModelInfo; isAdmin: boolean }) 
   // that read as "cheapest/unknown". Render the word, tinted like the meter.
   if (isFreeModel(model)) {
     return (
-      <span className="shrink-0 text-xs font-medium text-state-done">
+      <span className="shrink-0 text-caption font-medium text-state-done">
         {t("price.free")}
       </span>
     );
@@ -236,10 +236,10 @@ function FilterBar({
             type="button"
             aria-pressed={on}
             onClick={() => onToggle(k)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption transition-colors ${
               on
                 ? "border-primary/40 bg-primary/10 text-primary"
-                : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
+                : "border-border text-muted-foreground hover:bg-fill hover:text-foreground"
             }`}
           >
             <Icon className="size-3.5" />
@@ -248,7 +248,7 @@ function FilterBar({
         );
       })}
       {active.size > 0 && (
-        <button type="button" onClick={onClear} className="ml-auto text-xs text-muted-foreground hover:text-foreground">
+        <button type="button" onClick={onClear} className="ml-auto text-caption text-muted-foreground hover:text-foreground">
           {t("filter.clear")}
         </button>
       )}
@@ -262,7 +262,7 @@ function FilterBar({
 function ConnChip({ icon, label }: { icon?: string | null; label?: string | null }) {
   if (!label) return null;
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+    <span className="inline-flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
       <BrandIcon slug={icon} size={11} />
       <span className="hidden max-w-24 truncate sm:inline">{label}</span>
     </span>
@@ -608,15 +608,15 @@ function ProviderRail({
   const item = (key: string, title: string, glyph: React.ReactNode) => {
     const isActive = active === key;
     const activeCls = isActive
-      ? "bg-background text-foreground shadow-btn"
-      : "text-muted-foreground hover:bg-hover hover:text-foreground";
+      ? "bg-background text-foreground shadow-paper"
+      : "text-muted-foreground hover:bg-fill hover:text-foreground";
     return (
       <Hint key={key} label={title} side={vertical ? "right" : "bottom"}>
         <button
           type="button"
           aria-pressed={isActive}
           onClick={() => onSelect(key)}
-          className={`flex h-9 shrink-0 items-center gap-2 rounded-md px-2.5 text-left text-xs font-medium transition-colors ${activeCls} ${
+          className={`flex h-9 shrink-0 items-center gap-2 rounded-chip px-2.5 text-left text-caption font-medium transition-colors ${activeCls} ${
             vertical ? "w-full" : ""
           }`}
         >
@@ -896,7 +896,7 @@ function ModelList({
   const right = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {currentMissing && (
-        <div className="mx-2 mt-2 flex items-center gap-2 rounded-[14px] bg-state-need-surface px-3 py-2 text-xs text-foreground">
+        <div className="mx-2 mt-2 flex items-center gap-2 rounded-row bg-state-need-surface px-3 py-2 text-caption text-foreground">
           <AlertCircle className="size-3.5 shrink-0 text-state-need" />
           <span>{t("currentUnavailable")}</span>
         </div>
@@ -904,8 +904,8 @@ function ModelList({
       {paneHeading && (
         <div className="flex items-center gap-2 border-b px-3 py-2">
           <BrandIcon slug={paneHeading.icon} size={15} />
-          <span className="text-sm font-medium">{paneHeading.group === "Other" ? t("other") : paneHeading.group}</span>
-          <span className="text-xs text-muted-foreground tabular-nums">{paneHeading.models.length}</span>
+          <span className="text-meta font-medium">{paneHeading.group === "Other" ? t("other") : paneHeading.group}</span>
+          <span className="text-caption text-muted-foreground tabular-nums">{paneHeading.models.length}</span>
         </div>
       )}
       <div className="flex items-center gap-2 border-b px-3 py-2.5">
@@ -934,21 +934,21 @@ function ModelList({
           aria-controls={listboxId}
           aria-activedescendant={visible.length ? optionId(activeIndex) : undefined}
           aria-label={t("search")}
-          className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          className="flex-1 bg-transparent text-meta outline-none placeholder:text-muted-foreground"
         />
-        {searching && <span className="text-xs text-muted-foreground tabular-nums">{visible.length}</span>}
+        {searching && <span className="text-caption text-muted-foreground tabular-nums">{visible.length}</span>}
         <Hint label={t("filter.title")}>
           <button
             type="button"
             onClick={() => setFiltersOpen((v) => !v)}
             aria-pressed={filtersOpen}
-            className={`relative flex size-6 shrink-0 items-center justify-center rounded-md transition-colors ${
-              filtersOpen || filters.size > 0 ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-hover hover:text-foreground"
+            className={`relative flex size-6 shrink-0 items-center justify-center rounded-chip transition-colors ${
+              filtersOpen || filters.size > 0 ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-fill hover:text-foreground"
             }`}
           >
             <SlidersHorizontal className="size-3.5" />
             {filters.size > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-xs font-medium leading-none text-primary-foreground tabular-nums">
+              <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-caption font-medium leading-none text-primary-foreground tabular-nums">
                 {filters.size}
               </span>
             )}
@@ -965,7 +965,7 @@ function ModelList({
         )}
 
         {!state.loading && visible.length === 0 && (
-          <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+          <div className="px-4 py-8 text-center text-caption text-muted-foreground">
             {state.syncing ? (
               <span className="flex flex-col items-center gap-1.5"><Loader2 className="size-4 animate-spin" />{t("syncing")}</span>
             ) : state.needsKey ? (
@@ -973,7 +973,7 @@ function ModelList({
             ) : state.error ? (
               // The mark carries the colour; the sentence stays readable ink, like
               // every other failure notice in the chat.
-              <span className="flex flex-col items-center gap-1.5 text-foreground"><AlertCircle className="size-4 text-destructive" aria-hidden="true" />{state.error}</span>
+              <span className="flex flex-col items-center gap-1.5 text-foreground"><AlertCircle className="size-4 text-state-err" aria-hidden="true" />{state.error}</span>
             ) : searching ? (
               <span className="flex flex-col items-center gap-1.5">
                 {t("noneFound")}
@@ -992,10 +992,10 @@ function ModelList({
         {sections.map(({ key, group, icon, rows: groupModels }) => (
           <div key={key}>
             {showHeaders && (
-              <div className="sticky top-0 z-10 flex items-center gap-2 bg-popover px-3 pt-3 pb-1.5 text-sm font-medium text-muted-foreground">
+              <div className="sticky top-0 z-10 flex items-center gap-2 bg-popover px-3 pt-3 pb-1.5 text-meta font-medium text-muted-foreground">
                 <BrandIcon slug={icon} size={12} />
                 <span>{group === "Other" ? t("other") : group}</span>
-                <span className="text-xs font-normal tabular-nums">{groupModels.length}</span>
+                <span className="text-caption font-normal tabular-nums">{groupModels.length}</span>
               </div>
             )}
 
@@ -1023,9 +1023,9 @@ function ModelList({
                       onSelect(model);
                     }}
                     onMouseEnter={() => onActiveIndex(globalIdx)}
-                    className={`group/row flex w-full items-center gap-2 py-2.5 pr-3 text-left transition-colors active:bg-accent [content-visibility:auto] [contain-intrinsic-size:auto_44px] ${
+                    className={`group/row flex w-full items-center gap-2 py-2.5 pr-3 text-left transition-colors active:bg-fill [content-visibility:auto] [contain-intrinsic-size:auto_44px] ${
                       variant === null ? "pl-3" : "pl-8"
-                    } ${isActive ? "bg-hover-strong" : ""} ${isCurrent ? "bg-hover" : ""}`}
+                    } ${isActive ? "bg-fill-strong" : ""} ${isCurrent ? "bg-fill" : ""}`}
                   >
                     {variant === null && (searching ? (
                       <BrandIcon slug={model.icon} size={14} className="shrink-0 text-muted-foreground" />
@@ -1033,11 +1033,11 @@ function ModelList({
                       model.featured && <Star className="size-3.5 shrink-0 fill-current text-state-need" />
                     ))}
                     {variant === null ? (
-                      <span className="min-w-0 truncate text-sm">{stripGroup(model.name, group)}</span>
+                      <span className="min-w-0 truncate text-meta">{stripGroup(model.name, group)}</span>
                     ) : (
                       // The snapshot's own bit is what tells it apart, so it carries
                       // the ink; the repeated title steps back.
-                      <span className="min-w-0 truncate text-sm">
+                      <span className="min-w-0 truncate text-meta">
                         <span className="text-muted-foreground">{stripGroup(model.name, group)}</span>{" "}
                         <span className="tabular-nums">{variant}</span>
                       </span>
@@ -1047,14 +1047,14 @@ function ModelList({
                         rather than in the right-hand meta cluster, which reveals on
                         hover — a badge you have to hover to see announces nothing. */}
                     {model.isNew && (
-                      <span className="shrink-0 rounded-full bg-brand-soft px-1.5 text-xs font-medium text-foreground">
+                      <span className="shrink-0 rounded-full bg-state-work-surface px-1.5 text-caption font-medium text-foreground">
                         {t("newBadge")}
                       </span>
                     )}
                     {folded && (
                       <span
                         data-variants
-                        className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                        className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border px-1.5 text-caption font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
                       >
                         {t("variants", { count: row.variants.length })}
                         <ChevronDown className={`size-3 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden="true" />
@@ -1067,7 +1067,7 @@ function ModelList({
                         whether or not caps show. */}
                     <span className="ml-auto flex shrink-0 items-center gap-3">
                       <span
-                        className={`flex items-center gap-2 text-xs text-muted-foreground transition-opacity duration-150 group-hover/row:opacity-100 ${
+                        className={`flex items-center gap-2 text-caption text-muted-foreground transition-opacity duration-150 group-hover/row:opacity-100 ${
                           isActive ? "opacity-100" : "opacity-60"
                         }`}
                       >
@@ -1078,7 +1078,7 @@ function ModelList({
                       </span>
                       {showConnChip && <ConnChip icon={model.configIcon} label={model.configLabel} />}
                       {isCurrent && (
-                        <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">{t("active")}</span>
+                        <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-caption font-medium text-primary">{t("active")}</span>
                       )}
                       <PriceMeter model={model} isAdmin={isAdmin} />
                     </span>
@@ -1096,7 +1096,7 @@ function ModelList({
           <button
             type="button"
             onClick={() => { setShowAux((v) => !v); onActiveIndex(0); }}
-            className="flex w-full flex-wrap items-baseline gap-x-1.5 border-t border-border px-3 py-2.5 text-left text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            className="flex w-full flex-wrap items-baseline gap-x-1.5 border-t border-border px-3 py-2.5 text-left text-caption text-muted-foreground transition-colors hover:bg-fill hover:text-foreground"
           >
             <span className="font-medium">{showAux ? t("aux.hide") : t("aux.more", { count: hiddenAux })}</span>
             {!showAux && <span className="text-muted-foreground">{t("aux.hint")}</span>}
@@ -1161,7 +1161,7 @@ interface ModelPickerProps {
   /** "pill" — the slim chat trigger; "field" — a form input. Default "field". */
   variant?: "pill" | "field";
   /** Field variant only: re-scale the trigger for a host that isn't on the app's
-   *  standard control rung — the setup wizard runs a larger one (h-11/rounded-xl).
+   *  standard control rung — the setup wizard runs a larger one (h-11/rounded-tile).
    *  Merged with `cn`, so an override actually replaces the default height or
    *  radius instead of both classes landing and CSS order deciding. */
   className?: string;
@@ -1532,20 +1532,20 @@ export function ModelPicker({
           // CHROME sitting under a 15px text field, and at the field's own size
           // they competed with the words being typed. The name keeps `font-medium`
           // (below) so the step down in size is not also a step down in weight.
-          className={`group/pill flex h-9 pointer-coarse:h-11 min-w-0 items-center text-sm transition-micro ${
+          className={`group/pill flex h-9 pointer-coarse:h-11 min-w-0 items-center text-meta transition-micro ${
             compact ? "gap-1 px-1.5" : "gap-1.5 pl-2 pr-1"
           }`}
         >
           {/* The full pill is plain text ("Gemini 3.5 Flash · Balanced"); only the
               compact one, which has no name to show, keeps the brand mark. */}
-          {compact && <span className={`relative flex size-6 items-center justify-center rounded-md bg-muted shrink-0 ${modelMissing ? "opacity-50" : ""}`}>
+          {compact && <span className={`relative flex size-6 items-center justify-center rounded-chip bg-fill shrink-0 ${modelMissing ? "opacity-50" : ""}`}>
             <BrandIcon slug={currentModel?.icon} size={14} />
             {/* Compact has no name for the warning dot to sit beside, but "this
                 model is gone" is exactly the thing that must not be dropped for want
                 of room — so it rides the icon instead. */}
             {compact && modelMissing && (
               <span
-                className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-warning-text ring-2 ring-card"
+                className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-state-need ring-2 ring-card"
                 aria-label={t("unavailable")}
               />
             )}
@@ -1565,16 +1565,16 @@ export function ModelPicker({
                   hiding which model this used to be (the name stays). Uses the
                   semantic warning token so it matches the unavailable banner. */}
               {modelMissing && (
-                <span className="size-1.5 shrink-0 self-center rounded-full bg-warning-text" aria-label={t("unavailable")} />
+                <span className="size-1.5 shrink-0 self-center rounded-full bg-state-need" aria-label={t("unavailable")} />
               )}
               {isAdmin && currentModel && currentModel.context > 0 && (
-                <Hint label={t("context")}><span className="rounded bg-muted px-1 py-px text-xs leading-4 text-muted-foreground tabular-nums hidden md:inline">{formatContext(currentModel.context)}</span></Hint>
+                <Hint label={t("context")}><span className="rounded-chip bg-fill px-1 py-px text-caption leading-4 text-muted-foreground tabular-nums hidden md:inline">{formatContext(currentModel.context)}</span></Hint>
               )}
               {/* Shared-key chip: shown when the whole offering is the shared key,
                   or (in a mixed own+shared picker) when the SELECTED model runs on
                   a shared connection. */}
               {isAdmin && (state.isShared || currentModel?.configShared) && (
-                <Hint label={t("sharedTooltip")}><span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground hidden sm:inline">{t("shared")}</span></Hint>
+                <Hint label={t("sharedTooltip")}><span className="rounded-full bg-fill px-1.5 text-caption text-muted-foreground hidden sm:inline">{t("shared")}</span></Hint>
               )}
             </span>
           )}
@@ -1590,10 +1590,10 @@ export function ModelPicker({
           aria-expanded={open}
           className={cn(
             // The app's control rung, same as Input and SelectTrigger — h-9,
-            // px-3, rounded-lg. Whatever those two are, this is: a form holding
+            // px-3, rounded-inner. Whatever those two are, this is: a form holding
             // a model picker must not sit a step out of line with its own
             // inputs. The rungs live in globals.css.
-            "flex h-9 pointer-coarse:h-11 w-full items-center gap-2 rounded-lg border border-input bg-field px-3 text-sm transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50",
+            "flex h-9 pointer-coarse:h-11 w-full items-center gap-2 rounded-inner border border-border bg-card px-3 text-meta transition-colors hover:bg-fill disabled:cursor-not-allowed disabled:opacity-50",
             clearable && value && !state.loading && "pr-9",
             className,
           )}
@@ -1623,7 +1623,7 @@ export function ModelPicker({
           type="button"
           onClick={(e) => { e.stopPropagation(); onChange(""); }}
           aria-label={t("clearSelection")}
-          className="absolute right-2.5 top-1/2 z-10 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+          className="absolute right-2.5 top-1/2 z-10 -translate-y-1/2 rounded-chip p-1 text-muted-foreground transition-colors hover:bg-fill hover:text-foreground"
         >
           <X className="size-3.5" />
         </button>
@@ -1639,7 +1639,7 @@ export function ModelPicker({
           ref={popoverRef}
           onKeyDown={(e) => { if (e.key === "Escape") close(); }}
           style={{ position: "fixed", top: pos.top, left: pos.left, width: pos.width, height: pos.height }}
-          className="z-50 flex overflow-hidden rounded-xl bg-popover shadow-overlay animate-in fade-in-0 zoom-in-95 duration-150"
+          className="z-50 flex overflow-hidden rounded-tile bg-popover shadow-float animate-in fade-in-0 zoom-in-95 duration-150"
         >
           {renderList("vertical")}
         </div>,
@@ -1657,8 +1657,8 @@ export function ModelPicker({
           className="fixed inset-0 z-50 flex flex-col bg-background"
         >
           <div className="flex items-center justify-between border-b px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-            <span className="text-sm font-medium">{t("selectModel")}</span>
-            <button onClick={close} aria-label={t("close")} className="rounded-md p-1 hover:bg-hover">
+            <span className="text-meta font-medium">{t("selectModel")}</span>
+            <button onClick={close} aria-label={t("close")} className="rounded-chip p-1 hover:bg-fill">
               <X className="size-4" />
             </button>
           </div>

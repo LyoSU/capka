@@ -5,8 +5,10 @@ import { useTranslations, useLocale } from "next-intl";
 import {
   Loader2, UserCog, Puzzle, SlidersHorizontal, ShieldAlert, Dot, History, Lock,
 } from "lucide-react";
-import { Segmented } from "@/components/settings/segmented";
-import { SettingsPage, SettingsEmpty, SettingsGroup } from "@/components/settings/shell";
+import { Segmented } from "@/components/ui/segmented";
+import { SettingsPage } from "@/components/settings/shell";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Group } from "@/components/ui/group";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -50,12 +52,12 @@ const GROUP_ICON: Record<Exclude<Category, "all">, typeof UserCog> = {
    distinguished by GROUP_ICON above and by their label, so the badge just needs a
    surface. Kept as a map rather than collapsed to a constant: the shape is what
    lets a future category that IS a state (a blocked action, say) take
-   `text-destructive-text` without unpicking the call site. */
+   `text-state-err` without unpicking the call site. */
 const GROUP_TINT: Record<Exclude<Category, "all">, string> = {
-  people: "bg-muted text-muted-foreground",
-  extensions: "bg-muted text-muted-foreground",
-  settings: "bg-muted text-muted-foreground",
-  security: "bg-muted text-muted-foreground",
+  people: "bg-fill text-muted-foreground",
+  extensions: "bg-fill text-muted-foreground",
+  settings: "bg-fill text-muted-foreground",
+  security: "bg-fill text-muted-foreground",
 };
 
 export default function ActivityPage() {
@@ -100,7 +102,7 @@ export default function ActivityPage() {
   if (!isAdmin) {
     return (
       <SettingsPage title={t("title")} description={t("subtitle")} wide>
-        <SettingsEmpty icon={Lock} title={t("adminOnly")} hint={t("adminOnlyHint")} />
+        <EmptyState card icon={Lock} title={t("adminOnly")} hint={t("adminOnlyHint")} />
       </SettingsPage>
     );
   }
@@ -167,13 +169,13 @@ export default function ActivityPage() {
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>
       ) : entries.length === 0 ? (
-        <SettingsEmpty icon={History} title={t("empty")} hint={t("emptyHint")} />
+        <EmptyState card icon={History} title={t("empty")} hint={t("emptyHint")} />
       ) : (
         <div className="space-y-5">
           {groups.map((g) => (
             <div key={g.day} className="space-y-1.5">
-              <p className="px-1 text-sm font-medium text-muted-foreground">{g.label}</p>
-              <SettingsGroup>
+              <p className="px-1 text-meta font-medium text-muted-foreground">{g.label}</p>
+              <Group>
                 {g.items.map((e) => {
                   const grp = groupOf(e.action);
                   const Icon = GROUP_ICON[grp];
@@ -186,14 +188,14 @@ export default function ActivityPage() {
                         <Icon className="size-3.5" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-base">
+                        <p className="text-body">
                           {actionLabel(e.action)}
                           {target ? <span className="font-medium"> {target}</span> : null}
                           {cs.map((c) => (
-                            <span key={c} className="ml-1.5 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{c}</span>
+                            <span key={c} className="ml-1.5 rounded-chip bg-fill px-1.5 py-0.5 text-caption text-muted-foreground">{c}</span>
                           ))}
                         </p>
-                        <p className="mt-0.5 flex items-center text-sm text-muted-foreground">
+                        <p className="mt-0.5 flex items-center text-meta text-muted-foreground">
                           <span className="truncate">{actor}</span>
                           <Dot className="size-3 shrink-0" />
                           <Hint label={fullTime(e.createdAt)}>
@@ -204,13 +206,13 @@ export default function ActivityPage() {
                     </div>
                   );
                 })}
-              </SettingsGroup>
+              </Group>
             </div>
           ))}
 
           {hasMore && (
             <div className="flex justify-center">
-              <Button variant="outline" size="sm" onClick={loadMore} disabled={loadingMore}>
+              <Button variant="fill" size="dense" onClick={loadMore} disabled={loadingMore}>
                 {loadingMore && <Loader2 className="animate-spin" />}{t("loadMore")}
               </Button>
             </div>

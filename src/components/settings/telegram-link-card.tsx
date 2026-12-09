@@ -106,27 +106,27 @@ export function TelegramLinkCard() {
     // SettingsSection, because that page doesn't wrap this card in one.
     <section className="space-y-4">
       <div className="space-y-1">
-        <h3 className="text-base font-semibold tracking-tight">{t("link.title")}</h3>
-        <p className="text-sm leading-relaxed text-muted-foreground">{t("link.desc")}</p>
+        <h3 className="text-body font-semibold">{t("link.title")}</h3>
+        <p className="text-meta leading-relaxed text-muted-foreground">{t("link.desc")}</p>
       </div>
 
       {linkLoading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 text-meta text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
           {t("link.checkingStatus")}
         </div>
       ) : linked ? (
         <div className="space-y-3">
           <div className="flex items-center gap-2 border-y py-4">
-            <Link2 className="size-4 text-success" />
-            <span className="text-sm">
+            <Link2 className="size-4 text-state-done" />
+            <span className="text-meta">
               {linkUsername ? t("link.linkedAs", { username: linkUsername }) : t("link.linked")}
             </span>
-            <Badge variant="outline" className="ml-auto text-xs">
+            <Badge variant="neutral" className="ml-auto text-caption">
               {t("link.connected")}
             </Badge>
           </div>
-          <Button variant="ghost" size="sm" onClick={handleUnlink} disabled={unlinking}>
+          <Button variant="ghost" size="dense" onClick={handleUnlink} disabled={unlinking}>
             {unlinking && <Loader2 className="animate-spin" />}
             {t("link.changeAccount")}
           </Button>
@@ -134,10 +134,10 @@ export function TelegramLinkCard() {
       ) : (
         <div className="space-y-3">
           {linkCode ? (
-            <div className="space-y-3 rounded-3xl bg-card p-4 shadow-hairline">
+            <div className="space-y-3 rounded-card bg-card p-4 shadow-paper">
               {botUsername ? (
                 <>
-                  <p className="text-sm text-muted-foreground">{t("link.openBotHint")}</p>
+                  <p className="text-meta text-muted-foreground">{t("link.openBotHint")}</p>
                   <a
                     href={`https://t.me/${botUsername}?start=${linkCode}`}
                     target="_blank"
@@ -148,29 +148,29 @@ export function TelegramLinkCard() {
                     {t("link.openBot", { username: botUsername })}
                   </a>
                   <div className="flex flex-col items-center gap-2 pt-1">
-                    <div className="rounded-lg bg-white p-3">
+                    <div className="rounded-inner bg-white p-3">
                       <QRCodeSVG
                         value={`https://t.me/${botUsername}?start=${linkCode}`}
                         size={148}
                         marginSize={2}
                       />
                     </div>
-                    <p className="text-xs text-muted-foreground">{t("link.scanQr")}</p>
+                    <p className="text-caption text-muted-foreground">{t("link.scanQr")}</p>
                   </div>
                   <Separator />
-                  <p className="text-xs text-muted-foreground">{t("link.orManually")}</p>
+                  <p className="text-caption text-muted-foreground">{t("link.orManually")}</p>
                 </>
               ) : (
-                <p className="text-sm text-muted-foreground">{t("link.sendCommand")}</p>
+                <p className="text-meta text-muted-foreground">{t("link.sendCommand")}</p>
               )}
               <div className="flex items-center gap-2">
-                <code className="flex-1 rounded-md bg-muted px-3 py-2 text-sm font-mono">
+                <code className="flex-1 rounded-chip bg-fill px-3 py-2 text-meta font-mono">
                   /link {linkCode}
                 </code>
                 <Hint label={copied ? t("copied") : t("link.copyCommand")}>
                   <Button
-                    variant="outline"
-                    size="icon"
+                    variant="fill"
+                    size="icon-dense"
                     className="shrink-0"
                     onClick={handleCopyCode}
                   >
@@ -180,11 +180,11 @@ export function TelegramLinkCard() {
                 <span role="status" aria-live="polite" className="sr-only">{copied ? t("copied") : ""}</span>
               </div>
               {codeExpiry && (
-                <p className="text-xs text-muted-foreground">{t("link.codeExpires")}</p>
+                <p className="text-caption text-muted-foreground">{t("link.codeExpires")}</p>
               )}
               <Button
                 variant="ghost"
-                size="sm"
+                size="dense"
                 onClick={() => {
                   setLinkCode(null);
                   fetchLinkStatus();
@@ -195,7 +195,7 @@ export function TelegramLinkCard() {
             </div>
           ) : (
             <Button
-              variant="outline"
+              variant="fill"
               onClick={handleGenerateCode}
               disabled={generatingCode || !botUsername}
             >
@@ -205,7 +205,7 @@ export function TelegramLinkCard() {
             </Button>
           )}
           {!botUsername && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {isAdmin ? (
                 <>
                   {t("link.configureFirstAdmin")}{" "}

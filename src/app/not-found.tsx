@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Compass, Home } from "lucide-react";
-import { EmptyState } from "@/components/shared/empty-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { buttonVariants } from "@/components/ui/button-variants";
 
 /**
@@ -13,14 +13,13 @@ export default async function NotFound() {
 
   return (
     <EmptyState
-      size="page"
       as="h1"
       icon={Compass}
       title={t("title")}
       hint={t("message")}
       className="min-h-[100dvh]"
     >
-      <Link href="/" className={buttonVariants({ variant: "outline", size: "pill" })}>
+      <Link href="/" className={buttonVariants({ variant: "fill", size: "default" })}>
         <Home />
         {t("home")}
       </Link>

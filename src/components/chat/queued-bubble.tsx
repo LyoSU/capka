@@ -103,7 +103,7 @@ export function QueuedBubble({
             but WCAG AA legible. At 60% the light theme falls to 4.0:1, a fail. */}
         <div className="flex min-w-0 flex-col items-end opacity-65 transition-opacity duration-200 group-hover/queued:opacity-90 group-focus-within/queued:opacity-90">
           {hasFiles && <MessageAttachments chatId={chatId} files={refs} />}
-          <div className="inline-block max-w-full break-words rounded-[22px] rounded-br-[6px] bg-bubble px-[18px] py-3 text-left text-base leading-relaxed text-bubble-foreground">
+          <div className="inline-block max-w-full break-words rounded-card rounded-br-mark bg-bubble px-[18px] py-3 text-left text-body leading-relaxed text-bubble-foreground">
             {/* The clamp lives on the INNER box: `line-clamp` sets
                 `display:-webkit-box`, which would override the bubble's
                 `inline-block` and stretch it to the full column width instead
@@ -150,7 +150,7 @@ export function QueuedCaption({
 }) {
   const t = useTranslations("chat.panel");
   return (
-    <div className="flex justify-end gap-2 px-4 md:px-6 pb-4 text-xs text-muted-foreground">
+    <div className="flex justify-end gap-2 px-4 md:px-6 pb-4 text-caption text-muted-foreground">
       <span className="flex items-center gap-1.5">
         <Clock className="size-3 shrink-0" />
         <span>{label ?? (held ? t("queuedHeld") : t("queuedHint", { count: count ?? 0 }))}</span>
@@ -160,7 +160,7 @@ export function QueuedCaption({
           type="button"
           onClick={onSendNow}
           title={t("queuedSendNowTitle")}
-          className="rounded-md px-1.5 underline decoration-dotted underline-offset-4 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-chip px-1.5 underline decoration-dotted underline-offset-4 transition-colors hover:bg-fill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("queuedSendNow")}
         </button>
@@ -169,7 +169,7 @@ export function QueuedCaption({
         <button
           type="button"
           onClick={onDrop}
-          className="rounded-md px-1.5 underline decoration-dotted underline-offset-4 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-chip px-1.5 underline decoration-dotted underline-offset-4 transition-colors hover:bg-fill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("serverQueuedDrop")}
         </button>

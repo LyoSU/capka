@@ -138,9 +138,9 @@ export function ScrollHarness() {
     <ChatScrollProvider value={actions}>
       <div className="flex h-dvh flex-col">
         {/* Kept outside the scroll container, like the real panel's controls. */}
-        <div className="flex flex-wrap gap-1 border-b p-2 text-xs">
+        <div className="flex flex-wrap gap-1 border-b p-2 text-caption">
           {controls.map(([name, fn]) => (
-            <button key={name} type="button" data-testid={name} onClick={fn} className="rounded border px-2 py-1">
+            <button key={name} type="button" data-testid={name} onClick={fn} className="rounded-chip border px-2 py-1">
               {name}
             </button>
           ))}

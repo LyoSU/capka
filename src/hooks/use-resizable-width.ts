@@ -61,7 +61,7 @@ export const RESIZE_HANDLE_CLASS =
   "z-20 hidden w-2 cursor-col-resize touch-none select-none md:block " +
   "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2 after:bg-transparent " +
   "after:transition-colors after:duration-150 motion-reduce:after:transition-none " +
-  "hover:after:bg-border-strong data-[dragging=true]:after:bg-primary " +
+  "hover:after:bg-border data-[dragging=true]:after:bg-primary " +
   "focus-visible:outline-none focus-visible:after:bg-primary focus-visible:after:w-0.5";
 
 /** Whole pixels inside [min, max]. A `max` below `min` happens on a narrow

@@ -74,9 +74,9 @@ export function FileDropZone({
 
   return (
     <div className="animate-in fade-in pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-scrim p-6 duration-150">
-      <div className="flex flex-col items-center gap-3 rounded-[28px] border-2 border-dashed border-border-strong bg-card px-10 py-8 text-center shadow-overlay">
+      <div className="flex flex-col items-center gap-3 rounded-panel border-2 border-dashed border-border bg-card px-10 py-8 text-center shadow-float">
         <Upload className="size-8 text-primary" />
-        <p className="text-base font-medium text-foreground">{t("dropHere")}</p>
+        <p className="text-body font-medium text-foreground">{t("dropHere")}</p>
       </div>
     </div>
   );

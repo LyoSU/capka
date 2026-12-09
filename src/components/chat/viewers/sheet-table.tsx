@@ -37,7 +37,7 @@ const CHAR_PX = 9;
 // preview; the worker is terminated and Download offered instead.
 const PARSE_TIMEOUT_MS = 20_000;
 const PILL =
-  "glass pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-medium text-foreground transition-micro active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:active:scale-100";
+  "glass pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-meta font-medium text-foreground transition-micro active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:active:scale-100";
 
 type Parsed = { state: "loading" } | { state: "ok"; sheets: SheetModel[] } | { state: "error" | "slow" };
 
@@ -94,8 +94,8 @@ export default function SheetTable({ data, ext, downloadHref, fileName, selectio
   if (parsed.state !== "ok")
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="max-w-xs text-sm text-muted-foreground">{parsed.state === "slow" ? t("sheetTooBig") : t("sheetError")}</p>
-        <p className="text-sm">{download}</p>
+        <p className="max-w-xs text-meta text-muted-foreground">{parsed.state === "slow" ? t("sheetTooBig") : t("sheetError")}</p>
+        <p className="text-meta">{download}</p>
       </div>
     );
 
@@ -115,7 +115,7 @@ export default function SheetTable({ data, ext, downloadHref, fileName, selectio
         selectionBar={selectionBar}
         onAskRow={onAskRow}
         notice={(cutRows || cutCols) && (
-          <p className="flex shrink-0 flex-wrap items-center gap-x-3 px-4 text-sm text-muted-foreground">
+          <p className="flex shrink-0 flex-wrap items-center gap-x-3 px-4 text-meta text-muted-foreground">
             <span className="py-2">
               {cutRows && t("sheetCutRows", { shown: shownRows, total: sheet.totalRows })}
               {cutRows && cutCols && " "}
@@ -135,8 +135,8 @@ export default function SheetTable({ data, ext, downloadHref, fileName, selectio
               aria-selected={i === active}
               onClick={() => setActive(i)}
               className={cn(
-                "min-h-11 shrink-0 whitespace-nowrap rounded-[18px] px-3.5 text-sm transition-micro focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                i === active ? "bg-foreground text-background" : "text-muted-foreground hover:bg-hover hover:text-foreground",
+                "min-h-11 shrink-0 whitespace-nowrap rounded-tile px-3.5 text-meta transition-micro focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                i === active ? "bg-foreground text-background" : "text-muted-foreground hover:bg-fill hover:text-foreground",
               )}
             >
               {s.name}
@@ -208,7 +208,7 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
   useBackDismiss(rowOpen, () => setRowOpen(false));
 
   if (sheet.rows.length === 0 && !header)
-    return <p className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">{t("sheetEmpty")}</p>;
+    return <p className="flex flex-1 items-center justify-center p-6 text-meta text-muted-foreground">{t("sheetEmpty")}</p>;
 
   let start = Math.max(0, Math.floor(view.top / ROW_H) - OVERSCAN);
   const end = Math.min(n, Math.ceil((view.top + view.height) / ROW_H) + OVERSCAN);
@@ -284,10 +284,10 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
               }}
               aria-label={t("searchTable")}
               placeholder={t("searchTable")}
-              className="h-11 w-full rounded-full bg-hover pl-10 pr-4 text-base placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
+              className="h-11 w-full rounded-full bg-fill pl-10 pr-4 text-body placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-meta"
             />
           </label>
-          <span className="shrink-0 text-sm tabular-nums text-muted-foreground" aria-live="polite">
+          <span className="shrink-0 text-meta tabular-nums text-muted-foreground" aria-live="polite">
             {n === sheet.rows.length ? t("rows", { count: n }) : t("rowsOf", { shown: n, total: sheet.rows.length })}
           </span>
         </div>
@@ -296,11 +296,11 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
       <div ref={scrollerRef} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-auto overscroll-contain border-t" data-preview-text="">
         {n === 0 && sheet.rows.length > 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-            <p className="text-sm text-muted-foreground">{t("noMatches")}</p>
+            <p className="text-meta text-muted-foreground">{t("noMatches")}</p>
             <button
               type="button"
               onClick={() => setQuery("")}
-              className="min-h-11 rounded-full px-4 text-sm font-medium transition-micro hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-11 rounded-full px-4 text-meta font-medium transition-micro hover:bg-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t("showAllRows")}
             </button>
@@ -313,7 +313,7 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
             aria-rowcount={n + 1}
             aria-activedescendant={pos >= start && pos < end ? `${id}-${sel}` : undefined}
             onKeyDown={onKeyDown}
-            className="group/grid table-fixed border-separate border-spacing-0 text-sm focus-visible:outline-none"
+            className="group/grid table-fixed border-separate border-spacing-0 text-meta focus-visible:outline-none"
             style={{ width: tableW }}
           >
             <colgroup>
@@ -322,15 +322,15 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
             </colgroup>
             <thead ref={headRef}>
               <tr aria-rowindex={1}>
-                {!header && <td aria-hidden className="sticky left-0 top-0 z-[3] border-b border-r border-border bg-muted" />}
+                {!header && <td aria-hidden className="sticky left-0 top-0 z-[3] border-b border-r border-border bg-fill" />}
                 {sheet.widths.map((_, c) => (
                   <th
                     key={c}
                     scope="col"
                     aria-sort={sort?.col === c ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
                     className={cn(
-                      "sticky top-0 z-[2] border-b border-r border-border p-0 text-[13px] font-normal text-muted-foreground",
-                      header ? "bg-card" : "bg-muted",
+                      "sticky top-0 z-[2] border-b border-r border-border p-0 text-caption font-normal text-muted-foreground",
+                      header ? "bg-card" : "bg-fill",
                       header && c === 0 && "left-0 z-[3]",
                     )}
                   >
@@ -339,7 +339,7 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
                       onClick={() => cycleSort(c)}
                       title={t("sortBy", { column: names[c] })}
                       className={cn(
-                        "flex min-h-11 w-full items-center gap-1 px-3 py-1.5 text-left [overflow-wrap:anywhere] transition-micro hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                        "flex min-h-11 w-full items-center gap-1 px-3 py-1.5 text-left [overflow-wrap:anywhere] transition-micro hover:bg-fill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                         !header ? "justify-center" : numeric[c] && "justify-end text-right",
                         sort?.col === c && "text-foreground",
                       )}
@@ -399,13 +399,13 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
         </div>
       )}
       <Sheet open={rowOpen} onOpenChange={setRowOpen}>
-        <SheetContent side="bottom" className="max-h-[85dvh] gap-0 rounded-t-[28px] p-0 pb-[max(env(safe-area-inset-bottom),1rem)] sm:mx-auto sm:max-w-lg">
+        <SheetContent side="bottom" className="max-h-[85dvh] gap-0 rounded-t-panel p-0 pb-[max(env(safe-area-inset-bottom),1rem)] sm:mx-auto sm:max-w-lg">
           <div className="flex justify-center pb-1 pt-2.5" aria-hidden>
             <div className="h-[5px] w-9 rounded-full bg-muted-foreground/30" />
           </div>
-          <SheetTitle className="px-5 pb-3 pr-16 pt-1 text-base">{t("rowSheet")}</SheetTitle>
+          <SheetTitle className="px-5 pb-3 pr-16 pt-1 text-body">{t("rowSheet")}</SheetTitle>
           {sel !== null && (
-            <dl className="mx-3 min-h-0 flex-1 divide-y divide-border overflow-y-auto rounded-[20px] bg-card">
+            <dl className="mx-3 min-h-0 flex-1 divide-y divide-border overflow-y-auto rounded-menu bg-card">
               {rowFields(names, sheet.rows[sel]).map(([k, v], i) => (
                 <div key={i} className="flex min-h-11 items-baseline justify-between gap-4 px-4 py-2.5">
                   <dt className="max-w-[45%] shrink-0 text-muted-foreground [overflow-wrap:anywhere]">{k}</dt>
@@ -419,7 +419,7 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
               <button
                 type="button"
                 onClick={() => ask(sel)}
-                className="h-[52px] w-full rounded-full bg-foreground text-base font-medium text-background transition-micro active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:active:scale-100"
+                className="h-[52px] w-full rounded-full bg-foreground text-body font-medium text-background transition-micro active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:active:scale-100"
               >
                 {t("askRow")}
               </button>
@@ -452,10 +452,10 @@ const Row = memo(function Row({ id, r, p, row, widths, header, plain, selected, 
       aria-rowindex={p + 2}
       aria-selected={selected}
       style={{ height: ROW_H }}
-      className={cn("cursor-pointer", selected ? "[--tint:var(--state-work-surface)]" : "hover:[--tint:var(--hover)]")}
+      className={cn("cursor-pointer", selected ? "[--tint:var(--state-work-surface)]" : "hover:[--tint:var(--fill)]")}
     >
       {!header && (
-        <th scope="row" className="sticky left-0 z-[1] select-none border-b border-r border-border bg-muted bg-[image:linear-gradient(var(--tint,transparent),var(--tint,transparent))] px-2 text-right text-[13px] font-normal tabular-nums text-muted-foreground">
+        <th scope="row" className="sticky left-0 z-[1] select-none border-b border-r border-border bg-fill bg-[image:linear-gradient(var(--tint,transparent),var(--tint,transparent))] px-2 text-right text-caption font-normal tabular-nums text-muted-foreground">
           {r + 1}
         </th>
       )}

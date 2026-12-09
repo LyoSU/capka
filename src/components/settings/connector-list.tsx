@@ -10,9 +10,11 @@ import { Hint } from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Segmented } from "@/components/settings/segmented";
+import { Segmented } from "@/components/ui/segmented";
 import { useIsAdmin } from "@/hooks/use-is-admin";
-import { SettingsEmpty, SettingsGroup, SettingsSkeleton } from "@/components/settings/shell";
+import { SettingsSkeleton } from "@/components/settings/shell";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Group } from "@/components/ui/group";
 
 interface Server { id: string; name: string; url: string | null; scope: "system" | "user" | "project"; enabled: boolean; authKind: "token" | "oauth"; transport: "http" | "sse" | "stdio"; orphaned?: boolean }
 type ProbeStatus = "ok" | "unauthorized" | "unreachable" | "needs_login";
@@ -65,7 +67,7 @@ function nameFromCommand(raw: string): string {
  *  self-hosted, privacy-positioned product. `url` is kept for call-site stability. */
 function ConnectorIcon() {
   return (
-    <div className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-muted">
+    <div className="flex size-11 shrink-0 items-center justify-center rounded-row bg-fill">
       <Plug className="size-5 text-muted-foreground" />
     </div>
   );
@@ -75,37 +77,37 @@ function ConnectorIcon() {
 function HealthLine({ h, loading, t }: { h?: Health; loading: boolean; t: ReturnType<typeof useTranslations> }) {
   if (!h) {
     return loading ? (
-      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+      <span className="flex items-center gap-1 text-caption text-muted-foreground">
         <Loader2 className="size-3 animate-spin" />{t("health.checking")}
       </span>
     ) : null;
   }
   if (h.status === "ok") {
     return (
-      <span className="flex items-center gap-1 text-xs text-success">
+      <span className="flex items-center gap-1 text-caption text-state-done">
         <CheckCircle2 className="size-3" />{t("health.ok", { count: h.toolCount ?? 0 })}
       </span>
     );
   }
   if (h.status === "needs_login") {
     return (
-      <span className="flex items-center gap-1 text-xs text-warning-text">
+      <span className="flex items-center gap-1 text-caption text-state-need">
         <LogIn className="size-3" />{t("health.needsLogin")}
       </span>
     );
   }
   if (h.status === "unauthorized") {
     return (
-      <span className="flex items-center gap-1 text-xs text-warning-text">
+      <span className="flex items-center gap-1 text-caption text-state-need">
         <AlertTriangle className="size-3" />{t("health.unauthorized")}
       </span>
     );
   }
   return (
-    <span className="flex flex-col gap-0.5 text-xs text-state-err">
+    <span className="flex flex-col gap-0.5 text-caption text-state-err">
       <span className="flex items-center gap-1"><XCircle className="size-3" />{t("health.unreachable")}</span>
       {h.detail && (
-        <code className="block max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-state-err-surface px-1.5 py-1 font-mono text-xs leading-snug text-state-err">
+        <code className="block max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded-chip bg-fill px-1.5 py-1 font-mono text-caption leading-snug text-state-err">
           {h.detail}
         </code>
       )}
@@ -344,9 +346,9 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
         aria-invalid={nameError}
       />
       {nameError ? (
-        <p className="text-xs text-state-err">{t("nameRequired")}</p>
+        <p className="text-caption text-state-err">{t("nameRequired")}</p>
       ) : name.trim() && slug && slug !== name.trim() ? (
-        <p className="text-xs text-muted-foreground">{t("nameHint", { slug })}</p>
+        <p className="text-caption text-muted-foreground">{t("nameHint", { slug })}</p>
       ) : null}
     </div>
   );
@@ -356,8 +358,8 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
       {chrome && (
         <>
           <div>
-            <h2 className="text-base font-medium">{t("title")}</h2>
-            <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+            <h2 className="text-body font-medium">{t("title")}</h2>
+            <p className="text-meta text-muted-foreground">{t("subtitle")}</p>
           </div>
           <Separator />
         </>
@@ -365,18 +367,18 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
 
       {!showForm && (
         <div className="flex justify-end">
-          <Button variant="outline" size="sm" onClick={() => setShowForm(true)}><Plus />{t("add")}</Button>
+          <Button variant="fill" size="dense" onClick={() => setShowForm(true)}><Plus />{t("add")}</Button>
         </div>
       )}
 
       {showForm && (
-        <div className="space-y-3 rounded-3xl bg-card p-4 shadow-hairline">
+        <div className="space-y-3 rounded-card bg-card p-4 shadow-paper">
           {/* Remote (URL) vs Local (sandbox command) — local is admin-only. */}
           {isAdmin && (
             <Segmented
               as="radiogroup"
               label={t("kind.label")}
-              size="sm"
+              size="dense"
               value={kind}
               onChange={(k) => { setKind(k); setTestResult(null); }}
               options={[
@@ -390,14 +392,14 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
             <>
               <div className="space-y-1">
                 <Input placeholder={t("commandPlaceholder")} value={command} onChange={(e) => setCommand(e.target.value)} className="font-mono" />
-                <p className="text-xs text-muted-foreground">{t("commandHint")}</p>
+                <p className="text-caption text-muted-foreground">{t("commandHint")}</p>
               </div>
               {/* Name + env appear once a command is in — the name auto-fills from it. */}
               {command.trim() && <>
                 {nameField}
                 <div className="space-y-1">
-                  <Textarea placeholder={t("envPlaceholder")} value={envText} onChange={(e) => setEnvText(e.target.value)} className="font-mono text-base md:text-xs" rows={3} />
-                  <p className="text-xs text-muted-foreground">{t("envHint")}</p>
+                  <Textarea placeholder={t("envPlaceholder")} value={envText} onChange={(e) => setEnvText(e.target.value)} className="font-mono text-body md:text-caption" rows={3} />
+                  <p className="text-caption text-muted-foreground">{t("envHint")}</p>
                 </div>
               </>}
             </>
@@ -406,7 +408,7 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
               <div className="space-y-1">
                 <Input placeholder="https://mcp.example.com/mcp" value={url} onChange={(e) => { setUrl(e.target.value); setTestResult(null); }} />
                 {inspecting && (
-                  <p className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" />{t("inspecting")}</p>
+                  <p className="flex items-center gap-1 text-caption text-muted-foreground"><Loader2 className="size-3 animate-spin" />{t("inspecting")}</p>
                 )}
               </div>
 
@@ -416,11 +418,11 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
 
               {/* Auth method — auto-detected from the URL, user can override. */}
               <div className="space-y-2 pt-1">
-                <label className="block text-xs text-muted-foreground">{t("method.label")}</label>
+                <label className="block text-caption text-muted-foreground">{t("method.label")}</label>
                 <Segmented
                   as="radiogroup"
                   label={t("method.label")}
-                  size="sm"
+                  size="dense"
                   value={method}
                   onChange={(m) => { setMethod(m); methodTouched.current = true; setTestResult(null); }}
                   options={[
@@ -432,25 +434,25 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
               </div>
 
               {method === "none" && (
-                <p className="text-xs text-muted-foreground">{t("method.noneHint")}</p>
+                <p className="text-caption text-muted-foreground">{t("method.noneHint")}</p>
               )}
 
               {method === "token" && (
                 <div className="space-y-1">
                   <Input placeholder={t("tokenPlaceholder")} value={token} onChange={(e) => { setToken(e.target.value); setTestResult(null); }} type="password" />
-                  <p className="text-xs text-muted-foreground">{t("tokenHint")}</p>
+                  <p className="text-caption text-muted-foreground">{t("tokenHint")}</p>
                 </div>
               )}
 
               {method === "oauth" && (
                 <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">{t("method.oauthHint")}</p>
-                  <button type="button" aria-expanded={showAdvanced} onClick={() => setShowAdvanced((v) => !v)} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
+                  <p className="text-caption text-muted-foreground">{t("method.oauthHint")}</p>
+                  <button type="button" aria-expanded={showAdvanced} onClick={() => setShowAdvanced((v) => !v)} className="flex items-center gap-1 text-meta text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
                     {showAdvanced ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}{t("advanced")}
                   </button>
                   {showAdvanced && (
-                    <div className="space-y-2 rounded-md bg-muted/40 p-3">
-                      <p className="text-xs text-muted-foreground">{t("advancedHint")}</p>
+                    <div className="space-y-2 rounded-chip bg-fill/40 p-3">
+                      <p className="text-caption text-muted-foreground">{t("advancedHint")}</p>
                       <Input placeholder={t("clientIdPlaceholder")} value={clientId} onChange={(e) => setClientId(e.target.value)} />
                       <Input placeholder={t("clientSecretPlaceholder")} value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} type="password" />
                     </div>
@@ -462,42 +464,42 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
           )}
 
           {testResult && (
-            <div className="rounded-md bg-muted/50 px-3 py-2">
+            <div className="rounded-chip bg-fill/50 px-3 py-2">
               {testResult.status === "ok"
-                ? <span className="flex items-center gap-1 text-xs text-success"><CheckCircle2 className="size-3" />{t("testOk", { count: testResult.toolCount ?? 0 })}</span>
+                ? <span className="flex items-center gap-1 text-caption text-state-done"><CheckCircle2 className="size-3" />{t("testOk", { count: testResult.toolCount ?? 0 })}</span>
                 : testResult.status === "needs_login"
-                  ? <span className="flex items-center gap-1 text-xs text-warning-text"><LogIn className="size-3" />{t("testOauth")}</span>
+                  ? <span className="flex items-center gap-1 text-caption text-state-need"><LogIn className="size-3" />{t("testOauth")}</span>
                   : testResult.status === "unauthorized"
-                    ? <span className="flex items-center gap-1 text-xs text-warning-text"><AlertTriangle className="size-3" />{t("health.unauthorized")}</span>
-                    : <span className="flex items-center gap-1 text-xs text-state-err"><XCircle className="size-3" />{t("health.unreachable")}</span>}
+                    ? <span className="flex items-center gap-1 text-caption text-state-need"><AlertTriangle className="size-3" />{t("health.unauthorized")}</span>
+                    : <span className="flex items-center gap-1 text-caption text-state-err"><XCircle className="size-3" />{t("health.unreachable")}</span>}
             </div>
           )}
 
           {isAdmin && !isLocal && (
-            <div className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2">
+            <div className="flex items-center justify-between gap-3 rounded-chip bg-fill/40 px-3 py-2">
               <div className="min-w-0">
-                <p className="text-sm font-medium">{t("shareWithUsers")}</p>
-                <p className="text-xs text-muted-foreground">{t("shareWithUsersHint")}</p>
+                <p className="text-meta font-medium">{t("shareWithUsers")}</p>
+                <p className="text-caption text-muted-foreground">{t("shareWithUsersHint")}</p>
               </div>
               <Switch checked={shared} onCheckedChange={setShared} aria-label={t("shareWithUsers")} />
             </div>
           )}
 
           <div className="flex gap-2">
-            <Button size="sm" onClick={add} disabled={saving || !canSubmit}>{saving && <Loader2 className="animate-spin" />}{!isLocal && method === "oauth" ? t("saveAndSignIn") : t("save")}</Button>
+            <Button size="dense" onClick={add} disabled={saving || !canSubmit}>{saving && <Loader2 className="animate-spin" />}{!isLocal && method === "oauth" ? t("saveAndSignIn") : t("save")}</Button>
             {!isLocal && method === "token" && (
-              <Button variant="outline" size="sm" onClick={test} disabled={testing || !looksLikeUrl(url)}>{testing && <Loader2 className="animate-spin" />}{t("test")}</Button>
+              <Button variant="fill" size="dense" onClick={test} disabled={testing || !looksLikeUrl(url)}>{testing && <Loader2 className="animate-spin" />}{t("test")}</Button>
             )}
-            <Button variant="ghost" size="sm" onClick={resetForm}>{t("cancel")}</Button>
+            <Button variant="ghost" size="dense" onClick={resetForm}>{t("cancel")}</Button>
           </div>
         </div>
       )}
 
       {loading && <SettingsSkeleton rows={3} header={false} />}
       {!loading && servers.length === 0 && (
-        <SettingsEmpty icon={Plug} title={t("empty")} hint={t("emptyHint")} />
+        <EmptyState card icon={Plug} title={t("empty")} hint={t("emptyHint")} />
       )}
-      {!loading && servers.length > 0 && <SettingsGroup>{servers.map((s) => {
+      {!loading && servers.length > 0 && <Group>{servers.map((s) => {
         const h = health[s.id];
         const isOauth = s.authKind === "oauth";
         return (
@@ -507,15 +509,15 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
               <ConnectorIcon />
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="break-words text-base font-medium">{s.name}</span>
-                  <Badge variant="secondary">{scopeLabel[s.scope]}</Badge>
-                  {s.transport === "stdio" && <Badge variant="outline">{t("localBadge")}</Badge>}
+                  <span className="break-words text-body font-medium">{s.name}</span>
+                  <Badge variant="neutral">{scopeLabel[s.scope]}</Badge>
+                  {s.transport === "stdio" && <Badge variant="neutral">{t("localBadge")}</Badge>}
                   {/* Its plugin is gone, so this row does nothing at all — it is listed only
                       to be deleted. Said before anything else about the connector, because
                       every other line below (its URL, its health) invites reading it as a
                       connector that merely needs fixing. */}
                   {s.orphaned && (
-                    <Badge variant="outline" className="gap-1 border-warning-border text-warning-text">
+                    <Badge variant="neutral" className="gap-1 border-border text-state-need">
                       <AlertTriangle className="size-3" />{t("orphaned")}
                     </Badge>
                   )}
@@ -523,14 +525,14 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
                       streams in the HealthLine below. Only for genuine failures
                       (can't reach / token rejected); needs_login has its own Sign in. */}
                   {!s.orphaned && s.enabled && (h?.status === "unreachable" || h?.status === "unauthorized") && (
-                    <Badge variant="destructive" className="gap-1">
+                    <Badge variant="err" className="gap-1">
                       <AlertTriangle className="size-3" />{t("health.problem")}
                     </Badge>
                   )}
                 </div>
-                {s.orphaned && <p className="text-xs text-warning-text">{t("orphanedHint")}</p>}
-                {s.url && <p className="truncate text-xs text-muted-foreground">{s.url}</p>}
-                {s.transport === "stdio" && <p className="truncate text-xs text-muted-foreground">{t("localRuns")}</p>}
+                {s.orphaned && <p className="text-caption text-state-need">{t("orphanedHint")}</p>}
+                {s.url && <p className="truncate text-caption text-muted-foreground">{s.url}</p>}
+                {s.transport === "stdio" && <p className="truncate text-caption text-muted-foreground">{t("localRuns")}</p>}
                 {/* No probe for an orphan: a health line would report on a connector nothing
                     can use, and "reachable" is the one answer that would mislead outright. */}
                 {!s.orphaned && s.enabled && <HealthLine h={h} loading={healthLoading} t={t} />}
@@ -538,10 +540,10 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
             </div>
             <div className="flex shrink-0 items-center gap-1">
               {!s.orphaned && isOauth && s.enabled && (h?.status === "needs_login" || h?.status === "unauthorized") && (
-                <Button size="xs" onClick={() => signIn(s.id)}><LogIn />{t("signIn")}</Button>
+                <Button size="dense" onClick={() => signIn(s.id)}><LogIn />{t("signIn")}</Button>
               )}
               {!s.orphaned && isOauth && s.enabled && h?.status === "ok" && (
-                <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={() => signOut(s.id)}>{t("signOut")}</Button>
+                <Button variant="ghost" size="dense" className="text-muted-foreground" onClick={() => signOut(s.id)}>{t("signOut")}</Button>
               )}
               {/* Left in place but inert: the flag it writes is real, and nothing reads it for a
                   row whose owner is gone. A switch that appears to work and changes nothing is
@@ -554,7 +556,7 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
               />
               {canManage(s) && (
                 <Hint label={t("delete")}>
-                  <Button variant="ghost" size="icon-pill" className="text-muted-foreground hover:text-destructive-text" aria-label={t("delete")} onClick={() => remove(s)}>
+                  <Button variant="ghost" size="icon-dense" className="text-muted-foreground hover:text-state-err" aria-label={t("delete")} onClick={() => remove(s)}>
                     <Trash2 />
                   </Button>
                 </Hint>
@@ -562,7 +564,7 @@ export default function ConnectorList({ chrome = true }: { chrome?: boolean }) {
             </div>
           </div>
         );
-      })}</SettingsGroup>}
+      })}</Group>}
     </div>
   );
 }

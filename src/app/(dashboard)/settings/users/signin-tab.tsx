@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { SettingsChoice, SettingsGroup, SettingsRow, SettingsSection, SettingsSkeleton } from "@/components/settings/shell";
+import { SettingsSkeleton } from "@/components/settings/shell";
+import { Choice } from "@/components/ui/choice";
+import { Group, Section, SettingRow } from "@/components/ui/group";
 import { copyToClipboard } from "@/lib/clipboard";
 
 type Mode = "open" | "approval" | "closed";
@@ -120,16 +122,16 @@ export function SignInTab() {
       {/* Telegram login provider — a row with its switch, and the credential
           fields folded under it while it is on. Same card, same row anatomy as
           every other setting, so this page stops being the one with its own look. */}
-      <SettingsSection title={t("telegram.title")} description={t("telegram.desc")}>
-        <SettingsGroup>
-          <SettingsRow
+      <Section title={t("telegram.title")} description={t("telegram.desc")}>
+        <Group>
+          <SettingRow
             title={t("telegram.title")}
             hint={enabled ? t("telegram.botFatherHint") : undefined}
             onLabelClick={() => { const v = !enabled; setEnabled(v); persist({ enabled: v }, () => setEnabled(!v)); }}
             control={
               <div className="flex items-center gap-2.5">
                 {enabled && (
-                  <Badge variant={ready ? "secondary" : "outline"} className="text-xs">
+                  <Badge variant={ready ? "neutral" : "neutral"} className="text-caption">
                     {ready ? t("telegram.active") : t("telegram.incomplete")}
                   </Badge>
                 )}
@@ -160,10 +162,10 @@ export function SignInTab() {
                 <div className="space-y-1.5">
                   <Label>{t("telegram.redirectUri")}</Label>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 truncate rounded-lg bg-muted px-3 py-2 font-mono text-sm">{redirectUri}</code>
+                    <code className="flex-1 truncate rounded-inner bg-fill px-3 py-2 font-mono text-meta">{redirectUri}</code>
                     <Button
-                      variant="outline"
-                      size="icon"
+                      variant="fill"
+                      size="icon-dense"
                       className="shrink-0"
                       onClick={copyRedirect}
                       aria-label={copied ? t("copied") : t("copyRedirect")}
@@ -172,45 +174,45 @@ export function SignInTab() {
                     </Button>
                     <span role="status" aria-live="polite" className="sr-only">{copied ? t("copied") : ""}</span>
                   </div>
-                  <p className="text-sm text-muted-foreground">{t("telegram.redirectHint")}</p>
+                  <p className="text-meta text-muted-foreground">{t("telegram.redirectHint")}</p>
                 </div>
                 {/* Sits with the two fields it saves, and only once they differ from
                     what's stored — so nothing on this tab is silently unsaved. */}
                 {credentialsDirty && (
                   <div className="flex items-center justify-end gap-3">
-                    <p className="text-sm text-warning-text">{t("unsavedCredentials")}</p>
-                    <Button size="sm" onClick={save} disabled={saving} className="animate-step-in">
+                    <p className="text-meta text-state-need">{t("unsavedCredentials")}</p>
+                    <Button size="dense" onClick={save} disabled={saving} className="animate-step-in">
                       {saving && <Loader2 className="animate-spin" />}{t("save")}
                     </Button>
                   </div>
                 )}
               </div>
             )}
-          </SettingsRow>
-        </SettingsGroup>
-      </SettingsSection>
+          </SettingRow>
+        </Group>
+      </Section>
 
       {/* Registration mode */}
-      <SettingsSection
+      <Section
         title={t("mode.title")}
         description={t("mode.desc")}
         // Approvals are the sibling tab now, not another page — say where, don't
         // navigate away from a form that may have unsaved changes.
         footnote={mode === "approval" ? t("pending.moved") : undefined}
       >
-        <SettingsChoice
+        <Choice
           value={mode}
           onChange={(key) => { const prev = mode; setMode(key); persist({ registrationMode: key }, () => setMode(prev)); }}
           label={t("mode.title")}
           options={modes.map(({ key }) => ({ key, label: t(`mode.${key}.label`), hint: t(`mode.${key}.desc`) }))}
         />
-      </SettingsSection>
+      </Section>
 
       {/* Email sign-up toggle — a separate axis from the mode above. Off = no new
           email accounts; existing email users still sign in, and Telegram (if
           configured) stays open. */}
-      <SettingsGroup>
-        <SettingsRow
+      <Group>
+        <SettingRow
           title={t("email.title")}
           hint={t("email.desc")}
           warning={!emailSignup && !ready ? t("email.deadEndWarning") : undefined}
@@ -223,7 +225,7 @@ export function SignInTab() {
             />
           }
         />
-      </SettingsGroup>
+      </Group>
     </div>
   );
 }

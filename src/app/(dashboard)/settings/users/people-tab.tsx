@@ -7,20 +7,21 @@ import { Shield, ShieldCheck, Eye, Users, Search, UserCheck, UserX, Clock } from
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Segmented } from "@/components/settings/segmented";
+import { Segmented } from "@/components/ui/segmented";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { SettingsEmpty, SettingsError, SettingsSkeleton } from "@/components/settings/shell";
+import { SettingsError, SettingsSkeleton } from "@/components/settings/shell";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ShowMore, useShowMore } from "@/components/settings/show-more";
 import { UserDialog, type AdminUser, type Tier } from "./user-dialog";
 import { money, relTime } from "./format";
 
 const roleConfig = {
-  admin: { icon: ShieldCheck, variant: "default" as const },
-  user: { icon: Shield, variant: "secondary" as const },
-  viewer: { icon: Eye, variant: "outline" as const },
+  admin: { icon: ShieldCheck, variant: "solid" as const },
+  user: { icon: Shield, variant: "neutral" as const },
+  viewer: { icon: Eye, variant: "neutral" as const },
 };
 
 export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) {
@@ -122,7 +123,7 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
         <Segmented
           value={roleFilter}
           onChange={setRoleFilter}
-          size="sm"
+          size="dense"
           options={[
             { key: "all", label: t("filterAll") },
             { key: "admin", label: t("roles.admin") },
@@ -137,20 +138,20 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
       {/* Awaiting approval — the thing that needs an admin's action, up top. */}
       {pending.length > 0 && (
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-sm font-medium">
+          <div className="flex items-center gap-2 text-meta font-medium">
             <Clock className="size-4 text-state-need" />
             {t("pendingTitle")}
-            <Badge variant="secondary" className="text-xs">{pending.length}</Badge>
+            <Badge variant="neutral" className="text-caption">{pending.length}</Badge>
           </div>
-          <div className="overflow-hidden rounded-3xl bg-state-need-surface divide-y divide-state-need/15">
+          <div className="overflow-hidden rounded-card bg-state-need-surface divide-y divide-state-need/15">
             {pending.map((u) => (
               <div key={u.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
                 <div className="min-w-0 flex-1 basis-48">
-                  <p className="break-words text-base font-medium">{u.name || u.email}</p>
-                  <p className="break-all text-sm text-muted-foreground">{u.email}</p>
+                  <p className="break-words text-body font-medium">{u.name || u.email}</p>
+                  <p className="break-all text-meta text-muted-foreground">{u.email}</p>
                 </div>
                 <div className="flex shrink-0 gap-1">
-                  <Button size="pill" onClick={() => approve(u.id)} disabled={updating === u.id}>
+                  <Button size="default" onClick={() => approve(u.id)} disabled={updating === u.id}>
                     <UserCheck />{t("approve")}
                   </Button>
                   {/* Reject deletes the account outright (same endpoint as Remove in
@@ -159,7 +160,7 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
                   <AlertDialog>
                     <AlertDialogTrigger
                       render={
-                        <Button variant="ghost" size="pill" className="text-muted-foreground hover:text-destructive-text" disabled={updating === u.id}>
+                        <Button variant="ghost" size="default" className="text-muted-foreground hover:text-state-err" disabled={updating === u.id}>
                           <UserX />{t("reject")}
                         </Button>
                       }
@@ -171,7 +172,7 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                        <AlertDialogAction variant="destructive-solid" onClick={() => reject(u.id)}>
+                        <AlertDialogAction variant="danger" onClick={() => reject(u.id)}>
                           {t("reject")}
                         </AlertDialogAction>
                       </AlertDialogFooter>
@@ -189,11 +190,11 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
           row over nothing reads as "the data failed to load". */}
       {active.length === 0 ? (
         query
-          ? <SettingsEmpty icon={Search} title={t("noMatches")} hint={t("noMatchesHint")} />
-          : <SettingsEmpty icon={Users} title={t("empty")} hint={t("emptyHint")} />
+          ? <EmptyState card icon={Search} title={t("noMatches")} hint={t("noMatchesHint")} />
+          : <EmptyState card icon={Users} title={t("empty")} hint={t("emptyHint")} />
       ) : (
-      <div className="rounded-3xl bg-card px-4 pb-2 shadow-hairline">
-        <div className="hidden grid-cols-[1fr_9rem_5rem_9rem_6rem] items-center gap-4 border-b py-2.5 text-sm text-muted-foreground sm:grid">
+      <div className="rounded-card bg-card px-4 pb-2 shadow-paper">
+        <div className="hidden grid-cols-[1fr_9rem_5rem_9rem_6rem] items-center gap-4 border-b py-2.5 text-meta text-muted-foreground sm:grid">
           <span>{t("colUser")}</span>
           <span>{t("colAccess")}</span>
           <span className="text-right whitespace-nowrap">{t("colUsage")}</span>
@@ -213,14 +214,14 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
               onClick={() => setOpenId(user.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(user.id); } }}
               aria-label={t("openDetails", { name: user.name || user.email })}
-              className="-mx-2 grid cursor-pointer grid-cols-[1fr_auto] items-center gap-4 rounded-[14px] px-2 py-3 text-left outline-none transition-micro hover:bg-hover focus-visible:bg-hover sm:grid-cols-[1fr_9rem_5rem_9rem_6rem] [&+&]:border-t"
+              className="-mx-2 grid cursor-pointer grid-cols-[1fr_auto] items-center gap-4 rounded-row px-2 py-3 text-left outline-none transition-micro hover:bg-fill focus-visible:bg-fill sm:grid-cols-[1fr_9rem_5rem_9rem_6rem] [&+&]:border-t"
             >
               {/* person */}
               <div className="flex min-w-0 items-center gap-2.5">
                 <Icon className="size-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
-                  <p className="truncate text-base">{user.name || user.email}</p>
-                  <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  <p className="truncate text-body">{user.name || user.email}</p>
+                  <p className="text-caption text-muted-foreground [overflow-wrap:anywhere]">
                     {user.email}
                     {user.lastActivityAt ? ` · ${t("activePrefix", { when: relTime(locale, user.lastActivityAt) })}` : ""}
                   </p>
@@ -228,33 +229,33 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
               </div>
               {/* access */}
               <div className="hidden items-center gap-1.5 sm:flex">
-                <Badge variant={cfg.variant} className="text-xs">{t(`roles.${user.role}`)}</Badge>
+                <Badge variant={cfg.variant} className="text-caption">{t(`roles.${user.role}`)}</Badge>
                 {user.exceptionsCount > 0 && (
-                  <span className="text-xs text-muted-foreground">{t("exceptionsChip", { count: user.exceptionsCount })}</span>
+                  <span className="text-caption text-muted-foreground">{t("exceptionsChip", { count: user.exceptionsCount })}</span>
                 )}
               </div>
               {/* usage */}
-              <span className="hidden text-right text-sm tabular-nums sm:block">
+              <span className="hidden text-right text-meta tabular-nums sm:block">
                 {user.turns30d > 0 ? user.turns30d : <span className="text-muted-foreground">—</span>}
               </span>
               {/* budget */}
               <div className="hidden min-w-0 sm:block">
                 {cap != null ? (
                   <div className="space-y-1">
-                    <div className="text-xs tabular-nums text-muted-foreground">{money(locale, user.cost30d)} / {money(locale, cap)}</div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                      <div className={`h-full rounded-full ${pct >= 80 ? "bg-warning-text" : "bg-primary/70"}`} style={{ width: `${Math.min(100, pct)}%` }} />
+                    <div className="text-caption tabular-nums text-muted-foreground">{money(locale, user.cost30d)} / {money(locale, cap)}</div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-fill">
+                      <div className={`h-full rounded-full ${pct >= 80 ? "bg-state-need" : "bg-primary/70"}`} style={{ width: `${Math.min(100, pct)}%` }} />
                     </div>
                   </div>
                 ) : (
-                  <span className="text-sm tabular-nums">{user.cost30d > 0 ? money(locale, user.cost30d) : <span className="text-muted-foreground">—</span>}</span>
+                  <span className="text-meta tabular-nums">{user.cost30d > 0 ? money(locale, user.cost30d) : <span className="text-muted-foreground">—</span>}</span>
                 )}
               </div>
               {/* status */}
               <div>
                 <Badge
-                  variant={user.status === "active" ? "outline" : user.status === "suspended" ? "destructive" : "secondary"}
-                  className="text-xs"
+                  variant={user.status === "active" ? "neutral" : user.status === "suspended" ? "err" : "neutral"}
+                  className="text-caption"
                 >
                   {t(`statuses.${user.status}`)}
                 </Badge>
@@ -267,7 +268,7 @@ export function PeopleTab({ initialUserId }: { initialUserId?: string | null }) 
 
       <ShowMore shown={activePage.visible.length} total={activePage.total} onMore={activePage.more} />
 
-      <p className="text-sm leading-relaxed text-muted-foreground">{t("spendHint")}</p>
+      <p className="text-meta leading-relaxed text-muted-foreground">{t("spendHint")}</p>
 
       <UserDialog
         user={openUser}

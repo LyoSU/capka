@@ -107,15 +107,15 @@ export function MicSettings({ lang, onLangChange }: { lang: string; onLangChange
       <Hint label={triggerLabel}>
         <PopoverTrigger
           aria-label={triggerLabel}
-          className="inline-flex h-9 pointer-coarse:h-11 pointer-coarse:min-w-11 items-center justify-center rounded-full px-2 text-xs font-medium text-muted-foreground transition-micro outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-hover-strong data-popup-open:text-foreground active:scale-[0.97]"
+          className="inline-flex h-9 pointer-coarse:h-11 pointer-coarse:min-w-11 items-center justify-center rounded-full px-2 text-caption font-medium text-muted-foreground transition-micro outline-none hover:bg-fill hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-fill-strong data-popup-open:text-foreground active:scale-[0.97]"
         >
           {speechLangCode(lang)}
         </PopoverTrigger>
       </Hint>
       <PopoverContent side="top" align="end" sideOffset={8} className="w-72">
-        <label className="text-xs font-medium text-muted-foreground">{t("languageLabel")}</label>
+        <label className="text-caption font-medium text-muted-foreground">{t("languageLabel")}</label>
         <Select value={lang} onValueChange={(v) => onLangChange(v as string)} items={languages}>
-          <SelectTrigger className="mt-1.5 w-full" size="sm" aria-label={t("languageLabel")}>
+          <SelectTrigger className="mt-1.5 w-full" size="dense" aria-label={t("languageLabel")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -134,15 +134,15 @@ export function MicSettings({ lang, onLangChange }: { lang: string; onLangChange
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(level * 100)}
-            className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+            className="h-1.5 flex-1 overflow-hidden rounded-full bg-fill"
           >
             <div className="h-full rounded-full bg-primary transition-[width] duration-75 motion-reduce:transition-none" style={{ width: `${Math.round(level * 100)}%` }} />
           </div>
         </div>
-        <p className="mt-2 truncate text-sm text-foreground">
+        <p className="mt-2 truncate text-meta text-foreground">
           {state === "denied" ? t("permissionDenied") : state === "none" ? t("noMicrophone") : device ?? t("microphoneDefault")}
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">{t("microphoneHint")}</p>
+        <p className="mt-1 text-caption text-muted-foreground">{t("microphoneHint")}</p>
       </PopoverContent>
     </Popover>
   );

@@ -208,7 +208,7 @@ export function AddProviderDialog({
   return (
     <>
       {!editing && (
-        <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        <Button variant="fill" size="dense" onClick={() => setOpen(true)}>
           <Plus />
           {t("addProvider")}
         </Button>
@@ -222,7 +222,7 @@ export function AddProviderDialog({
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-sm">{t("providerField")}</label>
+              <label className="text-meta">{t("providerField")}</label>
               <Select
                 value={provider}
                 onValueChange={(v) => changeProvider(v as ProviderName)}
@@ -246,7 +246,7 @@ export function AddProviderDialog({
                       <ProviderGlyph slug={p.iconSlug} size={16} className="shrink-0 text-muted-foreground" />
                       <span className="font-medium">{p.label}</span>
                       {p.recommended && (
-                        <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
+                        <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-caption font-medium text-primary">
                           {t("recommended")}
                         </span>
                       )}
@@ -254,14 +254,14 @@ export function AddProviderDialog({
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs leading-snug text-muted-foreground">
+              <p className="text-caption leading-snug text-muted-foreground">
                 {tc(`providerBlurb.${provider}`)}
               </p>
             </div>
 
             {meta.requiresKey && (
               <div className="space-y-1.5">
-                <label className="text-sm">{t("apiKey")}</label>
+                <label className="text-meta">{t("apiKey")}</label>
                 <div className="relative">
                   <Input
                     type={showKey ? "text" : "password"}
@@ -285,31 +285,31 @@ export function AddProviderDialog({
 
             {(meta.requiresBaseUrl || meta.optionalBaseUrl) && (
               <div className="space-y-1.5">
-                <label className="text-sm">{t("baseUrl")}</label>
+                <label className="text-meta">{t("baseUrl")}</label>
                 <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={meta.baseUrlPlaceholder} />
               </div>
             )}
 
             {showWorkspaceId && (
               <div className="space-y-1.5">
-                <label className="text-sm">{t("workspaceId")}</label>
+                <label className="text-meta">{t("workspaceId")}</label>
                 <Input value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} placeholder="wrkspc_…" autoComplete="off" />
-                <p className="text-xs leading-snug text-muted-foreground">{t("workspaceIdHint")}</p>
+                <p className="text-caption leading-snug text-muted-foreground">{t("workspaceIdHint")}</p>
               </div>
             )}
 
             {(provider === "openai" || provider === "azure") && (
-              <div className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2">
+              <div className="flex items-center justify-between gap-3 rounded-chip bg-fill/40 px-3 py-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">{t("chatCompletions")}</p>
-                  <p className="text-xs text-muted-foreground">{t("chatCompletionsHint")}</p>
+                  <p className="text-meta font-medium">{t("chatCompletions")}</p>
+                  <p className="text-caption text-muted-foreground">{t("chatCompletionsHint")}</p>
                 </div>
                 <Switch checked={useChatApi} onCheckedChange={setUseChatApi} aria-label={t("chatCompletions")} />
               </div>
             )}
 
             <div className="space-y-1.5">
-              <label className="text-sm">{t("model")}</label>
+              <label className="text-meta">{t("model")}</label>
               <ModelPicker
                 variant="field"
                 isAdmin={isAdmin}
@@ -326,7 +326,7 @@ export function AddProviderDialog({
             {(meta.requiresBaseUrl || editing) && (
               <div className="flex items-end gap-2">
                 <div className="flex-1 space-y-1.5">
-                  <label className="text-sm">{t("connectionName")}</label>
+                  <label className="text-meta">{t("connectionName")}</label>
                   <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t("connectionNamePlaceholder")} />
                 </div>
                 <IconPicker value={iconSlug} fallback={meta.iconSlug} onChange={setIconSlug} />
@@ -334,10 +334,10 @@ export function AddProviderDialog({
             )}
 
             {isAdmin && (
-              <div className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2">
+              <div className="flex items-center justify-between gap-3 rounded-chip bg-fill/40 px-3 py-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">{t("shareWithUsers")}</p>
-                  <p className="text-xs text-muted-foreground">{t("shareWithUsersHint")}</p>
+                  <p className="text-meta font-medium">{t("shareWithUsers")}</p>
+                  <p className="text-caption text-muted-foreground">{t("shareWithUsersHint")}</p>
                 </div>
                 <Switch checked={formShared} onCheckedChange={setFormShared} aria-label={t("shareWithUsers")} />
               </div>

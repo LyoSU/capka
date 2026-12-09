@@ -181,14 +181,14 @@ export function AppSidebar() {
                 aria-label={sidebarState === "collapsed" ? t("expandSidebar") : "Capka"}
                 tabIndex={sidebarState === "collapsed" ? undefined : -1}
                 onClick={sidebarState === "collapsed" ? toggleSidebar : undefined}
-                className={cn("shrink-0 rounded-[9px] transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar", sidebarState === "collapsed" && "hover:opacity-70 cursor-pointer")}
+                className={cn("shrink-0 rounded-chip transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card", sidebarState === "collapsed" && "hover:opacity-70 cursor-pointer")}
               >
-                <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground">
+                <span className="flex size-8 items-center justify-center rounded-chip bg-primary text-primary-foreground">
                   <ClawMark className="size-4" />
                 </span>
               </button>
             </Hint>
-            <span className="text-base font-semibold group-data-[collapsible=icon]:hidden">Capka</span>
+            <span className="text-body font-semibold group-data-[collapsible=icon]:hidden">Capka</span>
           </div>
           {/* Search is an icon here, where ChatGPT and Grok keep it, and it opens
               the ⌘K palette: one search, one place. The bordered field this
@@ -200,12 +200,12 @@ export function AppSidebar() {
                 type="button"
                 aria-label={t("search")}
                 onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
-                className={cn(buttonVariants({ variant: "ghost", size: "icon-pill" }), "text-muted-foreground hover:bg-hover hover:text-foreground")}
+                className={cn(buttonVariants({ variant: "ghost", size: "icon-dense" }), "text-muted-foreground hover:bg-fill hover:text-foreground")}
               >
                 <Search className="size-5" strokeWidth={1.7} />
               </button>
             </Hint>
-            <SidebarTrigger className="text-muted-foreground hover:bg-hover hover:text-foreground [&_svg]:stroke-[1.7]" />
+            <SidebarTrigger className="text-muted-foreground hover:bg-fill hover:text-foreground [&_svg]:stroke-[1.7]" />
           </div>
         </div>
       </SidebarHeader>
@@ -269,12 +269,12 @@ export function AppSidebar() {
           <DropdownMenuTrigger
             aria-label={t("account")}
             className={cn(
-              "flex h-11 w-full items-center gap-3 rounded-[14px] px-3 text-left outline-none transition-colors motion-reduce:transition-none",
-              "hover:bg-hover focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[popup-open]:bg-hover-strong",
+              "flex h-11 w-full items-center gap-3 rounded-row px-3 text-left outline-none transition-colors motion-reduce:transition-none",
+              "hover:bg-fill focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-fill-strong",
               "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
             )}
           >
-            <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sidebar-accent text-xs font-medium text-foreground">
+            <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-fill text-caption font-medium text-foreground">
               {avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={avatarUrl} alt="" className="size-full object-cover" />
@@ -282,7 +282,7 @@ export function AppSidebar() {
                 initials(displayName)
               )}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[15px] font-medium group-data-[collapsible=icon]:hidden">
+            <span className="min-w-0 flex-1 truncate text-ui font-medium group-data-[collapsible=icon]:hidden">
               {displayName}
             </span>
             <ChevronsUpDown className="size-5 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" strokeWidth={1.7} />

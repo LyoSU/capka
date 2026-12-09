@@ -15,50 +15,28 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The design system. Every value here comes from the approved mockups; /dev/system
+   renders all of it. A call site that needs a number not on these ladders means the
+   ladder is wrong — change it here, never at the call site. */
 @theme inline {
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, monospace;
-  --font-heading: var(--font-sans);
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-ring: var(--ring);
-  --color-brand: var(--brand);
-  --color-brand-soft: var(--brand-soft);
-  --color-scrim: var(--scrim);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
-  --color-field: var(--field);
-  --color-hover: var(--hover);
-  --color-hover-strong: var(--hover-strong);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-destructive-surface: var(--destructive-surface);
-  --color-destructive-border: var(--destructive-border);
-  --color-destructive-text: var(--destructive-text);
-  --color-warning-surface: var(--warning-surface);
-  --color-warning-border: var(--warning-border);
-  --color-warning-text: var(--warning-text);
-  --color-success: var(--success);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-link: var(--link);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ring: var(--ring);
+  --color-scrim: var(--scrim);
+  --color-bubble: var(--bubble);
+  --color-bubble-foreground: var(--bubble-foreground);
   --color-state-work: var(--state-work);
   --color-state-work-surface: var(--state-work-surface);
   --color-state-need: var(--state-need);
@@ -66,415 +44,149 @@
   --color-state-done: var(--state-done);
   --color-state-done-surface: var(--state-done-surface);
   --color-state-err: var(--state-err);
-  --color-state-err-surface: var(--state-err-surface);
-  --color-bubble: var(--bubble);
-  --color-bubble-foreground: var(--bubble-foreground);
-  /* Elevation ladder. Deliberately NOT named `card`/`popover`/etc: in Tailwind v4
-     a `shadow-*` utility resolves against BOTH `--shadow-*` (a box-shadow value)
-     and `--color-*` (a shadow colour), and `--color-card`/`--color-popover`
-     already exist — `shadow-card` would be ambiguous. */
-  --shadow-hairline: var(--elev-hairline);
-  --shadow-btn: var(--elev-btn);
-  --shadow-panel: var(--elev-panel);
-  --shadow-raised: var(--elev-raised);
-  --shadow-overlay: var(--elev-overlay);
-  /* ── One UI scale ────────────────────────────────────────────────────────
-     Every control, row and surface is built from the rungs below. Look here
-     before inventing a height or a radius at a call site; if something needs a
-     number that isn't here, the table is wrong, not the exception.
+  /* Streamdown ships compiled `bg-muted` / `bg-sidebar` classes; app code says
+     `bg-fill` / `bg-card`. */
+  --color-muted: var(--fill);
+  --color-sidebar: var(--card);
 
-     Controls
-       pill        h-11 px-5 rounded-full 15px/600 — every page-level action,
-                   dialog footers included (Button size `pill`)
-       icon-pill   size-11 rounded-full, svg size-5 (Button size `icon-pill`)
-       dense       h-9 rounded-lg text-sm (Button `default`, and sm/xs below
-                   it) — only inside popovers, toolbars and dense tables
-       page field  h-11 px-4 rounded-[14px] text-base (`data-size="page"` on
-                   Input / Textarea / SelectTrigger); h-9 inside popovers
-
-     Rows
-       nav row     h-11 gap-3 rounded-[14px] 15px/500, svg size-5 at a 1.7
-                   stroke — sidebar, project rows, settings nav
-       menu row    min-h-10 (11 on touch) px-3 rounded-[14px] text-sm, svg
-                   size-5 — menu, select, command and action-sheet rows
-
-     Surfaces — a row sits concentric inside its surface
-       menu / select / popover   rounded-[20px], p-1.5 around rows
-       paper card                rounded-3xl (24px) bg-card shadow-hairline —
-                                 every list, settings group, hub card and notice
-       dialog / palette / sheet  rounded-[28px] bg-background p-6
-       sidebar panel             28px glass, 12px off the window edge
-       bubbles 20/22px with a 6px tail, and the cards inside a conversation
-       (ask, approval, error) rounded-2xl beside them; composer 26px
-
-     Type: text-xs 12, text-sm 14, 15px for nav rows and pills, text-base 16
-     for anything read at length, 17px for a header title, text-3xl for a page
-     title. `leading-none` belongs on a fixed-size pill, never on wrapping text.
-
-     Elevation: use the ladder above (hairline / btn / panel / raised /
-     overlay), never Tailwind's own `shadow-sm|md|lg`. Every rung draws a 1px
-     ring as part of the shadow, so the ladder has no ringless drop — the two
-     filled brand tiles on the sign-in and setup screens keep `shadow-sm` for
-     exactly that reason, and they are the only ones allowed to.
-
-     Icons — the CONTAINER owns their size and their spacing
-       Write a square as `size-N`, never `h-N w-N`. The two compile to the same
-       declarations, but every component that sizes its own icons does it with
-       `[&_svg:not([class*='size-'])]:size-N`, and that selector (a class plus a
-       :not on an attribute) outranks a bare `.h-4`. So an icon written
-       `h-3.5 w-3.5` inside a Button silently rendered at the Button's 16px: the
-       author's number was dead, and only the `size-` form is visible to the
-       escape hatch.
-       Inside such a component — Button, a menu/select/command row, Toggle,
-       SidebarMenuButton — state NOTHING on the icon. No size, and no `mr-*`
-       either: the container already sets a gap, so a margin there doubles it.
-       Size an icon only where nothing above it does, or where you genuinely mean
-       to override, and then say `size-N` so the override is seen.
-
-     Off the ladder on purpose: the tooltip (rounded-md, px-2.5 py-1.5,
-     text-xs) is a passing hint, not a surface; the badge is a label.
-     ─────────────────────────────────────────────────────────────────────── */
-  /* Whole pixels. These used to be multiples of `--radius` (0.7rem), which put
-     every corner on a fraction — 8.96, 11.2, 20.16px — and two concentric boxes
-     never quite lined up. */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 20px;
-  --radius-3xl: 24px;
-  --radius-4xl: 28px;
+  /* Not named after a colour: `shadow-card` would also resolve `--color-card`. */
+  --shadow-knob: var(--elev-knob);
+  --shadow-paper: var(--elev-paper);
+  --shadow-float: var(--elev-float);
+  --shadow-dialog: var(--elev-dialog);
 }
 
-/* Motion defaults. Not `inline`: these are real theme variables, so `ease-out` /
-   `ease-strong` exist as utilities and every bare `transition` /
-   `transition-colors` (hundreds of call sites) runs on the app's micro curve
-   instead of Tailwind's stock cubic-bezier(.4,0,.2,1) at 150ms.
-   `--ease-out` is the ENTRANCE curve: it overshoots hard, which reads as
-   intentional on a one-shot reveal and as rubbery on a hover that fires hundreds
-   of times. `--ease-strong` is the tighter one for micro-interactions (hover,
-   press, colour and small transform changes at ~140ms). Two curves, split by
-   role — never more. */
 @theme {
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Corners. Concentric: a row (14) sits in a menu (20) with 6px around it, a
+     44px control is a full capsule. */
+  --radius-mark: 6px;
+  --radius-chip: 8px;
+  --radius-inner: 12px;
+  --radius-row: 14px;
+  --radius-tile: 16px;
+  --radius-menu: 20px;
+  --radius-card: 24px;
+  --radius-bar: 26px;
+  --radius-panel: 28px;
+  --radius-dialog: 32px;
+
+  /* Control heights: dense is the explicit opt-in, a floating bar the tallest. */
+  --spacing-dense: 36px;
+  --spacing-control: 44px;
+  --spacing-bar: 52px;
+
+  /* Type. 13 is the floor. Streamdown's compiled `text-xs` is lifted onto it. */
+  --text-xs: 13px;
+  --text-xs--line-height: 18px;
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
+  --text-meta: 14px;
+  --text-meta--line-height: 20px;
+  --text-ui: 15px;
+  --text-ui--line-height: 20px;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-read: 17px;
+  --text-read--line-height: 25px;
+  --text-title: 20px;
+  --text-title--line-height: 26px;
+  --text-title--letter-spacing: -0.02em;
+  --text-heading: 24px;
+  --text-heading--line-height: 30px;
+  --text-heading--letter-spacing: -0.02em;
+  --text-page: 30px;
+  --text-page--line-height: 36px;
+  --text-page--letter-spacing: -0.02em;
+  --text-display: 44px;
+  --text-display--line-height: 48px;
+  --text-display--letter-spacing: -0.03em;
+
+  /* Motion. `--ease-out` for entrances, `--ease-strong` for hover/press. */
+  --ease-out: cubic-bezier(0.2, 0.9, 0.25, 1);
   --ease-strong: cubic-bezier(0.23, 1, 0.32, 1);
-  --default-transition-duration: 140ms;
+  --default-transition-duration: 150ms;
   --default-transition-timing-function: var(--ease-strong);
 }
 
 :root {
   color-scheme: light;
-  /* `--ease-out` / `--ease-strong` live in the `@theme` block above. */
-  /* How long a disclosure panel takes to grow or collapse. Declared here, not
-     inline in the transition below, because the scroll engine needs the same
-     number: while a panel animates, the row the reader clicked has to be held
-     exactly still, and the engine can only hold it for as long as it moves. The
-     panel doesn't exist yet at the moment you click a CLOSED one, so its duration
-     cannot be measured off the element — one token both sides read is the only
-     way to keep them from drifting apart. 300ms, the same beat as a rail row's
-     `fade-up`, so a panel and the rows inside it land together. */
+  /* Read by the scroll engine: a disclosure's duration and the reading line. */
   --collapse-dur: 300ms;
-  /* Where a pinned question comes to rest, and the top of the region the browser
-     should keep its own scrolls clear of. One token drives the scroll container's
-     padding-top, its `scroll-padding-block-start`, and — because the engine reads
-     the padding back off the element — the reading line the whole state machine is
-     measured against. There is no second copy of this number anywhere. It clears
-     the floating header pill (12px inset + 52px) with 12px to spare. */
   --reading-line: 4.75rem;
-  /* A cool, lightly tinted canvas with pure-white paper on top of it. The page
-     is where navigation floats (glass, see `.glass` below); content — a document,
-     a card, a bubble — always sits on an opaque `--card`. That split is the whole
-     material model: glass is for controls and navigation, never for something a
-     person has to read. White paper is 1.09:1 above the page, so a card is
-     carried by its shadow ring as much as by its fill. Ink on the page: 16.5:1. */
+
   --background: #F3F5F8;
-  --foreground: #16161A;
   --card: #FFFFFF;
-  --card-foreground: #16161A;
-  /* The same value as `--card`, as it was before this palette landed. The
-     reference separates them (surface #fcfbfa < raised #ffffff) and gets away
-     with it because it never puts a field inside a popover; we do, constantly —
-     the model picker, the command palette, every menu with a search box. With
-     popover at pure white and `--field` also white, those fields had no fill of
-     their own and nothing but their border to sit on. Collapsing the two frees
-     white for the field, which then sits strictly above ALL FOUR host surfaces.
-     A popover is separated from a card by its shadow (`--elev-overlay` vs
-     `--elev-panel`), which is the rung that actually reads. */
   --popover: #FFFFFF;
-  --popover-foreground: #16161A;
+  --foreground: #16161A;
+  --muted-foreground: #55555E;
+  --faint: #6B6B74;
+  --fill: rgb(20 20 30 / 0.055);
+  --fill-strong: rgb(20 20 30 / 0.1);
+  --border: rgb(20 20 30 / 0.09);
   --primary: #16161A;
   --primary-foreground: #FFFFFF;
-  --secondary: var(--muted);
-  --secondary-foreground: #16161A;
-  --muted: #E8EBF0;
-  /* 6.75:1 on the page, 7.38:1 on paper, 6.17:1 on `--muted` (measured). */
-  --muted-foreground: #55555E;
-  /* A link is ink, one step off `--foreground`, not a hue: blue is spent on
-     state (work in progress) and on focus, and a third meaning would dilute both.
-     That makes the underline load-bearing, not decoration: with link and body
-     text this close, colour alone cannot distinguish them, and WCAG 1.4.1 wants
-     a non-colour cue. Every `text-link` in the app is therefore permanently
-     underlined — never `hover:underline`. */
-  --link: #26262C;
-  --accent: var(--muted);
-  --accent-foreground: #16161A;
-  --destructive: oklch(0.577 0.245 27.33);
-  --destructive-foreground: oklch(0.985 0 0);
-  /* Calm, role-aware notice surfaces. The saturated `--destructive` above is a
-     button FILL (white text needs that lightness); inline notices instead use a
-     soft tinted surface + legible red text, so an error reads as honest, not
-     as a fire alarm — and the body stays `--foreground`, never all-red.
-     The `-text` / success names are aliases of the state inks below, kept for
-     old call sites; new code says `state-*`. */
-  --destructive-surface: #F8EAEA;
-  --destructive-border: oklch(0.74 0.13 27);
-  --destructive-text: var(--state-err);
-  --warning-surface: #FFEED4;
-  --warning-border: oklch(0.74 0.13 73);
-  --warning-text: var(--state-need);
-  --success: var(--state-done);
-  --border: oklch(0.872 0.006 260);
-  /* Darker than `--border`, on purpose. A field's edge is the only thing telling
-     you where it starts once the inset shadow is gone, and at `--border` (1.28:1
-     against the page, measured) it was a suggestion rather than an edge.
-     2.25:1 against the page, 2.48:1 against the field's own white fill. That is a
-     deliberate middle, and it moved TWICE:
-       0.80 (1.70:1) — when the fill was a grey a shade under the page, the fill
-         was the field's only real cue and this was a hairline behind it.
-       0.621 (3.30:1) — the full WCAG 1.4.11 value, taken when the fill went white.
-         Too loud in practice, and the reason is instructive: the white fill is a
-         cue in its own right (1.18:1 against the sidebar, where the old grey had
-         1.05:1 against the page), so the edge was the SECOND full-strength signal
-         for one job, and the control read as an outlined slab.
-       0.72 — one cue at full strength, one supporting it.
-       `--border-strong` (1.70:1) — the button's own edge. A field and a button
-         are both "a control on the page" (`--elev-btn` draws its ring with this
-         very value), and at 0.72 a row of three budget fields read louder than
-         the Save button beside them. One edge weight for every control; the
-         white fill carries the rest of the job.
-     This does not meet 1.4.11's 3:1, and takes that Success Criterion's own
-     exemption for a control whose visible text — a value or a placeholder, and
-     ours always has one — identifies it without relying on the boundary. The
-     exemption does NOT cover the focus indicator: `--ring` stays at 3.30:1. */
-  --input: var(--border-strong);
-  /* A second, more assertive hairline. `--border` is the quiet divider inside a
-     surface; this is the one that has to hold the *outer* edge of a control
-     against the page, where the softer value reads as an unfinished button. */
-  --border-strong: oklch(0.79 0.008 260);
-  /* Surfaces for fields and hover states, as tokens rather than each component
-     inventing its own `hover:bg-muted/50`. `--hover` is the quiet rest-to-hover
-     step, `--hover-strong` the pressed / currently-open step above it.
-
-     `--field` is a RAISED well, not a sunken one — it is the page's whitest
-     value, above every host surface. It used to be a grey a shade under the page
-     (0.955), and it had to be, because the field's border was a 1.60:1
-     suggestion and the fill was the only thing saying "this is a control". Now
-     that `--input` measures 3.30:1 the border does that job on its own, and the
-     grey stopped paying for itself: a fill DARKER than the page reads as
-     "switched off", which is why the app's own disabled state
-     (`disabled:bg-input/50`) is a grey slab. Two things cannot both mean
-     inactive. White fill + drawn edge = "type here"; grey fill = "you can't".
-     The one place this is flush rather than raised is a field inside a popover,
-     which is also white. That is the exemption the stronger border bought: at
-     3.30:1 the edge defines the control with no fill contrast at all, which is
-     precisely what WCAG 1.4.11 asks of it. */
-  --field: oklch(1 0 0);
-  /* The steps between rest, hover and active used to be 1.07:1 and 1.16:1 against
-     the page — text passed AA everywhere while no surface could be told from its
-     neighbour, which is what "nothing stands out" turned out to mean. Every
-     surface step is now at least a quarter-stop of lightness: hover 1.15:1,
-     active/open 1.30:1. Fewer levels, bigger gaps — the way the products people
-     compare this to are built (three greys, not eight). */
-  --hover: oklch(0.925 0.006 260);
-  --hover-strong: oklch(0.89 0.008 260);
-  /* The accent. It carries focus, the unread dot, and — as `--state-work` —
-     "the agent is working on this". Not the send button: that is ink. Never a
-     background wash, never a heading, never decoration. 5.27:1 on the page,
-     5.76:1 on paper and under white text, so it passes AA in every role. */
-  --brand: #2459E6;
-  --brand-soft: #E3EAFD;
-  /* A focus indicator is the one piece of non-text contrast WCAG grants no
-     exemption for — a keyboard user has nothing else telling them where they
-     are. It is the accent: a ring that shares a grey with the field edge is a
-     ring nobody finds. */
-  --ring: var(--brand);
-  /* A full step under the page now that the page is near-white (0.985): the
-     sidebar is navigation, the page is the work, and this is the one place the
-     app spends a whole stop of grey on structure. At the old page value (0.967)
-     the same depth read as a dark slab; against near-white it reads as ChatGPT's
-     grey rail beside a white sheet. */
-  --sidebar: #E9ECF1;
-  --sidebar-foreground: #16161A;
-  --sidebar-border: oklch(0.872 0.006 260);
-  --sidebar-accent: #DADEE6;
-  --sidebar-accent-foreground: #16161A;
-  --sidebar-ring: var(--brand);
-  /* ── State, as colour ────────────────────────────────────────────────────
-     The four things a branch (a piece of work the agent runs on its own) can be,
-     and the only places the palette spends hue besides the focus ring. Each has
-     an ink and a soft surface; the ink is AA on its own surface, on paper and on
-     the page (measured: work 5.76/5.27, need 5.32 on its surface, done 5.90/5.40,
-     err 5.95, 4.69 on its surface over the page). A state is never colour
-     alone — every use pairs it with a glyph of a different silhouette
-     (ring / dot / check / exclamation). */
-  --state-work: var(--brand);
-  --state-work-surface: color-mix(in srgb, #2459E6 11%, transparent);
-  --state-need: #9A4E00;
-  --state-need-surface: color-mix(in srgb, #FFAA28 20%, transparent);
-  --state-done: #17733F;
-  --state-done-surface: color-mix(in srgb, #1E9655 14%, transparent);
-  --state-err: #B8322A;
-  --state-err-surface: color-mix(in srgb, #B8322A 10%, transparent);
-  /* Behind a dialog, sheet or drop overlay: dims the page to focus it. */
+  --ring: var(--state-work);
   --scrim: rgb(10 12 20 / 0.28);
-  /* The person's own bubble: the one filled shape in the transcript. */
   --bubble: #D3E4FF;
   --bubble-foreground: #0E1B33;
-  /* Glass: the material of navigation and controls that float above content.
-     Fill, the lit top edge, and the shadow that lifts it. See `.glass`. */
+
+  /* A state is never colour alone: each pairs with a glyph (ring, dot, check, !). */
+  --state-work: #2459E6;
+  --state-work-surface: rgb(36 89 230 / 0.11);
+  --state-need: #9A4E00;
+  --state-need-surface: rgb(255 170 40 / 0.2);
+  --state-done: #17733F;
+  --state-done-surface: rgb(30 150 85 / 0.14);
+  --state-err: #B8322A;
+
   --glass: rgb(255 255 255 / 0.78);
   --glass-edge: linear-gradient(180deg, #fff, rgb(255 255 255 / 0.5));
   --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 12px 32px rgb(20 24 40 / 0.09), 0 1px 2px rgb(20 24 40 / 0.06);
-  --radius: 12px;
-  /* The composer card's corner, shared with its activity line's `rx` below. */
-  --radius-composer: 26px;
+  /* The composer's corner, shared with its activity line's `rx`. */
+  --radius-composer: 30px;
 
-  /* --- Elevation ---------------------------------------------------------
-     Each rung carries its own 1px edge as the shadow's first layer, so a
-     surface's height is ONE property instead of a border + box-shadow pair that
-     drift apart (we had four hand-rolled variants of this before). Read the
-     ladder as: hairline (flush divider) < btn (a control on the page) < panel
-     (grouped content) < raised (a floating pane) < overlay (menus, dialogs).
-     Every rung goes UP. There is no sunken one — see the note below the ladder.
-
-     Shadow colour is a cool near-black on the palette's own hue (260), not pure
-     black, so a shadow reads as the page's own grey getting deeper. */
-  --elev-hairline: 0 0 0 1px var(--border);
-  --elev-btn: 0 0 0 1px var(--border-strong), 0 1px 2px oklch(0.24 0.012 260 / 0.05);
-  --elev-panel: 0 0 0 1px var(--border), 0 1px 2px oklch(0.24 0.012 260 / 0.04),
-    0 2px 6px oklch(0.24 0.012 260 / 0.03);
-  /* The composer's rung. One tight contact layer plus a wide soft one, so the
-     one surface the user types into visibly floats off the page instead of
-     sitting on it as a slightly whiter rectangle. */
-  /* Its edge is `--border-strong`, not `--border`: a white composer on a
-     near-white page is 1.03:1 by fill, so the edge is what has to find it. */
-  --elev-raised: 0 0 0 1px var(--border-strong), 0 1px 2px oklch(0.24 0.012 260 / 0.05),
-    0 8px 24px oklch(0.24 0.012 260 / 0.08);
-  /* Two shadow layers, and the stronger edge. An overlay is the only rung that
-     covers OTHER CONTENT, so unlike a card it needs a near "contact" shadow: a
-     single wide 28px blur has no dark edge close to the box, and over a busy
-     surface (a menu opened across the chat list) it reads as a smudge instead of a
-     lifted panel. The tight layer says "off the page", the wide one keeps it soft. */
-  --elev-overlay: 0 0 0 1px var(--border-strong), 0 2px 6px oklch(0.24 0.012 260 / 0.06),
-    0 12px 32px oklch(0.24 0.012 260 / 0.10);
-  /* There is no downward rung. A field used to carry an inset shadow, and it was
-     a third statement of something the 1px border and the focus ring already
-     said — while its sunken look meant "editable", which then leaked onto
-     read-only chips and made a filename look like an input. Fields are flat now:
-     `--field` for tone, `--input` for the border, the ring for focus. Read-only
-     machine text (filenames, commands, tool output) is CODE and takes the
-     inline-code chip further down this file. */
+  /* Each rung carries its own 1px edge, so height is one property. */
+  --elev-knob: 0 1px 3px rgb(10 12 20 / 0.14);
+  --elev-paper: 0 0 0 1px var(--border), 0 1px 2px rgb(20 24 40 / 0.05), 0 6px 20px rgb(20 24 40 / 0.05);
+  --elev-float: 0 0 0 1px var(--border), 0 1px 2px rgb(20 24 40 / 0.06), 0 12px 32px rgb(20 24 40 / 0.12);
+  --elev-dialog: 0 0 0 1px var(--border), 0 30px 80px rgb(10 12 20 / 0.3);
 }
 
 .dark {
   color-scheme: dark;
-  /* Near-black with a cool cast, the same hue as the light theme. Lightness
-     steps UP as a surface comes forward (raised = lighter):
-     background < sidebar < card < popover. */
   --background: #07080B;
-  --foreground: #F4F4F6;
   --card: #14161C;
-  --card-foreground: #F4F4F6;
   --popover: #1B1E26;
-  --popover-foreground: #F4F4F6;
+  --foreground: #F4F4F6;
+  --muted-foreground: #B4B4BE;
+  --faint: #9A9AA6;
+  --fill: rgb(255 255 255 / 0.08);
+  --fill-strong: rgb(255 255 255 / 0.14);
+  --border: rgb(255 255 255 / 0.1);
   --primary: #F4F4F6;
   --primary-foreground: #07080B;
-  --secondary: var(--muted);
-  --secondary-foreground: #F4F4F6;
-  --muted: #1E2129;
-  /* 9.74:1 on the page, 8.79:1 on the card, 8.10:1 on a popover (measured) —
-     clears WCAG AA on every dark surface a caption lands on. */
-  --muted-foreground: #B4B4BE;
-  /* Ink, for the same reason as the light theme: the permanent underline is
-     what marks a link. */
-  --link: #E6E6EA;
-  --accent: var(--muted);
-  --accent-foreground: #F4F4F6;
-  --destructive: oklch(0.577 0.245 27.33);
-  /* White, not `--foreground`: #F4F4F6 measured 4.34:1 on `--destructive`,
-     under AA for a small label; pure white is 4.76:1. */
-  --destructive-foreground: #FFFFFF;
-  /* Dark notice surfaces: a dark red/amber that lifts clearly off the page and
-     the card, with light text so the message is legible instead of a harsh
-     saturated glow. */
-  --destructive-surface: #3A292C;
-  --destructive-border: oklch(0.46 0.08 27);
-  --warning-surface: #3E311E;
-  --warning-border: oklch(0.47 0.08 80);
-  /* White-alpha borders nudged up: on a lighter bg the old 0.08/0.10 nearly
-     vanished, so hairlines now read at the same strength they did on black. */
-  --border: oklch(1 0 0 / 0.13);
-  /* The dark counterpart of the light theme's `--input`, and it tracks the same
-     middle for the same reason — the argument is written out there. Kept ALPHA
-     rather than an opaque grey because a field lands on four different surface
-     lightnesses here (see `--field` below), so no single opaque value is right on
-     more than one of them. */
-  --input: var(--border-strong);
-  --border-strong: oklch(1 0 0 / 0.17);
-  /* Both of these are ALPHA, not fixed greys, and for the same reason: they have
-     to land on four different surface lightnesses (page < sidebar < card <
-     popover), so any single opaque value is wrong on three of them.
-     `--field` was opaque at first, chosen to sit under card and
-     background — but that is LIGHTER than the sidebar, so a "sunken" search box
-     there came out faintly raised instead. Black alpha darkens whatever it lands
-     on; white alpha lightens it. The light theme keeps opaque values because its
-     surfaces are clustered within 0.943–1.0, where one value serves all.
-     `--field` is WHITE alpha now, not black: it lifts, matching the light theme's
-     move to a raised well (the reasoning is written out there) and the reference
-     palette, whose dark field (L 0.301) also sits above its canvas (0.213). */
-  --field: oklch(1 0 0 / 0.11);
-  --hover: oklch(1 0 0 / 0.07);
-  --hover-strong: oklch(1 0 0 / 0.14);
-  --brand: #8FB0FF;
-  --brand-soft: #1B2A52;
-  --ring: var(--brand);
-  --sidebar: #0D0F14;
-  --sidebar-foreground: #F4F4F6;
-  --sidebar-border: oklch(1 0 0 / 0.11);
-  --sidebar-accent: #262A34;
-  --sidebar-accent-foreground: #F4F4F6;
-  --sidebar-ring: var(--brand);
-  --state-work-surface: color-mix(in srgb, #6E96FF 18%, transparent);
-  --state-need: #FFC266;
-  --state-need-surface: color-mix(in srgb, #FFAA28 18%, transparent);
-  --state-done: #6FDC9E;
-  --state-done-surface: color-mix(in srgb, #3CC878 16%, transparent);
-  --state-err: #FF8A80;
-  --state-err-surface: color-mix(in srgb, #FF8A80 16%, transparent);
   --scrim: rgb(0 0 0 / 0.55);
   --bubble: #27468F;
   --bubble-foreground: #FFFFFF;
+
+  --state-work: #8FB0FF;
+  --state-work-surface: rgb(110 150 255 / 0.18);
+  --state-need: #FFC266;
+  --state-need-surface: rgb(255 170 40 / 0.18);
+  --state-done: #6FDC9E;
+  --state-done-surface: rgb(60 200 120 / 0.16);
+  --state-err: #FF8A80;
+
   --glass: rgb(24 26 33 / 0.72);
   --glass-edge: linear-gradient(180deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05) 45%, rgb(255 255 255 / 0.02));
   --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.12) inset, 0 18px 50px rgb(0 0 0 / 0.6);
 
-  /* Dark elevation. A black drop shadow over near-black is nearly invisible, so the
-     first version of this ladder collapsed: hairline/btn/panel/raised all landed
-     on the same `--border` edge and looked identical on screen. In a dark theme
-     height is carried by the EDGE (and by the surface's own lightness, which the
-     palette above already ladders), so each rung steps its edge alpha up —
-     0.10 → 0.13 → 0.17 → 0.22 — and the shadow only deepens behind the top rungs
-     to seat them off the page. Pure black, not the light theme's tinted near-black:
-     over a dark surface a tinted shadow just muddies the hue. */
-  --elev-hairline: 0 0 0 1px var(--border);
-  --elev-btn: 0 0 0 1px oklch(1 0 0 / 0.15), 0 1px 2px oklch(0 0 0 / 0.30);
-  --elev-panel: 0 0 0 1px oklch(1 0 0 / 0.13), 0 1px 2px oklch(0 0 0 / 0.22),
-    0 2px 6px oklch(0 0 0 / 0.16);
-  --elev-raised: 0 0 0 1px oklch(1 0 0 / 0.17), 0 1px 2px oklch(0 0 0 / 0.30), 0 10px 28px oklch(0 0 0 / 0.45);
-  /* Same two-layer treatment as light (see there): the tight layer is what makes an
-     overlay read as covering content rather than blending into it. */
-  --elev-overlay: 0 0 0 1px oklch(1 0 0 / 0.22), 0 2px 8px oklch(0 0 0 / 0.40),
-    0 14px 40px oklch(0 0 0 / 0.55);
+  /* On near-black a drop shadow barely reads; the edge and the surface's own
+     lightness carry height, the shadow only seats the top rungs. */
+  --elev-knob: 0 1px 3px rgb(0 0 0 / 0.5);
+  --elev-paper: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.3);
+  --elev-float: 0 0 0 1px rgb(255 255 255 / 0.14), 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 18px 50px rgb(0 0 0 / 0.6);
+  --elev-dialog: 0 0 0 1px rgb(255 255 255 / 0.14), 0 30px 80px rgb(0 0 0 / 0.7);
 }
 
 /* Modern "speed morph" reveal: content decelerates out of a soft blur. Used for
@@ -703,7 +415,7 @@
   to   { background-position: -50% 0; }
 }
 .paper-sheen {
-  background-image: linear-gradient(100deg, transparent 35%, color-mix(in oklch, var(--muted) 80%, transparent) 50%, transparent 65%);
+  background-image: linear-gradient(100deg, transparent 35%, var(--fill) 50%, transparent 65%);
   background-size: 200% 100%;
   animation: paper-sheen 1.8s linear infinite;
 }
@@ -804,18 +516,10 @@
    would dim the final row forever and read as disabled. Tune it per element with
    `--scroll-fade-b-size` if the default (min(12%, 2.5rem)) is wrong. */
 
-/* The micro-interaction transition: hover, press, open/closed. Paired with
-   `--ease-strong` and a ~140ms duration, which is the band where a state change
-   registers as responsive rather than either instant or animated. Anything that
-   *enters* the page uses `--ease-out` and the keyframes above instead. */
-/* In `@layer utilities` on purpose: an unlayered rule would out-specify every
-   Tailwind `transition-*`/`duration-*` utility, so a component could never tune
-   it locally. Inside the layer it behaves like any other utility. */
 @layer utilities {
-  /* Glass — for navigation and controls that float over content, and nothing a
-     person has to read. Two backgrounds on one box: the fill clipped to the
-     padding box, and a lit gradient showing through the 1px transparent border.
-     Never glass on glass: a control inside a glass bar is a plain fill. */
+  /* Glass: navigation and controls floating over content, never something to
+     read at length, never glass on glass. Fill clipped to the padding box, a lit
+     gradient showing through the 1px transparent border. */
   .glass {
     background: linear-gradient(var(--glass), var(--glass)) padding-box, var(--glass-edge) border-box;
     border: 1px solid transparent;
@@ -823,11 +527,8 @@
     -webkit-backdrop-filter: blur(28px) saturate(180%);
             backdrop-filter: blur(28px) saturate(180%);
   }
-  /* Scroll edge — content passing under a floating bar dissolves into the page
-     instead of meeting a hard line. A sibling placed BEHIND the bar, pinned to
-     the same edge. `--edge` is the surface it fades into: the page by default,
-     `--card` when the scroller is a sheet of paper. `-t` is the same edge
-     under a bar pinned to the top. */
+  /* Content passing under a floating bar dissolves into `--edge` instead of
+     meeting a line. A sibling placed behind the bar, pinned to the same edge. */
   .edge-fade-b,
   .edge-fade-t {
     --edge: var(--background);
@@ -848,8 +549,7 @@
     top: 0;
     bottom: auto;
   }
-  /* Both queries, because the global rule further down strips every backdrop
-     blur under either — and unblurred glass is see-through, not frosted. */
+  /* Unblurred glass is see-through, not frosted: it turns into paper. */
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     .glass {
       background: var(--card);
@@ -864,14 +564,18 @@
               backdrop-filter: none;
     }
   }
-  @media (prefers-contrast: more) {
-    .glass {
-      border-color: var(--border-strong);
-    }
+  /* Press: scale to 0.96 over 100ms (the mockups' `.btn:active`). */
+  .press {
+    transition-property: color, background-color, box-shadow, transform, opacity;
+    transition-duration: 150ms, 150ms, 150ms, 100ms, 150ms;
+    transition-timing-function: var(--ease-strong);
+  }
+  .press:active:not(:disabled) {
+    transform: scale(0.96);
   }
   .transition-micro {
     transition-property: color, background-color, border-color, box-shadow, transform, opacity;
-    transition-duration: 140ms;
+    transition-duration: 150ms;
     transition-timing-function: var(--ease-strong);
   }
 }
@@ -880,30 +584,20 @@
   * {
     @apply border-border outline-ring;
   }
-  /* The fallback indicator for anything without its own focus ring: the UA
-     default is a 1px hairline, half the weight of `ring-2` everywhere else. */
+  /* The one focus indicator, also the fallback for anything without its own. */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-  /* The document itself never scrolls — the app shell is h-dvh and every pane
-     owns its scrolling — so no root scrollbar gutter is reserved here (it would
-     only paint a dead strip along the window edge). The inner scroll containers
-     reserve their own gutters instead. */
+  /* The app shell is h-dvh and every pane scrolls itself. */
   html {
-    /* Native-app feel: no iOS font inflation on rotate, and no document-level
-       rubber-band / pull-to-refresh — the app owns its own scrolling. */
     text-size-adjust: 100%;
     -webkit-text-size-adjust: 100%;
     overscroll-behavior: none;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
   }
-  /* Kill the grey tap-flash and the legacy 300ms double-tap-zoom delay on
-     controls, so taps feel instant and chrome stops reading like a web page.
-     Pinch-zoom stays (accessibility); only the double-tap gesture is dropped.
-     Inputs keep default touch-action so the caret/selection still work. */
   button,
   a,
   label,
@@ -1225,7 +919,7 @@
 [data-streamdown="code-block-header"] > span {
   margin-left: 0;
   border-radius: 0.375rem;
-  background: var(--muted);
+  background: var(--fill);
   padding: 0.0625rem 0.375rem;
   font-size: 0.75rem;
   line-height: 1rem;
@@ -1241,19 +935,10 @@
   border-radius: 0;
   font-size: 0.8125rem;
 }
-/* Inside a reply's paper the block is a sunken well, not a second card: a
-   bordered box in a bordered bubble read as a box in a box, and the paper sets
-   `--background` to `--card`, which left body and header the same tone. One
-   fill, no edge; the header's hairline separates it from the code, and its chip
-   moves to the paper tone so it still reads on the well. Light takes the well
-   halfway to `--muted`: full `--muted` pulled github-light's red and orange
-   tokens under 4:1. Dark has the headroom for the full step. */
+/* Inside a reply's paper the block is a well, not a second card. */
 [data-reply-bubble] [data-streamdown="code-block"] {
   border: none;
-  background: color-mix(in oklab, var(--muted) 50%, var(--card));
-}
-.dark [data-reply-bubble] [data-streamdown="code-block"] {
-  background: var(--muted);
+  background: var(--fill);
 }
 [data-reply-bubble] [data-streamdown="code-block-body"] {
   background: transparent;
@@ -1316,7 +1001,7 @@
 }
 [data-streamdown="code-block-actions"] > button:hover,
 [data-streamdown="mermaid-block-actions"] > button:hover {
-  background: var(--hover);
+  background: var(--fill);
 }
 /* On touch the 22–24px squares (code, diagram and table controls, in a reply and in
    the reader) keep their look but take a 44px hit area, centred on the glyph. The
@@ -1534,7 +1219,7 @@
   padding-top: 0.25rem;
   /* One step stronger than the row hairlines, so the header reads as the
      table's edge without needing a fill. */
-  border-bottom-color: var(--border-strong);
+  border-bottom-color: var(--faint);
 }
 
 /* Fullscreen. Streamdown portals the same rows into a fixed pane over the page
@@ -1634,7 +1319,7 @@
   border-left: none;
   border-radius: 0.5rem;
   padding: 0.5rem 0.875rem;
-  background: var(--muted);
+  background: var(--fill);
   color: var(--muted-foreground);
   font-style: normal;
 }
@@ -1646,7 +1331,7 @@
   padding: 0.1em 0.375em;
   border: 1px solid var(--border);
   border-radius: 0.375rem;
-  background: var(--muted);
+  background: var(--fill);
 }
 
 /* Links: blue is spent on state and focus, so `--link` is ink — a shade off the body
@@ -1660,10 +1345,10 @@
    underline; without the exclusion these prose rules out-specify the chip's
    utility classes and paint a blue underlined number inside the pill. */
 .chat-prose a:not(.citation-chip) {
-  color: var(--link);
+  color: var(--foreground);
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-decoration-color: var(--border-strong);
+  text-decoration-color: var(--faint);
   text-underline-offset: 2px;
   transition: text-decoration-color 150ms ease;
 }

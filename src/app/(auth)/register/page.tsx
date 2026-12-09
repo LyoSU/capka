@@ -86,7 +86,7 @@ export default function RegisterPage() {
         {telegramEnabled ? (
           <TelegramSignIn enabled={telegramEnabled} />
         ) : (
-          <p className="rounded-[14px] bg-muted px-4 py-3 text-sm leading-relaxed text-muted-foreground">
+          <p className="rounded-row bg-fill px-4 py-3 text-meta leading-relaxed text-muted-foreground">
             {t("register.disabledAskAdmin")}
           </p>
         )}
@@ -125,7 +125,6 @@ export default function RegisterPage() {
             required
             disabled={loading}
             autoFocus
-            data-size="page"
           />
         </div>
         <div className="space-y-1.5">
@@ -141,7 +140,6 @@ export default function RegisterPage() {
             disabled={loading}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "signup-error" : undefined}
-            data-size="page"
           />
         </div>
         <div className="space-y-1.5">
@@ -157,15 +155,14 @@ export default function RegisterPage() {
             minLength={8}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "signup-error" : undefined}
-            data-size="page"
           />
         </div>
         {error && (
-          <p id="signup-error" role="alert" className="text-sm text-destructive-text">
+          <p id="signup-error" role="alert" className="text-meta text-state-err">
             {error}
           </p>
         )}
-        <Button type="submit" size="pill" disabled={loading} className="w-full">
+        <Button type="submit" size="default" disabled={loading} className="w-full">
           {loading ? t("register.submitting") : t("register.submit")}
         </Button>
       </form>

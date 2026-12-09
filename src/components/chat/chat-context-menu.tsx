@@ -271,7 +271,7 @@ export function ChatContextMenu({
               done(false, "");
             }
           }}
-          className="h-6 px-1.5 text-base md:text-sm"
+          className="h-6 px-1.5 text-body md:text-meta"
           autoFocus
         />
       </form>
@@ -360,7 +360,7 @@ export function ChatContextMenu({
           // pseudo-class ones, so a bare `focus-visible:opacity-100` loses to
           // `sm:opacity-0`. On the active row (solid ink) the muted/accent pair
           // has no contrast, so it takes the row's own foreground instead.
-          className={`absolute right-1.5 top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground/70 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:text-primary-foreground pointer-coarse:hidden sm:opacity-0 sm:group-hover/menu-item:opacity-100 sm:focus-visible:opacity-100 ${menuOpen ? "bg-hover-strong text-foreground sm:opacity-100 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground" : ""}`}
+          className={`absolute right-1.5 top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-fill hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground/70 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:text-primary-foreground pointer-coarse:hidden sm:opacity-0 sm:group-hover/menu-item:opacity-100 sm:focus-visible:opacity-100 ${menuOpen ? "bg-fill-strong text-foreground sm:opacity-100 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground" : ""}`}
         >
           <MoreVertical className="size-4" />
         </button>
@@ -393,14 +393,14 @@ export function ChatContextMenu({
               />
             </form>
             <DialogFooter>
-              <Button variant="ghost" size="pill" className="sm:mr-auto" onClick={suggestTitle} disabled={retitling}>
+              <Button variant="ghost" size="default" className="sm:mr-auto" onClick={suggestTitle} disabled={retitling}>
                 <Sparkles />
                 {t("menu.regenerateTitle")}
               </Button>
-              <Button variant="outline" size="pill" onClick={() => setRenaming(false)}>
+              <Button variant="fill" size="default" onClick={() => setRenaming(false)}>
                 {tc("cancel")}
               </Button>
-              <Button size="pill" onClick={submitRename}>{tc("save")}</Button>
+              <Button size="default" onClick={submitRename}>{tc("save")}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -421,10 +421,10 @@ export function ChatContextMenu({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" size="pill" onClick={() => setDeleteOpen(false)}>
+            <Button variant="fill" size="default" onClick={() => setDeleteOpen(false)}>
               {tc("cancel")}
             </Button>
-            <Button variant="destructive-solid" size="pill" onClick={deleteChat}>
+            <Button variant="danger" size="default" onClick={deleteChat}>
               {tc("delete")}
             </Button>
           </DialogFooter>
@@ -457,14 +457,14 @@ export function ChatContextMenu({
                   aria-checked={active}
                   disabled={savingVisibility}
                   onClick={() => changeVisibility(opt.value)}
-                  className={`flex w-full items-start gap-3 rounded-[14px] bg-card p-3 text-left shadow-hairline transition-colors disabled:opacity-60 ${
-                    active ? "ring-2 ring-ring" : "hover:bg-hover"
+                  className={`flex w-full items-start gap-3 rounded-row bg-card p-3 text-left shadow-paper transition-colors disabled:opacity-60 ${
+                    active ? "ring-2 ring-ring" : "hover:bg-fill"
                   }`}
                 >
                   <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{opt.label}</span>
-                    <span className="block text-xs text-muted-foreground">{opt.hint}</span>
+                    <span className="block text-meta font-medium">{opt.label}</span>
+                    <span className="block text-caption text-muted-foreground">{opt.hint}</span>
                   </span>
                   {active && <Check className="mt-0.5 size-4 shrink-0 text-primary" />}
                 </button>
@@ -474,8 +474,8 @@ export function ChatContextMenu({
 
           {visibility !== "private" && shareUrl && (
             <div className="flex items-center gap-2">
-              <Input aria-label={t("share.title")} readOnly value={shareUrl} onFocus={(e) => e.target.select()} className="text-xs" />
-              <Button type="button" variant="outline" size="icon" onClick={copyShareUrl} aria-label={t("share.copy")}>
+              <Input aria-label={t("share.title")} readOnly value={shareUrl} onFocus={(e) => e.target.select()} className="text-caption" />
+              <Button type="button" variant="fill" size="icon-dense" onClick={copyShareUrl} aria-label={t("share.copy")}>
                 {copied ? <Check /> : <Copy />}
               </Button>
             </div>
@@ -483,7 +483,7 @@ export function ChatContextMenu({
 
           {visibility !== "private" && (
             <DialogFooter>
-              <Button variant="outline" size="pill" onClick={() => changeVisibility("private")} disabled={savingVisibility}>
+              <Button variant="fill" size="default" onClick={() => changeVisibility("private")} disabled={savingVisibility}>
                 {t("share.unpublish")}
               </Button>
             </DialogFooter>
