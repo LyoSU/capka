@@ -77,7 +77,8 @@ function AccountMenu() {
         <span className="min-w-0 flex-1 truncate">{name}</span>
         <MoreHorizontal className="text-faint" />
       </SidebarMenuButton>
-      <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-60">
+      {/* As wide as the row it opens from, so it never overhangs the sidebar's edge. */}
+      <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-(--anchor-width) min-w-56">
         <DropdownMenuItem render={<Link href="/settings" />}>
           <Settings />
           {t("settings")}

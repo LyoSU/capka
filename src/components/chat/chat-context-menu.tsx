@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -10,19 +10,14 @@ import {
   Pencil,
   Trash2,
   Download,
-  MoreVertical,
   Share2,
-  Lock,
-  Globe,
-  Users,
   Copy,
   Check,
-  FolderInput,
   Sparkles,
 } from "lucide-react";
 import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
-import { MoveToProjectDialog } from "@/components/projects/move-to-project-dialog";
+import { Choice } from "@/components/ui/choice";
 import {
   Dialog,
   DialogContent,
@@ -63,7 +58,6 @@ export function ChatContextMenu({
   children,
   open,
   onOpenChange,
-  showTrigger = true,
   contentProps,
   shareOpen: shareOpenProp,
   onShareOpenChange,
@@ -73,10 +67,6 @@ export function ChatContextMenu({
   chat: ChatItem;
   onUpdate: () => void;
   children?: React.ReactNode;
-  /** The built-in ⋮. A host with a trigger of its own turns it off and drives
-   *  `open` itself — two triggers for one menu is one tab stop too many, and the
-   *  hover-reveal that hides this one only exists on a sidebar row. */
-  showTrigger?: boolean;
   /** Where the popover lands. The sidebar row wants it beside itself; a header
    *  button at the right edge of the window wants it below. */
   contentProps?: React.ComponentProps<typeof ActionMenu>["contentProps"];
@@ -89,9 +79,7 @@ export function ChatContextMenu({
    *  while the menu's own Rename keeps opening the dialog. */
   inlineRename?: boolean;
   onInlineRenameDone?: () => void;
-  // The menu's open state can be driven from the row (a long-press on touch,
-  // where the visible ⋮ trigger is hidden). Falls back to internal state so the
-  // component still works uncontrolled.
+  // Driven by the host: its own ⋮, a long-press on touch, a header title.
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
@@ -109,7 +97,6 @@ export function ChatContextMenu({
   const menuOpen = open ?? internalOpen;
   const setMenuOpen = onOpenChange ?? setInternalOpen;
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [moveOpen, setMoveOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [retitling, setRetitling] = useState(false);
@@ -120,6 +107,11 @@ export function ChatContextMenu({
     (chat.visibility as Visibility) ?? "private",
   );
   const [shareToken, setShareToken] = useState<string | null>(chat.shareToken ?? null);
+  // A header opens the menu before its row has loaded: adopt the row when it lands.
+  useEffect(() => {
+    setVisibility((chat.visibility as Visibility) ?? "private");
+    setShareToken(chat.shareToken ?? null);
+  }, [chat.visibility, chat.shareToken]);
   const [copied, setCopied] = useState(false);
   const [savingVisibility, setSavingVisibility] = useState(false);
 
@@ -300,13 +292,6 @@ export function ChatContextMenu({
       onSelect: () => patchChat({ archived: !chat.archived }),
     },
     {
-      key: "move",
-      group: "elsewhere",
-      icon: <FolderInput />,
-      label: t("menu.moveToProject"),
-      onSelect: () => setMoveOpen(true),
-    },
-    {
       key: "export",
       group: "elsewhere",
       icon: <Download />,
@@ -335,10 +320,9 @@ export function ChatContextMenu({
         items={items}
         contentProps={{ side: "right", align: "start", sideOffset: 8, className: "w-auto", ...contentProps }}
       >
-        {/* Invisible anchor: keeps the desktop popover positioned even when the
-            visible ⋮ trigger is hidden on touch, and lets a long-press open it
-            (via the controlled `open`) with no tap target of its own.
-            pointer-events-none so a normal tap never opens it. */}
+        {/* Invisible anchor: keeps the desktop popover positioned beside the row
+            (its host draws the visible ⋮) and lets a long-press open it through
+            the controlled `open` with no tap target of its own. */}
         <DropdownMenuTrigger
           aria-hidden
           tabIndex={-1}
@@ -346,25 +330,6 @@ export function ChatContextMenu({
           render={<span />}
           className="pointer-events-none absolute right-1 top-1/2 z-10 h-0 w-0 -translate-y-1/2"
         />
-        {/* Visible ⋮ — desktop hover-reveal; hidden on touch (pointer-coarse),
-            where the row's long-press opens the same menu as a bottom sheet. A
-            plain button, not the trigger, so it can sit beside the anchor and
-            open the controlled menu on click. */}
-        {showTrigger && (
-        <button
-          type="button"
-          data-sidebar="menu-action"
-          aria-label={t("menu.options")}
-          onClick={() => setMenuOpen(true)}
-          // sm:-prefixed reveals: Tailwind orders breakpoint variants after
-          // pseudo-class ones, so a bare `focus-visible:opacity-100` loses to
-          // `sm:opacity-0`. On the active row (solid ink) the muted/accent pair
-          // has no contrast, so it takes the row's own foreground instead.
-          className={`absolute right-1.5 top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-fill hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground/70 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:hover:text-primary-foreground pointer-coarse:hidden sm:opacity-0 sm:group-hover/menu-item:opacity-100 sm:focus-visible:opacity-100 ${menuOpen ? "bg-fill-strong text-foreground sm:opacity-100 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:bg-primary-foreground/15 group-has-[[data-sidebar=menu-button][data-active]]/menu-item:text-primary-foreground" : ""}`}
-        >
-          <MoreVertical className="size-4" />
-        </button>
-        )}
       </ActionMenu>
 
       {/* One Rename, in a dialog everywhere: the sidebar row used to turn into a
@@ -405,13 +370,6 @@ export function ChatContextMenu({
           </DialogContent>
         </Dialog>
 
-      <MoveToProjectDialog
-        open={moveOpen}
-        onOpenChange={setMoveOpen}
-        chat={{ id: chat.id, title: chat.title, projectId: chat.projectId ?? null }}
-        onMoved={onUpdate}
-      />
-
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent>
           <DialogHeader>
@@ -438,39 +396,19 @@ export function ChatContextMenu({
             <DialogDescription>{t("share.description")}</DialogDescription>
           </DialogHeader>
 
-          {/* A radiogroup, not three loose buttons: this is the control that
-              decides whether an internal conversation becomes publicly linkable,
-              and selection was conveyed only by a tint and a check glyph. */}
-          <div className="space-y-2" role="radiogroup" aria-label={t("share.title")}>
-            {([
-              { value: "private", icon: Lock, label: t("share.private"), hint: t("share.privateHint") },
-              { value: "link", icon: Globe, label: t("share.link"), hint: t("share.linkHint") },
-              { value: "users", icon: Users, label: t("share.users"), hint: t("share.usersHint") },
-            ] as const).map((opt) => {
-              const Icon = opt.icon;
-              const active = visibility === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  disabled={savingVisibility}
-                  onClick={() => changeVisibility(opt.value)}
-                  className={`flex w-full items-start gap-3 rounded-row bg-card p-3 text-left shadow-paper transition-colors disabled:opacity-60 ${
-                    active ? "ring-2 ring-ring" : "hover:bg-fill"
-                  }`}
-                >
-                  <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-meta font-medium">{opt.label}</span>
-                    <span className="block text-caption text-muted-foreground">{opt.hint}</span>
-                  </span>
-                  {active && <Check className="mt-0.5 size-4 shrink-0 text-primary" />}
-                </button>
-              );
-            })}
-          </div>
+          {/* Whether an internal conversation becomes publicly linkable: a radio
+              group, so the choice is announced, not only tinted. */}
+          <Choice
+            label={t("share.title")}
+            value={visibility}
+            disabled={savingVisibility}
+            onChange={changeVisibility}
+            options={[
+              { key: "private", label: t("share.private"), hint: t("share.privateHint") },
+              { key: "link", label: t("share.link"), hint: t("share.linkHint") },
+              { key: "users", label: t("share.users"), hint: t("share.usersHint") },
+            ]}
+          />
 
           {visibility !== "private" && shareUrl && (
             <div className="flex items-center gap-2">

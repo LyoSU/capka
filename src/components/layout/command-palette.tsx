@@ -136,7 +136,12 @@ export function CommandPalette() {
   const [resultsFor, setResultsFor] = useState("");
   const locale = useLocale();
   const router = useRouter();
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, setOpenMobile } = useSidebar();
+  // On a phone the palette is opened from the channel drawer: the drawer steps aside
+  // first, so there is one sheet on screen and closing the palette lands on the page.
+  useEffect(() => {
+    if (open) setOpenMobile(false);
+  }, [open, setOpenMobile]);
   const { theme, setTheme } = useTheme();
   const key = useShortcutLabel();
   // The live list's state, not the result's: /api/search does not carry one, so a

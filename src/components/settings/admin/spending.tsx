@@ -16,6 +16,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableCell, TableHead } from "@/components/ui/table";
 import { SettingsError, SettingsSkeleton } from "@/components/settings/shell";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useJson, useMoney } from "@/components/settings/admin/use-json";
 import type { UsageData } from "@/components/settings/admin/usage";
 
@@ -56,6 +57,7 @@ function KeysAndLimits() {
   const [mode, setMode] = useState<KeyMode | null>(null);
   const [edits, setEdits] = useState<Partial<Limits>>({});
   const [saving, setSaving] = useState(false);
+  const mobile = useIsMobile();
 
   if (billing.data === undefined) return <SettingsSkeleton header={false} rows={3} />;
   if (billing.data === null) return <SettingsError message={t("loadError")} />;
@@ -106,18 +108,20 @@ function KeysAndLimits() {
 
   return (
     <>
-      <Section title={t("mode.title")} description={t("mode.desc")}>
-        <Choice
-          value={keyMode}
-          onChange={saveMode}
-          label={t("mode.title")}
-          options={MODES.map((m) => ({
-            key: m,
-            label: t(`mode.${m}.label`),
-            hint: t(`mode.${m}.desc`),
-          }))}
-        />
-      </Section>
+      <Group>
+        <SettingRow title={t("mode.title")} hint={t("mode.desc")}>
+          <Choice
+            value={keyMode}
+            onChange={saveMode}
+            label={t("mode.title")}
+            options={MODES.map((m) => ({
+              key: m,
+              label: t(`mode.${m}.label`),
+              hint: t(`mode.${m}.desc`),
+            }))}
+          />
+        </SettingRow>
+      </Group>
 
       <Section
         title={t("limits.title")}
@@ -136,28 +140,28 @@ function KeysAndLimits() {
           <EmptyState card icon={KeyRound} title={t("limits.ownOnlyTitle")} hint={t("limits.ownOnlyNote")} />
         ) : (
           <Group>
-            {LIMITS.map(([key, title, hint]) => (
-              <SettingRow
-                key={key}
-                title={t(title)}
-                hint={hint ? t(hint) : t("limits.empty")}
-                control={
-                  <NumberField
-                    aria-label={t(title)}
-                    value={limits[key]}
-                    min={0}
-                    step={1}
-                    format={{
-                      style: "currency",
-                      currency: "USD",
-                      maximumFractionDigits: 2,
-                    }}
-                    onValueChange={(v) => setEdits((e) => ({ ...e, [key]: v }))}
-                    className="w-44"
-                  />
-                }
-              />
-            ))}
+            {LIMITS.map(([key, title, hint]) => {
+              const field = (
+
+                <NumberField
+                  aria-label={t(title)}
+                  placeholder={key === "budgetMonthly" ? t("budget.placeholder") : t("limits.none")}
+                  value={limits[key]}
+                  min={0}
+                  step={1}
+                  format={{ style: "currency", currency: "USD", maximumFractionDigits: 2 }}
+                  onValueChange={(v) => setEdits((e) => ({ ...e, [key]: v }))}
+                  className="w-56"
+                />
+              );
+              // At the row's end on a wide screen; under the words on a phone, where the
+              // stepper would squeeze the title into a column.
+              return (
+                <SettingRow key={key} title={t(title)} hint={hint ? t(hint) : undefined} control={mobile ? undefined : field}>
+                  {mobile && field}
+                </SettingRow>
+              );
+            })}
           </Group>
         )}
       </Section>

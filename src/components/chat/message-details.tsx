@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { displayModelName } from "@/lib/providers/registry";
+import { displayModelName, parseModelId } from "@/lib/providers/registry";
+import { fetchModelsShared, refOf } from "./composer/models";
 import { formatShortDuration } from "@/lib/chat/duration";
 import type { AuxRecord } from "@/lib/chat/contracts";
 
@@ -82,6 +83,20 @@ export function MessageDetails({
       .catch(() => { fetched.current = false; });
   }, [open, isAdmin, hasGeneration, messageId]);
 
+  // The model as the admin named it in the catalog ("Claude Sonnet"), not its raw id;
+  // the shared, cached listing the composer already reads. The id stays the fallback.
+  const [modelName, setModelName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open || !model || modelName) return;
+    const bare = parseModelId(model).modelId;
+    fetchModelsShared("active", { mode: "active" })
+      .then(({ data }) => {
+        const hit = (data?.models as { id: string; name: string; configId?: string }[] | undefined)?.find((m) => refOf(m as never) === model || m.id === model || m.id === bare);
+        if (hit?.name) setModelName(hit.name);
+      })
+      .catch(() => {});
+  }, [open, model, modelName]);
+
   const nf = new Intl.NumberFormat(locale);
   const usd = (n: number) => new Intl.NumberFormat(locale, { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(n);
   const time = durationMs == null ? null
@@ -101,7 +116,7 @@ export function MessageDetails({
         <div className="mt-3 divide-y divide-border overflow-y-auto">
           {time && <Row label={t("duration")} value={time} />}
           {!!steps && <Row label={t("steps")} value={nf.format(steps)} />}
-          {model && <Row label={t("model")} value={displayModelName(model)} />}
+          {model && <Row label={t("model")} value={modelName ?? displayModelName(model)} />}
         </div>
         {isAdmin && (
           <div className="mt-4 border-t border-border pt-3">

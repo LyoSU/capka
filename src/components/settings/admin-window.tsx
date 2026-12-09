@@ -4,9 +4,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ChevronLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { ShellNav, ShellNavItem, WindowShell } from "@/components/ui/shell";
 import { SettingsSkeleton } from "@/components/settings/shell";
 import { SectionList } from "@/components/settings/section-list";
@@ -61,6 +59,8 @@ export function AdminWindow({ section, root }: { section: AdminSection; root: bo
     <WindowShell
       backHref="/"
       backLabel={t("back")}
+      phoneBack={root ? undefined : { href: "/admin", label: t("sections") }}
+      focusKey={root ? undefined : section}
       name={t("name")}
       badge={<Badge variant="solid" className="max-md:hidden">{t("role")}</Badge>}
       title={
@@ -92,12 +92,6 @@ export function AdminWindow({ section, root }: { section: AdminSection; root: bo
       }
     >
       {root && <SectionList label={t("name")} items={ADMIN.map((s) => ({ href: `/admin/${s}`, label: t(`nav.${s}`) }))} />}
-      {!root && (
-        <Link href="/admin" className={buttonVariants({ variant: "fill", size: "dense", className: "self-start md:hidden" })}>
-          <ChevronLeft />
-          {t("sections")}
-        </Link>
-      )}
       <div className={root ? "flex flex-col gap-4 max-md:hidden" : "flex flex-col gap-4"}>
         <Section />
       </div>

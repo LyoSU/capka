@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, FileUp, FolderInput, FolderPlus, KeyRound, Loader2, Plus, Sparkles, Brain, Cpu } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileUp, FolderPlus, KeyRound, Loader2, Plus, Sparkles, Brain, Cpu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Row, RowText } from "@/components/ui/row";
 import type { useFolderSync } from "@/components/chat/use-folder-sync";
@@ -43,27 +43,22 @@ type View = "main" | "capabilities" | "model" | "depth";
 
 /**
  * The composer's "+": everything a person can give Capka, in one place — a file,
- * a folder from their computer, a password for this conversation, where the
- * conversation lives — and, for an admin, which model answers. Answer depth joins
+ * a folder from their computer, a password for this conversation — and, for an admin, which model answers. Answer depth joins
  * when the model offers a real choice. Sub-lists open in place behind a back row,
  * so one surface holds it all on a phone and on a desktop.
  */
 export function ComposerMenu({
-  folders, onUpload, onOpenSecrets, onMoveToProject, projectName, model,
+  folders, onUpload, onOpenSecrets, model,
 }: {
   folders?: FolderSync;
   onUpload: () => void;
   /** Absent for a chat that cannot hold credentials. */
   onOpenSecrets?: () => void;
-  /** Absent for a chat that is not saved yet. */
-  onMoveToProject?: () => void;
-  projectName?: string | null;
   model?: MenuModel;
 }) {
   const t = useTranslations("chat.input");
   const isAdmin = useIsAdmin();
   const tf = useTranslations("chat.folders");
-  const tc = useTranslations("chat.menu");
   const tm = useTranslations("chat.model");
   const tt = useTranslations("chat.thinking");
   const [open, setOpen] = useState(false);
@@ -163,12 +158,6 @@ export function ComposerMenu({
           <Row onClick={go(onOpenSecrets)}>
             <KeyRound />
             {t("menu.key")}
-          </Row>
-        )}
-        {onMoveToProject && (
-          <Row size={projectName ? "tall" : "default"} onClick={go(onMoveToProject)}>
-            <FolderInput />
-            <RowText title={tc("moveToProject")} sub={projectName} />
           </Row>
         )}
         {model?.isAdmin && (

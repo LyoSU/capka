@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Download, RefreshCw, Sparkles } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { downloadUrl, fileQuery, inlineUrl, type PreviewFile } from "../files/fi
 import { BinaryFileThumb } from "../files/file-thumbs";
 import { ImageViewer } from "./image-viewer";
 import { HtmlViewer, TextViewer } from "./text-viewers";
-import { UnavailableNotice, ViewerLoading, bytesNotice, useFileBytes } from "./load";
+import { UnavailableNotice, ViewerLoading, bytesNotice, useFileBytes, type Bytes } from "./load";
 
 // pdf.js and SheetJS are big and only these viewers need them: each loads on the
 // first open of its kind, never with the chat.
@@ -105,8 +105,11 @@ function OfficeViewer({ file, selectionBar }: { file: PreviewFile; selectionBar?
 }
 
 /** A spreadsheet (xlsx, xls, ods, csv, tsv) as a table, parsed in the browser. */
+/** A table held in memory (a reply's markdown table, as CSV) opens the same way. */
 function SheetViewer({ file, selectionBar, onAsk }: { file: PreviewFile; selectionBar?: React.ReactNode; onAsk?: (prompt: string) => void }) {
-  const bytes = useFileBytes(inlineUrl(file), MAX_SHEET_BYTES);
+  const mem = useMemo(() => (file.text != null ? new TextEncoder().encode(file.text).buffer : null), [file.text]);
+  const fetched = useFileBytes(mem ? null : inlineUrl(file), MAX_SHEET_BYTES);
+  const bytes: Bytes = mem ? { state: "ok", data: mem } : fetched;
   if (bytes.state === "loading") return <ViewerLoading />;
   if (bytes.state === "ok")
     return <SheetTable data={bytes.data} ext={extOf(file.name)} downloadHref={downloadUrl(file)} fileName={file.name} selectionBar={selectionBar} onAsk={onAsk} />;
@@ -121,6 +124,7 @@ function SheetViewer({ file, selectionBar, onAsk }: { file: PreviewFile; selecti
  */
 function UnsupportedViewer({ file, onClose }: { file: PreviewFile; onClose: () => void }) {
   const t = useTranslations("chat.preview");
+  const locale = useLocale();
   const { labelKey } = fileKind(file.name);
   const [size, setSize] = useState<number | null>(null);
   const { setDraft } = useChatDraft(file.chatId ?? "");
@@ -140,7 +144,7 @@ function UnsupportedViewer({ file, onClose }: { file: PreviewFile; onClose: () =
   }, [file]);
 
   return (
-    <Fallback file={file} text={t("noPreview")} note={`${t(`kind.${labelKey}`)}${size !== null ? ` · ${formatSize(size)}` : ""} — ${t("noPreviewHint")}`}>
+    <Fallback file={file} text={t("noPreview")} note={`${t(`kind.${labelKey}`)}${size !== null ? ` · ${formatSize(size, locale)}` : ""} — ${t("noPreviewHint")}`}>
       {file.chatId && (
         <Button
           variant="fill"

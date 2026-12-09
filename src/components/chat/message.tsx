@@ -43,10 +43,12 @@ import { PlanChecklist } from "./plan-checklist";
 import { PLAN_TOOL, latestPlan, type PlanStep } from "@/lib/chat/plan";
 import { ManageCard, ApprovalCard, isManageCard, manageStepLabel } from "./manage-cards";
 import { BranchCard } from "@/components/branches/branch-card";
+import { useBranchListIfAny } from "@/hooks/use-branch-list";
+import { useRouter } from "next/navigation";
 import { copyToClipboard } from "@/lib/clipboard";
 import { formatValue, ToolDetails, Invocation } from "./tool-details";
 import { MessageDetails, hasDetails, type TurnDetails } from "./message-details";
-import { replyDoc } from "./conversation/reply-doc";
+import { replyDoc, replySegments } from "./conversation/reply-doc";
 import { ReplyDocCard } from "./conversation/reply-doc-card";
 
 /** useLayoutEffect warns during SSR; these are client components still rendered on
@@ -91,6 +93,9 @@ const PARTIAL_ERROR_CATEGORIES = new Set<string>([
   "interrupted_partial",
 ] satisfies LLMErrorCategory[]);
 
+
+/** Tools whose results are the turn's memory writes (`metadata.memoryWrites`). */
+const MEMORY_WRITE_TOOLS = new Set(["memory_fact_write", "memory_note_write"]);
 
 // --- Tool types ---
 
@@ -824,8 +829,9 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
   // duration sitting in the transcript for good.
   const ms = timed ? (streaming ? elapsed : measuredMs ?? elapsed) : null;
   const hasReasoning = items.some((it) => it.kind === "reasoning");
-  const label =
-    ms != null
+  const label = !items.length
+    ? null
+    : ms != null
       // One verb whatever the run held: switching "Reasoned" / "Worked" on whether a
       // thought was streamed told the reader about the model, not about their task.
       ? t(streaming ? "workingFor" : "workedFor", { duration: formatShortDuration(ms, tDuration) })
@@ -875,7 +881,7 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
           same fact stated a second time. `tabular-nums` keeps the ticking duration
           from reflowing the row a digit at a time. */}
       <CollapsibleTrigger className="group/act inline-flex max-w-full items-center gap-1.5 py-1 text-left text-meta text-muted-foreground transition-micro hover:text-foreground [&[data-panel-open]_.chevron]:rotate-180">
-        <span key={labelPhase} className={`${swap}min-w-0 truncate tabular-nums`}>{label}</span>
+        {label && <span key={labelPhase} className={`${swap}min-w-0 truncate tabular-nums`}>{label}</span>}
         {countLabel && (
           <span className={`${swap}shrink-0 text-muted-foreground tabular-nums`}>· {countLabel}</span>
         )}
@@ -888,7 +894,7 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
         {shown.length > 0 && (
           <span className={`${mounted.writes ? "" : "animate-step-in "}inline-flex shrink-0 items-center gap-1 tabular-nums`}>
             <span className="sr-only">{t("memoryCount", { count: shown.length })}</span>
-            <span aria-hidden className="text-muted-foreground/70">·</span>
+            {label && <span aria-hidden className="text-muted-foreground/70">·</span>}
             <BookMarked aria-hidden className="size-3.5 text-state-work" />
             <span aria-hidden>
               {shown.length}
@@ -1011,25 +1017,34 @@ function MemoryRow({ item, connect, stagger, onUndone }: { item: TurnWrite; conn
 
 // --- The bubbles ---
 
-/** A reply's prose, in its bubble. `data-answer` marks text a reader may highlight and
- *  hand to the agent (selection-actions.tsx) — a reply's prose, nothing else. A long or
- *  structured reply keeps its lead in the bubble and becomes one document card (see
- *  reply-doc.ts for the rule). Wide blocks scroll INSIDE the bubble: the table's bleed
- *  is zeroed and its scroll covers re-aimed at the paper. Only the reply's last bubble
- *  carries the tail. */
+/** A reply's prose, in bubbles (Dense). `data-answer` marks text a reader may
+ *  highlight and hand to the agent (selection-actions.tsx). A long or structured reply
+ *  keeps its lead in a bubble and becomes one document card (reply-doc.ts); otherwise
+ *  each table steps out of the bubble into its own small card. Only the reply's last
+ *  bubble carries the tail. */
 function TextContent({ text, isStreaming, chatId, touched, sources, editStats, tail }: { text: string; isStreaming?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat>; tail?: boolean }) {
   const doc = useMemo(() => (isStreaming ? null : replyDoc(text)), [text, isStreaming]);
-  const shown = doc ? doc.lead : text;
+  const segments = useMemo(
+    () => (doc ? (doc.lead ? [{ kind: "prose" as const, text: doc.lead }] : []) : replySegments(text)),
+    [doc, text],
+  );
+  const last = segments.length - 1;
   return (
-    <div className="chat-prose text-read" data-answer="">
-      {shown && (
-        <Bubble
-          from="agent"
-          data-reply-bubble=""
-          className={`chat-prose-flush w-fit min-w-0 max-w-full break-words ${doc ? "" : "has-[table,pre,[data-streamdown=mermaid-block]]:w-full"} ${tail && !doc ? "rounded-bl-mark" : ""} [--background:var(--card)] [--table-bleed:0px] [--table-wide:0px]`}
-        >
-          <Markdown isStreaming={isStreaming} chatId={chatId} sources={sources}>{shown}</Markdown>
-        </Bubble>
+    <div className="chat-prose flex flex-col items-start gap-1.5 text-read" data-answer="">
+      {segments.map((s, i) =>
+        s.kind === "table" ? (
+          <div key={i} className="w-full">
+            <Markdown reply chatId={chatId} sources={sources}>{s.text}</Markdown>
+          </div>
+        ) : (
+          <Bubble
+            key={i}
+            from="agent"
+            className={`chat-prose-flush w-fit min-w-0 max-w-full break-words has-[pre,[data-streamdown=mermaid-block]]:w-full ${tail && !doc && i === last ? "rounded-bl-mark" : ""}`}
+          >
+            <Markdown reply isStreaming={isStreaming && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
+          </Bubble>
+        ),
       )}
       {doc && <ReplyDocCard text={text} title={doc.title} words={doc.words} chatId={chatId} />}
       {chatId && <WorkspaceLinks text={text} chatId={chatId} live={isStreaming} touched={touched} stats={editStats} />}
@@ -1037,48 +1052,54 @@ function TextContent({ text, isStreaming, chatId, touched, sources, editStats, t
   );
 }
 
-/** Failure "card" (Components: "Зупинилося на кроці 3 / Зроблене збережено" + solid
- *  Продовжити). Everyone reads `message`, in plain words; admins (or the owner of the
- *  failing resource) can open the raw `detail`. A part-way stop offers to carry on; a
- *  turn that lost everything offers to try again. */
-export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, calm, step, onContinue, onRetry }: { message: string; detail?: string; isAdmin?: boolean; ownsResource?: boolean; partial?: boolean; calm?: boolean; step?: number; onContinue?: (text: string) => void | Promise<boolean | void>; onRetry?: () => void }) {
+/** Failure card (States, "Гілка зупинилася"): "Зупинилося на кроці 3 · Зроблене
+ *  збережено", a solid Продовжити, and in a branch a quiet Скасувати гілку. Everyone
+ *  reads plain words; admins (or the owner of the failing resource) can open the raw
+ *  `detail` behind a disclosure. A turn with work standing carries on from it; one that
+ *  lost everything runs again. `calm`: nothing to redo (a deleted project). */
+export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, calm, step, branchId, onContinue, onRetry }: { message: string; detail?: string; isAdmin?: boolean; ownsResource?: boolean; partial?: boolean; calm?: boolean; step?: number; branchId?: string; onContinue?: (text: string) => void | Promise<boolean | void>; onRetry?: () => void }) {
   const t = useTranslations("chat.tool");
-  const tPanel = useTranslations("chat.panel");
   const anchorDisclosure = useDisclosureAnchor();
+  const inList = !!useBranchListIfAny();
   // One-shot: the press sends a real user turn; until it lands this card is still
   // mounted, and a double press would ask twice. Re-armed if the send did not land.
   const [busy, setBusy] = useState(false);
-  const title = partial && step ? t("stoppedAtStep", { step }) : message;
-  const action = partial && onContinue
+  const title = calm ? message : step ? t("stoppedAtStep", { step }) : partial ? message : t("stoppedAtStart");
+  const sub = calm ? null : step ? t("savedSoFar") : partial ? null : message;
+  const carryOn = onContinue
     ? () => {
         setBusy(true);
         haptic("tap");
         void Promise.resolve(onContinue(t("continuePrompt"))).then((ok) => { if (ok === false) setBusy(false); }, () => setBusy(false));
       }
-    : !partial && !calm && onRetry ? () => { setBusy(true); onRetry(); } : null;
+    : null;
+  const retry = onRetry ? () => { setBusy(true); onRetry(); } : null;
+  const action = calm ? null : partial || step ? carryOn ?? retry : retry ?? carryOn;
   return (
-    <Card role="alert" className="mt-2 max-w-md p-4">
+    <Card role="alert" className="mt-2 w-full max-w-md p-4">
       <div className="flex items-start gap-3">
-        <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-inner ${partial || calm ? "bg-state-need-surface text-state-need" : "bg-fill text-state-err"}`}>
+        <span aria-hidden className={`grid size-11 shrink-0 place-items-center rounded-row bg-state-need-surface ${calm ? "text-state-need" : "text-state-err"}`}>
           <TriangleAlert className="size-5" />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 py-0.5">
           <p className="text-ui font-semibold text-foreground">{title}</p>
-          {title !== message && <p className="mt-0.5 text-meta text-muted-foreground">{message}</p>}
+          {sub && <p className="mt-0.5 text-meta text-muted-foreground">{sub}</p>}
         </div>
       </div>
-      {action && (
-        <Button className="mt-3 w-full" disabled={busy} onClick={action}>
-          {partial ? t("continueTurn") : tPanel("retry")}
-        </Button>
+      {(action || (branchId && inList)) && (
+        <div className="mt-3 flex flex-col gap-2">
+          {action && <Button disabled={busy} onClick={action}>{t("continueTurn")}</Button>}
+          {branchId && inList && <CancelBranch branchId={branchId} />}
+        </div>
       )}
       {(isAdmin || ownsResource) && detail && detail !== message && (
         <Collapsible onOpenChange={(_, d) => anchorDisclosure(d)}>
-          <CollapsibleTrigger className="mt-2 flex min-h-11 items-center gap-1 text-caption text-muted-foreground hover:text-foreground [&[data-panel-open]>.chevron]:rotate-90">
+          <CollapsibleTrigger className="mt-2 flex min-h-11 items-center gap-1 rounded-chip text-caption text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&[data-panel-open]>.chevron]:rotate-90">
             <ChevronRight className="chevron size-3.5 transition-transform" />
             {t("technicalDetails")}
           </CollapsibleTrigger>
           <CollapsibleContent>
+            <p className="mb-1.5 text-caption text-muted-foreground">{t("providerSaid")}</p>
             <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-inner bg-fill p-3 font-mono text-caption text-muted-foreground">{detail}</pre>
           </CollapsibleContent>
         </Collapsible>
@@ -1125,15 +1146,16 @@ export function MessageAttachments({ chatId, files }: { chatId: string; files: {
 }
 
 /**
- * The actions of a turn, never a permanent row: on a mouse they float in on hover (or
- * keyboard focus) beside the bubble's foot; on touch a long press opens the same list as
+ * The actions of a turn, never a permanent row: on a mouse they fade in beside the
+ * message's foot, in the gutter, on hover or keyboard focus (not on a mouse click's
+ * focus, which would leave them hanging); on touch a long press opens the same list as
  * a sheet. Nothing here takes layout space, so a reply sits right under its question.
  */
 function TurnActions({ items, label, title, open, onOpenChange, side, children, extra }: { items: ActionItem[]; label: string; title?: string; open: boolean; onOpenChange: (o: boolean) => void; side: "start" | "end"; children: ReactNode; extra?: ReactNode }) {
   const visible = items.filter((it) => !it.hidden);
   return (
     <ActionMenu open={open} onOpenChange={onOpenChange} title={title} ariaLabel={label} items={items} contentProps={{ align: side, side: "bottom", className: "min-w-48" }}>
-      <div className={`relative flex w-full min-w-0 flex-col ${side === "end" ? "items-end" : "items-start"} [-webkit-touch-callout:none]`}>
+      <div className={`relative flex w-fit min-w-0 max-w-[86%] flex-col max-sm:max-w-full ${side === "end" ? "items-end self-end" : "items-start"} [-webkit-touch-callout:none]`}>
         {/* Anchor for the long-press menu; never opened by a tap. */}
         <DropdownMenuTrigger aria-hidden tabIndex={-1} nativeButton={false} render={<span />} className={`pointer-events-none absolute bottom-1 size-0 ${side === "end" ? "right-2" : "left-2"}`} />
         {children}
@@ -1141,7 +1163,7 @@ function TurnActions({ items, label, title, open, onOpenChange, side, children, 
           <div
             role="toolbar"
             aria-label={label}
-            className={`absolute top-full z-10 -mt-2 flex items-center rounded-full bg-popover p-0.5 opacity-0 shadow-float transition-opacity duration-150 pointer-coarse:hidden group-hover/msg:opacity-100 focus-within:opacity-100 ${side === "end" ? "right-1" : "left-1"}`}
+            className={`pointer-events-none absolute bottom-0 z-10 flex items-center opacity-0 transition-opacity duration-150 pointer-coarse:hidden group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 max-sm:top-full max-sm:bottom-auto ${side === "end" ? "right-full mr-1 max-sm:right-0 max-sm:mr-0" : "left-full ml-1 max-sm:left-0 max-sm:ml-0"}`}
           >
             {extra}
             {visible.map((it) => (
@@ -1236,7 +1258,7 @@ function UserBubble({
     // in place instead of replaying an entrance from opacity 0.
     <div className={`group/msg flex flex-col items-end px-4 pt-3 pb-1.5 md:px-6 pointer-coarse:select-none ${enter === false ? "" : "animate-message-in"}`} {...longPress}>
       <TurnActions items={items} label={tMsg("actions")} title={text ? text.slice(0, 120) : undefined} open={menuOpen} onOpenChange={setMenuOpen} side="end">
-        <div className="flex max-w-[86%] flex-col items-end">
+        <div className="flex max-w-full flex-col items-end">
           {hasFiles && <MessageAttachments chatId={chatId!} files={attachedFiles!} />}
           {(text || !hasFiles) && (
             <Bubble from="me" className="chat-prose max-w-full break-words text-left">
@@ -1350,18 +1372,18 @@ function QuietRow({ reason, children }: { reason: string; children: ReactNode })
   );
 }
 
-/** A branch's opening task (Chat mockup). The conversation's agent wrote it and it may
- *  quote what the agent read, so it is never drawn as the person's bubble: a quiet,
- *  labelled well on the agent's side, with nothing to edit or fork; the header leads back. */
+/** A branch's opening task. The conversation's agent wrote it and it may quote what the
+ *  agent read, so it is never drawn as the person's bubble: a quiet labelled paper card
+ *  heading the branch (Case), with nothing to edit or fork; the header leads back. */
 function BranchBrief({ message }: { message: UIMessage }) {
   const t = useTranslations("branches");
   const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
   return (
     <div className="animate-message-in px-4 pt-3 pb-1.5 md:px-6">
-      <div className="rounded-tile bg-fill px-4 py-3 break-words">
-        <p className="text-caption font-semibold text-muted-foreground">{t("brief")}</p>
-        <div className="chat-prose chat-prose-flush text-read"><Markdown>{withHardBreaks(text)}</Markdown></div>
-      </div>
+      <Card className="px-5 py-4 break-words">
+        <p className="mb-1 text-caption font-medium text-muted-foreground">{t("brief")}</p>
+        <div className="chat-prose chat-prose-flush text-ui text-foreground"><Markdown>{withHardBreaks(text)}</Markdown></div>
+      </Card>
     </div>
   );
 }
@@ -1446,6 +1468,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   }
   // Text the agent says BEFORE it starts a branch ("I'll run this separately") is
   // progress chatter: the branch link says it. Text after the call is kept.
+  const listsWrites = !isStreaming && !!metadata?.memoryWrites?.length;
   const firstBranchAt = parts.findIndex((p) => isToolPart(p) && getToolName(p as ToolPart) === "start_branch");
   for (let pi = 0; pi < parts.length; pi++) {
     const part = parts[pi];
@@ -1490,6 +1513,13 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
       if (last?.kind === "activity") last.items.push({ kind: "reasoning", text });
       else groups.push({ kind: "activity", items: [{ kind: "reasoning", text }] });
     } else if (isToolPart(part)) {
+      // A write the turn's memory rows already list (one row per fact, with its undo)
+      // is not listed a second time as a step.
+      // Its place in the turn is kept (an empty run): the run's memory rows hang there.
+      if (listsWrites && MEMORY_WRITE_TOOLS.has(getToolName(part as ToolPart))) {
+        if (groups[groups.length - 1]?.kind !== "activity") groups.push({ kind: "activity", items: [] });
+        continue;
+      }
       const last = groups[groups.length - 1];
       if (last?.kind === "activity") last.items.push({ kind: "tool", part: part as ToolPart });
       else groups.push({ kind: "activity", items: [{ kind: "tool", part: part as ToolPart }] });
@@ -1593,7 +1623,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
         if (g.kind === "branch") return <BranchCard key={gi} branchId={g.branchId} title={g.title} live={isStreaming} />;
         // In the main conversation a run of steps is not shown — unless it carries what
         // the turn saved to memory, whose undo must stay in sight.
-        if (main && !(gi === lastActivityIdx && memoryWrites)) return null;
+        if ((main || !g.items.length) && !(gi === lastActivityIdx && memoryWrites)) return null;
         return (
           <div key={gi} data-scroll-anchor="activity" className={gi > 0 ? "mt-1.5" : ""}>
             <ActivityGroup
@@ -1630,6 +1660,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
           // A deleted project: nothing to redo.
           calm={failure === "project_deleted"}
           step={steps}
+          branchId={main ? undefined : chatId}
           onContinue={onContinue}
           onRetry={metadata?.regenerable === false ? undefined : onRegenerate}
         />
@@ -1659,7 +1690,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
           side="start"
           extra={onSwitchBranch && <BranchSwitcher index={siblingIndex} count={siblingCount} messageId={message.id} onSwitch={onSwitchBranch} disabled={actionsDisabled} />}
         >
-          <div className="flex w-full min-w-0 max-w-[82%] flex-col max-sm:max-w-full">{body}</div>
+          <div className="flex w-full min-w-0 flex-col">{body}</div>
         </TurnActions>
       )}
       {!isStreaming && hasDetails(details) && (
@@ -1669,14 +1700,54 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   );
 }
 
+/** A stopped branch the person no longer wants: archived, the way the branch's own menu
+ *  archives it, and they go back to the conversation. Mounted only under a branch list. */
+function CancelBranch({ branchId }: { branchId: string }) {
+  const t = useTranslations("chat.tool");
+  const router = useRouter();
+  const list = useBranchListIfAny();
+  const [busy, setBusy] = useState(false);
+  const cancel = async () => {
+    setBusy(true);
+    const res = await fetch(`/api/chats/${branchId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ archived: true }) }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) return void toast.error(t("cancelBranchFailed"));
+    list?.reload();
+    router.push("/");
+  };
+  return <Button variant="fill" disabled={busy} onClick={cancel}>{t("cancelBranch")}</Button>;
+}
+
+/** The branches a report notice is about, each with the state it reported. The notice
+ *  is our own text ("Branch \"<title>\" finished|failed.", one line per branch, in the
+ *  order `jobNotice.branches` lists them), so the state is read from it; notices written
+ *  before `branches` was recorded still get their (unlinked) titles. */
+function reportedBranches(message: UIMessage, branches?: { id: string; title: string }[]) {
+  const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+  const said = [...text.matchAll(/^Branch ("(?:[^"\\]|\\.)*") (finished|failed)\./gm)].map((m) => {
+    let title = "";
+    try { title = JSON.parse(m[1]) as string; } catch { /* not ours */ }
+    return { title, state: m[2] === "failed" ? ("failed" as const) : ("done" as const) };
+  });
+  if (branches?.length) return branches.map((b, i) => ({ id: b.id as string | undefined, title: b.title, state: said[i]?.state }));
+  return said.filter((b) => b.title).map((b) => ({ id: undefined as string | undefined, ...b }));
+}
+
 // Memoized: a keystroke or another message's token does not re-render the history.
 // Rows of a different kind branch here, in the hook-free wrapper.
 export const ChatMessage = memo(function ChatMessage(props: ChatMessageProps) {
   const rowMeta = props.message.metadata as { compaction?: { summary: string }; quiet?: { reason: string }; jobNotice?: MessageMeta["jobNotice"]; platform?: string; createdAt?: string | null } | undefined;
   if (rowMeta?.compaction) return <CompactionDivider summary={rowMeta.compaction.summary} createdAt={rowMeta.createdAt} />;
-  // A branch's report: never the notice itself, only the way into the branch, above the reply.
-  const reported = rowMeta?.jobNotice?.branches;
-  if (reported?.length) return <div className="px-4 md:px-6">{reported.map((b) => <BranchCard key={b.id} branchId={b.id} title={b.title} />)}</div>;
+  // A branch's report: never the notice itself, only the line into each branch, right
+  // above the agent's reply that relays it (Main: "◌ Звіт за листопад ›" over its bubble).
+  const reported = rowMeta?.jobNotice?.outcome === "branch" ? reportedBranches(props.message, rowMeta.jobNotice.branches) : [];
+  if (reported.length) {
+    return (
+      <div className="px-4 pt-1.5 md:px-6">
+        {reported.map((b, i) => <BranchCard key={b.id ?? i} branchId={b.id} title={b.title} state={b.state} />)}
+      </div>
+    );
+  }
   // Capka's own notice turns (a job or branch that ended) are user-role rows so the agent
   // can answer them, but nobody said them. Known by where the server put them, never by
   // their text: a person who types the same words still sees their message.

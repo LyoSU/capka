@@ -84,8 +84,8 @@ interface ChatInputProps {
   /** Refuses sending (Enter and the button) but not typing, so the draft survives. */
   sendBlocked?: boolean;
   onOpenSecrets?: () => void;
-  onMoveToProject?: () => void;
-  projectName?: string | null;
+  /** What the empty box says (a project's "Write in Marketing"); the generic line otherwise. */
+  placeholder?: string;
 }
 
 /**
@@ -95,7 +95,7 @@ interface ChatInputProps {
 export function ChatInput({
   value, onChange, onSubmit, onStop, isLoading, awaitingInput = false, canSteer = false, chatId,
   files, onAddFiles, onRemoveFile, onRetryFile, blindModalities, contextUsage, focusSignal, folders,
-  model, notice, sendBlocked = false, onOpenSecrets, onMoveToProject, projectName,
+  model, notice, sendBlocked = false, onOpenSecrets, placeholder: idle,
 }: ChatInputProps) {
   const t = useTranslations("chat.input");
   const tNotice = useTranslations("chat.notice");
@@ -240,7 +240,7 @@ export function ChatInput({
   const keep = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
   const placeholder = dictation.listening
     ? t(dictation.phase === "hearing" ? "dictation.listening" : "dictation.starting")
-    : awaitingInput ? t("awaitingInput") : files.length > 0 ? t("placeholderFiles") : t("placeholder");
+    : awaitingInput ? t("awaitingInput") : files.length > 0 ? t("placeholderFiles") : idle ?? t("placeholder");
 
   return (
     // An empty input box says nothing on paper.
@@ -275,8 +275,6 @@ export function ChatInput({
                   folders={folders}
                   onUpload={() => fileInputRef.current?.click()}
                   onOpenSecrets={onOpenSecrets}
-                  onMoveToProject={onMoveToProject}
-                  projectName={projectName}
                   model={menuModel}
                 />
               )}

@@ -228,7 +228,7 @@ export function WorkspaceBrowser({
     const note = syncNote(e);
     const sub = e.isDirectory
       ? (note ?? tp("kind.folder"))
-      : [formatSize(e.size), e.modifiedAt && t("modified", { ago: ago(e.modifiedAt) }), note].filter(Boolean).join(" · ");
+      : [formatSize(e.size, locale), e.modifiedAt && t("modified", { ago: ago(e.modifiedAt) }), note].filter(Boolean).join(" · ");
     const href = e.isDirectory ? null : downloadUrl(e);
     return (
       <li key={e.path} className="relative">

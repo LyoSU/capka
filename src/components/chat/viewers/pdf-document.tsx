@@ -32,7 +32,7 @@ const MAX_FIT = 1.6;
 // One canvas of a tall page at 2x on a wide screen is easily 20 Mpx; iOS refuses
 // anything past ~16.7 Mpx, so the pixel ratio gives way first.
 const MAX_CANVAS_PX = 16_000_000;
-const PAD = 12;
+const PAD = 16;
 
 const isEditable = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -448,7 +448,7 @@ function PdfPage({ doc, index, scale, width, height, near, register, onSize }: {
     <div
       ref={setBox}
       data-page={index}
-      className={cn(styles.page, "relative shrink-0 bg-white ring-1 ring-border dark:brightness-[.92]", !drawn && "animate-pulse motion-reduce:animate-none")}
+      className={cn(styles.page, "relative shrink-0 overflow-hidden rounded-mark bg-white shadow-paper dark:brightness-[.9]", !drawn && "animate-pulse motion-reduce:animate-none")}
       style={{ width: Math.floor(width * scale), height: Math.floor(height * scale), "--total-scale-factor": scale } as React.CSSProperties}
     >
       <div ref={hostRef} className="absolute inset-0" />

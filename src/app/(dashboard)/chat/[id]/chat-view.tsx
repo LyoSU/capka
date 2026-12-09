@@ -32,13 +32,17 @@ export async function ChatView({ chatId, qsProjectId, home, m }: {
 
   // activeLeafId tells us, on the server, whether this chat already has messages
   // (null = empty) — the client uses it to render the right shell on first paint
-  // instead of flashing the new-chat greeting while history is still being fetched.
+  // instead of flashing the empty channel while history is still being fetched.
   const [existingChat] = await db
     .select({ title: chats.title, kind: chats.kind, projectId: chats.projectId, parentChatId: chats.parentChatId, model: chats.model, thinkAmount: chats.thinkAmount, activeLeafId: chats.activeLeafId })
     .from(chats)
     .where(and(eq(chats.id, chatId), eq(chats.userId, session.user.id)))
     .limit(1);
 
+  // There is no "new chat" any more: a conversation is a main or a branch its agent
+  // started, so an unknown /chat/<id> goes to the conversation it would have joined
+  // rather than becoming a stray chat on its first send.
+  if (!existingChat && !home) redirect(qsProjectId ? `/projects/${encodeURIComponent(qsProjectId)}` : "/");
   const main = existingChat?.kind === "main";
   if (main && !home) {
     redirect(`${existingChat.projectId ? `/projects/${existingChat.projectId}` : "/"}${m ? `?m=${encodeURIComponent(m)}` : ""}`);
@@ -97,7 +101,6 @@ export async function ChatView({ chatId, qsProjectId, home, m }: {
         aside={main ? <BranchesPanel projectId={projectId ?? undefined} /> : undefined}
         initialHasHistory={!!existingChat?.activeLeafId}
         initialMessages={initialMessages as TranscriptMessage[] | undefined}
-        userName={session.user.name}
         shareImportEnabled={isShareImportEnabled()}
         // A main has no title of its own; it is called what it is.
         title={main ? t("main") : existingChat?.title}

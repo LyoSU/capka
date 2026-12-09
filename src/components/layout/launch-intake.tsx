@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { nanoid } from "nanoid";
 
 import { pushIntake } from "@/lib/chat/intake";
 
@@ -10,9 +9,10 @@ type LaunchParams = { files?: readonly { kind: string; getFile?: () => Promise<F
 type LaunchQueue = { setConsumer: (consumer: (params: LaunchParams) => void) => void };
 
 /** "Open with Capka" for an installed app (manifest `file_handlers`, Chromium
- *  desktop only). The OS opens the manifest's action URL — /chat, i.e. a fresh
- *  chat — and the files come through `launchQueue`, so they are staged in that
- *  chat's composer the same way an attach would stage them. */
+ *  desktop only). The OS opens the manifest's action URL (/chat, which lands on the
+ *  main conversation) and the files come through `launchQueue`: staged in the open
+ *  branch's composer, else in the main conversation's ("main" is the key every main
+ *  panel drains). Never a new chat of their own. */
 export function LaunchIntake() {
   const router = useRouter();
   useEffect(() => {
@@ -24,10 +24,10 @@ export function LaunchIntake() {
         (f): f is File => !!f,
       );
       if (files.length === 0) return;
-      const current = /^\/chat\/([^/]+)$/.exec(window.location.pathname)?.[1];
-      const chatId = current ?? nanoid();
-      pushIntake(chatId, { files });
-      if (!current) router.push(`/chat/${chatId}`);
+      const path = window.location.pathname;
+      const branch = /^\/chat\/([^/]+)$/.exec(path)?.[1];
+      pushIntake(branch ?? "main", { files });
+      if (!branch && path !== "/" && !/^\/projects\/[^/]+$/.test(path)) router.push("/");
     });
   }, [router]);
   return null;

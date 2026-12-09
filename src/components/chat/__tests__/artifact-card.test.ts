@@ -53,7 +53,7 @@ describe("tier one is cards, tier two keeps its tiles", () => {
 
   it("reads the dock without registering as its host", () => {
     expect(card).toContain("usePreviewDock()");
-    expect(card).toContain('aria-current={beside ? "true" : undefined}');
+    expect(card).toContain('aria-current={a.beside ? "true" : undefined}');
   });
 
   it("every card in a reply pages through the same set: documents and tables as well as text", () => {
@@ -64,6 +64,6 @@ describe("tier one is cards, tier two keeps its tiles", () => {
 
   it("prewarms a project's file by its project, and focuses the first card \"N more\" reveals", () => {
     expect(card).toContain("file.projectId ? `projectId=");
-    expect(card).toMatch(/children\[3\]\?\.querySelector<HTMLElement>\("button"\)\?\.focus\(\)/);
+    expect(card).toMatch(/querySelector<HTMLElement>\("\[role=listitem\] button"\)\?\.focus\(\)/);
   });
 });

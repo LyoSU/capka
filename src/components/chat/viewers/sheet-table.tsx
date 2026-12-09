@@ -4,7 +4,7 @@ import { memo, useDeferredValue, useEffect, useId, useMemo, useRef, useState } f
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, Rows3, Search, X } from "lucide-react";
 import type { SheetCell, SheetModel } from "@/lib/sheet-model";
-import { cellText, columnInfo, columnNames, colLetter, ownTotalsRow, rowFields, rowPrompt, showNumber, viewRows, type ColumnInfo, type SheetSort } from "@/lib/sheet-view";
+import { cellNumber, cellText, columnInfo, columnNames, colLetter, localNumber, ownTotalsRow, rowFields, rowPrompt, viewRows, type ColumnInfo, type SheetSort } from "@/lib/sheet-view";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { Button } from "@/components/ui/button";
@@ -17,10 +17,11 @@ import { cn } from "@/lib/utils";
 /**
  * A spreadsheet as a wide read-only table: a summary line (its size, whether the
  * first row names the columns) with questions to ask about it, horizontal rules
- * only, numbers as the file formats them (a percent column coloured by sign),
- * inline bars on the first plain number column, and a totals row — the sheet's
- * own, or one computed for the number columns and labelled as computed. A row is
- * picked to ask about it. Parsed by SheetJS in a worker (sheet.worker.ts).
+ * only, numbers re-set in the reader's locale with the file's decimals (a percent
+ * column coloured by sign), inline bars on the first amount column, and a totals
+ * row pinned to the foot — the sheet's own, or one computed for the columns that
+ * add up (see columnInfo) and labelled as computed. A row is picked to ask about
+ * it; the bar that holds it takes its own room below the table, never over rows. Parsed by SheetJS in a worker (sheet.worker.ts).
  *
  * Rows are windowed by hand: every row is one fixed height, which reduces windowing
  * to two divisions and a spacer row above and below. A merged block whose origin
@@ -133,14 +134,19 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
   const order = useMemo(() => viewRows(sheet, q, sort).filter((r) => r !== totalsRow), [sheet, q, sort, totalsRow]);
   const plain = !q.trim() && !sort;
   const dataRows = sheet.rows.length - (totalsRow === null ? 0 : 1);
-  // Bars on the first plain number column, where every value is zero or more.
-  const barCol = header ? info.findIndex((c) => c.numeric && !c.percent && c.min >= 0 && c.max > 0) : -1;
+  // Bars on the first amount column, where every value is zero or more.
+  const barCol = header ? info.findIndex((c) => c.sum && c.min >= 0 && c.max > 0) : -1;
   const computed = header && totalsRow === null && dataRows > 1 && info.some((c) => c.total !== null);
-  const fmt = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale]);
-  // A header column is at least as wide as its longest word plus the sort arrow.
+  const show = (cell: SheetCell, c: number) => (typeof cell === "object" && cell?.n !== undefined ? cellNumber(cell, locale, info[c].group) : cellText(cell));
+  // A header column is at least as wide as its longest word plus the sort arrow;
+  // the first also fits the computed totals' label, which never wraps.
+  const totalLabel = computed ? t("totalComputed") : "";
   const widths = useMemo(
-    () => sheet.widths.map((w, c) => (header ? Math.max(w, Math.min(320, 42 + CHAR_PX * Math.max(...names[c].split(/\s+/).map((x) => x.length)))) : w)),
-    [sheet, header, names],
+    () =>
+      sheet.widths.map((w, c) =>
+        header ? Math.max(w, Math.min(320, 42 + CHAR_PX * Math.max(...names[c].split(/\s+/).map((x) => x.length))), c === 0 && totalLabel ? Math.min(176, 28 + 8.5 * totalLabel.length) : 0) : w,
+      ),
+    [sheet, header, names, totalLabel],
   );
   const numW = header ? 0 : 24 + 8 * String(sheet.rows.length).length;
   // A merge across columns would lose its origin to the window, so a sheet with
@@ -215,13 +221,13 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
       setRowOpen(true);
     } else setSel((s) => (s === r ? null : r));
   };
-  // Keeps the row at `p` between the sticky header and the floating bar.
+  // Keeps the row at `p` between the sticky header and the pinned totals.
   const reveal = (p: number) => {
     const el = scrollerRef.current;
     if (!el) return;
     const headH = headRef.current?.offsetHeight ?? ROW_H;
     const y = p * ROW_H;
-    const bottom = el.clientHeight - headH - (isMobile ? ROW_H : 2 * ROW_H + 32);
+    const bottom = el.clientHeight - headH - (totalsRow !== null || computed ? ROW_H : 0);
     if (y < el.scrollTop) el.scrollTop = y;
     else if (y + ROW_H > el.scrollTop + bottom) el.scrollTop = y + ROW_H - bottom;
   };
@@ -307,14 +313,26 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
             </>
           )}
         </p>
-        {asks.map((a) => (
-          <Button key={a.label} variant="fill" size="dense" onClick={() => onAsk?.(a.prompt)}>
-            {a.label}
-          </Button>
-        ))}
+        {/* One line of questions; on a phone it scrolls sideways rather than stacking. */}
+        {asks.length > 0 && (
+          <div className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] max-sm:-mx-3.5 max-sm:w-[calc(100%+1.75rem)] max-sm:px-3.5">
+            {asks.map((a) => (
+              <Button key={a.label} variant="fill" size="dense" className="shrink-0" onClick={() => onAsk?.(a.prompt)}>
+                {a.label}
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div ref={scrollerRef} onScroll={onScroll} className={cn("relative min-h-0 flex-1 overflow-auto overscroll-contain", picked && "pb-24")} data-preview-text="">
+      {/* A wide sheet fades at the edge it continues past, never a clipped stub. */}
+      <div
+        ref={scrollerRef}
+        onScroll={onScroll}
+        className="relative min-h-0 flex-1 overflow-auto overscroll-contain"
+        style={view.left + view.width < tableW - 1 ? { maskImage: "linear-gradient(to left, transparent, #000 3rem)" } : undefined}
+        data-preview-text=""
+      >
         {n === 0 && sheet.rows.length > 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
             <p className="text-ui font-semibold">{t("noMatches")}</p>
@@ -382,6 +400,7 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
                     row={row}
                     widths={widths}
                     cols={cols}
+                    locale={locale}
                     header={header}
                     plain={plain}
                     info={info}
@@ -401,8 +420,8 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
                   {!header && <td className="sticky bottom-0 left-0 z-[3] border-t border-border bg-card" />}
                   {cols.map((c, i) => {
                     if (typeof c === "object") return <td key={`s${i}`} aria-hidden colSpan={c.skip} className="sticky bottom-0 z-[2] border-t border-border bg-card" />;
-                    const own = totalsRow !== null ? sheet.rows[totalsRow][c] : null;
-                    const text = totalsRow !== null ? cellText(own) : c === 0 ? t("totalComputed") : info[c].total !== null ? fmt.format(info[c].total!) : "";
+                    const col = info[c];
+                    const text = totalsRow !== null ? show(sheet.rows[totalsRow][c], c) : c === 0 ? t("totalComputed") : col.total !== null ? localNumber(col.total, locale, col.frac, { group: col.group }) : "";
                     return (
                       <td
                         key={c}
@@ -410,11 +429,11 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
                           "sticky bottom-0 z-[2] h-11 truncate border-t border-border bg-card px-3.5 font-semibold",
                           c === 0 && "overflow-visible whitespace-nowrap",
                           c === 0 && "left-0 z-[3] border-r",
-                          info[c].numeric && "text-right tabular-nums",
+                          col.numeric && "text-right tabular-nums",
                           c === 0 && totalsRow === null && "font-medium text-muted-foreground",
                         )}
                       >
-                        {info[c].numeric ? showNumber(text) : text}
+                        {text}
                       </td>
                     );
                   })}
@@ -426,9 +445,10 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
         {selectionBar}
       </div>
 
-      {/* The picked row, and what to do with it — floating over the table like the composer. */}
+      {/* The picked row, and what to do with it — in its own room under the table, so
+          no row and not the totals ever sit beneath it. */}
       {picked && sel !== null && (
-        <div className="glass absolute inset-x-3.5 bottom-3.5 z-[4] mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-bar p-1.5">
+        <div className="glass mx-3.5 mb-3.5 mt-2 flex shrink-0 flex-wrap items-center gap-2 rounded-bar p-1.5">
           <Button variant="fill" className="min-w-0 max-w-xs bg-state-work-surface text-state-work hover:bg-state-work-surface" onClick={() => setSel(null)} aria-label={t("unpickRow")}>
             <span className="truncate">{rowName(sel)}</span>
             <X className="size-4" />
@@ -443,11 +463,11 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
       )}
 
       <Sheet open={rowOpen} onOpenChange={setRowOpen}>
-        <SheetContent side="bottom" className="gap-3 px-4 sm:mx-auto sm:max-w-lg">
+        <SheetContent side="bottom" showCloseButton className="gap-3 px-4 sm:mx-auto sm:max-w-lg">
           <SheetTitle className="px-1">{sel !== null ? rowName(sel) : t("rowSheet")}</SheetTitle>
           {sel !== null && (
             <dl className="min-h-0 flex-1 overflow-y-auto rounded-card bg-card px-3.5 shadow-paper">
-              {rowFields(names, sheet.rows[sel]).map(([k, v], i) => (
+              {rowFields(names, sheet.rows[sel], show).map(([k, v], i) => (
                 <div key={i} className="flex min-h-control items-baseline justify-between gap-4 border-b border-border py-2.5 last:border-b-0">
                   <dt className="max-w-[45%] shrink-0 text-body text-muted-foreground [overflow-wrap:anywhere]">{k}</dt>
                   <dd className="text-right text-body font-medium tabular-nums [overflow-wrap:anywhere]">{v}</dd>
@@ -467,8 +487,9 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
 }
 
 /** One table row. Memoized: a scroll re-renders only the rows entering the window. */
-const Row = memo(function Row({ id, r, p, row, widths, cols, header, plain, info, barCol, selected, ring, cap }: {
+const Row = memo(function Row({ id, r, p, row, widths, cols, locale, header, plain, info, barCol, selected, ring, cap }: {
   id: string;
+  locale: string;
   r: number;
   p: number;
   row: SheetCell[];
@@ -515,7 +536,8 @@ const Row = memo(function Row({ id, r, p, row, widths, cols, header, plain, info
             key={c}
             colSpan={cs}
             rowSpan={rs}
-            title={o.v.length * CHAR_PX + 24 > 2 * widths[c] * (cs ?? 1) ? o.v : undefined}
+            // The source text, where the cell may cut it or shows it re-set.
+            title={o.n !== undefined || o.v.length * CHAR_PX + 24 > 2 * widths[c] * (cs ?? 1) ? o.v : undefined}
             style={
               sticky
                 ? { backgroundImage: tint }
@@ -533,7 +555,7 @@ const Row = memo(function Row({ id, r, p, row, widths, cols, header, plain, info
               ring && "group-focus-visible/grid:shadow-[inset_0_2px_0_var(--ring),inset_0_-2px_0_var(--ring)]",
             )}
           >
-            <div className="line-clamp-2 [overflow-wrap:anywhere]">{o.n !== undefined ? showNumber(o.v) : o.v}</div>
+            <div className="line-clamp-2 [overflow-wrap:anywhere]">{o.n !== undefined ? cellNumber(o, locale, col.group) : o.v}</div>
           </td>
         );
       })}

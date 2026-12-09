@@ -69,6 +69,7 @@ function SheetShell({
   title,
   back,
   nav,
+  focusKey,
   children,
 }: {
   open: boolean
@@ -79,9 +80,12 @@ function SheetShell({
   back?: React.ReactNode
   /** A ShellNav. */
   nav: React.ReactNode
+  /** The current section; on a phone a drill-in moves focus to its heading. */
+  focusKey?: string
   children: React.ReactNode
 }) {
   const popup = React.useRef<HTMLDivElement>(null)
+  const heading = useFocusOnPhone<HTMLHeadingElement>(focusKey)
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -89,7 +93,8 @@ function SheetShell({
         <DialogPrimitive.Popup
           // Opened by a pointer or by loading the URL, focus rests on the sheet itself
           // rather than ringing its first nav row; a keyboard open keeps the default.
-          initialFocus={(type) => (type === "keyboard" ? true : popup.current)}
+          // On a phone a section opened by drill-in starts at its heading instead.
+          initialFocus={(type) => (focusKey && phoneWidth() ? heading.current : type === "keyboard" ? true : popup.current)}
           ref={popup}
           className={cn(
             modal,
@@ -100,7 +105,7 @@ function SheetShell({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4.5 pt-4.5 pr-4.5 pb-3.5 pl-3.5">
             <div className="flex items-center gap-3">
               {back}
-              <DialogPrimitive.Title className="min-w-0 flex-1 truncate text-page font-semibold">{title}</DialogPrimitive.Title>
+              <DialogPrimitive.Title ref={heading} tabIndex={-1} className="min-w-0 flex-1 truncate text-page font-semibold outline-none">{title}</DialogPrimitive.Title>
               <DialogCloseButton className="static shrink-0" />
             </div>
             <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-1 pb-2 [&>*]:shrink-0">{children}</div>
@@ -119,6 +124,8 @@ function SheetShell({
 function WindowShell({
   backHref,
   backLabel,
+  phoneBack,
+  focusKey,
   name,
   badge,
   nav,
@@ -128,6 +135,10 @@ function WindowShell({
 }: {
   backHref: string
   backLabel: string
+  /** On a phone, the bar's pill leads here instead (a section's way back to the list). */
+  phoneBack?: { href: string; label: string }
+  /** The current section; on a phone a drill-in moves focus to its heading. */
+  focusKey?: string
   /** The window's own name ("Capka administration"), beside the back pill. */
   name: string
   /** Trailing slot on the title bar, e.g. the role pill. */
@@ -138,17 +149,23 @@ function WindowShell({
   note?: string
   children: React.ReactNode
 }) {
+  const heading = useFocusOnPhone<HTMLHeadingElement>(focusKey)
+  const pill = "glass press inline-flex min-h-12 shrink-0 items-center gap-1 rounded-full pr-4.5 pl-3 text-ui font-medium"
   return (
     <div className="flex h-dvh flex-col bg-background">
       <header className="flex shrink-0 items-center gap-3 px-4 pt-3">
-        <Link
-          href={backHref}
-          className="glass press inline-flex min-h-12 shrink-0 items-center gap-1 rounded-full pr-4.5 pl-3 text-ui font-medium"
-        >
+        <Link href={backHref} className={cn(pill, phoneBack && "max-md:hidden")}>
           <ChevronLeft className="size-5" strokeWidth={1.7} />
           {backLabel}
         </Link>
-        <span className="min-w-0 flex-1 truncate text-title font-semibold">{name}</span>
+        {phoneBack && (
+          <Link href={phoneBack.href} className={cn(pill, "md:hidden")}>
+            <ChevronLeft className="size-5" strokeWidth={1.7} />
+            {phoneBack.label}
+          </Link>
+        )}
+        {/* A phone has room for one name: the page heading below carries it. */}
+        <span className="min-w-0 flex-1 truncate text-title font-semibold max-md:invisible">{name}</span>
         {badge}
       </header>
       <div className="flex min-h-0 flex-1 max-md:flex-col">
@@ -156,7 +173,7 @@ function WindowShell({
         <main className="min-w-0 flex-1 overflow-y-auto px-4 pb-7 md:pt-5 md:pr-7 md:pl-2">
           <div className="flex max-w-[820px] flex-col gap-4">
             <div>
-              <h1 className="truncate text-page font-semibold">{title}</h1>
+              <h1 ref={heading} tabIndex={-1} className="truncate text-page font-semibold outline-none">{title}</h1>
               {note && <p className="text-ui text-muted-foreground">{note}</p>}
             </div>
             {children}
@@ -165,6 +182,19 @@ function WindowShell({
       </div>
     </div>
   )
+}
+
+/** On a phone a section replaces the list it was picked from, so focus follows to its
+ *  heading (a screen reader announces where it landed); from `md` up the nav stays
+ *  put and keeps focus. */
+const phoneWidth = () => window.matchMedia("(max-width: 47.99rem)").matches
+
+function useFocusOnPhone<E extends HTMLElement>(key: string | undefined) {
+  const ref = React.useRef<E>(null)
+  React.useEffect(() => {
+    if (key && phoneWidth()) ref.current?.focus({ preventScroll: true })
+  }, [key])
+  return ref
 }
 
 export { ShellNav, ShellNavItem, SheetShell, WindowShell }

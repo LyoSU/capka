@@ -6,7 +6,7 @@ import { fileStatusFromHttp, type FileStatus } from "@/lib/chat/file-status";
 /** A file the viewer can open. `path` plus its workspace address (a chat's own
  *  workspace via `chatId`, or a project's shared one via `projectId` — exactly one)
  *  locate it on the controller; `shared` is the per-user shared store. */
-/** `text`: a document held in memory (a long reply), not a workspace file — read as is, downloaded as itself. */
+/** `text`: a document held in memory (a long reply as .md, a reply's table as .csv), not a workspace file — read as is, downloaded as itself. */
 export type PreviewFile = { path: string; name: string; chatId?: string; projectId?: string; shared?: boolean; text?: string };
 
 /** The workspace-address query fragment for a file (`projectId=…` or `chatId=…`). */
@@ -20,7 +20,7 @@ export function inlineUrl(f: PreviewFile) {
     : `/api/sandbox/files/download?${fileQuery(f)}&path=${encodeURIComponent(f.path)}&inline=1`;
 }
 export function downloadUrl(f: PreviewFile) {
-  if (f.text != null) return `data:text/markdown;charset=utf-8,${encodeURIComponent(f.text)}`;
+  if (f.text != null) return `data:text/${/\.csv$/i.test(f.name) ? "csv" : "markdown"};charset=utf-8,${encodeURIComponent(f.text)}`;
   return f.shared
     ? `/api/sandbox/shared/download?path=${encodeURIComponent(f.path)}`
     : `/api/sandbox/files/download?${fileQuery(f)}&path=${encodeURIComponent(f.path)}`;

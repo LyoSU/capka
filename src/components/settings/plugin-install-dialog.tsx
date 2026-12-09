@@ -8,6 +8,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { phoneSheet } from "@/components/ui/dialog";
 import { PluginReviewPanel, type PluginReview, type PolicyOutlook } from "@/components/settings/plugin-review";
 
 /**
@@ -124,7 +125,7 @@ export function PluginInstallDialog({ target, scope, onInstalled, onClose }: {
 
   return (
     <AlertDialog open={!!target} onOpenChange={(o) => { if (!o && !applying) onClose(); }}>
-      <AlertDialogContent className="overflow-y-auto">
+      <AlertDialogContent className={phoneSheet}>
         {target && (
           <>
             <AlertDialogHeader>

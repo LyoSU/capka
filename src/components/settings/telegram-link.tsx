@@ -9,6 +9,7 @@ import { Button, IconButton, buttonVariants } from "@/components/ui/button";
 import { Group, Section, SettingRow } from "@/components/ui/group";
 import { StateGlyph } from "@/components/ui/status-pill";
 import { useIsAdmin } from "@/hooks/use-is-admin";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { copyToClipboard } from "@/lib/clipboard";
 
 type Link = { linked: boolean; username: string | null; botUsername: string | null };
@@ -41,6 +42,7 @@ export function TelegramLink() {
   const { link, refresh } = useTelegramLink();
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const mobile = useIsMobile();
 
   const generate = async () => {
     setBusy(true);
@@ -60,6 +62,17 @@ export function TelegramLink() {
   };
 
   const bot = link?.botUsername;
+  // At the row's end on a wide screen; under the words on a phone, where these long
+  // labels would squeeze the title into a column.
+  const action = link?.linked ? (
+    <Button variant="fill" size="dense" onClick={unlink} disabled={busy}>
+      {t("link.changeAccount")}
+    </Button>
+  ) : code ? null : (
+    <Button variant="fill" size="dense" onClick={generate} disabled={busy || !bot}>
+      {t("link.generateCode")}
+    </Button>
+  );
   const deepLink = bot && code ? `https://t.me/${bot}?start=${code}` : null;
 
   return (
@@ -71,19 +84,12 @@ export function TelegramLink() {
           title={t("link.title")}
           hint={link?.linked ? (link.username ? t("link.linkedAs", { username: link.username }) : t("link.linked")) : t("link.desc")}
           warning={link && !link.linked && !bot ? (isAdmin ? `${t("link.configureFirstAdmin")} ${t("link.configureFirstAdminLink")}` : t("link.configureFirstUser")) : undefined}
-          control={
-            link?.linked ? (
-              <Button variant="fill" size="dense" onClick={unlink} disabled={busy}>
-                {t("link.changeAccount")}
-              </Button>
-            ) : code ? null : (
-              <Button variant="fill" size="dense" onClick={generate} disabled={busy || !bot}>
-                {t("link.generateCode")}
-              </Button>
-            )
-          }
+          control={mobile ? undefined : action}
         >
-          {code && !link?.linked && (
+          {(mobile && action) || (code && !link?.linked) ? (
+            <>
+              {mobile && action}
+              {code && !link?.linked && (
             <div className="flex flex-col gap-3">
               {deepLink && (
                 <>
@@ -126,6 +132,8 @@ export function TelegramLink() {
               </Button>
             </div>
           )}
+            </>
+          ) : null}
         </SettingRow>
       </Group>
     </Section>

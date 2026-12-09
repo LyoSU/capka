@@ -60,10 +60,14 @@ export function inferMimeType(filename: string, browserType: string): string {
 export const DEFAULT_MODEL_MIN_CONTEXT = 100_000;
 
 /** Format bytes to human-readable string */
-export function formatSize(bytes: number): string {
-  if (bytes === 0) return "0 B";
+/** A size for people. With a `locale`, in its digits and unit names ("1,5 МБ", "72 Б"). */
+export function formatSize(bytes: number, locale?: string): string {
   const units = ["B", "KB", "MB", "GB"];
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const i = bytes > 0 ? Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1) : 0;
   const size = bytes / Math.pow(1024, i);
-  return `${i === 0 ? size : size.toFixed(1)} ${units[i]}`;
+  if (!locale) return bytes === 0 ? "0 B" : `${i === 0 ? size : size.toFixed(1)} ${units[i]}`;
+  const unit = ["byte", "kilobyte", "megabyte", "gigabyte"][i];
+  // Bytes in the narrow form: the short one is the word "byte" in English.
+  const parts = new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: i ? "short" : "narrow", maximumFractionDigits: i ? 1 : 0 }).formatToParts(size);
+  return `${parts.filter((p) => p.type !== "unit" && p.type !== "literal").map((p) => p.value).join("")}\u00a0${parts.find((p) => p.type === "unit")?.value ?? units[i]}`;
 }

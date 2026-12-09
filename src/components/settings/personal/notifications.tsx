@@ -4,14 +4,15 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { buttonVariants } from "@/components/ui/button";
 import { Group, SettingRow } from "@/components/ui/group";
-import { StatusPill } from "@/components/ui/status-pill";
+import { StateGlyph } from "@/components/ui/status-pill";
 import { useTelegramLink } from "@/components/settings/telegram-link";
 
 /**
- * Where Capka tells you things. Only what the product really does is shown: a branch
- * waiting on you is marked in the app, a linked Telegram gets the questions and
- * approvals of your conversations, and each automation says for itself when and
- * where it reports. Per-event switches and quiet hours have no backend yet.
+ * Where Capka tells you things. Only what the product really does is shown, as
+ * statements rather than switches nobody reads: a branch waiting on you is marked in
+ * the app, a linked Telegram gets the questions and approvals of your conversations,
+ * and each automation says for itself when and where it reports. Per-event switches
+ * and quiet hours have no backend yet.
  */
 export default function NotificationsSection() {
   const t = useTranslations("settings.notifications");
@@ -21,14 +22,24 @@ export default function NotificationsSection() {
       {label}
     </Link>
   );
+  const telegramHint = !link
+    ? undefined
+    : link.linked
+      ? link.username
+        ? t("telegramOnAs", { username: link.username })
+        : t("telegramOn")
+      : link.botUsername
+        ? t("telegramOff")
+        : t("telegramUnavailable");
 
   return (
     <Group>
-      <SettingRow title={t("inApp")} hint={t("inAppHint")} control={<StatusPill state="done">{t("always")}</StatusPill>} />
+      <SettingRow title={t("decision")} hint={t("decisionHint")} />
       <SettingRow
         title={t("telegram")}
-        hint={link?.linked ? t("telegramOn") : t("telegramOff")}
-        control={link?.linked ? <StatusPill state="done">{t("on")}</StatusPill> : link ? go("/settings/connectors#telegram", t("connect")) : null}
+        leading={link?.linked ? <StateGlyph state="done" className="text-state-done" /> : undefined}
+        hint={telegramHint}
+        control={link && (link.linked || link.botUsername) ? go("/settings/connectors#telegram", t(link.linked ? "change" : "connect")) : null}
       />
       <SettingRow title={t("automations")} hint={t("automationsHint")} control={go("/settings/automations", t("open"))} />
     </Group>

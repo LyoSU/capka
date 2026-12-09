@@ -3,16 +3,18 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ChevronLeft, Copy, RefreshCw } from "lucide-react";
+import { Copy, RefreshCw } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { NumberField } from "@/components/ui/number-field";
 import { TimeField } from "@/components/ui/time-field";
-import { Segmented, ToggleGroup, ToggleGroupItem } from "@/components/ui/segmented";
+import { Choice } from "@/components/ui/choice";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Group, Section, SettingRow } from "@/components/ui/group";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { copyToClipboard } from "@/lib/clipboard";
 import { toForm, toTriggerArgs, type Freq, type ScheduleForm } from "./schedule-form";
 import type { Automation } from "./use-automations";
@@ -65,6 +67,7 @@ export function AutomationEditor({
   const [runWhen, setRunWhen] = useState(automation?.runWhen ?? "");
   const [webhookUrl, setWebhookUrl] = useState(automation?.webhookUrl ?? null);
   const [busy, setBusy] = useState(false);
+  const mobile = useIsMobile();
   // ~400 Intl lookups once per editor. A stored zone Intl no longer lists (an alias
   // like Europe/Kiev) stays at the top so the select never shows a blank value.
   const [zones] = useState<Record<string, string>>(() => {
@@ -140,17 +143,37 @@ export function AutomationEditor({
 
   const freqItems = Object.fromEntries(FREQS.map((f) => [f, t(`freq.${f}`)]));
   const dayItems = Object.fromEntries(Array.from({ length: 28 }, (_, i) => [String(i + 1), String(i + 1)]));
+  // On a phone a wide control goes under its title, never squeezing it into a column.
+  const zoneSelect = (
+    <Select value={schedule.timezone} onValueChange={(v) => v && patch({ timezone: v as string })} items={zones}>
+      <SelectTrigger aria-label={t("timezoneLabel")} className="max-sm:w-full sm:max-w-56">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {Object.entries(zones).map(([k, label]) => (
+          <SelectItem key={k} value={k}>
+            {label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  const maxRunsField = (
+    <NumberField
+      aria-label={t("maxRunsLabel")}
+      placeholder={t("maxRunsPlaceholder")}
+      value={maxRuns}
+      onValueChange={(v) => setMaxRuns(v && v >= 1 ? Math.min(Math.round(v), 1000) : null)}
+      min={0}
+      max={1000}
+      className="w-52"
+    />
+  );
   const timed = schedule.freq === "daily" || schedule.freq === "weekly" || schedule.freq === "monthly";
 
   return (
     <>
-      <div className="flex items-center gap-3">
-        <Button variant="fill" size="dense" onClick={() => onDone(false)}>
-          <ChevronLeft />
-          {t("title")}
-        </Button>
-        <h3 className="min-w-0 flex-1 truncate text-title font-semibold">{automation ? automation.title : t("createTitle")}</h3>
-      </div>
+      <h3 className="truncate px-4 text-title font-semibold">{automation ? automation.title : t("createTitle")}</h3>
 
       <Group>
         <SettingRow title={t("nameLabel")} labelFor="automation-title">
@@ -171,11 +194,11 @@ export function AutomationEditor({
       <Section title={t("scheduleLabel")}>
         <Group>
           <SettingRow
-            title={t("scheduleLabel")}
+            title={t("freqLabel")}
             hint={schedule.freq === "custom" && !scheduleTouched ? t("customScheduleHint") : undefined}
             control={
               <Select value={schedule.freq === "custom" ? null : schedule.freq} onValueChange={(v) => v && patch({ freq: v as Freq })} items={freqItems}>
-                <SelectTrigger aria-label={t("scheduleLabel")} className="min-w-40">
+                <SelectTrigger aria-label={t("freqLabel")} className="min-w-40">
                   <SelectValue placeholder={t("freqPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -260,17 +283,10 @@ export function AutomationEditor({
           <SettingRow
             title={t("timezoneLabel")}
             hint={schedule.freq === "webhook" ? t("webhook.tzNote", { tz: schedule.timezone }) : undefined}
-            control={
-              <Select value={schedule.timezone} onValueChange={(v) => v && patch({ timezone: v as string })} items={zones}>
-                <SelectTrigger aria-label={t("timezoneLabel")} className="max-w-56"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {Object.entries(zones).map(([k, label]) => (
-                    <SelectItem key={k} value={k}>{label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            }
-          />
+            control={mobile ? undefined : zoneSelect}
+          >
+            {mobile && zoneSelect}
+          </SettingRow>
           <SettingRow title={t("runWhen.label")} labelFor="automation-run-when" hint={t("runWhen.hint")}>
             <Textarea
               id="automation-run-when"
@@ -286,27 +302,25 @@ export function AutomationEditor({
 
       <Section title={t("resultsTitle")}>
         <Group>
-          <SettingRow title={t("threadModeLabel")} hint={t(threadMode === "single" ? "threadMode.singleHint" : "threadMode.freshHint")}>
-            <Segmented
-              as="radiogroup"
+          <SettingRow title={t("threadModeLabel")}>
+            <Choice
               label={t("threadModeLabel")}
               value={threadMode}
               onChange={setThreadMode}
               options={[
-                { key: "fresh", label: t("threadMode.fresh") },
-                { key: "single", label: t("threadMode.single") },
+                { key: "fresh", label: t("threadMode.fresh"), hint: t("threadMode.freshHint") },
+                { key: "single", label: t("threadMode.single"), hint: t("threadMode.singleHint") },
               ]}
             />
           </SettingRow>
-          <SettingRow title={t("notifyModeLabel")} hint={t(notifyMode === "when_needed" ? "notifyMode.whenNeededHint" : "notifyMode.alwaysHint")}>
-            <Segmented
-              as="radiogroup"
+          <SettingRow title={t("notifyModeLabel")}>
+            <Choice
               label={t("notifyModeLabel")}
               value={notifyMode}
               onChange={setNotifyMode}
               options={[
-                { key: "always", label: t("notifyMode.always") },
-                { key: "when_needed", label: t("notifyMode.whenNeeded") },
+                { key: "always", label: t("notifyMode.always"), hint: t("notifyMode.alwaysHint") },
+                { key: "when_needed", label: t("notifyMode.whenNeeded"), hint: t("notifyMode.whenNeededHint") },
               ]}
             />
           </SettingRow>
@@ -319,23 +333,14 @@ export function AutomationEditor({
               control={<Switch checked={deliverTelegram} onCheckedChange={setDeliverTelegram} aria-label={t("deliverTelegramLabel")} />}
             />
           )}
-          <SettingRow
-            title={t("maxRunsLabel")}
-            hint={maxRuns ? t("maxRunsHint") : t("maxRunsPlaceholder")}
-            control={
-              <NumberField
-                aria-label={t("maxRunsLabel")}
-                value={maxRuns}
-                onValueChange={(v) => setMaxRuns(v && v >= 1 ? Math.min(Math.round(v), 1000) : null)}
-                min={0}
-                max={1000}
-              />
-            }
-          />
+          <SettingRow title={t("maxRunsLabel")} hint={maxRuns ? t("maxRunsHint") : undefined} control={mobile ? undefined : maxRunsField}>
+            {mobile && maxRunsField}
+          </SettingRow>
         </Group>
       </Section>
 
-      <div className="flex justify-end gap-2">
+      {/* The sheet's own scroll carries the form; the actions stay in reach under it. */}
+      <div className="sticky -bottom-2 z-10 -mx-1 flex justify-end gap-2 bg-background px-1 pt-3 pb-5">
         <Button variant="fill" onClick={() => onDone(false)} disabled={busy}>{t("cancel")}</Button>
         <Button onClick={save} disabled={busy || !canSave}>{automation ? t("save") : t("create")}</Button>
       </div>

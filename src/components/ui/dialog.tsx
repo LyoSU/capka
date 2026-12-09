@@ -23,6 +23,12 @@ const scrim =
 const modal =
   "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-dialog bg-background text-foreground shadow-dialog outline-none transition-[opacity,scale,translate] duration-300 ease-out data-starting-style:scale-[0.985] data-starting-style:opacity-0 data-ending-style:scale-[0.985] data-ending-style:opacity-0"
 
+/** Opt-in for a form modal (pass it as `className`): the content scrolls inside the
+ *  modal under a sticky action row, and on a phone the modal becomes a bottom sheet
+ *  8px off the edges, its actions held above the safe area. */
+const phoneSheet =
+  "overflow-y-auto overscroll-contain pb-0 [&_[data-slot$=dialog-footer]]:sticky [&_[data-slot$=dialog-footer]]:bottom-0 [&_[data-slot$=dialog-footer]]:z-10 [&_[data-slot$=dialog-footer]]:-mx-7 [&_[data-slot$=dialog-footer]]:mt-auto [&_[data-slot$=dialog-footer]]:bg-background [&_[data-slot$=dialog-footer]]:px-7 [&_[data-slot$=dialog-footer]]:pt-3 [&_[data-slot$=dialog-footer]]:pb-7 max-sm:left-2 max-sm:right-2 max-sm:top-auto max-sm:bottom-2 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[calc(100dvh-1rem)] max-sm:translate-x-0 max-sm:translate-y-0 max-sm:p-5 max-sm:pb-0 max-sm:data-starting-style:translate-y-[110%] max-sm:data-starting-style:scale-100 max-sm:data-ending-style:translate-y-[110%] max-sm:data-ending-style:scale-100 max-sm:[&_[data-slot$=dialog-footer]]:-mx-5 max-sm:[&_[data-slot$=dialog-footer]]:px-5 max-sm:[&_[data-slot$=dialog-footer]]:pb-[max(env(safe-area-inset-bottom),1.25rem)]"
+
 function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
   return <DialogPrimitive.Backdrop data-slot="dialog-overlay" className={cn(scrim, className)} {...props} />
 }
@@ -102,5 +108,6 @@ export {
   DialogTitle,
   DialogTrigger,
   modal,
+  phoneSheet,
   scrim,
 }

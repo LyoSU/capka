@@ -74,7 +74,7 @@ export default function AutomationsSection() {
       {list.length === 0 ? (
         <EmptyState card icon={CalendarClock} title={t("emptyTitle")} hint={t("emptyHint")} action={create} />
       ) : (
-        <Section action={create} footnote={t("chatHint")}>
+        <Section description={t("subtitle")} action={create} footnote={t("chatHint")}>
           <Group>
             {list.map((a) => {
               const status = statusOf(a);

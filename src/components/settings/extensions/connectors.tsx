@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { ChevronDown, LogIn, LogOut, Plug, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, phoneSheet } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Group, Section, SettingRow } from "@/components/ui/group";
 import { Input } from "@/components/ui/input";
@@ -34,7 +34,7 @@ function healthText(h: Health | undefined, checking: boolean, t: T): string | nu
  * the org's to switch and delete; in a person's own settings a shared one can only be muted
  * for themselves.
  */
-export function ConnectorsSection({ mode, title }: { mode: Mode; title?: string }) {
+export function ConnectorsSection({ mode, title, description }: { mode: Mode; title?: string; description?: string }) {
   const t = useTranslations("settings.connectors");
   const tRow = useTranslations("settings.skills");
   const c = useConnectors(mode);
@@ -46,6 +46,7 @@ export function ConnectorsSection({ mode, title }: { mode: Mode; title?: string 
   return (
     <Section
       title={title}
+      description={description}
       action={
         <Button variant="fill" size="dense" onClick={() => setAdding(true)}>
           <Plus />
@@ -135,7 +136,7 @@ function AddConnectorDialog({ open, onOpenChange, canShare, onAdded }: { open: b
 
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
-      <DialogContent>
+      <DialogContent className={phoneSheet}>
         <DialogHeader>
           <DialogTitle>{t("add")}</DialogTitle>
           <DialogDescription>{t("subtitle")}</DialogDescription>

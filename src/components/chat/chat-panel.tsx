@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTimeZone, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import type { State } from "@/components/ui/status-pill";
 import { ChatMessage } from "@/components/chat/message";
 import { QueuedBubble, QueuedCaption } from "@/components/chat/queued-bubble";
@@ -32,15 +30,10 @@ import { ChatSecrets } from "@/components/chat/chat-secrets";
 import { DEFAULT_THINK_AMOUNT, type ThinkAmount } from "@/lib/models/thinking";
 import { WorkspacePanel } from "@/components/chat/workspace-panel";
 import { PreviewProvider } from "@/components/chat/file-preview";
-import { MoveToProjectDialog } from "@/components/projects/move-to-project-dialog";
-import { ChannelMark } from "@/components/projects/channel";
-import { FileTypeSuggestions } from "@/components/chat/file-type-suggestions";
 import { SelectionActions } from "@/components/chat/selection-actions";
 import { useBackgroundChat, type TranscriptMessage } from "@/hooks/use-background-chat";
 import { useChatScroll, ChatScrollProvider } from "@/components/chat/use-chat-scroll";
 import { JumpPill } from "@/components/chat/jump-pill";
-import { ClawMark } from "@/components/brand/claw-mark";
-import { pickGreeting } from "@/lib/chat/greeting";
 import { chatTarget } from "@/lib/workspace-target";
 import { useConvSend } from "@/components/chat/conversation/use-conv-send";
 import { useFoldOldMessages, useMessageJump, useTurnEnd } from "@/components/chat/conversation/use-conv-effects";
@@ -64,12 +57,10 @@ interface ChatPanelProps {
   /** Beside the transcript, after the reader: the branches panel of a main. */
   aside?: React.ReactNode;
   /** Server-known: does this chat already have messages? Lets first paint pick
-   *  the message-stream shell over the new-chat greeting while history loads. */
+   *  the transcript skeleton over the empty channel while history loads. */
   initialHasHistory?: boolean;
   /** The transcript as the server read it while rendering the page. */
   initialMessages?: TranscriptMessage[];
-  /** The signed-in user's display name — woven into the new-chat greeting. */
-  userName?: string | null;
   /** Experimental: offer to import a pasted Claude/ChatGPT share link. */
   shareImportEnabled?: boolean;
   /** The chat's name at first paint; the header keeps it live from there. */
@@ -106,9 +97,8 @@ function dayKey(d: Date, timeZone: string | undefined) {
 
 type ModelStatus = Parameters<NonNullable<ComposerModel["onResolved"]>>[0];
 
-export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId, parentChatId, projectName, isAdmin, main, aside, initialHasHistory, initialMessages, userName, shareImportEnabled, title }: ChatPanelProps) {
+export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId, parentChatId, projectName, isAdmin, main, aside, initialHasHistory, initialMessages, shareImportEnabled, title }: ChatPanelProps) {
   const t = useTranslations("chat");
-  const tGreeting = useTranslations("chat.greetings");
   const tConv = useTranslations("conversation");
   const tTime = useTranslations("chat.time");
   const format = useFormatter();
@@ -153,11 +143,6 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   const [modelStatus, setModelStatus] = useState<ModelStatus>({ settled: false, available: true });
   const handleModelResolved = useCallback((s: ModelStatus) => setModelStatus(s), []);
 
-  // Random and time-of-day dependent: picked after mount, per chat.
-  const [greeting, setGreeting] = useState<string | null>(null);
-  useEffect(() => {
-    setGreeting(pickGreeting({ name: userName, t: tGreeting }));
-  }, [chatId, userName, tGreeting]);
   const router = useRouter();
   const chat = useBackgroundChat({ chatId, projectId, initialMessages });
   const { messages, isLoading, error, historyLoaded, regenerate, editMessage, switchBranch, hasEarlier, loadEarlier, seekMessage, forkChat, stop, ensureChat, reload, awaitingInput, taskInfo, queuedTurn, refreshQueuedTurn } = chat;
@@ -183,7 +168,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     if (modelGone && !connectionDown && !isAdmin && model) setModel("");
   }, [modelGone, connectionDown, isAdmin, model]);
 
-  // The send hook comes first (the greeting depends on its queue) and reaches the
+  // The send hook comes first (the empty state depends on its queue) and reaches the
   // scroll engine, created right after it, through this box — only ever in callbacks.
   const scrollBox = useRef<ReturnType<typeof useChatScroll>["actions"] | null>(null);
   const send = useConvSend({
@@ -191,15 +176,15 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     scroll: scrollBox, modelGone, failedText: t("panel.sendFailed"),
   });
   const { queued, setQueued, sending, messageIds, ghostedRef, editingId, setEditingId, pendingSteers, canSteer, steer, sendAsUser } = send;
-  // Show the greeting ONLY for a genuinely fresh chat (the server's `initialHasHistory`
+  // The empty channel ONLY for a genuinely fresh chat (the server's `initialHasHistory`
   // tells an empty chat from one mid-load); a queued ghost ends it too.
-  const showGreeting = !initialHasHistory && messages.length === 0 && queued.length === 0;
+  const empty = !initialHasHistory && messages.length === 0 && queued.length === 0;
   // The mirror case: history exists and has not arrived — a skeleton, not an empty pane.
   const showSkeleton = initialHasHistory && !historyLoaded && messages.length === 0;
 
   // Everything about scrolling this transcript: the pin, following the tail, holding
   // the reader's place, the reading-line anchor and the jump pill.
-  const scroll = useChatScroll({ turnKey: lastUserId, isStreaming: isLoading, messageCount: messages.length, enabled: !showGreeting });
+  const scroll = useChatScroll({ turnKey: lastUserId, isStreaming: isLoading, messageCount: messages.length, enabled: !empty });
   const scrollActions = scroll.actions;
   scrollBox.current = scrollActions;
   useMessageJump({ scroll: scrollActions, historyLoaded, has: (id) => messages.some((m) => m.id === id), seekMessage });
@@ -278,11 +263,12 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
       apply(fromHash);
     }
-    const drain = () => takeIntake(chatId).forEach(apply);
+    // A main also takes what was handed to "the main conversation" (launch-intake.tsx).
+    const drain = () => [...takeIntake(chatId), ...(main ? takeIntake("main") : [])].forEach(apply);
     drain();
     window.addEventListener("capka:intake", drain);
     return () => window.removeEventListener("capka:intake", drain);
-  }, [chatId, addFiles, restoreFiles, setInput]);
+  }, [chatId, main, addFiles, restoreFiles, setInput]);
 
   // A pasted Claude/ChatGPT share link offers to import that conversation.
   const shareImport = useShareImport({
@@ -306,7 +292,6 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
 
   const [secretsOpen, setSecretsOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
-  const [moveOpen, setMoveOpen] = useState(false);
   const ghostGroupRef = useRef<HTMLDivElement>(null);
 
   // A failed reply shows its own card; the bottom pill stays for load errors.
@@ -353,8 +338,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
       }
       sendBlocked={modelGone}
       onOpenSecrets={() => setSecretsOpen(true)}
-      onMoveToProject={showGreeting || main ? undefined : () => setMoveOpen(true)}
-      projectName={projectName}
+      placeholder={projectName ? tConv("placeholderProject", { name: projectName }) : undefined}
     />
   );
 
@@ -423,67 +407,15 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     <PreviewProvider>
     <FileDropZone onFiles={attachments.add} />
     <ChatSecrets chatId={chatId} ensureChat={ensureChat} open={secretsOpen} onOpenChange={setSecretsOpen} />
-    <MoveToProjectDialog
-      open={moveOpen}
-      onOpenChange={setMoveOpen}
-      chat={{ id: chatId, title: title ?? null, projectId: projectId ?? null }}
-      onMoved={() => {
-        window.dispatchEvent(new CustomEvent("chat:changed", { detail: { id: chatId } }));
-        router.refresh();
-      }}
-    />
     <div className="flex h-full">
       <div className="flex min-w-0 flex-1 flex-col">
-      {showGreeting ? (
-        <div className="relative flex flex-1 flex-col overflow-hidden">
-          <SidebarTrigger className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 glass md:hidden" />
-          {/* Centres when it fits, scrolls when it does not (a phone with its keyboard up). */}
-          <div className="flex-1 overflow-y-auto overflow-x-hidden" style={{ paddingBottom: "calc(2.5rem + var(--kb, 0px))" }}>
-          <div className="flex min-h-full flex-col items-center justify-center py-10">
-          <div className="relative z-10 w-full">
-            <div className="mb-8 flex flex-col items-center px-6">
-              <ClawMark animated className="size-12 text-foreground md:size-14" />
-              <h1 className="animate-claw-greet mt-5 text-balance text-center text-page font-semibold text-foreground">
-                {greeting ?? t("panel.greeting")}
-              </h1>
-              {/* Where this conversation will live, so nobody types into the wrong channel. */}
-              {projectId && projectName && (
-                <Link href={`/projects/${projectId}`} className="animate-claw-greet mt-4 inline-flex min-h-11 max-w-full items-center gap-2 rounded-full px-3 text-meta text-muted-foreground hover:text-foreground">
-                  <ChannelMark projectId={projectId} />
-                  <span className="truncate">{main ? tConv("placeholderProject", { name: projectName }) : t("panel.newChatInProject", { name: projectName })}</span>
-                </Link>
-              )}
-            </div>
-
-            {importCardEl}
-            <div className="animate-blur-rise [--delay:80ms]">{inputEl}</div>
-
-            <div className="mx-auto max-w-3xl px-4 md:px-6 lg:max-w-4xl">
-              {/* The starters collapse (grid-rows 1fr→0fr) the moment the person types. */}
-              <div
-                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${input ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"}`}
-                inert={input ? true : undefined}
-              >
-                <div className="overflow-hidden">
-                  <div className="animate-blur-rise pt-8 [--delay:200ms]">
-                    <FileTypeSuggestions onPick={fillFromStarter} />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          </div>
-          </div>
-        </div>
-      ) : (
-        <div className="relative flex flex-1 flex-col overflow-hidden">
+      <div className="relative flex flex-1 flex-col overflow-hidden">
           {/* `overflow-anchor:none` is load-bearing: the engine does the anchoring, the
               same on every browser. The reading line is one CSS token: padding,
-              scroll-padding and the line the engine measures against.
-              `container-type: inline-size` lets a wide table measure this element. */}
+              scroll-padding and the line the engine measures against. */}
           <div
             ref={scroll.scrollRef}
-            className="flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] [container-type:inline-size]"
+            className="flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
             role="log"
             aria-label={t("panel.conversation")}
             // A turn lands as one announcement, not a token at a time.
@@ -495,8 +427,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               scrollPaddingBlockEnd: `calc(${scroll.bottomReserve}px + var(--kb, 0px))`,
             }}
           >
-            {/* `--table-wide`: how far a wide table may run past the column into the margins. */}
-            <div className="mx-auto max-w-3xl lg:max-w-4xl md:[--table-wide:max(0px,calc((100cqw_-_48rem)_/_2_-_1rem))] lg:[--table-wide:max(0px,calc((100cqw_-_56rem)_/_2_-_1rem))]">
+            <div className="mx-auto max-w-3xl lg:max-w-4xl">
               {importedFrom && !hasEarlier && (
                 <div className="flex justify-center pb-2 pt-1">
                   <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-fill px-3 text-caption text-muted-foreground">
@@ -506,7 +437,6 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                 </div>
               )}
               {showSkeleton && <TranscriptSkeleton />}
-              {main && historyLoaded && <ConvDigest />}
               {hasEarlier && (
                 <div className="flex justify-center px-4 pb-2 md:px-6">
                   <Button
@@ -563,6 +493,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   </div>
                 );
               })}
+              {/* "While you were away": at the end, where the person lands on coming back. */}
+              {main && historyLoaded && <ConvDigest />}
               {/* One persistent "working…" row, so it never remounts: while nothing has
                   streamed, after a tool returned and the model is deciding, during a
                   provider stall, and (deciding by the silence itself) under text that
@@ -603,6 +535,28 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
             />
           </div>
 
+          {/* An empty channel (States "Перший запуск"): one calm question and three
+              ways in that fill the composer, above it, with the header still on top. */}
+          {empty && (
+            <div className="absolute inset-x-0 top-0 flex items-center" style={{ bottom: `calc(${scroll.bottomReserve}px + var(--kb, 0px))` }}>
+              <section className="animate-blur-rise mx-auto flex w-full max-w-3xl flex-col gap-3 px-6 md:px-8">
+                <h1 className="text-page font-semibold text-foreground">{tConv("empty.title")}</h1>
+                {projectName && <p className="text-body text-muted-foreground">{tConv("empty.project", { name: projectName })}</p>}
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {[
+                    [tConv("empty.doc"), tConv("empty.docPrompt")],
+                    [tConv("empty.table"), tConv("empty.tablePrompt")],
+                    [tConv("empty.web"), tConv("empty.webPrompt")],
+                  ].map(([label, prompt]) => (
+                    <Button key={label} variant="glass" onClick={() => fillFromStarter(prompt)}>
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              </section>
+            </div>
+          )}
+
           {/* Click-through except for the real controls; lifted above the keyboard. */}
           <div
             ref={scroll.footerRef}
@@ -641,7 +595,6 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
             label={t("panel.scrollDown")}
           />
         </div>
-      )}
       </div>
       <WorkspacePanel
         chatId={chatId}

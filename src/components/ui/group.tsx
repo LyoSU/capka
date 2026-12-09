@@ -25,12 +25,12 @@ function Section({
   return (
     <section className={cn("flex flex-col gap-1.5", className)}>
       {(title || action) && (
-        <div className="flex items-end gap-4 px-4">
-          <div className="min-w-0 flex-1">
-            {title && <h3 className="truncate text-meta font-semibold">{title}</h3>}
-            {description && <p className="text-caption text-muted-foreground">{description}</p>}
-          </div>
-          {action && <div className="shrink-0 pb-0.5">{action}</div>}
+        // The action shares the title's line; the description runs the full width
+        // under both, so a long one never squeezes into a column beside the button.
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4">
+          {title && <h3 className="truncate text-meta font-semibold">{title}</h3>}
+          {description && <p className={cn("text-caption text-muted-foreground", title && "col-span-2 row-start-2")}>{description}</p>}
+          {action && <div className="col-start-2 row-start-1 py-1">{action}</div>}
         </div>
       )}
       {children}
@@ -83,21 +83,23 @@ function SettingRow({
       tabIndex={id ? -1 : undefined}
       className={cn("outline-none transition-colors", id && "scroll-mt-24", highlighted && "-mx-4 bg-state-work-surface px-4")}
     >
-      <div className={cn("flex min-h-15 items-center gap-3.5 py-2.5", disabled && "opacity-60")}>
-        {leading}
+      {/* A disabled row dims what it cannot do, never its warning: the warning is
+          usually WHY it is disabled, and has to stay readable. */}
+      <div className="flex min-h-15 items-center gap-3.5 py-2.5">
+        {leading && <div className={cn("contents", disabled && "*:opacity-60")}>{leading}</div>}
         <div
           className={cn("min-w-0 flex-1", onLabelClick && !disabled && "cursor-pointer select-none")}
           onClick={onLabelClick && !disabled ? onLabelClick : undefined}
         >
           {labelFor ? (
-            <label htmlFor={labelFor} className="block text-body">{title}</label>
+            <label htmlFor={labelFor} className={cn("block text-body", disabled && "opacity-60")}>{title}</label>
           ) : (
-            <p className="text-body">{title}</p>
+            <p className={cn("text-body", disabled && "opacity-60")}>{title}</p>
           )}
-          {hint && <p className="text-caption text-muted-foreground">{hint}</p>}
+          {hint && <p className={cn("text-caption text-muted-foreground", disabled && "opacity-60")}>{hint}</p>}
           {warning && <p className="text-caption font-medium text-state-need">{warning}</p>}
         </div>
-        {control && <div className="shrink-0">{control}</div>}
+        {control && <div className={cn("shrink-0", disabled && "opacity-60")}>{control}</div>}
       </div>
       {children && <div className={cn("pb-4", disabled && "opacity-60")}>{children}</div>}
     </div>

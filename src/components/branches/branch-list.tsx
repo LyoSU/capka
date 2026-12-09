@@ -16,7 +16,7 @@ import { Button, IconButton, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateGlyph } from "@/components/ui/status-pill";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { PhoneBar } from "@/components/chat/conversation/conv-header";
 import { ChannelMark } from "@/components/projects/channel";
 import { useProjects } from "@/components/projects/use-projects";
 import { BRANCH_GROUPS, GROUP_TONE, branchGroup, branchTone } from "./state";
@@ -24,8 +24,8 @@ import { useArchivedBranches, useBranches } from "./use-branches";
 
 type Variant = "panel" | "page";
 
-/** The one line under a branch's title: why it stopped, that it is working, or when
- *  it was last touched. */
+/** The one line under a branch's title: why it stopped, that it is working, or how it
+ *  ended and when ("Done · 12:48"). */
 function useStatusLine() {
   const t = useTranslations("branches");
   const tn = useTranslations("nav");
@@ -38,7 +38,7 @@ function useStatusLine() {
   return (c: BranchItem) =>
     c.attention ? tn(`attention.${c.attention.kind}`, { when: when(c.attention.since) })
     : c.running ? t("status.working")
-    : c.updatedAt ? when(c.updatedAt) : undefined;
+    : [t(c.failed ? "status.failed" : "status.done"), c.updatedAt && when(c.updatedAt)].filter(Boolean).join(" · ");
 }
 
 /**
@@ -92,9 +92,10 @@ function BranchRow({ chat, variant, showProject, onUpdate }: { chat: BranchItem;
         onUpdate={onUpdate}
         open={menuOpen}
         onOpenChange={setMenuOpen}
-        showTrigger={false}
         inlineRename={editing}
         onInlineRenameDone={() => setEditing(false)}
+        // Beside the window's right edge the panel's menu would flip over its own ⋮: drop it below.
+        contentProps={page ? undefined : { side: "bottom", align: "end", sideOffset: 4 }}
       >
         <Row
           size="tall"
@@ -204,10 +205,15 @@ export function BranchList({ project, archive }: { project?: string; archive?: b
 
   return (
     <div className="h-full overflow-y-auto">
+      {/* The phone wears the conversation's bar, "Branches" selected (Phone mockup). */}
+      {!archive && (
+        <div className="sticky top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:hidden">
+          <PhoneBar projectId={project} projectName={projectName} view="branches" />
+        </div>
+      )}
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-6 pb-16 md:px-6 md:pt-10">
         <header className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <SidebarTrigger className="-ml-2 md:hidden" />
             {archive && (
               <IconButton label={t("back")} render={<Link href="/branches" />} nativeButton={false} className="-ml-3">
                 <ChevronLeft />

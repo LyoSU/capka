@@ -5,17 +5,19 @@ import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { Button, IconButton, buttonVariants } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
-import { splitFileName } from "@/lib/file-kinds";
+import { previewKind } from "@/lib/file-kinds";
 import { cn } from "@/lib/utils";
 import { ReaderSectionsProvider, useReaderSections, type ReaderSections } from "../reader-sections";
 import { downloadUrl, type PreviewFile } from "../files/file-status";
 import { Viewer, scrollsItself } from "./viewer";
 
 /**
- * The reader: ONE sheet of paper with one glass bar floating over its top edge —
+ * The reader: ONE surface with one glass bar floating over its top edge —
  * the document's sections as chips (or its name), paging through the reply's
  * files, download, and the way out. Text lies on the paper itself and passes under
- * the bar as it scrolls; pages, tables and pictures fill the sheet below it.
+ * the bar as it scrolls; tables and pictures fill the sheet below it. A PDF or an
+ * office document brings its own paper, so there the reader is the ground and
+ * the pages lie on it — never a framed page inside a white panel.
  * The same sheet docked beside the conversation and full-window.
  */
 export function Reader({ files, index, onIndex, onClose, closeLabel, extra, phone, title, selectionBar, onAsk, className }: {
@@ -65,13 +67,15 @@ export function Reader({ files, index, onIndex, onClose, closeLabel, extra, phon
   }, []);
 
   const own = scrollsItself(file);
+  const kind = previewKind(file.name);
+  const pages = kind === "pdf" || (kind === "office" && !file.shared);
   return (
-    <div className={cn("relative h-full min-h-0 overflow-hidden bg-card", className)} style={{ "--reader-top": `${top}px` } as React.CSSProperties}>
+    <div className={cn("relative h-full min-h-0 overflow-hidden", pages ? "bg-background" : "bg-card", className)} style={{ "--reader-top": `${top}px` } as React.CSSProperties}>
       <ReaderSectionsProvider>
         <div ref={barRef} className="absolute inset-x-2.5 top-[calc(10px+env(safe-area-inset-top))] z-20">
           <Bar file={file} index={index} count={files.length} go={go} onClose={onClose} closeLabel={closeLabel} extra={extra} phone={phone} title={title} />
         </div>
-        <div aria-hidden className="edge-fade-t z-10" style={{ "--edge": "var(--card)", height: top } as React.CSSProperties} />
+        <div aria-hidden className="edge-fade-t z-10" style={{ "--edge": pages ? "var(--background)" : "var(--card)", height: top } as React.CSSProperties} />
         {/* Keyed by path, so switching files remounts the viewer cleanly. */}
         <div key={file.path} className={own ? "absolute inset-x-0 bottom-0" : "h-full overflow-y-auto overscroll-contain"} style={own ? { top } : { paddingTop: top }}>
           <Viewer file={file} onClose={onClose} onPage={many ? go : undefined} selectionBar={selectionBar?.(file.name)} onAsk={onAsk} />
@@ -94,12 +98,12 @@ function Bar({ file, index, count, go, onClose, closeLabel, extra, phone, title:
 }) {
   const t = useTranslations("chat.preview");
   const sections = useReaderSections();
-  // The middle gives way, never the extension: "November sales rep…ort.docx".
-  const { head, tail } = splitFileName(file.name);
+  // The document's name as its title, as the card in the conversation shows it:
+  // without the extension, cut at the end; the full file name is the tooltip.
+  const dot = file.name.lastIndexOf(".");
   const name = (
-    <Title className="flex min-w-0 flex-1 px-3 text-ui font-semibold" title={file.name}>
-      <span className="truncate">{head}</span>
-      <span className="shrink-0">{tail}</span>
+    <Title className="min-w-0 flex-1 truncate px-3 text-ui font-semibold" title={file.name}>
+      {dot > 0 ? file.name.slice(0, dot) : file.name}
     </Title>
   );
   const paging = count > 1 && (
@@ -137,7 +141,7 @@ function Bar({ file, index, count, go, onClose, closeLabel, extra, phone, title:
       {sections ? (
         <>
           <Title className="sr-only">{file.name}</Title>
-          <Chips {...sections} className="flex-1" />
+          <Chips {...sections} className="mr-2 flex-1" />
         </>
       ) : (
         name
@@ -151,10 +155,23 @@ function Bar({ file, index, count, go, onClose, closeLabel, extra, phone, title:
 }
 
 /** A document's sections as chips; the one being read is solid and kept in view.
- *  Labels are never shortened — the row scrolls sideways, fading at its end. */
+ *  Labels are never shortened — the row scrolls sideways, fading at whichever
+ *  edge it continues past, so a label is never cut hard against the controls. */
 function Chips({ labels, current, go, className }: ReaderSections & { className?: string }) {
   const t = useTranslations("chat.preview");
   const nav = useRef<HTMLElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+  const measure = useCallback(() => {
+    const el = nav.current;
+    if (el) setEdges({ start: el.scrollLeft > 1, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 });
+  }, []);
+  useEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measure, labels]);
   useEffect(() => {
     const el = nav.current;
     const chip = el?.children[current] as HTMLElement | undefined;
@@ -167,7 +184,9 @@ function Chips({ labels, current, go, className }: ReaderSections & { className?
     <nav
       ref={nav}
       aria-label={t("contents")}
-      className={cn("flex min-w-0 gap-0.5 overflow-x-auto [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)]", className)}
+      onScroll={measure}
+      className={cn("flex min-w-0 gap-0.5 overflow-x-auto [scrollbar-width:none]", className)}
+      style={edges.start || edges.end ? { maskImage: `linear-gradient(to right, ${edges.start ? "transparent, #000 2.5rem" : "#000"}, ${edges.end ? "#000 calc(100% - 2.5rem), transparent" : "#000"})` } : undefined}
     >
       {labels.map((label, i) => (
         <Button

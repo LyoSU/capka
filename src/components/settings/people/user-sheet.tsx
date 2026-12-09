@@ -119,7 +119,7 @@ export function UserSheet({
       <SheetContent side={mobile ? "bottom" : "right"} showCloseButton className="bg-background md:w-[min(32rem,calc(100dvw-1rem))]">
         <SheetHeader className="pt-5 pr-16 md:px-5">
           <SheetTitle className="truncate">{shown.name || shown.email}</SheetTitle>
-          <SheetDescription className="truncate">{[shown.email, meta].join(" · ")}</SheetDescription>
+          <SheetDescription className="text-pretty break-words">{[shown.email, meta].join(" · ")}</SheetDescription>
         </SheetHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-3 pt-2 pb-4 md:px-4">

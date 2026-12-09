@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Group, Section, SettingRow } from "@/components/ui/group";
 import { NumberField } from "@/components/ui/number-field";
 import { ModelPicker, clearClientModelsCache } from "@/components/chat/model-picker";
@@ -69,6 +70,14 @@ export default function ModelsSection() {
   const auxModel = useSetting("aux_model", "");
   const [resyncing, setResyncing] = useState(false);
 
+  const summary = [
+    Number(minCtx.value) > 0 ? t("sumLongOnly") : t("sumAll"),
+    Number(maxPrice.value) > 0 ? t("sumPriceCap") : t("sumNoPriceCap"),
+    Number(maxCtx.value) > 0 && t("sumCompact"),
+  ]
+    .filter(Boolean)
+    .join(", ");
+
   const tokens = (n: number) =>
     n >= 1_000_000 ? t("tokensM", { value: (n / 1_000_000).toFixed(1) }) : t("tokensK", { value: (n / 1_000).toFixed(0) });
 
@@ -92,35 +101,9 @@ export default function ModelsSection() {
       <ProviderList isAdmin title={t("providersTitle")} description={t("providersDesc")} />
 
       {!minCtx.loading && (
-        <Section title={t("modelFilter")} description={t("modelFilterDesc")}>
+        <Section title={t("peopleSee")} description={t("peopleSeeDesc")}>
           <Group>
-            <LimitRow
-              id="min-context"
-              setting={minCtx}
-              title={t("minContext")}
-              hint={t("minContextHint")}
-              words={(n) => (n > 0 ? tokens(n) : t("noContextFloor"))}
-              step={1000}
-              failed={t("minContextSaveFailed")}
-            />
-            <LimitRow
-              id="max-price"
-              setting={maxPrice}
-              title={t("maxPrice")}
-              hint={t("maxPriceHint")}
-              words={(n) => (n > 0 ? t("perMillion", { value: n % 1 === 0 ? n.toFixed(0) : n.toFixed(2) }) : t("noPriceCap"))}
-              step={1}
-              failed={t("maxPriceSaveFailed")}
-            />
-            <LimitRow
-              id="max-context-tokens"
-              setting={maxCtx}
-              title={t("maxContextTokens")}
-              hint={t("maxContextTokensHint")}
-              words={(n) => (n > 0 ? tokens(n) : t("noContextCap"))}
-              step={1000}
-              failed={t("maxContextTokensSaveFailed")}
-            />
+            <SettingRow title={t("sumModels")} hint={summary} />
             {/* An empty value means "the conversation's own model", which `clearable` restores. */}
             <SettingRow id="aux-model" title={t("auxModel")} hint={t("auxModelHint")}>
               <ModelPicker
@@ -136,17 +119,55 @@ export default function ModelsSection() {
                 clearable
               />
             </SettingRow>
-            <SettingRow
-              title={t("resyncModels")}
-              hint={t("resyncModelsHint")}
-              control={
-                <Button size="dense" variant="fill" onClick={resync} disabled={resyncing}>
-                  {resyncing && <Loader2 className="animate-spin" />}
-                  {t("resyncModelsButton")}
-                </Button>
-              }
-            />
           </Group>
+          {/* The numbers behind that summary, for whoever wants to tune them. */}
+          <Collapsible className="flex flex-col gap-1.5 pt-2.5">
+            <CollapsibleTrigger render={<Button variant="ghost" size="dense" className="self-start [&[data-panel-open]>svg]:rotate-180" />}>
+              {t("advanced")}
+              <ChevronDown className="transition-transform" />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <Group>
+                <LimitRow
+                  id="min-context"
+                  setting={minCtx}
+                  title={t("minContext")}
+                  hint={t("minContextHint")}
+                  words={(n) => (n > 0 ? tokens(n) : t("noContextFloor"))}
+                  step={1000}
+                  failed={t("minContextSaveFailed")}
+                />
+                <LimitRow
+                  id="max-price"
+                  setting={maxPrice}
+                  title={t("maxPrice")}
+                  hint={t("maxPriceHint")}
+                  words={(n) => (n > 0 ? t("perMillion", { value: n % 1 === 0 ? n.toFixed(0) : n.toFixed(2) }) : t("noPriceCap"))}
+                  step={1}
+                  failed={t("maxPriceSaveFailed")}
+                />
+                <LimitRow
+                  id="max-context-tokens"
+                  setting={maxCtx}
+                  title={t("maxContextTokens")}
+                  hint={t("maxContextTokensHint")}
+                  words={(n) => (n > 0 ? tokens(n) : t("noContextCap"))}
+                  step={1000}
+                  failed={t("maxContextTokensSaveFailed")}
+                />
+                <SettingRow
+                  title={t("resyncModels")}
+                  hint={t("resyncModelsHint")}
+                  control={
+                    <Button size="dense" variant="fill" onClick={resync} disabled={resyncing}>
+                      {resyncing && <Loader2 className="animate-spin" />}
+                      {t("resyncModelsButton")}
+                    </Button>
+                  }
+                />
+              </Group>
+            </CollapsibleContent>
+          </Collapsible>
         </Section>
       )}
     </>

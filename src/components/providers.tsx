@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -40,6 +40,17 @@ function withFrozenTransitions(flip: () => void) {
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
 }
 
+/** The theme script in the root layout's <head>. Server HTML always carries it. When
+ *  a page calls `notFound()` Next answers with its error shell and renders the root
+ *  layout in the browser, where React refuses a <script> ("Encountered a script
+ *  tag…") and would never run it: there, with no server copy in the document, render
+ *  nothing; the layout effect in Providers applies the theme before first paint. */
+export function ThemeScript({ code }: { code: string }) {
+  if (typeof document !== "undefined" && !document.getElementById("theme-init")) return null;
+  // eslint-disable-next-line react/no-danger -- static, build-time string; no user/runtime input reaches it
+  return <script id="theme-init" dangerouslySetInnerHTML={{ __html: code }} />;
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   // Read the stored preference in the lazy initializer instead of calling
   // setState inside an effect (which would render twice and trip react-hooks).
@@ -52,8 +63,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
   // Track the on-screen keyboard so bottom-pinned UI can lift above it (iOS).
   useKeyboardInset();
 
-  // The initial <html> class is set pre-hydration by the inline theme script, so
-  // we only need to track later system-theme changes while on "system".
+  // The <html> class is set pre-hydration by the theme script; where Next renders the
+  // tree on the client instead (a page's `notFound()` → its error shell) no script
+  // ran, so apply it once here too, before that first paint. A no-op otherwise.
+  useLayoutEffect(() => applyTheme(theme), []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only: later changes go through setTheme
+
+  // Later system-theme changes while on "system".
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const handler = () => {

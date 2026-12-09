@@ -99,7 +99,6 @@ export default function PeopleSection() {
       <Section
         title={tp("membersTitle")}
         description={tp("membersDesc", { count: users.filter((u) => u.status !== "pending").length })}
-        footnote={t("spendHint")}
         action={
           mode && mode !== "closed" ? (
             <Button variant="fill" size="dense" onClick={invite}>
@@ -165,6 +164,7 @@ export default function PeopleSection() {
                 </Row>
               );
             })}
+            <p className="px-2.5 pt-1.5 pb-1 text-caption text-muted-foreground">{t("spendHint")}</p>
           </Card>
         )}
         <ShowMore shown={page.visible.length} total={page.total} onMore={page.more} />

@@ -68,6 +68,7 @@ export const SETTINGS_SCOPE = [
   "chat.message",
   "chat.model",
   "chat.preview",
+  "chat.reply",
   "chat.workspace",
 ];
 

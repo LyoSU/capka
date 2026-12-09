@@ -26,35 +26,38 @@ const TONE = { needs_you: "need", failed: "err", working: "work", done: "done" }
 const INK = { need: "text-state-need", err: "text-state-err", work: "text-state-work", done: "text-state-done" } as const;
 
 /**
- * What a `start_branch` call leaves in a conversation: one inline line, "◌ Name ›"
- * (Main mockup) — the branch's state as its glyph, the way into it. No card and no
- * progress: those live in the branches panel and the branch's own header. Live through
- * the list's event stream (`started`); a branch no list holds is gone (deleted), unless
- * the line appeared after the last read began — then it was started a moment ago.
+ * What a `start_branch` call or a branch's report leaves in a conversation: one inline
+ * line, "◌ Name ›" (Main mockup) — the branch's state as its glyph, the way into it. No
+ * card and no progress: those live in the branches panel and the branch's own header.
+ * Live through the list's event stream (`started`). Until a list holds the branch the
+ * line says only what the row itself knows — `state` from a report, working for a call
+ * on screen right now, otherwise no glyph at all — so the first paint never shows a
+ * state the list then takes back. Gone (deleted) only when the open main's own list of
+ * branches, read after the line appeared, does not hold it.
  */
-export function BranchCard({ branchId, title, live }: { branchId: string; title: string; live?: boolean }) {
+export function BranchCard({ branchId, title, live, state }: { branchId?: string; title: string; live?: boolean; state?: "done" | "failed" }) {
   const t = useTranslations("branches");
   const list = useBranchListIfAny();
   const [since] = useState(() => (live ? Date.now() : 0));
   const started = list?.started;
-  const row = started?.rows.find((c) => c.id === branchId) ?? list?.chats.find((c) => c.id === branchId) ?? null;
-  const gone = !row && !!started && started.at >= since;
-  const chat = row ?? (gone ? null : ({ id: branchId, title, running: true } as BranchItem));
+  const row = (branchId && (started?.rows.find((c) => c.id === branchId) ?? list?.chats.find((c) => c.id === branchId))) || null;
+  const gone = !!branchId && !row && !!started && started.at >= since && !state;
+  const chat = row ?? (gone ? null : live ? ({ id: branchId, title, running: true } as BranchItem) : undefined);
   const name = row?.title || title;
-  const tone = chat ? TONE[failed(chat) ? "failed" : branchState(chat)] : null;
+  const tone = chat ? TONE[failed(chat) ? "failed" : branchState(chat)] : chat === undefined && state ? TONE[state] : null;
   const body = (
     <>
-      {list && tone && <StateGlyph state={tone} className="size-3.5" />}
+      {tone && <StateGlyph state={tone} className="size-3.5" />}
       <span className="min-w-0 truncate">{name}</span>
       {/* The glyph says the state by shape and colour; this says it in words. */}
-      {list && <span className="sr-only"> — {t(branchCardStatus(chat))}</span>}
+      {list && chat !== undefined && <span className="sr-only"> — {t(branchCardStatus(chat))}</span>}
     </>
   );
   const shape = "my-1 flex min-h-11 max-w-full items-center gap-1.5 text-meta font-semibold";
   // A published conversation has no list (and no access); a deleted branch has nowhere to go.
-  if (!list || !chat || !tone) return <p className={cn(shape, "text-muted-foreground")}>{body}</p>;
+  if (!list || !branchId || chat === null) return <p className={cn(shape, "text-muted-foreground")}>{body}</p>;
   return (
-    <Link href={`/chat/${branchId}`} className={cn(shape, "w-fit rounded-chip outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring", INK[tone])}>
+    <Link href={`/chat/${branchId}`} className={cn(shape, "w-fit rounded-chip outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring", tone ? INK[tone] : "text-foreground")}>
       {body}
       <ChevronRight aria-hidden className="size-4 shrink-0 opacity-70" />
     </Link>

@@ -66,13 +66,13 @@ export function ProviderList({ isAdmin, title, description }: { isAdmin: boolean
       action={
         <Button variant="fill" size="dense" onClick={() => setDialog({ editing: null })}>
           <Plus />
-          {t("addProvider")}
+          {t(isAdmin ? "addProvider" : "own.add")}
         </Button>
       }
     >
       {p.error && <SettingsError message={t("loadError")} />}
       {!p.loading && !p.error && p.configs.length === 0 ? (
-        <EmptyState card icon={Unplug} title={t("empty")} hint={t("emptyHint")} />
+        <EmptyState card icon={Unplug} title={t(isAdmin ? "empty" : "own.empty")} hint={t(isAdmin ? "emptyHint" : "own.emptyHint")} />
       ) : (
         <Group>
           {p.loading &&

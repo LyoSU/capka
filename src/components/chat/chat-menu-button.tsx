@@ -11,8 +11,9 @@ import { ChatContextMenu, type ChatItem } from "./chat-context-menu";
  * A conversation's name in its header — itself the way into the chat's menu (rename,
  * share, pin, move, export…), like a document title. Every item already exists on
  * the branch list's row menu and this is the same component; the panel has no row
- * to borrow, so it fetches one on the first open. The NAME needs no fetch: the page
- * renders it, and `chat:title` keeps it live when the generated title lands.
+ * to borrow, so it opens at once on what the page knows (id, name, kind) and fills
+ * in pin, archive and sharing from one fetch made on that first open. The NAME needs
+ * no fetch: the page renders it, and `chat:title` keeps it live.
  * An edit says so on the window (`chat:changed`) so the lists re-read.
  */
 export function ChatMenuButton({ chatId, initialTitle, main }: { chatId: string; initialTitle?: string | null; main?: boolean }) {
@@ -22,9 +23,6 @@ export function ChatMenuButton({ chatId, initialTitle, main }: { chatId: string;
   const [menuOpen, setMenuOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const titleRef = useRef<HTMLButtonElement>(null);
-  // Set while a first fetch is in flight, so the click that started it still ends
-  // with its surface open rather than silently doing nothing.
-  const want = useRef<"menu" | "share" | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -34,12 +32,8 @@ export function ChatMenuButton({ chatId, initialTitle, main }: { chatId: string;
       setChat(row);
       // A main is called what it is, whatever its row's title says; keep the page's name.
       if (!main) setTitle(row.title);
-      if (want.current === "menu") setMenuOpen(true);
-      if (want.current === "share") setShareOpen(true);
-      want.current = null;
     } catch {
-      // The button simply doesn't open. Nothing was changed and nothing was lost,
-      // so a toast here would be noise about an action the user can just repeat.
+      // The menu stays on what the page knew; an action on it reports its own failure.
     }
   }, [chatId, main]);
 
@@ -60,11 +54,9 @@ export function ChatMenuButton({ chatId, initialTitle, main }: { chatId: string;
   );
 
   const show = (what: "menu" | "share") => {
-    if (!chat) {
-      want.current = what;
-      void load();
-    } else if (what === "menu") setMenuOpen(true);
+    if (what === "menu") setMenuOpen(true);
     else setShareOpen(true);
+    if (!chat) void load();
   };
 
   const onUpdate = useCallback(() => {
@@ -88,15 +80,13 @@ export function ChatMenuButton({ chatId, initialTitle, main }: { chatId: string;
         <span className="truncate">{name}</span>
         <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
       </Button>
-      {chat && (
-        <ChatContextMenu
-          chat={chat}
+      <ChatContextMenu
+          chat={chat ?? { id: chatId, title, pinned: null, archived: null, kind: main ? "main" : null }}
           onUpdate={onUpdate}
           open={menuOpen}
           onOpenChange={setMenuOpen}
           shareOpen={shareOpen}
           onShareOpenChange={setShareOpen}
-          showTrigger={false}
           contentProps={{
             anchor: titleRef,
             side: "bottom",
@@ -105,7 +95,6 @@ export function ChatMenuButton({ chatId, initialTitle, main }: { chatId: string;
             className: "w-auto",
           }}
         />
-      )}
     </>
   );
 }

@@ -58,6 +58,9 @@
       text-align: center;
     }
     .logo { width: 44px; height: 44px; margin: 0 auto 32px; display: block; }
+    /* The tile is ink on the ground: black in light, near-white in dark, never black on black. */
+    .logo rect { fill: var(--ink); }
+    .logo g { fill: var(--bg); }
     h1 {
       margin: 0 0 8px;
       font-size: 1.25rem;

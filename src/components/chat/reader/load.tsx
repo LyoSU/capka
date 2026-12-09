@@ -23,9 +23,11 @@ export type Bytes =
 /** A file's bytes for a viewer that draws them itself, with the verdicts every
  *  viewer gives (404 "gone", 5xx "temporary") and a size cap checked before the
  *  body is read when the server says how big it is. */
-export function useFileBytes(url: string, maxBytes: number, timeoutMs?: number, attempt = 0): Bytes {
+export function useFileBytes(url: string | null, maxBytes: number, timeoutMs?: number, attempt = 0): Bytes {
   const [bytes, setBytes] = useState<Bytes>({ state: "loading" });
   useEffect(() => {
+    // No url: the bytes are already in memory, and the caller has them.
+    if (url === null) return;
     let alive = true;
     const ctrl = new AbortController();
     const timer = timeoutMs ? setTimeout(() => ctrl.abort(), timeoutMs) : undefined;

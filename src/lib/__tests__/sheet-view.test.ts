@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { SheetCell, SheetModel } from "../sheet-model";
-import { colLetter, columnInfo, columnNames, ownTotalsRow, rowFields, rowPrompt, showNumber, viewRows } from "../sheet-view";
+import { cellNumber, colLetter, columnInfo, columnNames, localNumber, ownTotalsRow, rowFields, rowPrompt, showNumber, viewRows } from "../sheet-view";
 
 const num = (n: number): SheetCell => ({ v: String(n), n });
 function sheet(rows: SheetCell[][], header?: string[]): SheetModel {
@@ -112,5 +112,36 @@ describe("columnInfo and the totals row", () => {
     expect(showNumber("-6%")).toBe("−6%");
     expect(showNumber("-0.06")).toBe("−0.06");
     expect(showNumber("1 420 000")).toBe("1 420 000");
+  });
+});
+
+describe("what adds up, and numbers in the reader's locale", () => {
+  const col = (name: string, cells: SheetCell[]) => columnInfo(sheet(cells.map((c) => ["r", c]), ["Name", name]), null)[1];
+
+  it("sums only a column named as an amount or a count, never a rate, price, change, id or year", () => {
+    expect(col("Виручка", [num(1000), num(3919)])).toMatchObject({ sum: true, total: 4919 });
+    expect(col("Замовлення", [num(140), num(136)]).sum).toBe(true);
+    expect(col("Продажі, ₴", [num(1), num(2)]).sum).toBe(true);
+    for (const name of ["Зміна", "Середній чек, ₴", "Ціна за од.", "Rate", "ID", "Рік", "Код", "", "Доставка", "Q3"])
+      expect(col(name, [num(10), num(20)]), name).toMatchObject({ sum: false, total: null });
+    expect(col("Сума", [num(2024), num(2025)]).sum).toBe(false);
+  });
+
+  it("never groups a year or a code", () => {
+    expect(col("Рік", [num(2024), num(2025)]).group).toBe(false);
+    expect(col("Сума", [num(1000), num(3919)]).group).toBe(true);
+  });
+
+  it("re-sets a number in the locale, keeping decimals, percent and an explicit plus", () => {
+    expect(cellNumber({ v: "3919", n: 3919 }, "uk")).toBe("3\u00a0919");
+    expect(cellNumber({ v: "-0.06", n: -0.06 }, "uk")).toBe("\u22120,06");
+    expect(cellNumber({ v: "1.2%", n: 0.012 }, "uk")).toBe("1,2%");
+    expect(cellNumber({ v: "+31%", n: 0.31 }, "uk")).toBe("+31%");
+    expect(cellNumber({ v: "1,234.50", n: 1234.5 }, "en")).toBe("1,234.50");
+    expect(cellNumber({ v: "2024", n: 2024 }, "uk", false)).toBe("2024");
+    // What the text does not plainly hold is shown as written.
+    expect(cellNumber({ v: "3 714 \u20b4", n: 3714 }, "uk")).toBe("3 714 \u20b4");
+    expect(cellNumber({ v: "01.02.26", n: 46054 }, "uk")).toBe("01.02.26");
+    expect(localNumber(831920, "uk", 0)).toBe("831\u00a0920");
   });
 });

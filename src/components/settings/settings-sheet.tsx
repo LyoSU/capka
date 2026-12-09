@@ -62,6 +62,7 @@ export function SettingsSheet({ section, root }: { section: PersonalSection; roo
           name
         )
       }
+      focusKey={root ? undefined : section}
       back={
         !root && (
           <IconButton label={t("back")} variant="fill" className="md:hidden" onClick={() => router.replace("/settings")}>

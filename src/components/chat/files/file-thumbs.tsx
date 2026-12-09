@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { AlertTriangle, ImageOff } from "lucide-react";
 import { extOf, fileKind, previewKind, splitFileName, thumbnailable } from "@/lib/file-kinds";
 import { formatSize } from "@/lib/constants";
@@ -41,6 +41,7 @@ export function FileTile({
   className?: string;
 }) {
   const t = useTranslations("chat.preview");
+  const locale = useLocale();
   const { Icon, labelKey } = fileKind(name, folder);
   const { head, tail } = splitFileName(name);
   // The filename lives INSIDE the control, which is what gives the control its
@@ -63,7 +64,7 @@ export function FileTile({
           <span className="block truncate text-caption leading-4 text-muted-foreground tabular-nums">
             {/* The size when a listing gave it, else what the file is — never
                 both, which does not fit a two-across panel. */}
-            {size !== undefined ? formatSize(size) : t(`kind.${labelKey}`)}
+            {size !== undefined ? formatSize(size, locale) : t(`kind.${labelKey}`)}
             {meta}
           </span>
         </span>

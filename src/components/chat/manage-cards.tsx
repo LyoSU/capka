@@ -206,12 +206,12 @@ function SettingsLink({ href, t }: { href: string; t: T }) {
 }
 
 /** before → after, with the old value dimmed/struck and the new value emphasised.
- *  When there's no meaningful "before" (e.g. an empty default) only the new value
+ *  When there's no meaningful "before" (empty, or a "-" placeholder) only the new value
  *  shows, so a first-time set doesn't read as "nothing → x". */
 function Diff({ before, after }: { before: string; after: string }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-meta">
-      {before && before !== after && (
+      {!/^\s*[-–—]?\s*$/.test(before) && before !== after && (
         <>
           <span className="text-muted-foreground line-through decoration-muted-foreground/50">{before}</span>
           <span aria-hidden className="text-muted-foreground">→</span>

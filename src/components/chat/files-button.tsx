@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { File } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { chatTarget, projectTarget, targetQuery } from "@/lib/workspace-target";
@@ -15,18 +15,21 @@ import type { useFolderSync } from "./use-folder-sync";
  * The header's "12 files": how many files this conversation (or its project) holds,
  * and the way to them. Files are not a column beside the conversation; they open
  * as a sheet over it — from the right on a desktop, from the bottom on a phone —
- * and a file chosen there opens in the reader. Renders nothing while there are none.
+ * and a file chosen there opens in the reader. Holds its place while the count
+ * loads (no jump in the header); renders nothing once there are none. `compact`:
+ * a round glass icon button, for the phone's bar.
  */
-export function FilesButton({ chatId, projectId, folderSync }: {
+export function FilesButton({ chatId, projectId, folderSync, compact }: {
   chatId: string;
   projectId?: string | null;
   /** PC-folder sync, so a connected folder says whether it is synced. */
   folderSync?: ReturnType<typeof useFolderSync>;
+  compact?: boolean;
 }) {
   const t = useTranslations("chat.workspace");
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
   const target = projectId ? projectTarget(projectId) : chatTarget(chatId);
   const query = targetQuery(target);
@@ -44,13 +47,20 @@ export function FilesButton({ chatId, projectId, folderSync }: {
     return () => ac.abort();
   }, [query, open, tick]);
 
+  if (count === null) return <span aria-hidden className={compact ? "size-control shrink-0" : "h-control w-28 shrink-0"} />;
   if (count === 0 && !open) return null;
   return (
     <>
-      <Button variant="ghost" className="px-3.5 text-muted-foreground" onClick={() => setOpen(true)} aria-haspopup="dialog">
-        <File />
-        {t("count", { count })}
-      </Button>
+      {compact ? (
+        <IconButton variant="glass" label={t("count", { count })} onClick={() => setOpen(true)} aria-haspopup="dialog">
+          <File />
+        </IconButton>
+      ) : (
+        <Button variant="ghost" className="px-3.5 text-muted-foreground" onClick={() => setOpen(true)} aria-haspopup="dialog">
+          <File />
+          {t("count", { count })}
+        </Button>
+      )}
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side={isMobile ? "bottom" : "right"} className={isMobile ? "h-[85dvh] px-2" : "px-2 pt-3"}>
           <WorkspaceBrowser

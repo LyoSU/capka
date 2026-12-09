@@ -71,8 +71,12 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
   const isMobileRef = useRef(isMobile);
   isMobileRef.current = isMobile;
 
+  // What had focus when the reader opened (a card, a chip, the files sheet's row):
+  // closing gives it back, docked or full-window alike.
+  const opener = useRef<HTMLElement | null>(null);
   const open = useCallback((files: PreviewFile[], index: number) => {
     if (files.length === 0) return;
+    if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) opener.current ??= document.activeElement;
     // A phone has no room beside anything: the reader is the whole screen there.
     const dock = isMobileRef.current ? null : host.current;
     setDocked(!!dock);
@@ -83,6 +87,10 @@ export function PreviewProvider({ children }: { children: React.ReactNode }) {
   const close = useCallback(() => {
     setState(null);
     setMaximized(false);
+    const el = opener.current;
+    opener.current = null;
+    // After the reader is gone, so its own focus handling cannot take it back.
+    if (el) requestAnimationFrame(() => el.isConnected && el.focus({ preventScroll: true }));
   }, []);
   const maximize = useCallback(() => setMaximized(true), []);
   const restore = useCallback(() => setMaximized(false), []);

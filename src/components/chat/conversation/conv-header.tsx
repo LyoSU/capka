@@ -16,11 +16,56 @@ import { FilesButton } from "@/components/chat/files-button";
 import type { useFolderSync } from "@/components/chat/use-folder-sync";
 
 /**
+ * The phone's bar over a channel (Phone mockup): the channel pill ("● Головна" or the
+ * project), which opens the channel list, and "Conversation / Branches". The
+ * conversation and the /branches page wear the same bar, each with its own tab
+ * selected; the conversation adds its files.
+ */
+export function PhoneBar({ projectId, projectName, view, files }: {
+  projectId?: string;
+  projectName?: string;
+  view: "conv" | "branches";
+  files?: React.ReactNode;
+}) {
+  const t = useTranslations("conversation.header");
+  const tNav = useTranslations("nav");
+  const router = useRouter();
+  const { setOpenMobile } = useSidebar();
+  // The dot on "Branches": this channel's branches waiting on the person.
+  const waiting = (useBranchListIfAny()?.chats ?? []).filter((c) => (!projectId || c.projectId === projectId) && branchState(c) === "needs_you").length;
+  return (
+    <div className="pointer-events-auto flex w-full items-center gap-2 md:hidden">
+      <Button variant="glass" className="max-w-44 shrink-0 gap-2 pr-3 pl-2.5" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
+        {projectId ? <ChannelMark projectId={projectId} className="size-3.5 rounded-mark" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-primary" />}
+        <span className="truncate">{projectId ? projectName : t("home")}</span>
+        <ChevronDown className="size-3.5 text-faint" />
+      </Button>
+      <Segmented
+        variant="glass"
+        label={t("views")}
+        className="min-w-0 flex-1"
+        value={view}
+        onChange={(k) => {
+          if (k === view) return;
+          if (k === "branches") router.push(projectId ? `/branches?project=${projectId}` : "/branches");
+          else router.push(projectId ? `/projects/${projectId}` : "/");
+        }}
+        options={[
+          { key: "conv", label: t("conversation") },
+          { key: "branches", label: t("branches"), mark: waiting > 0 && <NavMark need label={tNav("branchesNeedYou", { count: waiting })} /> },
+        ]}
+      />
+      {files}
+    </div>
+  );
+}
+
+/**
  * The glass bar over a conversation (Chat, Project, Phone mockups). A branch reads
- * "‹ Name ● state": back to its conversation, the name (its menu), the state. A
- * project's conversation wears its channel: colour, name, files. The personal main
- * has no name to show on a wide screen, only its files. On a phone a main swaps the
- * bar for the channel pill and "Conversation / Branches".
+ * "‹ Name ▾ ● state": back to its conversation, the name (its menu), the state. A
+ * project's conversation wears its channel: colour, name (its settings), files. The
+ * personal main has no name to show on a wide screen, only its files. On a phone a
+ * main swaps the bar for `PhoneBar`.
  */
 export function ConvHeader({ chatId, title, projectId, projectName, main, branch, state, folderSync }: {
   chatId: string;
@@ -38,58 +83,44 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
   const tStatus = useTranslations("branches.status");
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
-  const tNav = useTranslations("nav");
-  const tp = useTranslations("projects");
-  // What "Branches" opens: this channel's branches, or all of them.
-  const waiting = (useBranchListIfAny()?.chats ?? []).filter((c) => (!projectId || c.projectId === projectId) && branchState(c) === "needs_you").length;
   const files = <FilesButton chatId={chatId} projectId={projectId} folderSync={folderSync} />;
-  const name = projectName ?? t("personal");
   const bar = "glass pointer-events-auto flex min-h-bar min-w-0 items-center gap-1 rounded-bar px-1.5";
+  const exportButton = (
+    <IconButton variant="ghost" label={t("export")} onClick={() => window.open(`/api/chats/${chatId}/export?format=markdown`, "_blank")}>
+      <Download />
+    </IconButton>
+  );
 
   if (main) {
     return (
       <>
-        {/* Phone: channel pill (opens the channel list) + the two views. */}
-        <div className="pointer-events-auto flex w-full items-center gap-2 md:hidden">
-          <Button variant="glass" className="max-w-44 shrink-0 gap-2 px-3" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
-            {projectId && <ChannelMark projectId={projectId} />}
-            <span className="truncate">{name}</span>
-            <ChevronDown className="size-3.5 text-faint" />
-          </Button>
-          <Segmented
-            variant="glass"
-            label={t("views")}
-            className="flex-1"
-            value="conv"
-            onChange={(k) => { if (k === "branches") router.push(projectId ? `/branches?project=${projectId}` : "/branches"); }}
-            options={[
-              { key: "conv", label: t("conversation") },
-              { key: "branches", label: t("branches"), mark: waiting > 0 && <NavMark need label={tNav("branchesNeedYou", { count: waiting })} /> },
-            ]}
-          />
-        </div>
+        <PhoneBar projectId={projectId} projectName={projectName} view="conv" files={<FilesButton compact chatId={chatId} projectId={projectId} folderSync={folderSync} />} />
         {projectId ? (
           <div className={`${bar} w-full pl-3.5 max-md:hidden`}>
             <ChannelMark projectId={projectId} size="md" />
             {/* The channel's name is the way into its settings (name, instructions, delete). */}
             <h1 className="flex min-w-0 flex-1">
-              <Button variant="ghost" title={tp("settingsTitle")} className="min-w-0 justify-start px-1.5 text-read font-semibold" onClick={() => openProjectSettings(projectId)}>
+              <Button
+                variant="ghost"
+                aria-haspopup="dialog"
+                aria-label={t("projectSettings", { name: projectName ?? "" })}
+                // `shrink` + `max-w-full`: the button primitive is shrink-0, so a long name would run under the files pill.
+                className="min-w-0 max-w-full shrink justify-start gap-1 px-2 text-read font-semibold"
+                onClick={() => openProjectSettings(projectId)}
+              >
                 <span className="truncate">{projectName}</span>
+                <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
               </Button>
             </h1>
             {files}
-            <IconButton variant="ghost" label={t("export")} onClick={() => window.open(`/api/chats/${chatId}/export?format=markdown`, "_blank")}>
-              <Download />
-            </IconButton>
+            {exportButton}
           </div>
         ) : (
           // The personal main says nothing at the top (Main mockup): only its files
-          // and the export, at the right, and only a pill when there is something.
+          // and the export, at the right.
           <div className={`${bar} ml-auto max-md:hidden`}>
             {files}
-            <IconButton variant="ghost" label={t("export")} onClick={() => window.open(`/api/chats/${chatId}/export?format=markdown`, "_blank")}>
-              <Download />
-            </IconButton>
+            {exportButton}
           </div>
         )}
       </>

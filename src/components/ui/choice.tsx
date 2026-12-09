@@ -37,7 +37,7 @@ function Choice<K extends string>({
           value={o.key}
           nativeButton
           render={<button type="button" />}
-          className="press group flex min-h-control w-full cursor-pointer items-center gap-3 rounded-tile bg-fill px-4 py-2.5 text-left text-ui font-medium hover:bg-fill-strong data-checked:bg-primary data-checked:text-primary-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
+          className="press group flex min-h-control w-full cursor-pointer items-center gap-3 rounded-tile bg-fill px-4 py-2.5 text-left text-ui font-medium transition-colors not-data-checked:hover:bg-fill-strong not-data-checked:active:bg-fill-strong data-checked:bg-primary data-checked:text-primary-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
         >
           {o.dot && <span aria-hidden className="size-2.5 shrink-0 rounded-full group-data-checked:bg-current!" style={{ background: o.dot }} />}
           <span className="min-w-0 flex-1">

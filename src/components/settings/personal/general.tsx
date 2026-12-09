@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Group, Section, SettingRow, Value } from "@/components/ui/group";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
@@ -100,7 +100,7 @@ export default function GeneralSection() {
   const link = (href: string) =>
     function ExternalLink(chunks: React.ReactNode) {
       return (
-        <a href={href} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-4">
+        <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-foreground">
           {chunks}
         </a>
       );
@@ -118,26 +118,14 @@ export default function GeneralSection() {
         </Group>
       </Section>
       <LimitRows />
-      <Section
-        title={t("about")}
-        footnote={
-          <>
-            {t.rich("openSource", { license: link(`${REPO_URL}/blob/master/LICENSE`) })} {t.rich("author", { author: link("https://github.com/LyoSU") })}
-          </>
-        }
-      >
-        <Group>
-          <SettingRow
-            title={t("aboutDesc")}
-            hint={version ? t("version", { version }) : undefined}
-            control={
-              <a href={REPO_URL} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "fill", size: "dense" })}>
-                {t("sourceCode")}
-              </a>
-            }
-          />
-        </Group>
-      </Section>
+      {/* About, as a quiet foot rather than a setting: nothing here is changed. */}
+      <footer className="flex flex-col gap-0.5 px-4 pt-2 text-caption text-muted-foreground">
+        <p>{version ? `Capka · ${t("version", { version })}` : "Capka"}</p>
+        <p>
+          {t.rich("openSource", { license: link(`${REPO_URL}/blob/master/LICENSE`) })} {link(REPO_URL)(t("sourceCode"))} ·{" "}
+          {t.rich("author", { author: link("https://github.com/LyoSU") })}
+        </p>
+      </footer>
     </>
   );
 }

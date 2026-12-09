@@ -8,6 +8,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   ConfirmDialog,
 } from "@/components/ui/alert-dialog";
+import { phoneSheet } from "@/components/ui/dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Group, Section, SettingRow } from "@/components/ui/group";
@@ -124,7 +125,7 @@ function UpgradeDialog({ plugins: p }: { plugins: Plugins }) {
   const u = p.upgrade;
   return (
     <AlertDialog open={!!u} onOpenChange={(o) => !o && p.closeUpgrade()}>
-      <AlertDialogContent className="overflow-y-auto">
+      <AlertDialogContent className={phoneSheet}>
         {u && (
           <>
             <AlertDialogHeader>

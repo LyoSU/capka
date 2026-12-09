@@ -4,7 +4,7 @@ import localFont from "next/font/local";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { clientMessages } from "@/i18n/messages";
-import { Providers } from "@/components/providers";
+import { Providers, ThemeScript } from "@/components/providers";
 import { Toaster } from "@/components/ui/sonner";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { TITLE_TEMPLATE } from "@/lib/metadata";
@@ -78,12 +78,11 @@ export const viewport: Viewport = {
 };
 
 // Applies the persisted (or system) theme to <html> BEFORE first paint, so a
-// reload never flashes the wrong theme. Inlined in <head> rather than loaded as
-// next/script `beforeInteractive`: in App Router that renders a literal <script>
-// React refuses to execute on the client (and never re-runs across navigations),
-// so the persisted theme was silently lost on reload. A raw inline script runs
-// synchronously here, every load. (CSP is not set yet — see next.config.ts; when
-// it is, this needs a hash/nonce.)
+// reload never flashes the wrong theme. A raw inline script, because it runs
+// synchronously during parsing; next/script `beforeInteractive` waits for Next's
+// runtime chunk (measured: with the chunks blocked, the class never lands). See
+// ThemeScript for the one path where Next renders the layout on the client.
+// (CSP is not set yet — see next.config.ts; when it is, this needs a hash/nonce.)
 const THEME_INIT = `try{var t=localStorage.getItem("theme");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme:dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
 
 export default async function RootLayout({
@@ -99,8 +98,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        {/* eslint-disable-next-line react/no-danger -- static, build-time THEME_INIT string; no user/runtime input ever reaches it */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
+        <ThemeScript code={THEME_INIT} />
         <link rel="manifest" href="/manifest.json" />
       </head>
       <body className="font-sans antialiased" suppressHydrationWarning>

@@ -33,6 +33,7 @@ function Plugins() {
  */
 export default function AdminConnections() {
   const t = useTranslations("settings.skills");
+  const tc = useTranslations("settings.connectors");
   const router = useRouter();
   const pathname = usePathname();
   const param = useSearchParams().get("tab");
@@ -48,8 +49,8 @@ export default function AdminConnections() {
         onChange={(next) => router.replace(next === "skills" ? pathname : `${pathname}?tab=${next}`, { scroll: false })}
         options={TABS.map((key) => ({ key, label: labels[key] }))}
       />
-      {tab === "skills" && <SkillsSection mode="admin" />}
-      {tab === "connectors" && <ConnectorsSection mode="admin" />}
+      {tab === "skills" && <SkillsSection mode="admin" description={t("libraryHint")} />}
+      {tab === "connectors" && <ConnectorsSection mode="admin" description={tc("subtitle")} />}
       {tab === "plugins" && <Plugins />}
       {tab === "permissions" && <PermissionsSection />}
       <p className="px-4 text-meta text-muted-foreground">{t("chatHint")}</p>

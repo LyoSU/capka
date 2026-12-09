@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Streamdown, defaultRemarkPlugins, defaultUrlTransform, type CodeHighlighterPlugin, type Components, type PluginConfig, type UrlTransform } from "streamdown";
+import { ChevronRight } from "lucide-react";
+import { Streamdown, defaultRemarkPlugins, defaultUrlTransform, type CodeHighlighterPlugin, type Components, type ExtraProps, type PluginConfig, type UrlTransform } from "streamdown";
 import "streamdown/styles.css";
+import { Card } from "@/components/ui/card";
+import { Row } from "@/components/ui/row";
+import { tableCsv } from "@/lib/sheet-view";
+import { PreviewContext } from "./files/preview-context";
 import { remarkWorkspacePaths, makeWorkspaceComponents, LiveContext } from "./workspace-path";
 import { remarkCitations } from "@/lib/chat/citations";
 import { remarkDollarMathGuard } from "@/lib/chat/dollar-math";
@@ -28,10 +33,46 @@ const urlTransform: UrlTransform = (url, key, node) =>
 // Stable identities so Streamdown's React.memo actually holds — passing a fresh
 // array/object literal every render defeated the memo and re-rendered the whole
 // markdown tree of every message on each SSE token and every keystroke.
-const STREAMDOWN_CONTROLS = {
-  code: { copy: true },
-  table: { copy: true, download: true, fullscreen: true },
-};
+// A code block keeps one control, copy; a table none — its icon strip read as a
+// widget, and the way to work with a table is to open it (ReplyTable below).
+const STREAMDOWN_CONTROLS = { code: { copy: true, download: false }, table: false };
+
+/** Rows a reply's table shows in the conversation (Dense: "У розмові три рядки"). */
+const TABLE_ROWS = 3;
+
+type HastNode = { type: string; tagName?: string; children?: HastNode[] };
+
+/**
+ * A table in a reply: a small quiet card of its own beside the bubbles, horizontal
+ * rules only, the first column pinned while a wide one scrolls under a fading edge.
+ * Past three rows the rest is one press away — the whole table opens in the sheet
+ * viewer (sort, search, download), read from the rendered rows.
+ */
+function ReplyTable({ children, node }: { children?: ReactNode } & ExtraProps) {
+  const t = useTranslations("chat.reply");
+  const preview = useContext(PreviewContext);
+  const ref = useRef<HTMLTableElement>(null);
+  const body = (node as HastNode | undefined)?.children?.find((c) => c.tagName === "tbody");
+  const rows = body?.children?.filter((c) => c.tagName === "tr").length ?? 0;
+  const more = rows > TABLE_ROWS && !!preview;
+  return (
+    <Card data-reply-table="" data-clip={more ? "" : undefined} className="my-2 overflow-hidden">
+      <div className="scroll-fade-e overflow-x-auto overscroll-x-contain">
+        <table ref={ref} data-streamdown="table">{children}</table>
+      </div>
+      {more && (
+        <Row
+          type="button"
+          className="rounded-none px-4 text-state-work"
+          onClick={() => ref.current && preview?.open([{ path: `reply-table-${rows}.csv`, name: `${t("tableName")}.csv`, text: tableCsv(ref.current) }], 0)}
+        >
+          <span className="min-w-0 flex-1 truncate">{t("openTable", { rows })}</span>
+          <ChevronRight aria-hidden />
+        </Row>
+      )}
+    </Card>
+  );
+}
 
 // Each streamed word fades in once, on its own. The fade was removed for a while
 // because it sat on top of ~250ms server slabs: twenty words flashing in from
@@ -124,31 +165,19 @@ function readyOf(need: string): string {
   return need ? need.split(" ").filter((n) => n in loaded).join(" ") : "";
 }
 
-export function Markdown({ children, isStreaming, chatId, sources }: { children: string; isStreaming?: boolean; chatId?: string; sources?: NumberedSource[] }) {
-  // Streamdown titles its own copy/download/fullscreen buttons, in English, from a
-  // defaults object — the controls on every code block and table. The format names
-  // (Markdown, CSV, TSV) stay as Streamdown spells them. Memoized because
-  // Streamdown compares this prop by reference.
+/** `reply`: the prose of an agent's reply — its tables render as ReplyTable cards. */
+export function Markdown({ children, isStreaming, chatId, sources, reply }: { children: string; isStreaming?: boolean; chatId?: string; sources?: NumberedSource[]; reply?: boolean }) {
+  // Streamdown titles its own buttons (code copy, diagram controls) in English from a
+  // defaults object. Memoized because Streamdown compares this prop by reference.
   const tPreview = useTranslations("chat.preview");
-  const translations = useMemo(() => {
-    const copyAs = (format: string) => tPreview("copyTableAs", { format });
-    const downloadAs = (format: string) => tPreview("downloadTableAs", { format });
-    return {
-      copyCode: tPreview("copy"),
-      copied: tPreview("copied"),
-      downloadFile: tPreview("download"),
-      viewFullscreen: tPreview("fullscreen"),
-      exitFullscreen: tPreview("exitFullscreen"),
-      copyTable: tPreview("copyTable"),
-      copyTableAsMarkdown: copyAs("Markdown"),
-      copyTableAsCsv: copyAs("CSV"),
-      copyTableAsTsv: copyAs("TSV"),
-      downloadTable: tPreview("downloadTable"),
-      downloadTableAsMarkdown: downloadAs("Markdown"),
-      downloadTableAsCsv: downloadAs("CSV"),
-      close: tPreview("close"),
-    };
-  }, [tPreview]);
+  const translations = useMemo(() => ({
+    copyCode: tPreview("copy"),
+    copied: tPreview("copied"),
+    downloadFile: tPreview("download"),
+    viewFullscreen: tPreview("fullscreen"),
+    exitFullscreen: tPreview("exitFullscreen"),
+    close: tPreview("close"),
+  }), [tPreview]);
 
   const need = neededPlugins(children);
   // Read from what is already downloaded on every render, not seeded once into
@@ -221,9 +250,12 @@ export function Markdown({ children, isStreaming, chatId, sources }: { children:
   // once final) reaches them through `LiveContext` below, NOT through this
   // factory: a new `components` object can only reach Streamdown by remounting it.
   const components = useMemo<Components | undefined>(
-    () => (chatId || citeKey ? makeWorkspaceComponents(chatId, sources) : undefined),
+    () => {
+      const base = chatId || citeKey ? makeWorkspaceComponents(chatId, sources) : undefined;
+      return reply ? { ...base, table: ReplyTable } : base;
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `sources` is represented by citeKey (content identity, not reference)
-    [chatId, citeKey],
+    [chatId, citeKey, reply],
   );
 
   // Citation links ([N] -> source url; the a-override above upgrades them to
@@ -259,6 +291,7 @@ export function Markdown({ children, isStreaming, chatId, sources }: { children:
         isAnimating={isStreaming}
         animated={ANIMATED}
         controls={STREAMDOWN_CONTROLS}
+        lineNumbers={false}
         plugins={plugins}
         remarkPlugins={remarkPlugins}
         components={components}

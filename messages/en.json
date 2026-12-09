@@ -1,5 +1,7 @@
 {
   "common": {
+    "decrease": "Decrease",
+    "increase": "Increase",
     "skipToContent": "Skip to content",
     "save": "Save",
     "saving": "Saving…",
@@ -192,79 +194,12 @@
     },
     "panel": {
       "showEarlier": "Show earlier messages",
-      "greeting": "What can I help with?",
       "sendFailed": "Failed to send message",
       "recent": "Recent",
-      "getToWork": {
-        "header": "Get to work with",
-        "types": {
-          "pdf": "PDFs",
-          "spreadsheet": "Spreadsheets",
-          "document": "Documents",
-          "image": "Images"
-        },
-        "pdf": {
-          "extractText": {
-            "label": "Extract the text",
-            "prompt": "Extract the text from the PDF I'll attach: "
-          },
-          "fillForm": {
-            "label": "Fill in a form",
-            "prompt": "Fill in the form fields in the PDF I'll attach: "
-          },
-          "toWord": {
-            "label": "Convert to Word",
-            "prompt": "Convert the PDF I'll attach into an editable Word document."
-          }
-        },
-        "spreadsheet": {
-          "analyze": {
-            "label": "Analyze the data",
-            "prompt": "Analyze the spreadsheet I'll attach and summarize the key trends: "
-          },
-          "chart": {
-            "label": "Build a chart",
-            "prompt": "Build a clear chart from the spreadsheet I'll attach."
-          },
-          "clean": {
-            "label": "Clean up the data",
-            "prompt": "Clean up and tidy the data in the spreadsheet I'll attach."
-          }
-        },
-        "document": {
-          "summarize": {
-            "label": "Summarize it",
-            "prompt": "Summarize the document I'll attach: "
-          },
-          "translate": {
-            "label": "Translate it",
-            "prompt": "Translate the document I'll attach into "
-          },
-          "reformat": {
-            "label": "Make it look clean",
-            "prompt": "Reformat the document I'll attach to look clean and professional."
-          }
-        },
-        "image": {
-          "ocr": {
-            "label": "Pull out the text",
-            "prompt": "Extract the text from the image I'll attach: "
-          },
-          "removeBg": {
-            "label": "Remove the background",
-            "prompt": "Remove the background from the image I'll attach."
-          },
-          "resize": {
-            "label": "Resize or convert",
-            "prompt": "Resize or convert the image I'll attach: "
-          }
-        }
-      },
       "scrollDown": "Scroll to bottom",
       "newMessage": "New message",
       "conversation": "Conversation",
       "retry": "Retry",
-      "newChatInProject": "New branch in the project “{name}”",
       "importedFrom": "Imported from {service}",
       "steerQueued": "Add to the current reply",
       "queuedHint": "{count, plural, one {Sends} other {Send}} when the reply finishes",
@@ -315,7 +250,6 @@
       "deleteDescription": "This will permanently delete “{title}” and all its messages.",
       "options": "Branch actions",
       "share": "Share",
-      "moveToProject": "Move to project",
       "updateFailed": "Couldn't save that change",
       "deleteFailed": "Couldn't delete the branch"
     },
@@ -551,10 +485,6 @@
       "exitFullscreen": "Exit fullscreen",
       "copy": "Copy",
       "copied": "Copied",
-      "copyTable": "Copy table",
-      "copyTableAs": "Copy table as {format}",
-      "downloadTable": "Download table",
-      "downloadTableAs": "Download table as {format}",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "zoomReset": "Actual size",
@@ -643,7 +573,12 @@
       "showLess": "Show less",
       "truncated": "Showing {shown, number} of {total, number} characters",
       "openFile": "Open {name}",
-      "stoppedAtStep": "Stopped at step {step}"
+      "stoppedAtStep": "Stopped at step {step}",
+      "stoppedAtStart": "Stopped right at the start",
+      "savedSoFar": "What was done is saved",
+      "cancelBranch": "Cancel the branch",
+      "cancelBranchFailed": "Couldn't cancel the branch. Please try again.",
+      "providerSaid": "What the model service answered"
     },
     "notice": {
       "modality": {
@@ -681,8 +616,10 @@
       "adminOnly": "Only an administrator sees this"
     },
     "reply": {
-      "docTitle": "Reply",
-      "docMeta": "Document · {minutes, plural, one {# min} other {# min}} read"
+      "docTitle": "Full reply",
+      "docMeta": "Document · {minutes, plural, one {# min} other {# min}} read",
+      "tableName": "Table",
+      "openTable": "Open the table · {rows, plural, one {# row} other {# rows}}"
     },
     "message": {
       "expand": "Show all",
@@ -866,50 +803,7 @@
       "nothingImported": "Nothing to import — every file was skipped (too large or not syncable).",
       "downloadZip": "Download as zip"
     },
-    "copySuffix": "(copy)",
-    "greetings": {
-      "morning-1": "Good morning! Where do we start?",
-      "morning-2": "Morning. What are we working on?",
-      "morning-3": "Coffee still warm? Let's get to it",
-      "morning-name-1": "Morning, {name}! Up and at it?",
-      "morning-name-2": "New day. What's on your plate, {name}?",
-      "afternoon-1": "Good afternoon! How can I help?",
-      "afternoon-2": "Midday mark. Keeping the pace?",
-      "afternoon-3": "What's next on the list?",
-      "afternoon-name-1": "Good to see you, {name}. What's up?",
-      "afternoon-name-2": "Day's in full swing — carry on, {name}?",
-      "evening-1": "Good evening! What are we working on?",
-      "evening-2": "Day's winding down. Wrapping up?",
-      "evening-3": "Quiet evening. What are we solving?",
-      "evening-name-1": "Evening already — final touches, {name}?",
-      "evening-name-2": "Good evening, {name}. How can I help?",
-      "night-1": "Still up? I'm here",
-      "night-2": "Night shift? Let's go",
-      "night-3": "Late hour. I'm in no hurry",
-      "night-name-1": "City's asleep, {name}'s not. I'm with you",
-      "monday-1": "Fresh week. Where do we begin?",
-      "monday-2": "Easy start to the week",
-      "monday-name": "Monday — set the pace, {name}?",
-      "friday-1": "It's Friday! Let's wrap things up?",
-      "friday-2": "Home stretch of the week. What's left?",
-      "friday-eve": "Week's behind us. Powering down?",
-      "weekend-1": "Weekend, and here you are. Respect — how can I help?",
-      "weekend-2": "Easy weekend. What's on the agenda?",
-      "weekend-night": "Weekend night and we're working?",
-      "winter-morning": "Frosty morning. Warm in here — shall we begin?",
-      "winter-evening": "Winter evening — cosy work time",
-      "spring": "Spring outside. Time for fresh ideas",
-      "summer": "Summer's calling, work's waiting. Shall we?",
-      "autumn-evening": "Autumn evening — perfect for quiet work",
-      "friday-night": "Friday night, still working. That's a sport now",
-      "sunday-evening": "Sunday evening. Spinning up for the week?",
-      "winter-monday-morning": "Winter Monday. The hard part's done — easy from here",
-      "summer-friday-eve": "Summer Friday, and here you are. Quick wrap-up?",
-      "deep-night-name": "Weeknight this late, and {name} won't quit",
-      "minimal-1": "How can I help?",
-      "minimal-2": "I'm listening",
-      "minimal-3": "Which document shall we open?"
-    }
+    "copySuffix": "(copy)"
   },
   "branches": {
     "title": "Branches",
@@ -942,6 +836,16 @@
   "conversation": {
     "main": "Main conversation",
     "placeholderProject": "Write in {name}",
+    "empty": {
+      "title": "What shall we do?",
+      "project": "Files, branches and notes of “{name}” gather here.",
+      "doc": "Draft a document",
+      "docPrompt": "Draft a document: ",
+      "table": "Go through a spreadsheet",
+      "tablePrompt": "Go through the spreadsheet I'll attach and sum up what matters.",
+      "web": "Search the web",
+      "webPrompt": "Search the web for: "
+    },
     "digest": {
       "title": "While you were away",
       "untitled": "Untitled branch",
@@ -950,7 +854,8 @@
       "done": "{name} is ready"
     },
     "header": {
-      "personal": "Personal",
+      "home": "Main",
+      "projectSettings": "{name} — project settings",
       "switchChannel": "Switch channel",
       "views": "Views",
       "conversation": "Conversation",
@@ -1047,20 +952,6 @@
       "blockedTask": "A conversation in this project is still working. Wait for the reply to finish.",
       "blockedSync": "A folder in this project is still syncing. Try again in a moment."
     },
-    "move": {
-      "title": "Move to project",
-      "subtitle": "Choose where to move this branch.",
-      "removeFromProject": "Remove from project",
-      "noProjects": "No projects yet.",
-      "toNone": "The branch will get a fresh, empty workspace.",
-      "fromNone": "This branch's files will be copied into “{name}”'s workspace.",
-      "betweenProjects": "The branch will move to “{to}” and work with its files. “{from}”'s shared files stay in “{from}”.",
-      "blockedTask": "This branch is still working. Wait for the reply to finish.",
-      "error": "Could not move the branch.",
-      "moved": "Branch moved",
-      "foldersLeftBehind": "Branch moved. {count, plural, one {The folder {folders} stayed behind: the project already has a folder with that name. Attach it again from the “+” menu if you need it here.} other {These folders stayed behind: {folders}. The project already has folders with those names. Attach them again from the “+” menu if you need them here.}}",
-      "moveButton": "Move"
-    },
     "emptyHint": "Create one to keep the branches and files of a topic together.",
     "loadError": "Couldn't load your projects",
     "loadErrorHint": "Check your connection and try again."
@@ -1068,13 +959,14 @@
   "settings": {
     "title": "Settings",
     "notifications": {
-      "inApp": "In Capka",
-      "inAppHint": "A branch waiting for your decision is marked in the sidebar.",
-      "always": "Always",
+      "decision": "When your decision is needed",
+      "decisionHint": "A branch waiting for you shows in the sidebar — Capka won't go on without your answer.",
       "telegram": "Copy to Telegram",
       "telegramOn": "Questions and approvals from your conversations also arrive in Telegram.",
+      "telegramOnAs": "Questions and approvals from your conversations also arrive in Telegram, at @{username}.",
       "telegramOff": "Link Telegram to get questions and approvals there too.",
-      "on": "On",
+      "telegramUnavailable": "Telegram isn't set up in Capka yet.",
+      "change": "Change",
       "connect": "Link",
       "automations": "Automations",
       "automationsHint": "Each automation decides when it reports and whether to Telegram.",
@@ -1203,7 +1095,7 @@
         "ask": "Asks each time"
       },
       "tierLabel": "Spend tier",
-      "defaultTier": "Instance default",
+      "defaultTier": "Default for everyone",
       "tierUpdated": "Spend tier updated",
       "usageTitle": "Usage",
       "window5h": "Last 5 hours",
@@ -1233,7 +1125,7 @@
       "suspended": "Access suspended",
       "reactivate": "Reactivate access",
       "reactivated": "Access reactivated",
-      "defaultTierNamed": "Instance default — currently {name}",
+      "defaultTierNamed": "Default for everyone — currently {name}",
       "openUsage": "See this person's usage",
       "workloadLabel": "Branches and projects",
       "workloadValue": "{chats} · {projects}",
@@ -1251,8 +1143,6 @@
       "appearance": "Appearance",
       "theme": "Theme",
       "registration": "Registration",
-      "about": "About",
-      "aboutDesc": "Capka is open-source software",
       "openSource": "Open source under the <license>AGPL-3.0</license> license.",
       "sourceCode": "Source on GitHub",
       "version": "Version {version}",
@@ -1393,8 +1283,8 @@
         "codeExpires": "Code expires in 5 minutes",
         "doneRefresh": "Done / Refresh status",
         "generateCode": "Generate link code",
-        "configureFirstAdmin": "Add the bot token in",
-        "configureFirstAdminLink": "Integrations settings",
+        "configureFirstAdmin": "Add the bot token in Capka administration,",
+        "configureFirstAdminLink": "under Rules.",
         "configureFirstUser": "Not set up yet. Ask your administrator to connect Telegram."
       }
     },
@@ -1404,7 +1294,7 @@
       "reservedPct": "+{pct}% reserved",
       "details": "Details",
       "reached": "Limit reached",
-      "hint": "Shows how much of your shared-key budget you've used.",
+      "hint": "How much of your limit is already used.",
       "window": {
         "h5": "Last 5 hours",
         "d7": "Last 7 days",
@@ -1418,8 +1308,8 @@
       "saveFailed": "Couldn't save",
       "loadError": "Couldn't load these settings. Please refresh the page.",
       "mode": {
-        "title": "Provider key mode",
-        "desc": "Decides whether users run on the admin's shared key, their own, or both",
+        "title": "Whose key is used",
+        "desc": "Whether people work on the shared key, their own, or either",
         "shared_plus_own": {
           "label": "Shared + own",
           "desc": "The admin key is the default for everyone. Users may add their own and run on it."
@@ -1435,11 +1325,11 @@
       },
       "limits": {
         "title": "Shared-key spending limits",
-        "desc": "Per-user budget across three windows. Leave a field empty for no limit. Own keys are never limited.",
-        "hint": "Amounts in $. When a window is exhausted, new requests are blocked while running ones finish.",
+        "desc": "How much one person may spend in each period. Own keys are never limited.",
+        "hint": "Amounts in dollars. When a limit is used up, new requests are blocked while running ones finish.",
         "ownOnlyTitle": "Nothing to limit here",
         "ownOnlyNote": "In own-only mode there's no shared key, so limits don't apply. Switch the key mode above to set them.",
-        "empty": "Empty means no limit",
+        "none": "No limit",
         "window": {
           "h5": "Last 5 hours",
           "d7": "Last 7 days",
@@ -1447,9 +1337,9 @@
         }
       },
       "budget": {
-        "label": "Instance monthly budget",
+        "label": "Monthly budget for everyone",
         "placeholder": "No budget",
-        "hint": "The organization's whole shared-key bill. When set, Analytics warns if the monthly projection goes over. Leave empty for none."
+        "hint": "The organization's whole shared-key bill. If the month's projection goes over it, a warning shows here."
       }
     },
     "connections": {
@@ -1497,8 +1387,6 @@
       "connectionFailed": "Connection failed: {error}",
       "saved": "Provider saved and set as active",
       "saveError": "Could not save provider settings. Please check your API key and try again.",
-      "modelFilter": "Model filter",
-      "modelFilterDesc": "Limits for users on your shared key. Your own access is unaffected.",
       "minContext": "Minimum context window",
       "minContextHint": "Models with a smaller context window aren't shown to users.",
       "tokensK": "{value}k tokens",
@@ -1540,9 +1428,21 @@
       "defaultBadge": "Default",
       "disabledBadge": "Off",
       "noContextFloor": "no lower limit",
+      "peopleSee": "What people see",
+      "peopleSeeDesc": "People pick a model by its name only. Keys, prices and limits are visible to you alone.",
+      "sumModels": "Models on the shared key",
+      "sumAll": "Every model of the connected services",
+      "sumLongOnly": "Only models that handle long conversations",
+      "sumPriceCap": "with a price limit",
+      "sumNoPriceCap": "no price limit",
+      "sumCompact": "long conversations are condensed sooner to save money",
+      "advanced": "Advanced",
       "own": {
         "title": "Your own AI key",
-        "desc": "Add your own key to use your account with the AI service instead of the shared one. Only you can see it."
+        "desc": "Add your own key to use your account with the AI service instead of the shared one. Only you can see it.",
+        "add": "Add key",
+        "empty": "No key of your own",
+        "emptyHint": "Add a key if you want to work through your own account with the AI service."
       }
     },
     "usage": {
@@ -1625,6 +1525,8 @@
       "toggleAria": "Toggle {name}",
       "add": "Add",
       "addPersonal": "Personal skill",
+      "addSkill": "Add skill",
+      "libraryHint": "Ready instructions the assistant picks up when they fit.",
       "addShared": "Shared skill",
       "addSuccess": "Added “{name}”",
       "addFailed": "Couldn't add the skill",
@@ -1643,7 +1545,7 @@
       },
       "noMatches": "Nothing matches “{query}”",
       "emptyTitle": "No skills of your own yet",
-      "emptyHint": "Skills are reusable instructions the assistant loads when they fit a task. Upload your own here — skills that come with plugins are managed on the Plugins tab.",
+      "emptyHint": "A skill is a ready instruction the assistant picks up when it fits.",
       "summary": "{enabled} of {total} enabled",
       "noDescriptionHint": "No description. Add one so the assistant knows when to use this.",
       "deleted": "Deleted “{name}”",
@@ -1656,7 +1558,7 @@
         "loadError": "Couldn't load installed plugins",
         "actionFailed": "Something went wrong. Try again.",
         "empty": "No plugins installed yet",
-        "emptyHint": "A plugin bundles skills and connectors together. Browse the marketplace to add one.",
+        "emptyHint": "A plugin bundles skills and connectors into one set.",
         "counts": "{skills, plural, one {# skill} other {# skills}} · {connectors, plural, one {# connector} other {# connectors}}",
         "by": "by {author}",
         "enable": "Enable",
@@ -1761,7 +1663,7 @@
     },
     "automations": {
       "title": "Automations",
-      "subtitle": "Scheduled agent runs that fire on their own, without a conversation open.",
+      "subtitle": "Tasks the assistant runs on its own on a schedule, even with the conversation closed.",
       "chatHint": "Ask the assistant to set one up, e.g. “Every Monday at 9am, prepare the weekly summary.”",
       "loadError": "Couldn't load automations",
       "emptyTitle": "No automations yet",
@@ -1773,7 +1675,7 @@
         "overdue": "Not running"
       },
       "nextRun": "Next: {when}",
-      "overdueHint": "This run is overdue — the background worker may not be running. Contact your admin if it doesn't recover.",
+      "overdueHint": "This run is overdue. If it stays that way, let your admin know.",
       "lastRun": "Last ran {when}",
       "openLastRun": "Open last run",
       "toggleAria": "Toggle {name}",
@@ -1790,6 +1692,7 @@
       "promptLabel": "What to do",
       "promptHint": "The instruction the assistant runs from scratch on every occurrence.",
       "scheduleLabel": "When to run",
+      "freqLabel": "How often",
       "freq": {
         "daily": "Daily",
         "weekly": "Weekly",
@@ -1845,7 +1748,7 @@
         "always": "Always",
         "whenNeeded": "Only when there is something to report",
         "alwaysHint": "Every run sends its reply and marks the branch unread.",
-        "whenNeededHint": "A run that found nothing new ends silently. Works best with one ongoing branch, so the agent remembers the previous check."
+        "whenNeededHint": "A run that found nothing new ends silently. Works best with one ongoing branch, so the assistant remembers the previous check."
       },
       "quietToday": "Quiet today: {n}",
       "deliverTelegramLabel": "Also send to Telegram",
@@ -1853,7 +1756,7 @@
       "runWhen": {
         "label": "Only run when…",
         "placeholder": "e.g. only when the event is a failed payment over 100 EUR",
-        "hint": "Optional. Before each run a quick model call checks this condition against the current time and the incoming event, and skips the run when it does not hold. “Run now” ignores it.",
+        "hint": "Optional. Before each run the assistant briefly checks this condition and skips the run when it does not hold. “Run now” ignores it.",
         "rowLabel": "Only when: {condition}"
       },
       "skipped": "Skipped {when}: {reason}",
@@ -1928,7 +1831,7 @@
       "deleted": "Connector removed",
       "deleteFailed": "Couldn't remove the connector",
       "empty": "No connectors yet",
-      "emptyHint": "A connector lets the assistant reach another tool — add one above to get started.",
+      "emptyHint": "A connector lets the assistant reach another tool, such as Notion or GitHub.",
       "toggleAria": "Toggle {name}",
       "delete": "Remove connector",
       "health": {
@@ -2159,7 +2062,7 @@
       "networkNote": "Private and internal addresses stay blocked either way.",
       "folders": "Folders",
       "foldersDesc": "Real folders the assistant may read, beyond each conversation's own workspace.",
-      "sandboxOffNote": "Folder access lives in the sandbox, which is currently off for this instance.",
+      "sandboxOffNote": "Folder access works through the sandbox, which is currently off on this server.",
       "sandboxOffLinkRules": "Turn it on in Rules"
     },
     "updates": {

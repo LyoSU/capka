@@ -1,4 +1,5 @@
 import { read, SSF, utils, type CellObject, type WorkSheet } from "xlsx";
+import { readNumber } from "./sheet-view";
 
 /**
  * A spreadsheet reduced to what the in-app table draws: formatted text per cell,
@@ -38,29 +39,9 @@ export type SheetModel = {
   totalCols: number;
 };
 
-/** The value of a CSV cell written as a number, in the forms this audience types:
- *  "1 420 000", "12,5", "1,234.56", "−4%". The text stays what is shown; the value
- *  only sorts and aligns. Undefined for what merely looks numeric: an ID or code
- *  with a leading zero ("007"), a date ("01.02.2023", "1.2.2023"), a phone
- *  ("+380 67 123 45 67"), a bare "+5". */
-export function parseNumber(text: string): number | undefined {
-  const m = /^([-+−]?)([\d   .,]*\d)(%?)$/.exec(text.trim());
-  if (!m) return;
-  const [, sign, body, pct] = m;
-  const dots = body.split(".").length - 1;
-  const commas = body.split(",").length - 1;
-  // Both marks: the later one is the decimal. One mark once: the decimal ("12,5"
-  // in Ukrainian, "12.5" in English). One mark repeated: thousands ("1.234.567").
-  const dec = dots && commas ? body[Math.max(body.lastIndexOf("."), body.lastIndexOf(","))] : dots === 1 ? "." : commas === 1 ? "," : "";
-  const at = dec ? body.lastIndexOf(dec) : body.length;
-  const int = body.slice(0, at);
-  const frac = body.slice(at + 1);
-  const group = /\D/.exec(int)?.[0];
-  if (group ? !int.split(group).every((g, i) => (i ? g.length === 3 : g.length <= 3) && /^\d+$/.test(g)) : !/^\d+$/.test(int)) return;
-  if (/^0\d/.test(int) || (dec && !/^\d+$/.test(frac)) || (sign === "+" && !dec && !pct)) return;
-  const n = Number(int.replace(/\D/g, "") + (dec ? `.${frac}` : ""));
-  return sign === "-" || sign === "−" ? -n : n;
-}
+/** The value of a CSV cell written as a number (see readNumber). The text stays
+ *  what is shown; the value only sorts and aligns. */
+export const parseNumber = (text: string): number | undefined => readNumber(text)?.n;
 
 /** Whether the first row names the columns: at least two filled cells, every one
  *  plain text that is not a number, no merge in it, and data below it. A wrong

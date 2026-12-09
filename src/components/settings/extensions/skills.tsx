@@ -22,7 +22,7 @@ const SEARCH_FROM = 8;
  * Skills: ready instructions the assistant picks up when they fit. Two lists — the
  * person's own and the ones the team added — each on one paper group.
  */
-export function SkillsSection({ mode, title }: { mode: Mode; title?: string }) {
+export function SkillsSection({ mode, title, description }: { mode: Mode; title?: string; description?: string }) {
   const t = useTranslations("settings.skills");
   const tc = useTranslations("common");
   const s = useSkills(mode);
@@ -67,12 +67,12 @@ export function SkillsSection({ mode, title }: { mode: Mode; title?: string }) {
     ) : (
       <Button variant="fill" size="dense" disabled={s.uploading} onClick={() => pick("user")}>
         <Upload />
-        {t("addPersonal")}
+        {t("addSkill")}
       </Button>
     );
 
   return (
-    <Section title={title} action={add} footnote={s.skills.length > 0 ? t("summary", { enabled: s.skills.filter((k) => k.enabled).length, total: s.skills.length }) : undefined}>
+    <Section title={title} description={description} action={add} footnote={s.skills.length > 0 ? t("summary", { enabled: s.skills.filter((k) => k.enabled).length, total: s.skills.length }) : undefined}>
       <input
         ref={file}
         type="file"
