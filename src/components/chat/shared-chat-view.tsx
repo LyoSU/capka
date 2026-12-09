@@ -8,6 +8,7 @@ import { MessagesSquare } from "lucide-react";
 import { toast } from "sonner";
 
 import { ChatMessage } from "@/components/chat/message";
+import { PreviewProvider } from "@/components/chat/file-preview";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ClawMark } from "@/components/brand/claw-mark";
 import { Button } from "@/components/ui/button";
@@ -76,21 +77,24 @@ export function SharedChatView({
         )}
       </header>
 
-      <main className="flex-1 overflow-y-auto pb-24 pt-6">
-        <div className="mx-auto max-w-3xl lg:max-w-4xl">
-          {/* A conversation can be published before anything is said in it, and
-              the header alone over blank space reads as a page that failed. */}
-          {messages.length === 0 && <EmptyState icon={MessagesSquare} title={t("noMessages")} />}
-          {messages.map((m) => {
-            const msg = m as { id: string; role: string };
-            return (
-              <div key={msg.id} data-role={msg.role}>
-                <ChatMessage message={msg as never} />
-              </div>
-            );
-          })}
-        </div>
-      </main>
+      {/* The reader, for a long reply's document card: it opens over the page here. */}
+      <PreviewProvider>
+        <main className="flex-1 overflow-y-auto pb-24 pt-6">
+          <div className="mx-auto max-w-3xl lg:max-w-4xl">
+            {/* A conversation can be published before anything is said in it, and
+                the header alone over blank space reads as a page that failed. */}
+            {messages.length === 0 && <EmptyState icon={MessagesSquare} title={t("noMessages")} />}
+            {messages.map((m) => {
+              const msg = m as { id: string; role: string };
+              return (
+                <div key={msg.id} data-role={msg.role}>
+                  <ChatMessage message={msg as never} />
+                </div>
+              );
+            })}
+          </div>
+        </main>
+      </PreviewProvider>
     </div>
   );
 }

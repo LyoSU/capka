@@ -125,7 +125,6 @@ export default function ModelsSection() {
             <SettingRow id="aux-model" title={t("auxModel")} hint={t("auxModelHint")}>
               <ModelPicker
                 variant="field"
-                isAdmin
                 className="max-w-sm"
                 value={auxModel.value}
                 onChange={async (ref) => {

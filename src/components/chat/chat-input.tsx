@@ -79,8 +79,6 @@ interface ChatInputProps {
   /** Bumped when something outside wrote into the composer: take the focus, caret at the end. */
   focusSignal?: number;
   model?: ComposerModel;
-  /** @deprecated Ignored: model and depth live in the "+" menu now (see `model`). */
-  leading?: ReactNode;
   /** A sentence the composer has to say about itself (the model is gone, its connection is down), above the row. */
   notice?: ReactNode;
   /** Refuses sending (Enter and the button) but not typing, so the draft survives. */

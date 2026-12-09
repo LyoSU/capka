@@ -34,8 +34,7 @@ describe("mobile viewport", () => {
   it("gives every dashboard page a scroller, or delegates to a layout that has one", () => {
     // A page under a route group whose layout scrolls (settings) is covered by it;
     // the chat routes hand the whole pane to ChatPanel, which scrolls internally.
-    // The @modal slot renders a sheet over the page, never the pane itself.
-    const covered = /\/settings\/|\/chat\/|\/@modal\//;
+    const covered = /\/settings\/|\/chat\//;
     const pages = walk(DASHBOARD).filter((f) => /\/page\.tsx$/.test(f) && !covered.test(f));
     const unscrollable = pages.filter((f) => {
       const src = readFileSync(f, "utf8");
@@ -46,7 +45,7 @@ describe("mobile viewport", () => {
       // `<ProjectDialog>` a /projects page renders alongside its (unscrollable)
       // list, which is how this assertion first passed against the bug.
       // ChatView renders ChatPanel; BranchList scrolls itself.
-      return !/overflow-y-auto|overflow-auto/.test(src) && !/<ProjectHub\b|<ChatPanel\b|<ChatView\b|<BranchList\b/.test(src);
+      return !/overflow-y-auto|overflow-auto/.test(src) && !/<ChatPanel\b|<ChatView\b|<BranchList\b/.test(src);
     });
     expect(unscrollable).toEqual([]);
   });

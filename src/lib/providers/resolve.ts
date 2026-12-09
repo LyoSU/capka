@@ -215,7 +215,7 @@ export async function resolveUserModelInfo(userId: string, requestModel?: string
     modelId = requestModel ? parseModelId(requestModel, config.provider).modelId : (config.defaultModel ?? undefined);
   }
 
-  if (!modelId) throw new ValidationError("No default model set. Configure one in Settings → Connections.");
+  if (!modelId) throw new ValidationError("No default model set. Configure one in Admin → Models and keys.");
 
   // Budget guard: when spending a SHARED (admin) key, the admin's max-price cap
   // is enforced here too — not just hidden in the picker — so a stale or

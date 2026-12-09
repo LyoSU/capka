@@ -226,7 +226,6 @@ export function ProviderDialog({
           <Field label={t("model")}>
             <ModelPicker
               variant="field"
-              isAdmin={isAdmin}
               value={model}
               onChange={setModel}
               {...pickerSource}

@@ -10,7 +10,7 @@ vi.mock("@/lib/chat/secrets", () => ({
     pairs.reduce((t, [name, v]) => t.split(v).join(`[${name}]`), text),
 }));
 
-import { jobNoticeText, noticeOutcome, probeJob, JOB_FOLLOWUP_CHAIN_MAX, BRANCH_SUMMARY_CHARS } from "../background-jobs";
+import { jobNoticeText, noticeBranches, noticeOutcome, probeJob, JOB_FOLLOWUP_CHAIN_MAX, BRANCH_SUMMARY_CHARS } from "../background-jobs";
 import { SandboxError } from "@/lib/errors";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -40,6 +40,16 @@ describe("jobNoticeText", () => {
     expect(text).toContain("Background jobs you started have ended");
     expect(text).toContain("exit code 2 (failed)");
     expect(text).toContain("STILL RUNNING");
+  });
+});
+
+describe("noticeBranches", () => {
+  it("lists only the branch rows, by their chat id, for the transcript's link line", () => {
+    expect(noticeBranches([
+      { jobId: "br_1", command: "Compare suppliers", result: { outcome: "branch", state: "done", summary: "B wins" } },
+      { jobId: "j1", command: "make", result: { outcome: "done", exitCode: 0 } },
+    ])).toEqual([{ id: "br_1", title: "Compare suppliers" }]);
+    expect(noticeBranches([{ jobId: "j1", command: "make", result: { outcome: "done" } }])).toBeUndefined();
   });
 });
 

@@ -123,6 +123,12 @@ export function jobNoticeText(rows: { jobId: string; command: string; result: un
   );
 }
 
+/** The branches a notice reports on, as `{ id, title }` for the transcript's link line. */
+export function noticeBranches(rows: { jobId: string; command: string; result: unknown }[]) {
+  const out = rows.filter((r) => (r.result as JobResult | null)?.outcome === "branch").map((r) => ({ id: r.jobId, title: r.command }));
+  return out.length ? out : undefined;
+}
+
 /** The outcome the transcript row summarizes: the one that most needs the person's
  *  attention when several jobs ended together. */
 export function noticeOutcome(rows: { result: unknown }[]): JobOutcome {
@@ -297,7 +303,8 @@ export async function dispatchChat(chatId: string): Promise<void> {
       await tx.insert(messages).values({
         id: messageId, chatId, parentId: cur.activeLeafId, role: "user",
         content: jobNoticeText(rows), platform: "job", untrustedIngress: true,
-        metadata: { jobNotice: { outcome: noticeOutcome(rows), count: rows.length } },
+        // A branch's row carries its chat id as `jobId`: the transcript links the report to it.
+        metadata: { jobNotice: { outcome: noticeOutcome(rows), count: rows.length, branches: noticeBranches(rows) } },
       });
       await tx.update(chats).set({ activeLeafId: messageId, updatedAt: new Date() }).where(eq(chats.id, chatId));
       await tx.update(backgroundJobs).set({ status: "delivered" })

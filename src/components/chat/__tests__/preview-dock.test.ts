@@ -86,11 +86,26 @@ describe("a file opened from the chat brings the column with it", () => {
     expect(panel).toMatch(/storageKey: "capka\.layout\.reader"/);
     // The ceiling is the row minus the chat's floor; the file list no longer lives
     // in this column (it is the header's sheet), so there is one width, not two.
-    expect(panel).toMatch(/- CHAT_FLOOR -/);
+    expect(panel).toMatch(/return \(row\?\.width \?\? window\.innerWidth\) - CHAT_FLOOR - \d+;/);
+    expect(Number(/const CHAT_FLOOR = (\d+);/.exec(panel)?.[1])).toBeGreaterThanOrEqual(360);
     expect(panel).toMatch(/maxWidth: room,/);
+    // A table takes all the room there is, and still only that room.
+    expect(panel).toMatch(/"--reader-w": wide \? `\$\{Math\.max\(READER_MIN, room\(\)\)\}px`/);
+    // No reading width left beside the floor: the file goes full-window instead of
+    // squeezing the conversation, on open and on every resize.
+    expect(panel).toMatch(/if \(room\(\) < READER_MIN\) maximize\?\.\(\);/);
+    expect(panel).toMatch(/window\.addEventListener\("resize", check\)/);
     // …which is honest only because the branches panel steps aside while reading.
     expect(panel).toMatch(/data-reading=\{open && preview && !isMobile/);
     expect(read("src/app/globals.css")).toMatch(/\[data-reading\] ~ aside \{ display: none; \}/);
+  });
+
+  it("a long reply's document card opens the reader, with its text in memory", () => {
+    const card = read("src/components/chat/conversation/reply-doc-card.tsx");
+    expect(card).toMatch(/open\(\[\{ path: `\$\{name\}\.md`, name: `\$\{name\}\.md`, chatId, text \}\], 0\)/);
+    expect(card).not.toMatch(/Dialog/);
+    // …which the reader reads as it is, never from the workspace.
+    expect(read("src/components/chat/reader/load.tsx")).toMatch(/if \(file\.text != null\) return setLoaded\(\{ state: "ok", text: file\.text \}\);/);
   });
 
   it("the HTML preview runs scripts with no network, forms, popups or same-origin", () => {

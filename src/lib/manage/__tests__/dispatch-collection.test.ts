@@ -58,11 +58,11 @@ describe("manage/dispatch collections", () => {
   });
 
   it("surfaces settingsPath so the card can link to the full settings page (#12)", async () => {
-    const { collection } = memCollection({ settingsPath: "/settings/skills?tab=connectors" });
+    const { collection } = memCollection({ settingsPath: "/settings/connectors" });
     const reg = createRegistry([], [collection]);
     const res = await dispatch(reg, ctx(), { action: "get", target: "mcp" });
     if (res.status === "ok" && res.render === "collection") {
-      expect(res.data.settingsPath).toBe("/settings/skills?tab=connectors");
+      expect(res.data.settingsPath).toBe("/settings/connectors");
     } else {
       throw new Error("expected collection render");
     }

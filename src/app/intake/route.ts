@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   }
 
   const form = await req.formData().catch(() => null);
-  if (!form) return seeOther("/chat");
+  if (!form) return seeOther("/");
   const text = shareText({
     title: form.get("title") as string | null,
     text: form.get("text") as string | null,

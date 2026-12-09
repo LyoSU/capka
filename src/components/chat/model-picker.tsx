@@ -26,8 +26,6 @@ interface ModelPickerProps {
   compact?: boolean;
   /** Rendered under the list, inside the same surface. */
   extra?: React.ReactNode;
-  /** Kept for callers; the list no longer shows prices or other plumbing to anyone. */
-  isAdmin?: boolean;
   /** Configure mode: list models for these unsaved credentials. */
   provider?: ProviderName;
   apiKey?: string;

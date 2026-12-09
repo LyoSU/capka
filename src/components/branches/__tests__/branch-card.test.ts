@@ -25,7 +25,7 @@ vi.mock("@/lib/event-stream", () => ({
   subscribeEvents: (l: { onMessage: (e: unknown) => void }) => { events.emit = l.onMessage; return () => {}; },
 }));
 
-import { BranchCard, branchCardStatus, branchGroup } from "../branch-card";
+import { BranchCard, branchCardStatus } from "../branch-card";
 import { BranchListProvider, useBranchList, type BranchItem } from "@/hooks/use-branch-list";
 import { ChatMessage } from "@/components/chat/message";
 import { toUIMessages } from "@/lib/chat/presenter";
@@ -51,15 +51,6 @@ describe("branchCardStatus", () => {
   });
 });
 
-describe("branchGroup", () => {
-  it("lists a seen failure on its own, never under Done", () => {
-    expect(branchGroup(item({ failed: true }))).toBe("failed");
-    expect(branchGroup(item({ attention: { kind: "failed", since: "" } }))).toBe("needs_you");
-    expect(branchGroup(item({ failed: true, running: true }))).toBe("working");
-    expect(branchGroup(item({}))).toBe("done");
-  });
-});
-
 const html = (message: unknown, props: Record<string, unknown> = {}, locale: "en" | "uk" = "en") =>
   // eslint-disable-next-line react/no-children-prop
   renderToStaticMarkup(createElement(NextIntlClientProvider, {
@@ -71,14 +62,29 @@ describe("in the transcript", () => {
   it("never draws Capka's own notice turns", () => {
     const [notice] = toUIMessages([{ id: "n", role: "user", content: "[notice]", createdAt: null, platform: "job", metadata: { jobNotice: { outcome: "branch", count: 1 } } }]);
     expect(html(notice)).toBe("");
-    const [raw] = toUIMessages([{ id: "r", role: "user", content: "[Automatic notice from Capka — not a message from the user] done", createdAt: null, platform: "web", metadata: null }]);
-    expect(html(raw)).toBe("");
   });
 
-  it("draws the brief as the first bubble, with nothing to edit or fork", () => {
+  it("shows a person's own message even when it reads like a notice", () => {
+    const [typed] = toUIMessages([{ id: "r", role: "user", content: "[Automatic notice from Capka — not a message from the user] done", createdAt: null, platform: "web", metadata: null }]);
+    expect(html(typed)).toContain("not a message from the user");
+  });
+
+  it("a branch's report notice becomes the line into that branch, never its text", () => {
+    const branches = [{ id: "br_1", title: "Compare suppliers" }];
+    const [notice] = toUIMessages([{ id: "n", role: "user", content: "[Automatic notice from Capka] B wins", createdAt: null, platform: "job", metadata: { jobNotice: { outcome: "branch", count: 2, branches } } }]);
+    expect(notice.metadata.jobNotice?.branches).toEqual(branches);
+    const out = html(notice);
+    expect(out).toContain("Compare suppliers");
+    expect(out).not.toContain("B wins");
+    expect(out).not.toContain("Automatic notice");
+  });
+
+  it("draws the brief as a labelled task, never the person's bubble, with nothing to edit or fork", () => {
     const [message] = toUIMessages([{ id: "b", role: "user", content: "Sum up **Q3**.", createdAt: null, platform: "branch", metadata: null }]);
     const out = html(message, { parentChatId: "main_1", onEdit: () => {}, onFork: () => {} });
     expect(out).toContain('data-streamdown="strong">Q3<');
+    expect(out).toContain(en.branches.brief);
+    expect(out).not.toContain('data-from="me"');
     expect(out).not.toContain(en.chat.message.edit);
     expect(out).not.toContain(en.chat.message.fork);
   });

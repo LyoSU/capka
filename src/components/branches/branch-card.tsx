@@ -3,65 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { StateGlyph } from "@/components/ui/status-pill";
-import type { BranchState } from "@/lib/branches/types";
 import { cn } from "@/lib/utils";
 import { branchState, useBranchListIfAny, type BranchItem } from "@/hooks/use-branch-list";
-
-/** Per state: the i18n leaf, the tint of the round badge and its glyph — a ring that
- *  turns while working, a dot that waits for you, a check once done. A failed reply
- *  waits in "needs you" until it is seen, then is listed under its own `failed`. */
-export const STATE = {
-  needs_you: {
-    key: "needsYou",
-    surface: "bg-state-need-surface",
-    text: "text-state-need",
-    glyph: <span className="size-2.5 rounded-full bg-current" />,
-  },
-  failed: {
-    key: "failed",
-    surface: "bg-fill",
-    text: "text-state-err",
-    glyph: <span className="flex size-[18px] items-center justify-center rounded-full border-2 border-current text-caption font-bold leading-none">!</span>,
-  },
-  working: {
-    key: "working",
-    surface: "bg-state-work-surface",
-    text: "text-state-work",
-    glyph: <span className="size-4 animate-spin rounded-full border-[2.5px] border-current border-t-transparent motion-reduce:animate-none" />,
-  },
-  done: {
-    key: "done",
-    surface: "bg-state-done-surface",
-    text: "text-state-done",
-    glyph: <Check className="size-4" strokeWidth={2.6} />,
-  },
-} as const satisfies Record<BranchState | "failed", unknown>;
 
 /** A failure waiting to be seen, or one already seen: it never turns into "done". */
 const failed = (chat: BranchItem, s = branchState(chat)) =>
   s === "needs_you" ? chat.attention?.kind === "failed" : s === "done" && !!chat.failed;
-
-/** The group a branch is listed under: a failure already seen no longer needs you,
- *  but it is not done either, so it gets a group of its own rather than sitting under
- *  "Done" with a failed badge. */
-export const branchGroup = (chat: BranchItem) => {
-  const s = branchState(chat);
-  return s === "done" && failed(chat, s) ? "failed" : s;
-};
-
-/** The round state badge; `className` sizes it (44px in a row, 20px in the palette). */
-export function BranchStateBadge({ chat, className }: { chat: BranchItem; className?: string }) {
-  const t = useTranslations("branches");
-  const s = branchState(chat);
-  const state = STATE[failed(chat, s) ? "failed" : s];
-  return (
-    <span role="img" aria-label={t(`status.${state.key}`)} className={cn("flex shrink-0 items-center justify-center rounded-full", state.surface, state.text, className)}>
-      {state.glyph}
-    </span>
-  );
-}
 
 /** The card's one status line, as an i18n key under `branches`. */
 export function branchCardStatus(chat: BranchItem | null): string {

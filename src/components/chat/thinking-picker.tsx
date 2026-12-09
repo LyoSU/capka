@@ -17,8 +17,7 @@ export function thinkingStops(provider?: string, reasoning?: boolean | null, eff
 /**
  * How hard the model thinks, in plain words — the full-width choice rows of the
  * design, each with the line that says what it costs. Renders nothing when the
- * model offers no real choice. `inline` is accepted for old callers; there is
- * only one presentation now, placed by its host (the composer's "+" menu).
+ * model offers no real choice. Placed by its host (the composer's "+" menu).
  */
 export function ThinkingPicker({
   value, onChange, provider, reasoning, efforts, disabled,
@@ -29,7 +28,6 @@ export function ThinkingPicker({
   reasoning?: boolean | null;
   efforts?: string[] | null;
   disabled?: boolean;
-  inline?: boolean;
 }) {
   const t = useTranslations("chat.thinking");
   const stops = thinkingStops(provider, reasoning, efforts);

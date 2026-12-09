@@ -36,7 +36,7 @@ import { sourcesFromOutput, type NumberedSource } from "@/lib/mcp/search-normali
 import { CitedSourcesFooter, CitationOrdinals, groupByUrl } from "./sources";
 import { citedSources } from "@/lib/chat/citations";
 import type { TurnWrite } from "@/lib/vault/turn-writes";
-import type { AuxRecord, WrapUpReason } from "@/lib/chat/contracts";
+import type { AuxRecord, MessageMeta, WrapUpReason } from "@/lib/chat/contracts";
 import { edited, undoRequest } from "@/lib/chat/memory-notice";
 import { AskCard } from "./ask-card";
 import { PlanChecklist } from "./plan-checklist";
@@ -1350,15 +1350,18 @@ function QuietRow({ reason, children }: { reason: string; children: ReactNode })
   );
 }
 
-/** A branch's opening task: the first bubble, in plain words (Chat mockup). The agent
- *  wrote it, so there is nothing to edit or fork; the header leads back. */
+/** A branch's opening task (Chat mockup). The conversation's agent wrote it and it may
+ *  quote what the agent read, so it is never drawn as the person's bubble: a quiet,
+ *  labelled well on the agent's side, with nothing to edit or fork; the header leads back. */
 function BranchBrief({ message }: { message: UIMessage }) {
+  const t = useTranslations("branches");
   const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
   return (
-    <div className="animate-message-in flex justify-end px-4 pt-3 pb-1.5 md:px-6">
-      <Bubble from="me" className="chat-prose break-words">
-        <div className="chat-prose-flush"><Markdown>{withHardBreaks(text)}</Markdown></div>
-      </Bubble>
+    <div className="animate-message-in px-4 pt-3 pb-1.5 md:px-6">
+      <div className="rounded-tile bg-fill px-4 py-3 break-words">
+        <p className="text-caption font-semibold text-muted-foreground">{t("brief")}</p>
+        <div className="chat-prose chat-prose-flush text-read"><Markdown>{withHardBreaks(text)}</Markdown></div>
+      </div>
     </div>
   );
 }
@@ -1666,18 +1669,18 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   );
 }
 
-/** Capka's own notice turns ("[Automatic notice from Capka — …]", a job or branch that
- *  ended) are stored as user-role rows so the agent can answer them, but nobody said
- *  them: they are never drawn. The agent's answer below carries the substance. */
-const NOTICE_PREFIX = "[Automatic notice from Capka";
-
 // Memoized: a keystroke or another message's token does not re-render the history.
 // Rows of a different kind branch here, in the hook-free wrapper.
 export const ChatMessage = memo(function ChatMessage(props: ChatMessageProps) {
-  const rowMeta = props.message.metadata as { compaction?: { summary: string }; quiet?: { reason: string }; jobNotice?: unknown; platform?: string; createdAt?: string | null } | undefined;
+  const rowMeta = props.message.metadata as { compaction?: { summary: string }; quiet?: { reason: string }; jobNotice?: MessageMeta["jobNotice"]; platform?: string; createdAt?: string | null } | undefined;
   if (rowMeta?.compaction) return <CompactionDivider summary={rowMeta.compaction.summary} createdAt={rowMeta.createdAt} />;
+  // A branch's report: never the notice itself, only the way into the branch, above the reply.
+  const reported = rowMeta?.jobNotice?.branches;
+  if (reported?.length) return <div className="px-4 md:px-6">{reported.map((b) => <BranchCard key={b.id} branchId={b.id} title={b.title} />)}</div>;
+  // Capka's own notice turns (a job or branch that ended) are user-role rows so the agent
+  // can answer them, but nobody said them. Known by where the server put them, never by
+  // their text: a person who types the same words still sees their message.
   if (rowMeta?.jobNotice || rowMeta?.platform === "job") return null;
-  if (props.message.role === "user" && props.message.parts.some((p) => p.type === "text" && p.text.trimStart().startsWith(NOTICE_PREFIX))) return null;
   if (rowMeta?.platform === "branch" && props.message.role === "user") return <BranchBrief message={props.message} />;
   if (rowMeta?.quiet) {
     return (

@@ -200,7 +200,7 @@ function ProjectSettingsDialog({ projectId, onClose }: { projectId: string; onCl
                 {/* Which model runs here is provider plumbing: admins only. */}
                 {isAdmin && (
                   <SettingRow title={t("form.defaultModel")} hint={t("form.defaultModelHint")}>
-                    <ModelPicker variant="field" isAdmin value={form.defaultModel} onChange={(v) => set("defaultModel", v)} placeholder={t("form.useGlobalDefault")} clearable />
+                    <ModelPicker variant="field" value={form.defaultModel} onChange={(v) => set("defaultModel", v)} placeholder={t("form.useGlobalDefault")} clearable />
                   </SettingRow>
                 )}
               </Group>

@@ -8,6 +8,9 @@ import { Segmented } from "@/components/ui/segmented";
 import { StatusPill, type State } from "@/components/ui/status-pill";
 import { useSidebar } from "@/components/ui/sidebar";
 import { ChannelMark } from "@/components/projects/channel";
+import { NavMark } from "@/components/projects/projects-nav";
+import { openProjectSettings } from "@/components/projects/project-settings";
+import { branchState, useBranchListIfAny } from "@/hooks/use-branch-list";
 import { ChatMenuButton } from "@/components/chat/chat-menu-button";
 import { FilesButton } from "@/components/chat/files-button";
 import type { useFolderSync } from "@/components/chat/use-folder-sync";
@@ -35,6 +38,10 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
   const tStatus = useTranslations("branches.status");
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
+  const tNav = useTranslations("nav");
+  const tp = useTranslations("projects");
+  // What "Branches" opens: this channel's branches, or all of them.
+  const waiting = (useBranchListIfAny()?.chats ?? []).filter((c) => (!projectId || c.projectId === projectId) && branchState(c) === "needs_you").length;
   const files = <FilesButton chatId={chatId} projectId={projectId} folderSync={folderSync} />;
   const name = projectName ?? t("personal");
   const bar = "glass pointer-events-auto flex min-h-bar min-w-0 items-center gap-1 rounded-bar px-1.5";
@@ -55,13 +62,21 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
             className="flex-1"
             value="conv"
             onChange={(k) => { if (k === "branches") router.push(projectId ? `/branches?project=${projectId}` : "/branches"); }}
-            options={[{ key: "conv", label: t("conversation") }, { key: "branches", label: t("branches") }]}
+            options={[
+              { key: "conv", label: t("conversation") },
+              { key: "branches", label: t("branches"), mark: waiting > 0 && <NavMark need label={tNav("branchesNeedYou", { count: waiting })} /> },
+            ]}
           />
         </div>
         {projectId ? (
           <div className={`${bar} w-full pl-3.5 max-md:hidden`}>
             <ChannelMark projectId={projectId} size="md" />
-            <h1 className="min-w-0 flex-1 truncate px-1.5 text-read font-semibold">{projectName}</h1>
+            {/* The channel's name is the way into its settings (name, instructions, delete). */}
+            <h1 className="flex min-w-0 flex-1">
+              <Button variant="ghost" title={tp("settingsTitle")} className="min-w-0 justify-start px-1.5 text-read font-semibold" onClick={() => openProjectSettings(projectId)}>
+                <span className="truncate">{projectName}</span>
+              </Button>
+            </h1>
             {files}
             <IconButton variant="ghost" label={t("export")} onClick={() => window.open(`/api/chats/${chatId}/export?format=markdown`, "_blank")}>
               <Download />

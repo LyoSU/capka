@@ -46,15 +46,15 @@ describe("client message scopes", () => {
     // request in the process. Picking a narrow path after a wide one is where a
     // borrowed node would get edited.
     const before = JSON.stringify(catalog);
-    pickMessages(catalog, ["settings", "settings.memory", "settings.nav.general"]);
+    pickMessages(catalog, ["settings", "settings.memory", "settings.shell.nav.general"]);
     expect(JSON.stringify(catalog)).toBe(before);
   });
 
   it("keeps a wider path from being narrowed by a later one", () => {
-    const picked = pickMessages(catalog, ["settings.memory", "settings.nav.general"]) as Tree;
+    const picked = pickMessages(catalog, ["settings.memory", "settings.shell.nav.general"]) as Tree;
     const settings = picked.settings as Tree;
-    expect(Object.keys(settings).sort()).toEqual(["memory", "nav"]);
+    expect(Object.keys(settings).sort()).toEqual(["memory", "shell"]);
     expect(Object.keys(settings.memory as Tree).length).toBeGreaterThan(1);
-    expect(Object.keys(settings.nav as Tree)).toEqual(["general"]);
+    expect(Object.keys((settings.shell as Tree).nav as Tree)).toEqual(["general"]);
   });
 });

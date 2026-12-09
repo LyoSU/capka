@@ -30,8 +30,8 @@ export async function GET(req: Request) {
   // Build redirects off the PUBLIC origin (PUBLIC_URL / X-Forwarded-Host), not
   // req.url — behind a proxy the latter is the internal bind (e.g. 0.0.0.0:3000).
   const base = getPublicUrl({ headers: req.headers });
-  const settings = (q: string, tab = "connectors", name?: string) =>
-    oauthResultPage(`${base}/settings/skills?tab=${tab}${q.replace("?", "&")}`, !q.includes("error"), name);
+  // The person's own connectors page is the one that reads `connected` / `error`.
+  const settings = (q: string, name?: string) => oauthResultPage(`${base}/settings/connectors${q}`, !q.includes("error"), name);
   let userId: string;
   try {
     ({ userId } = await requireSession());
@@ -62,8 +62,7 @@ export async function GET(req: Request) {
     // re-dials and actually exposes the connector's tools (otherwise the model has
     // no mcp__<server>__* tools for up to the 10-min TTL and answers from memory).
     clearConnectError(userId, server.id);
-    const tab = server.source?.startsWith("catalog:") ? "plugins" : "connectors";
-    return settings(`?connected=${encodeURIComponent(server.name)}`, tab, server.name);
+    return settings(`?connected=${encodeURIComponent(server.name)}`, server.name);
   } catch (e) {
     console.warn("[mcp-oauth] callback failed:", e);
     if (serverId) recordConnectError(userId, serverId, errorText(e));

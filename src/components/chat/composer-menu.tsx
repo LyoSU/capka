@@ -15,6 +15,7 @@ import { ThinkingPicker } from "@/components/chat/thinking-picker";
 import { targetQuery } from "@/lib/workspace-target";
 import { FOLDER_MAX_FILES, FOLDER_MAX_TOTAL_MB } from "@/lib/folder-bridge/filter";
 import { formatSize } from "@/lib/constants";
+import { useIsAdmin } from "@/hooks/use-is-admin";
 import type { ModelInfo } from "@/app/api/models/route";
 import type { ThinkAmount } from "@/lib/models/thinking";
 
@@ -60,6 +61,7 @@ export function ComposerMenu({
   model?: MenuModel;
 }) {
   const t = useTranslations("chat.input");
+  const isAdmin = useIsAdmin();
   const tf = useTranslations("chat.folders");
   const tc = useTranslations("chat.menu");
   const tm = useTranslations("chat.model");
@@ -113,7 +115,8 @@ export function ComposerMenu({
     view === "capabilities" ? (
       <>
         {back(t("menu.capabilities"))}
-        {[["/settings/skills", "skills"], ["/settings/connectors", "connectors"], ["/settings/marketplace", "plugins"]].map(([href, key]) => (
+        {/* The library and plugins are the admin's; a person's own connectors are theirs. */}
+        {(isAdmin ? [["/admin/connections", "skills"], ["/settings/connectors", "connectors"], ["/admin/connections?tab=plugins", "plugins"]] : [["/settings/connectors", "connectors"]]).map(([href, key]) => (
           <Row key={key} render={<Link href={href} onClick={close} />}>
             <span className="flex-1">{t(`menu.${key}`)}</span>
             <ChevronRight className="size-4 text-faint" />

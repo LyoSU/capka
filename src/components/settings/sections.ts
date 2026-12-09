@@ -53,7 +53,7 @@ export function legacyTarget(slug: string, isAdmin: boolean, query: Record<strin
   let target = home[isAdmin ? 0 : 1];
   // The connector sign-in round-trip is personal: it returns to the person's own list.
   if (slug === "skills" && tab === "connectors") target = "/settings/connectors";
-  else if (isAdmin && slug === "skills" && tab) target = `/admin/connections?tab=${tab === "installed" || tab === "marketplace" ? "plugins" : tab}`;
+  else if (isAdmin && slug === "skills" && tab) target = `/admin/connections?tab=${tab === "installed" || tab === "marketplace" ? "plugins" : encodeURIComponent(tab)}`;
   else if (isAdmin && slug === "users" && tab === "signin") target = "/admin/people#signin";
   const rest = new URLSearchParams();
   for (const [k, v] of Object.entries(query)) {

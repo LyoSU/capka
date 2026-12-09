@@ -15,7 +15,9 @@ All notable changes to Capka are documented here. Format follows
 - The memory page marks an inferred fact unused for 90 days, which the assistant no longer relies on; "Still true" keeps it for good.
 
 ### Changed
-- Redesigned interface throughout: new palette in both themes, floating glass sidebar and composer, message bubbles, and the same shapes on every screen including sign-in, setup, settings and the public share page. No action needed.
+- Interface rebuilt throughout: new palette in both themes, floating glass sidebar and composer, message bubbles, and the same shapes on every screen including sign-in, setup, settings and the public share page. No action needed.
+- Settings are split into personal `/settings` and administration `/admin`; old `/settings/*`, `/projects`, `/chat` and `/chat/archived` URLs redirect to their new homes.
+- Model choice moved out of the composer into its "+" menu, for admins only; a member whose model was removed continues on the default model.
 - Viewers (read-only role) can no longer create, edit or run automations, or add, edit or remove MCP connectors.
 - `sandbox-controller` dependencies updated within their existing semver ranges.
 - Telegram messages now go to each person's main conversation (shown at `/`), which can also be answered from the web. `/new` returns to it instead of opening a new chat.
@@ -64,6 +66,8 @@ All notable changes to Capka are documented here. Format follows
 
 ### Removed
 - The bundled Lora font is no longer shipped.
+- The project hub page, the conversation minimap and manual "new branch" (sidebar, ⌘N, command palette); branches are started by the agent.
+- `GET /api/auth/registration-status`, which nothing called.
 - `POST /api/extensions`, `/api/extensions/install` and `/api/admin/marketplaces/install` are removed (405/404); installs go through the review flow only.
 - The sandbox-controller `/health` response no longer includes `sessions`.
 

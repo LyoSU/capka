@@ -71,8 +71,9 @@ export function bytesNotice(b: Exclude<Bytes, { state: "loading" | "ok" }>): Not
 export type Loaded = { state: "loading" } | { state: Notice } | { state: "ok"; text: string };
 
 export function useFileText(file: PreviewFile): Loaded {
-  const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
+  const [loaded, setLoaded] = useState<Loaded>(file.text != null ? { state: "ok", text: file.text } : { state: "loading" });
   useEffect(() => {
+    if (file.text != null) return setLoaded({ state: "ok", text: file.text });
     let alive = true;
     setLoaded({ state: "loading" });
     (async () => {

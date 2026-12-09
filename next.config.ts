@@ -30,6 +30,10 @@ const nextConfig: NextConfig = {
     // them at its 10 MiB default before the route can read formData(); leave
     // multipart overhead above the actual per-file boundary.
     proxyClientMaxBodySize: "110mb",
+    // On by default since 16.5; it aborted `next dev` with "task was collected by GC".
+    turbopackGc: false,
+    // Upgrade reminders, and the block `next dev` otherwise appends to AGENTS.md.
+    agentUpgrade: false,
   },
   async headers() {
     return [

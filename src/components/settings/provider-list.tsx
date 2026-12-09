@@ -145,7 +145,6 @@ export function ProviderList({ isAdmin, title, description }: { isAdmin: boolean
                     <SettingRow title={t("defaultModel")} hint={c.id === defaultId ? t("defaultModelHint") : undefined}>
                       <ModelPicker
                         variant="field"
-                        isAdmin={isAdmin}
                         configId={c.id}
                         className="max-w-sm"
                         value={c.defaultModel || ""}

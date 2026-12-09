@@ -91,7 +91,7 @@ export const skillCollection: Collection = {
     "edit the files there with your normal file tools (a small partial edit, NOT re-authoring the whole SKILL.md), then save with add {path}.",
   requiredRole: "user",
   auditNoun: "skill",
-  settingsPath: "/settings/skills",
+  settingsPath: "/settings/connectors",
   // Enabling a skill injects its (permanent, agent-visible) instruction back into
   // context, so re-activating a disabled one goes through the human — a
   // prompt-injected agent can't quietly switch on an instruction that steers it.
@@ -262,7 +262,7 @@ export const skillCollection: Collection = {
         throw new Error("The install couldn't be started — nothing was changed. Please try again.");
       }
       if (outcome.outcome !== "succeeded") {
-        throw new Error("The install didn't finish. It is marked as needing attention in Settings › Skills.");
+        throw new Error("The install didn't finish. It is marked as needing attention in Settings → Connections.");
       }
       const n = (a.only?.length ?? 0) || undefined;
       return {

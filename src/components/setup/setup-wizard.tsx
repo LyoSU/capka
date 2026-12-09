@@ -197,7 +197,6 @@ export function SetupWizard({
           <AuthField label={t("provider.model")}>
             <ModelPicker
               variant="field"
-              isAdmin
               value={p.model}
               onChange={p.setModel}
               provider={p.provider}

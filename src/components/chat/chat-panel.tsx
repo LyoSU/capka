@@ -177,6 +177,11 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   const modelGone = !isLoading && modelStatus.settled && !modelStatus.available;
   // Same block, other remedy: the model is fine, its connection did not answer.
   const connectionDown = modelGone && !!modelStatus.connectionDown;
+  // Choosing a model is the admin's: a member whose model was removed carries on with
+  // the organisation's default (an empty ref, resolved by the server like a new chat's).
+  useEffect(() => {
+    if (modelGone && !connectionDown && !isAdmin && model) setModel("");
+  }, [modelGone, connectionDown, isAdmin, model]);
 
   // The send hook comes first (the greeting depends on its queue) and reaches the
   // scroll engine, created right after it, through this box — only ever in callbacks.
@@ -338,15 +343,10 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
           <>
             <AlertCircle className="size-3.5 shrink-0 text-state-need" aria-hidden="true" />
             <span className="min-w-0 flex-1">
-              {connectionDown ? t("panel.connectionDownBody") : t("panel.modelGoneBody")}
+              {connectionDown ? t(isAdmin ? "panel.connectionDownBody" : "panel.connectionDownBodyMember") : t("panel.modelGoneBody")}
             </span>
-            {connectionDown ? (
+            {connectionDown && (
               <Button variant="fill" size="dense" onClick={() => modelStatus.retry?.()}>{t("panel.connectionDownRetry")}</Button>
-            ) : (
-              // A new conversation is an alternative only when this one has something in it.
-              messages.length > 0 && (
-                <Button variant="fill" size="dense" onClick={() => router.push(projectId ? `/projects/${projectId}` : "/")}>{t("panel.modelGoneNew")}</Button>
-              )
             )}
           </>
         ) : undefined

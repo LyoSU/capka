@@ -3,11 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { nanoid } from "nanoid";
 import {
   MessageCircle,
   MessageSquare,
-  MessageSquarePlus,
   Rows2,
   Settings,
   PanelLeft,
@@ -24,7 +22,6 @@ import {
   Users,
   Wallet,
   Lock,
-  BarChart3,
   ScrollText,
   Download,
   type LucideIcon,
@@ -52,23 +49,22 @@ import { ChannelMark } from "@/components/projects/channel";
 import { useProjects } from "@/components/projects/use-projects";
 import { cn } from "@/lib/utils";
 import { SETTINGS_DIRECTORY, visibleSettings } from "@/lib/settings-directory";
-import { DRAFT_PREFIX } from "@/components/chat/use-chat-draft";
 
 /** The glyph of the settings page a row lives on — the same icons the settings
  *  sidebar draws for those pages, so a palette result and the page it opens look
  *  alike. A column of identical gears said nothing about where each row went. */
 const PAGE_ICONS: [string, LucideIcon][] = [
-  ["/settings/connections", Link2],
+  ["/settings/connectors", Sparkles],
   ["/settings/memory", Brain],
-  ["/settings/skills", Sparkles],
   ["/settings/automations", CalendarClock],
-  ["/settings/agent", Bot],
-  ["/settings/users", Users],
-  ["/settings/billing", Wallet],
-  ["/settings/security", Lock],
-  ["/settings/usage", BarChart3],
-  ["/settings/activity", ScrollText],
-  ["/settings/updates", Download],
+  ["/admin/models", Link2],
+  ["/admin/connections", Sparkles],
+  ["/admin/rules", Bot],
+  ["/admin/people", Users],
+  ["/admin/spending", Wallet],
+  ["/admin/security", Lock],
+  ["/admin/activity", ScrollText],
+  ["/admin/updates", Download],
 ];
 function pageIcon(href: string): LucideIcon {
   return PAGE_ICONS.find(([prefix]) => href.startsWith(prefix))?.[1] ?? Settings;
@@ -161,9 +157,6 @@ export function CommandPalette() {
         // search now. `code`, not `key`: with Shift held the key IS "F".
         e.preventDefault();
         setOpen(true);
-      } else if (e.key === "n") {
-        e.preventDefault();
-        router.push(`/chat/${nanoid()}`);
       }
     }
 
@@ -179,7 +172,7 @@ export function CommandPalette() {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("open-command-palette", open);
     };
-  }, [router]);
+  }, []);
 
   // Empty field: recent branches (GET /api/chats lists branches, never a main). Typed
   // field: /api/search, which answers with title matches AND matches inside the
@@ -229,20 +222,6 @@ export function CommandPalette() {
     return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(new Date(iso));
   }
 
-  /** Tab on a typed query: start a fresh chat that already holds those words. The
-   *  search field is often where the thought was actually formed, and retyping it
-   *  into the composer is the step this removes. */
-  function startChatWithQuery() {
-    const text = query.trim();
-    const id = nanoid();
-    try {
-      localStorage.setItem(DRAFT_PREFIX + id, text);
-    } catch {
-      /* private mode or a full store — the chat still opens, just empty */
-    }
-    run(() => router.push(`/chat/${id}`));
-  }
-
   // The server has answered THIS query and found neither a chat nor a message.
   // Comparing against the query the results belong to is what keeps the sentence
   // from appearing over stale results mid-typing.
@@ -276,14 +255,6 @@ export function CommandPalette() {
         placeholder={t("search")}
         value={query}
         onValueChange={setQuery}
-        onKeyDown={(e) => {
-          // Only a bare Tab, and only with something typed: otherwise Tab stays
-          // the browser's own focus move, which is how the footer's hints and the
-          // list are reached by keyboard.
-          if (e.key !== "Tab" || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey || !query.trim()) return;
-          e.preventDefault();
-          startChatWithQuery();
-        }}
       />
       <CommandList label={t("suggestions")}>
         {/* cmdk counts only the rows it owns, and the message rows are force-mounted
@@ -361,14 +332,6 @@ export function CommandPalette() {
             ))}
           </CommandGroup>
         )}
-
-        <CommandGroup heading={t("groups.chat")}>
-          <CommandItem onSelect={() => run(() => router.push(`/chat/${nanoid()}`))}>
-            <MessageSquarePlus />
-            {t("newChat")}
-            <CommandShortcut>{key("N")}</CommandShortcut>
-          </CommandItem>
-        </CommandGroup>
 
         <CommandGroup heading={t("groups.navigation")}>
           <CommandItem onSelect={() => run(() => router.push("/"))}>
@@ -448,11 +411,6 @@ export function CommandPalette() {
             <CommandShortcut>{key("K")}</CommandShortcut>
           </CommandItem>
           <CommandItem disabled>
-            <MessageSquarePlus />
-            {t("newChat")}
-            <CommandShortcut>{key("N")}</CommandShortcut>
-          </CommandItem>
-          <CommandItem disabled>
             <PanelLeft />
             {t("toggleSidebar")}
             <CommandShortcut>{key("B")}</CommandShortcut>
@@ -469,11 +427,6 @@ export function CommandPalette() {
       <div className="flex items-center gap-4 px-3 pt-2 pb-1 text-caption text-muted-foreground max-sm:hidden">
         <span className="flex items-center gap-1.5"><CommandKbd>↑↓</CommandKbd>{t("hints.navigate")}</span>
         <span className="flex items-center gap-1.5"><CommandKbd>↵</CommandKbd>{t("hints.open")}</span>
-        {/* Named only once there is text to carry over, so the resting palette
-            keeps its three keys. */}
-        {trimmed && (
-          <span className="flex items-center gap-1.5"><CommandKbd>tab</CommandKbd>{t("hints.newChatWith")}</span>
-        )}
         <span className="ml-auto flex items-center gap-1.5"><CommandKbd>esc</CommandKbd>{t("hints.close")}</span>
       </div>
     </CommandDialog>

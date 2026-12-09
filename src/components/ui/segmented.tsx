@@ -40,7 +40,8 @@ function Segmented<K extends string>({
 }: {
   value: K | null
   onChange: (key: K) => void
-  options: { key: K; label: string; icon?: React.ComponentType<{ className?: string }>; tone?: string }[]
+  /** `mark`: a small state mark after the label (a "waiting for you" dot), which names itself. */
+  options: { key: K; label: string; icon?: React.ComponentType<{ className?: string }>; tone?: string; mark?: React.ReactNode }[]
   as?: "tablist" | "radiogroup"
   /** Accessible name; a radiogroup needs one. */
   label?: string
@@ -69,6 +70,7 @@ function Segmented<K extends string>({
           >
             {o.icon && <o.icon />}
             {o.label}
+            {o.mark}
           </button>
         )
       })}

@@ -279,9 +279,9 @@
       "serverQueuedDrop": "Don't send",
       "contextFull": "Conversation is {pct}% full",
       "contextTokens": "{used} / {total} tokens",
-      "modelGoneBody": "This model isn't available anymore. Pick another one below to keep chatting.",
-      "modelGoneNew": "New branch",
-      "connectionDownBody": "This model's connection isn't responding right now — try again, or pick another model",
+      "modelGoneBody": "This model isn't available anymore. Pick another one in the + menu to keep chatting.",
+      "connectionDownBody": "This model's connection isn't responding right now — try again, or pick another model in the + menu",
+      "connectionDownBodyMember": "The assistant isn't responding right now. Try again in a moment.",
       "connectionDownRetry": "Try again",
       "contextHint": "When it fills up, I'll summarize the earlier part so we can keep going."
     },
@@ -420,7 +420,7 @@
         "silence": "The microphone switched itself off after a long silence. Tap it again to carry on.",
         "noMicrophone": "No microphone found. Plug one in or pick it in your system settings, then try again.",
         "network": "Speech recognition needs an internet connection right now. Check the connection and try again.",
-        "language": "The browser's speech engine does not support this language. Pick another one beside the microphone.",
+        "language": "The browser's speech engine does not support this language. Hold the microphone to pick another one.",
         "insecure": "Dictation works only over HTTPS or on localhost.",
         "languageLabel": "Dictation language",
         "microphone": "Microphone",
@@ -660,7 +660,7 @@
       "yesterdayAt": "Yesterday {time}"
     },
     "details": {
-      "show": "Message details",
+      "show": "Details",
       "model": "Model",
       "provider": "Provider",
       "steps": "Steps",
@@ -936,6 +936,7 @@
     "search": "Search branches…",
     "all": "All branches",
     "card": { "approval": "Waiting for your confirmation", "gone": "No longer available" },
+    "brief": "Task from the conversation",
     "back": "Back to branches"
   },
   "conversation": {
@@ -1028,24 +1029,7 @@
     },
     "chatCount": "{n, plural, one {# branch} other {# branches}}",
     "hub": {
-      "tabsLabel": "Project sections",
-      "tabs": {
-        "overview": "Overview",
-        "files": "Files",
-        "chats": "Branches"
-      },
-      "newChat": "New branch",
-      "settings": "Settings",
-      "recentChats": "Recent branches",
-      "untitledChat": "Untitled",
-      "workspace": "Workspace",
-      "fileCount": "{n, plural, one {# file} other {# files}}",
-      "folderCount": "{n, plural, one {# connected folder} other {# connected folders}}",
-      "hasInstructions": "Has instructions",
-      "defaultModel": "Default model",
-      "unsaved": "You have unsaved changes",
-      "delete": "Delete project",
-      "empty": "No branches here yet"
+      "delete": "Delete project"
     },
     "delete": {
       "title": "Delete “{name}”?",
@@ -1125,25 +1109,6 @@
           "updates": "Updates"
         }
       }
-    },
-    "nav": {
-      "general": "General",
-      "connections": "Providers",
-      "integrations": "Integrations",
-      "billing": "Keys and limits",
-      "memory": "Memory",
-      "usage": "Analytics",
-      "skills": "Extensions",
-      "automations": "Automations",
-      "security": "Security",
-      "sections": {
-        "personal": "Personal",
-        "admin": "Administration"
-      },
-      "updates": "Updates",
-      "activity": "Activity",
-      "agent": "Agent",
-      "people": "People"
     },
     "overview": {
       "statusOk": "Everything is working.",
@@ -2466,7 +2431,6 @@
     "title": "Quick search",
     "description": "Search branches and settings, or run a command",
     "groups": {
-      "chat": "Create",
       "navigation": "Navigation",
       "preferences": "Preferences",
       "shortcuts": "Keyboard shortcuts",
@@ -2478,10 +2442,8 @@
     "hints": {
       "navigate": "navigate",
       "open": "open",
-      "close": "close",
-      "newChatWith": "new branch with this text"
+      "close": "close"
     },
-    "newChat": "New branch",
     "projects": "Projects",
     "settings": "Settings",
     "memory": "Memory",
