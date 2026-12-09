@@ -3,6 +3,9 @@
     "decrease": "Decrease",
     "increase": "Increase",
     "skipToContent": "Skip to content",
+    "connectionLost": "No connection — reconnecting",
+    "newVersion": "A new version is ready",
+    "reloadPage": "Reload",
     "save": "Save",
     "saving": "Saving…",
     "cancel": "Cancel",
@@ -200,6 +203,7 @@
       "sendFailed": "Failed to send message",
       "recent": "Recent",
       "scrollDown": "Scroll to bottom",
+      "unreadSince": "New since you left",
       "newMessage": "New message",
       "conversation": "Conversation",
       "retry": "Retry",
@@ -633,10 +637,15 @@
       "tableName": "Table",
       "openTable": "Open the table · {rows, plural, one {# row} other {# rows}}"
     },
+    "link": {
+      "title": "Open this link?",
+      "body": "Before it opens, check where this link really goes:",
+      "open": "Open"
+    },
     "message": {
       "expand": "Show all",
       "collapse": "Show less",
-      "cancelled": "Response was cancelled",
+      "cancelled": "Stopped by you",
       "genericError": "Something went wrong while generating a response. Please try again.",
       "wrapUp": "The assistant paused here so this reply wouldn't run too long. If anything is still unfinished, ask it to continue — it will pick up where it left off.",
       "wrapUpDetail": {
@@ -1163,6 +1172,16 @@
       "nameSaveFailed": "Failed to update name",
       "appearance": "Appearance",
       "theme": "Theme",
+      "accent": "Accent",
+      "accentSaveFailed": "Couldn't save the accent",
+      "accents": {
+        "graphite": "Graphite",
+        "blue": "Blue",
+        "indigo": "Indigo",
+        "violet": "Violet",
+        "teal": "Teal",
+        "rose": "Rose"
+      },
       "registration": "Registration",
       "openSource": "Open source under the <license>AGPL-3.0</license> license.",
       "sourceCode": "Source on GitHub",

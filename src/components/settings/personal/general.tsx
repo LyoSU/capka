@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { useBilling } from "@/hooks/use-billing";
 import { authClient } from "@/lib/auth-client";
+import { ACCENTS, type Accent } from "@/lib/accent";
 
 const REPO_URL = "https://github.com/LyoSU/capka";
 
@@ -50,6 +51,60 @@ function NameRow() {
       </SettingRow>
       {session?.user.email && <SettingRow title={t("email")} hint={<span className="break-all">{session.user.email}</span>} />}
     </>
+  );
+}
+
+const subscribeNever = () => () => {};
+
+/** Six preset swatches, a native radio group (arrow keys, one tab stop). The root
+ *  layout put the saved preset on <html> before first paint; a pick re-sets that
+ *  attribute at once and then persists, so the whole app recolours instantly. */
+function AccentPicker() {
+  const t = useTranslations("settings.general");
+  const saved = useSyncExternalStore(
+    subscribeNever,
+    () => document.documentElement.dataset.accent ?? "graphite",
+    () => "graphite",
+  );
+  const [picked, setPicked] = useState<string | null>(null);
+  const value = picked ?? saved;
+
+  const pick = async (next: Accent) => {
+    const previous = value;
+    setPicked(next);
+    document.documentElement.dataset.accent = next;
+    const res = await fetch("/api/settings/accent", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accent: next }),
+    }).catch(() => null);
+    if (res?.ok) return;
+    setPicked(previous);
+    document.documentElement.dataset.accent = previous;
+    toast.error(t("accentSaveFailed"));
+  };
+
+  return (
+    <div role="radiogroup" aria-label={t("accent")} className="-mt-2 -ml-2 flex flex-wrap">
+      {ACCENTS.map((id) => (
+        <label key={id} className="grid size-control cursor-pointer place-items-center rounded-full has-focus-visible:outline-2 has-focus-visible:outline-ring">
+          <input
+            type="radio"
+            name="accent"
+            value={id}
+            checked={value === id}
+            onChange={() => pick(id)}
+            aria-label={t(`accents.${id}`)}
+            className="peer sr-only"
+          />
+          <span
+            data-accent={id}
+            aria-hidden
+            className="size-7 rounded-full bg-(--accent) outline-offset-2 transition-[outline-color] peer-checked:outline-2 peer-checked:outline-(--accent)"
+          />
+        </label>
+      ))}
+    </div>
   );
 }
 
@@ -114,6 +169,10 @@ export default function GeneralSection() {
       <Section title={t("appearance")}>
         <Group>
           <SettingRow title={t("theme")} control={<ThemeSwitcher />} />
+          {/* Under its title, not beside it: six 44px targets do not fit beside a label on a phone. */}
+          <SettingRow title={t("accent")}>
+            <AccentPicker />
+          </SettingRow>
           <SettingRow title={tLang("label")} control={<LanguageSwitcher />} />
         </Group>
       </Section>

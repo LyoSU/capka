@@ -83,6 +83,8 @@ export interface ScrollSnapshot {
    *  as the composer — and so "at the end" means at the end of what is VISIBLE. */
   reserveWithKb: number;
   scrollTop: number;
+  /** The furthest `scrollTop` can go (`scrollHeight - clientHeight`). */
+  scrollMax: number;
   /** Offset of the newest question's top, or null when there is no turn yet. */
   pinTop: number | null;
   /** Offsets of the content end (before the spacer). Null when not mounted. */
@@ -221,8 +223,11 @@ export function planScroll(s: ScrollSnapshot): ScrollPlan {
   // honest: the owner it reports is the owner it actually acted as.
   if (owner === "tail" && !s.streaming && !s.restoring) owner = "reader";
   // …and it resumes on its own the moment a turn starts while the reader is resting
-  // at the end. Resting, not merely "the end is visible" — see `atRest`.
-  if (owner === "reader" && s.streaming && rest && !s.readerActive) owner = "tail";
+  // at the end. Resting, not merely "the end is visible" — see `atRest`. And at the
+  // bottom of the scroll range, not merely with the end on the rest line: a reader
+  // who scrolled up under a short reply had the reply's end grow DOWN onto that line
+  // beneath them, and following took them back to the end they had just left.
+  if (owner === "reader" && s.streaming && rest && s.scrollTop >= s.scrollMax - AT_REST_PX && !s.readerActive) owner = "tail";
 
   if (owner === "interaction") {
     // A deliberate toggle outranks everything. The control the reader pressed is
@@ -242,7 +247,10 @@ export function planScroll(s: ScrollSnapshot): ScrollPlan {
     }
   } else if (owner === "tail") {
     target = bottomTarget(s);
-    if (target != null && Math.abs(target - s.scrollTop) > s.height * EASE_ABOVE_FRACTION) motion = "ease";
+    // Only a write head is followed with motion. A chat still assembling (restoring)
+    // is HELD at its end: easing there showed the reader a glide on every open, as the
+    // footer's reserve and late content landed after the first paint.
+    if (s.streaming && target != null && Math.abs(target - s.scrollTop) > s.height * EASE_ABOVE_FRACTION) motion = "ease";
   } else {
     target = anchorCorrection(s);
   }
@@ -278,5 +286,10 @@ export function planScroll(s: ScrollSnapshot): ScrollPlan {
  * rather than as polish. This is monotonic: it never passes the target.
  */
 export function easeStep(remaining: number, dtMs: number, tauMs: number): number {
-  return remaining * (1 - Math.exp(-dtMs / tauMs));
+  // A negative interval is real: a rAF timestamp is the frame's start, which during a
+  // long task (hydration) is earlier than the `performance.now()` the ease was armed
+  // at. Unclamped, `1 - exp(+x)` goes hugely negative and one step flung the view the
+  // whole transcript the wrong way — opening a chat on a phone showed its top, then
+  // eased back down to the end.
+  return remaining * (1 - Math.exp(-Math.max(0, dtMs) / tauMs));
 }

@@ -39,9 +39,9 @@ export function PhoneBar({ projectId, projectName, view }: {
           dot and chevron (`min-w-16` holds them), so nothing spills out down to 320px.
           The tabs tighten below 380px so a nine-letter name stays whole at 360px, "Home" at 320px. */}
       <Button variant="glass" className="min-w-16 shrink gap-1.5 pr-3 pl-2.5 max-[340px]:gap-1 max-[340px]:pr-2.5" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
-        {projectId ? <ChannelMark projectId={projectId} className="size-3.5 shrink-0 rounded-mark" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-primary" />}
+        {projectId ? <ChannelMark projectId={projectId} className="size-3.5 shrink-0 rounded-mark" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-foreground" />}
         <span className="truncate">{projectId ? projectName : t("home")}</span>
-        <ChevronDown className="size-3.5 shrink-0 text-faint" />
+        <ChevronDown className="size-3.5 shrink-0 text-muted-glass" />
       </Button>
       <Segmented
         variant="glass"
@@ -86,6 +86,7 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
   const t = useTranslations("conversation.header");
   const tStatus = useTranslations("branches.status");
   const tInput = useTranslations("chat.input");
+  const tMsg = useTranslations("chat.message");
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
   const files = <FilesButton chatId={chatId} projectId={projectId} folderSync={folderSync} />;
@@ -114,7 +115,7 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
                 onClick={() => openProjectSettings(projectId)}
               >
                 <span className="truncate">{projectName}</span>
-                <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
+                <ChevronDown aria-hidden className="size-4 text-muted-glass" />
               </Button>
             </h1>
             {files}
@@ -145,9 +146,14 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
         </IconButton>
       )}
       <div className="flex min-w-0 flex-1"><ChatMenuButton chatId={chatId} initialTitle={title} /></div>
-      {state && (
+      {/* Stopped is a state the person caused, said in words as the Chat mockup says it
+          ("Stopped by you"): no pill, no square, nothing that reads as the Stop button
+          it replaced. */}
+      {state === "stop" ? (
+        <span className="shrink-0 px-2 text-meta font-medium whitespace-nowrap text-muted-foreground">{tMsg("cancelled")}</span>
+      ) : state && (
         <StatusPill state={state} className="max-sm:px-2.5">
-          <span className="max-sm:sr-only">{tStatus(state === "need" ? "needsYou" : state === "err" ? "failed" : state === "work" ? "working" : state === "stop" ? "stopped" : "done")}</span>
+          <span className="max-sm:sr-only">{tStatus(state === "need" ? "needsYou" : state === "err" ? "failed" : state === "work" ? "working" : "done")}</span>
         </StatusPill>
       )}
       {state === "work" && onStop && (

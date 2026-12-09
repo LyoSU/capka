@@ -9,12 +9,25 @@
  * user's click handler — so this must be called directly from an event handler,
  * not after an `await` that yields the user-activation.
  *
+ * `html`: a second flavour, so a paste into Word or Outlook keeps tables, lists and
+ * emphasis while a plain field still gets `text`. Written as a `ClipboardItem` whose
+ * values are promises (the write is started inside the click, which is what keeps it
+ * user-activated in Safari); without one, a `copy` listener puts both flavours on the
+ * legacy path's own copy event.
+ *
  * Returns whether the text made it, so the caller can show "Copied" honestly
  * instead of assuming success.
  */
-export async function copyToClipboard(text: string): Promise<boolean> {
+export async function copyToClipboard(text: string, html?: string): Promise<boolean> {
   try {
-    if (navigator.clipboard?.writeText) {
+    if (html && typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/plain": Promise.resolve(new Blob([text], { type: "text/plain" })),
+        "text/html": Promise.resolve(new Blob([html], { type: "text/html" })),
+      })]);
+      return true;
+    }
+    if (!html && navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
       return true;
     }
@@ -24,6 +37,12 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 
   const ta = document.createElement("textarea");
+  const both = (e: ClipboardEvent) => {
+    if (!html || !e.clipboardData) return;
+    e.clipboardData.setData("text/plain", text);
+    e.clipboardData.setData("text/html", html);
+    e.preventDefault();
+  };
   try {
     ta.value = text;
     // readonly keeps the mobile keyboard from opening; the off-screen 1px box
@@ -39,10 +58,12 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     ta.focus();
     ta.select();
     ta.setSelectionRange(0, text.length);
+    document.addEventListener("copy", both);
     return document.execCommand("copy");
   } catch {
     return false;
   } finally {
+    document.removeEventListener("copy", both);
     // In `finally` so a throw mid-way can't leak the scratch node into the page.
     // Guarded: a throw HERE would replace the value the `try` already returned.
     try {
@@ -51,4 +72,42 @@ export async function copyToClipboard(text: string): Promise<boolean> {
       /* never appended */
     }
   }
+}
+
+/** Attributes a pasted copy keeps; everything else (classes, styles, data-*) is the
+ *  app's own and means nothing in a document. */
+const KEEP = new Set(["href", "src", "alt", "colspan", "rowspan", "start"]);
+
+/**
+ * Rendered reply parts as a document would hold them: `html` without the app's
+ * controls (buttons, icons, hidden helpers) or attributes, and `text` as the same
+ * content reads — words, not Markdown marks; table cells tab-separated (a paste into a
+ * sheet lands in cells), list items with their bullet or number. A workspace file chip
+ * is its file name.
+ */
+export function richCopy(nodes: Element[]): { html: string; text: string } {
+  const box = document.createElement("div");
+  for (const n of nodes) box.append(n.cloneNode(true));
+  // Code keeps its lines as they read: the highlighter's line breaks are its styling.
+  const code = nodes.flatMap((n) => [...n.querySelectorAll("pre")]);
+  box.querySelectorAll("pre").forEach((pre, i) => { pre.textContent = code[i]?.innerText.replace(/\n{3,}/g, "\n\n") ?? pre.textContent; });
+  box.querySelectorAll("[data-workspace-file]").forEach((b) => b.replaceWith(b.textContent ?? ""));
+  box.querySelectorAll("button, input, [aria-hidden='true'], [data-streamdown='code-block-header']").forEach((n) => n.remove());
+  box.querySelectorAll("*").forEach((el) => {
+    for (const a of [...el.attributes]) if (!KEEP.has(a.name)) el.removeAttribute(a.name);
+  });
+  // A bare span (each streamed word wears one) says nothing: its words stay, it goes.
+  box.querySelectorAll("span").forEach((s) => s.replaceWith(...s.childNodes));
+  const html = box.innerHTML;
+  // `innerText` only lays text out (tabs between cells, breaks between blocks) for a
+  // rendered node, so the box is laid out off-screen for the one read.
+  box.querySelectorAll("li").forEach((li) => {
+    const list = li.parentElement;
+    li.prepend(list?.tagName === "OL" ? `${(Number(list.getAttribute("start")) || 1) + [...list.children].indexOf(li)}. ` : "• ");
+  });
+  box.style.cssText = "position:fixed;left:-10000px;top:0;width:800px";
+  document.body.append(box);
+  const text = box.innerText.replace(/\n{3,}/g, "\n\n").trim();
+  box.remove();
+  return { html, text };
 }

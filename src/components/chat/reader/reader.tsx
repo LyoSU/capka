@@ -106,7 +106,7 @@ function Bar({ file, index, count, go, onClose, closeLabel, extra, phone, title:
   );
   const paging = count > 1 && (
     <>
-      <span className="shrink-0 px-1 text-caption tabular-nums text-muted-foreground">{index + 1}/{count}</span>
+      <span className="shrink-0 px-1 text-caption tabular-nums text-muted-glass">{index + 1}/{count}</span>
       <IconButton label={t("prev")} size="icon-dense" onClick={() => go(-1)}><ChevronLeft /></IconButton>
       <IconButton label={t("next")} size="icon-dense" onClick={() => go(1)}><ChevronRight /></IconButton>
     </>

@@ -34,6 +34,8 @@ function snap(over: Partial<ScrollSnapshot> = {}): ScrollSnapshot {
     restoring: false,
     wasEndVisible: true,
     ...over,
+    // At the bottom of the scroll range unless a case says otherwise.
+    scrollMax: over.scrollMax ?? over.scrollTop ?? 0,
   };
 }
 
@@ -194,6 +196,14 @@ describe("tail", () => {
     expect(p.endVisible).toBe(false);
   });
 
+  it("does NOT resume when a short reply's end grows onto the line under a reader who scrolled up", () => {
+    // The end reached the rest line by growing down to it, not by the reader coming
+    // back: they are 350px above the bottom of the range and must stay there.
+    const p = planScroll(snap({ owner: "reader", streaming: true, ...AT_TAIL, scrollTop: 1000, scrollMax: 1350, anchorNow: 50, anchorWas: 50 }));
+    expect(p.owner).toBe("reader");
+    expect(p.target).toBeNull();
+  });
+
   it("does NOT resume merely because the end is visible", () => {
     // The end of a short pinned reply is on screen but far from the rest line.
     const p = planScroll(snap({ owner: "reader", streaming: true, contentEndBottom: 200, anchorNow: 50, anchorWas: 50 }));
@@ -303,6 +313,8 @@ describe("restoring — a chat opened with history", () => {
     const p = planScroll(snap({ owner: "tail", streaming: false, restoring: true, scrollTop: 100, contentEndBottom: 1400 }));
     expect(p.owner).toBe("tail");
     expect(p.target).toBe(876);
+    // Held, not followed: an open must not glide.
+    expect(p.motion).toBe("instant");
   });
 
   it("stands down once the window closes", () => {
@@ -396,5 +408,11 @@ describe("easing", () => {
 
   it("preserves the sign when catching up from below", () => {
     expect(easeStep(-500, 16, 70)).toBeLessThan(0);
+  });
+
+  it("does not move at all on a frame stamped before the ease began", () => {
+    // rAF timestamps are the frame's start; armed inside a long task, the first one
+    // precedes the arming. That frame must cost nothing, not fling the view backwards.
+    expect(easeStep(126, -300, 70)).toBe(0);
   });
 });

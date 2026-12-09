@@ -53,7 +53,7 @@ export function FolderChips({ folders }: { folders: FolderSync }) {
                 {folders.reconnectKind[f.id] === "gone" ? t("chooseAgain") : t("reconnect")}
               </Button>
             ) : (
-              status && <span className="hidden shrink-0 text-muted-foreground sm:inline">{status}</span>
+              status && <span className="hidden shrink-0 text-muted-glass sm:inline">{status}</span>
             )}
             <IconButton size="icon-dense" label={t("disconnect")} onClick={() => folders.remove(f.id)}>
               <X />

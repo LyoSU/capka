@@ -419,7 +419,7 @@ export function ImageViewer({ file, onPage }: { file: PreviewFile; onPage?: (del
       <div className="glass absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full p-1">
         <IconButton label={t("zoomOut")} onClick={() => step(1 / 1.4)}><ZoomOut /></IconButton>
         <Hint label={t("zoomReset")}>
-          <Button variant="ghost" className="min-w-12 px-2 text-caption tabular-nums text-muted-foreground" onClick={() => apply(() => 1, ORIGIN, ORIGIN, true)}>
+          <Button variant="ghost" className="min-w-12 px-2 text-caption tabular-nums text-muted-glass" onClick={() => apply(() => 1, ORIGIN, ORIGIN, true)}>
             {Math.round(view.scale * 100)}%
           </Button>
         </Hint>

@@ -62,7 +62,7 @@ export function SharedChatView({
         </Link>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-read font-semibold">{title || tc("untitled")}</h1>
-          <p className="text-caption text-muted-foreground">{t("readOnly")}</p>
+          <p className="text-caption text-muted-glass">{t("readOnly")}</p>
         </div>
         {canClone ? (
           <Button size="default" onClick={clone} disabled={cloning}>

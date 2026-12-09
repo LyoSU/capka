@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { getAuth } from "@/lib/auth";
 import { isValidTimezone } from "@/lib/timezone";
+import { isAccent, type Accent } from "@/lib/accent";
 import { defaultLocale, isLocale, matchAcceptLanguage, type Locale } from "./config";
 
 /** The signed-in user's saved preferences, read once per request for both
@@ -17,7 +18,7 @@ const readUserPrefs = cache(async () => {
     const userId = session?.user?.id;
     if (!userId) return null;
     const [row] = await db
-      .select({ locale: users.locale, timezone: users.timezone })
+      .select({ locale: users.locale, timezone: users.timezone, accent: users.accent })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
@@ -48,4 +49,11 @@ export async function resolveLocale(): Promise<Locale> {
 export async function resolveTimeZone(): Promise<string | undefined> {
   const tz = (await readUserPrefs())?.timezone;
   return tz && isValidTimezone(tz) ? tz : undefined;
+}
+
+/** The user's accent preset, emitted as `data-accent` on <html> by the root
+ *  layout so the colour is there before first paint. Undefined → graphite. */
+export async function resolveAccent(): Promise<Accent | undefined> {
+  const accent = (await readUserPrefs())?.accent;
+  return isAccent(accent) ? accent : undefined;
 }

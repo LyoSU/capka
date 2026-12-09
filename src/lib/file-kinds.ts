@@ -75,7 +75,7 @@ const KIND = {
   // A folder never renders an extension chip, so its `badge` is only here to
   // satisfy the shape — the warm neutral, not `fill-primary`, which is near-black
   // in light and near-white in dark and would swallow the chip's white text.
-  folder:  { labelKey: "folder",  Icon: FolderOpen,      color: "text-primary/70",                        bg: "bg-primary/10",       badge: "fill-stone-600" },
+  folder:  { labelKey: "folder",  Icon: FolderOpen,      color: "text-foreground/70",                     bg: "bg-foreground/10",     badge: "fill-stone-600" },
   image:   { labelKey: "image",   Icon: FileImage,       color: "text-violet-600 dark:text-violet-400",   bg: "bg-violet-500/10",    badge: "fill-violet-700" },
   sheet:   { labelKey: "sheet",   Icon: FileSpreadsheet, color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10",   badge: "fill-emerald-700" },
   doc:     { labelKey: "doc",     Icon: FileText,        color: "text-blue-600 dark:text-blue-400",       bg: "bg-blue-500/10",      badge: "fill-blue-700" },

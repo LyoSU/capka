@@ -11,7 +11,7 @@
  * that is a document mid-stream ends as the same document. `live` only withholds the
  * unfinished last line when it may yet become a table row, a heading or a file path.
  */
-export type ReplyDoc = { title: string | null; words: number };
+export type ReplyDoc = { title: string | null; words: number; text: string };
 export type ReplySegment = { kind: "prose" | "table"; text: string };
 export type ReplyLayout = { segments: ReplySegment[]; doc: ReplyDoc | null };
 
@@ -112,5 +112,5 @@ export function replyLayout(text: string, { live = false, files = false } = {}):
   const lines = body.split("\n");
   const { cut, title } = docStart(lines);
   if (cut < 0) return { doc: null, segments: replySegments(body, live) };
-  return { doc: { title: title || null, words: text.split(/\s+/).filter(Boolean).length }, segments: replySegments(lines.slice(0, cut).join("\n")) };
+  return { doc: { title: title || null, text: src, words: text.split(/\s+/).filter(Boolean).length }, segments: replySegments(lines.slice(0, cut).join("\n")) };
 }

@@ -65,6 +65,7 @@ export const SETTINGS_SCOPE = [
   // The agent-mode card is shared with the project dialog, and brings its strings.
   "projects.form.agent",
   "chat.citations",
+  "chat.link",
   "chat.message",
   "chat.model",
   "chat.preview",

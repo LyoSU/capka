@@ -206,7 +206,7 @@ export function SelectionActions({
             onClick={() => run(item)}
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-meta text-foreground transition-micro hover:bg-fill active:scale-[0.96]"
           >
-            <item.Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <item.Icon className="size-4 text-muted-glass" aria-hidden="true" />
             {item.label}
           </button>
         ))}

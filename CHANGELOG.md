@@ -15,6 +15,9 @@ All notable changes to Capka are documented here. Format follows
 - The memory page marks an inferred fact unused for 90 days, which the assistant no longer relies on; "Still true" keeps it for good.
 - Settings › Notifications has a per-person switch to stop copying web questions and approvals to Telegram.
 - Adding a connector offers one-click Notion, Atlassian and Linear, each signed in with the person's own account; any other server still takes a pasted address.
+- Settings › General has a per-person accent colour (six presets); migration `0086_user_accent` adds `users.accent` at boot. The dark theme is lighter.
+- Open tabs reconnect at once after sleep or network loss, show a quiet no-connection line, and offer a reload when the server runs a new build; `/api/events` now sends a `ping` event every 15s.
+- A conversation reopens where the person was reading and marks replies that arrived while they were away; Copy on a reply keeps its formatting; a link whose text is not its address asks before opening.
 
 ### Changed
 - A branch the person stopped reads "Stopped" (its own group in the branch list) instead of "Done"; a running branch has a Stop button in its header.

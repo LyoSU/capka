@@ -298,7 +298,7 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
         {extras}
         <div
           tabIndex={0}
-          className="reasoning-prose max-h-72 overflow-auto rounded-inner bg-fill/50 px-3 py-2 text-meta leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/40 [&_img]:max-h-40 [&_img]:rounded-chip"
+          className="reasoning-prose max-h-72 overflow-auto rounded-inner bg-fill/50 px-3 py-2 text-meta leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring [&_img]:max-h-40 [&_img]:rounded-chip"
         >
           <Markdown isStreaming={over && !showAll}>{body}</Markdown>
         </div>
@@ -343,7 +343,7 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
             file contents, a JSON value. */}
         <pre
           tabIndex={0}
-          className={`max-h-56 overflow-auto whitespace-pre-wrap break-words leading-relaxed outline-none focus-visible:ring-1 focus-visible:ring-primary/40 ${
+          className={`max-h-56 overflow-auto whitespace-pre-wrap break-words leading-relaxed outline-none focus-visible:ring-1 focus-visible:ring-ring ${
             mono || pretty ? "font-mono text-caption text-muted-foreground" : "font-sans text-meta text-foreground"
           }`}
         >
@@ -376,7 +376,7 @@ function RecordList({ records }: { records: TextRecord[] }) {
     return (
       <div
         tabIndex={0}
-        className="max-h-72 overflow-auto rounded-inner bg-fill/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
+        className="max-h-72 overflow-auto rounded-inner bg-fill/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
         <table className="min-w-full text-caption">
           <thead>
@@ -416,7 +416,7 @@ function RecordList({ records }: { records: TextRecord[] }) {
   return (
     <div
       tabIndex={0}
-      className="max-h-72 overflow-auto rounded-inner bg-fill/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
+      className="max-h-72 overflow-auto rounded-inner bg-fill/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-ring"
     >
       <ol className="space-y-3">
         {shown.map((r, i) => {
@@ -524,7 +524,7 @@ function DiffPane({ label, text, tone }: { label: string; text: string; tone: "b
       <div className="px-2.5 pt-1.5 text-caption font-medium text-muted-foreground">{label}</div>
       <pre
         tabIndex={0}
-        className="max-h-40 overflow-auto whitespace-pre-wrap break-words px-2.5 pb-2 font-mono text-caption leading-relaxed outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
+        className="max-h-40 overflow-auto whitespace-pre-wrap break-words px-2.5 pb-2 font-mono text-caption leading-relaxed outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
         {/* A replacement that DELETES text leaves this side genuinely empty, which
             is the honest thing to show; the space only keeps the pane's height so
@@ -637,7 +637,7 @@ function TechDetails({ json }: { json: string }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="rounded-chip text-caption text-muted-foreground underline decoration-border underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        className="rounded-chip text-caption text-muted-foreground underline decoration-border underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {t("techDetails")}
       </button>
@@ -647,7 +647,7 @@ function TechDetails({ json }: { json: string }) {
             <div className="absolute right-1 top-1"><CopyButton text={json} /></div>
             <pre
               tabIndex={0}
-              className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-inner bg-fill/50 px-2.5 py-1.5 font-mono text-caption leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
+              className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-inner bg-fill/50 px-2.5 py-1.5 font-mono text-caption leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               {body}
             </pre>

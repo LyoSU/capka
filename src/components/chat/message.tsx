@@ -44,7 +44,7 @@ import { ManageCard, ApprovalCard, isManageCard, manageStepLabel } from "./manag
 import { BranchCard } from "@/components/branches/branch-card";
 import { useBranchListIfAny } from "@/hooks/use-branch-list";
 import { useRouter } from "next/navigation";
-import { copyToClipboard } from "@/lib/clipboard";
+import { copyToClipboard, richCopy } from "@/lib/clipboard";
 import { formatValue, ToolDetails, Invocation } from "./tool-details";
 import { MessageDetails, hasDetails, type TurnDetails } from "./message-details";
 import { replyLayout } from "./conversation/reply-doc";
@@ -880,15 +880,18 @@ function MemoryRow({ item, connect, stagger, onUndone }: { item: TurnWrite; conn
  *  jumping into it: a table being written is its card growing row by row, and from the
  *  line a reply becomes a document on, the rest is the document card, writing.
  *  `data-answer` marks text a reader may highlight and hand to the agent
- *  (selection-actions.tsx). Only the reply's last bubble carries the tail. */
-function TextContent({ text, isStreaming, chatId, touched, sources, editStats, tail }: { text: string; isStreaming?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat> ; tail?: boolean }) {
-  const { segments, doc } = useMemo(() => replyLayout(text, { live: !!isStreaming, files: !!chatId }), [text, isStreaming, chatId]);
+ *  (selection-actions.tsx); `data-copy`, what Copy puts on the clipboard. Only the
+ *  reply's last bubble carries the tail. `held`: the reply was cut off (stopped,
+ *  failed) — its unfinished last block stays held as it was while streaming, never
+ *  shown as raw Markdown. */
+function TextContent({ text, isStreaming, held, chatId, touched, sources, editStats, tail }: { text: string; isStreaming?: boolean; held?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat> ; tail?: boolean }) {
+  const { segments, doc } = useMemo(() => replyLayout(text, { live: !!isStreaming || !!held, files: !!chatId }), [text, isStreaming, held, chatId]);
   const last = segments.length - 1;
   return (
-    <div className="chat-prose flex flex-col items-start gap-1.5 text-read" data-answer="">
+    <div className="chat-prose flex flex-col items-start gap-1.5 text-read" data-answer="" data-doc={doc ? "" : undefined}>
       {segments.map((s, i) =>
         s.kind === "table" ? (
-          <div key={i} className={`w-full ${isStreaming ? "animate-in fade-in duration-200" : ""}`}>
+          <div key={i} data-copy="" className={`w-full ${isStreaming ? "animate-in fade-in duration-200" : ""}`}>
             <Markdown reply isStreaming={isStreaming && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
           </div>
         ) : (
@@ -896,6 +899,7 @@ function TextContent({ text, isStreaming, chatId, touched, sources, editStats, t
             key={i}
             from="agent"
             data-edge=""
+            data-copy=""
             // A bubble born mid-stream fades in with its first word, or its shell shows
             // empty for the frames that word is still transparent.
             className={`chat-prose-flush w-fit min-w-0 max-w-full break-words has-[pre,[data-streamdown=mermaid-block]]:w-full ${tail && !doc && i === last ? "rounded-bl-mark" : ""} ${isStreaming ? "animate-in fade-in duration-200" : ""}`}
@@ -904,7 +908,7 @@ function TextContent({ text, isStreaming, chatId, touched, sources, editStats, t
           </Bubble>
         ),
       )}
-      {doc && <ReplyDocCard text={text} title={doc.title} words={doc.words} chatId={chatId} live={isStreaming} />}
+      {doc && <ReplyDocCard text={doc.text} title={doc.title} words={doc.words} chatId={chatId} live={isStreaming} />}
       {chatId && <ReplyFiles text={text} chatId={chatId} live={isStreaming} touched={touched} stats={editStats} />}
     </div>
   );
@@ -1107,6 +1111,18 @@ function UserBubble({
   };
   const [menuOpen, setMenuOpen] = useState(false);
   const longPress = useLongPress(() => { setMenuOpen(true); haptic("tap"); });
+  // Up in an empty composer edits the person's last message (chat-input.tsx), through
+  // the same door as the menu's Edit.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const canEdit = !!onEdit && !!text && !actionsDisabled;
+  useEffect(() => {
+    const el = rowRef.current;
+    if (!el || !canEdit) return;
+    const edit = () => { setEditing(true); anchorDisclosure({ reason: "trigger-press" }); };
+    el.addEventListener("capka:edit", edit);
+    return () => el.removeEventListener("capka:edit", edit);
+    // `editing`: the row is a different element while the editor is open.
+  }, [canEdit, editing, anchorDisclosure]);
 
   // A long message (a pasted brief) folds to six lines with a toggle, measured where
   // it actually wraps, before paint, and re-measured on a width change.
@@ -1157,7 +1173,7 @@ function UserBubble({
   return (
     // `enter === false`: it was already on screen as a queued ghost, so it solidifies
     // in place instead of replaying an entrance from opacity 0.
-    <div className={`group/msg flex flex-col items-end px-4 pt-3 pb-1.5 md:px-6 pointer-coarse:select-none ${enter === false ? "" : "animate-message-in"}`} {...longPress}>
+    <div ref={rowRef} data-own-msg="" className={`group/msg flex flex-col items-end px-4 pt-3 pb-1.5 md:px-6 pointer-coarse:select-none ${enter === false ? "" : "animate-message-in"}`} {...longPress}>
       <TurnActions items={items} label={tMsg("actions")} title={text ? text.slice(0, 120) : undefined} open={menuOpen} onOpenChange={setMenuOpen} side="end">
         <div className="flex max-w-full flex-col items-end">
           {hasFiles && <MessageAttachments chatId={chatId!} files={attachedFiles!} />}
@@ -1313,6 +1329,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   const plan = isUser ? null : latestPlan(message.parts as { type: string; toolName?: string; input?: unknown }[], !!isStreaming);
   const [sawLive, setSawLive] = useState(!!isStreaming);
   if (isStreaming && !sawLive) setSawLive(true);
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   if (isUser) {
     const text = message.parts
@@ -1472,10 +1489,21 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   }
 
   const steps = parts.filter(isToolPart).length;
+  // Cut off part-way: stopped by the person (or frozen at the click, not yet settled)
+  // or failed mid-reply.
+  const stoppedByYou = metadata?.taskStatus === "cancelled";
+  const held = !isStreaming && (stoppedByYou || metadata?.taskStatus === "running" || metadata?.taskStatus === "failed");
   const copyText = groups.filter((g) => g.kind === "text").map((g) => g.text).join("\n\n").trim();
+  // The reply as rendered, so a paste keeps its tables and lists. A document card holds
+  // only its title in the transcript: such a reply copies as its Markdown text.
+  const copy = () => {
+    const root = bodyRef.current;
+    const rich = root && !root.querySelector("[data-doc]") ? richCopy([...root.querySelectorAll("[data-copy]")]) : null;
+    void copyToClipboard(rich?.text || copyText, rich?.text ? rich.html : undefined);
+  };
   const details: TurnDetails = { durationMs: metadata?.durationMs, model: metadata?.model, usage: metadata?.usage, aux: metadata?.aux, llmCalls: metadata?.llmCalls, costUsd: metadata?.costUsd, costSource: metadata?.costSource, upstreamProvider: metadata?.upstreamProvider, hasGeneration: metadata?.hasGeneration, messageId: message.id };
   const items: ActionItem[] = [
-    { key: "copy", icon: <Copy />, label: t("copy"), hidden: !copyText, onSelect: () => void copyToClipboard(copyText) },
+    { key: "copy", icon: <Copy />, label: t("copy"), hidden: !copyText, onSelect: copy },
     { key: "regenerate", icon: <RotateCcw />, label: t("regenerate"), hidden: !onRegenerate || metadata?.regenerable === false || metadata?.errorCategory === "project_deleted", disabled: actionsDisabled, onSelect: () => onRegenerate?.() },
     { key: "fork", icon: <GitBranch />, label: t("fork"), hidden: !onFork, disabled: actionsDisabled, onSelect: () => onFork?.(message.id) },
     { key: "details", icon: <Info />, label: tDetails("show"), hidden: !hasDetails(details), onSelect: () => setDetailsOpen(true) },
@@ -1492,6 +1520,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
               <TextContent
                 text={g.text}
                 isStreaming={isStreaming && gi === lastTextIdx}
+                held={held && gi === lastTextIdx}
                 chatId={chatId}
                 touched={gi === lastTextIdx ? metadata?.touchedFiles : undefined}
                 editStats={gi === lastTextIdx ? edits : undefined}
@@ -1531,8 +1560,9 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
           </div>
         );
       })}
-      {groups.length === 0 && !isStreaming && failure == null && (
-        <span className="text-meta text-muted-foreground">{metadata?.taskStatus === "cancelled" ? t("cancelled") : "…"}</span>
+      {/* A reply the person stopped says so, quietly, under whatever it got to say. */}
+      {!isStreaming && failure == null && (stoppedByYou || groups.length === 0) && (
+        <span className={`text-meta text-muted-foreground ${groups.length ? "mt-1.5 px-1" : ""}`}>{stoppedByYou ? t("cancelled") : "…"}</span>
       )}
       {cited.length > 0 && !isStreaming && <CitedSourcesFooter list={cited} />}
       {failure != null && (
@@ -1579,7 +1609,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
         side="start"
         extra={!isStreaming && onSwitchBranch && <BranchSwitcher index={siblingIndex} count={siblingCount} messageId={message.id} onSwitch={onSwitchBranch} disabled={actionsDisabled} />}
       >
-        <div className="flex w-full min-w-0 flex-col">{body}</div>
+        <div ref={bodyRef} className="flex w-full min-w-0 flex-col">{body}</div>
       </TurnActions>
       {!isStreaming && hasDetails(details) && (
         <MessageDetails open={detailsOpen} onOpenChange={setDetailsOpen} details={details} createdAt={createdAt} isAdmin={isAdmin} steps={steps} viaTelegram={metadata?.platform === "telegram"} />

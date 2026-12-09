@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { planScroll, easeStep, type ScrollOwner, type ScrollSnapshot } from "@/lib/chat/scroll-plan";
+import { planScroll, pinTarget, easeStep, type ScrollOwner, type ScrollSnapshot } from "@/lib/chat/scroll-plan";
 import { publishedKeyboardInset } from "@/hooks/use-keyboard-inset";
 
 export type { ScrollOwner };
@@ -117,7 +117,24 @@ interface Options {
   messageCount: number;
   /** False while the greeting shows — the scroll container isn't mounted. */
   enabled: boolean;
+  /** Which conversation this is: the reading position is remembered under it. */
+  chatKey?: string;
+  /** Open at this message (the first one new since the person last read the
+   *  conversation) instead of where they left off or the end. */
+  openAtId?: string | null;
+  /** The conversation is waiting on the person (a question, an approval): it opens
+   *  at the end, where that is, whatever was saved. */
+  needsYou?: boolean;
 }
+
+/**
+ * Where the person was reading each conversation, so switching away and back within
+ * the session returns them there: the message on the reading line and its offset.
+ * Only a position away from the end is kept — at the end, the end is where it
+ * reopens. In memory, so a reload opens fresh; bounded to the 50 most recent.
+ */
+const positions = new Map<string, { id: string; offset: number }>();
+const POSITIONS_MAX = 50;
 
 /** Stable actions, published so disclosures deep in the transcript can declare
  *  ownership without prop-drilling through `memo(ChatMessage)`. */
@@ -165,7 +182,7 @@ interface DebugState {
   writes: number;
 }
 
-export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: Options): ChatScrollApi {
+export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, chatKey, openAtId, needsYou }: Options): ChatScrollApi {
   const scrollRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const contentEndRef = useRef<HTMLDivElement>(null);
@@ -243,6 +260,9 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
      *  as `tail` does, so the first thing that takes the position from the end — the
      *  reader scrolling, a send, a disclosure, a jump — ends it (`setOwner`). */
     restoring: false,
+    chatKey,
+    openAtId: null as string | null,
+    needsYou: false,
     reserve: 0,
     line: 0,
     reduceMotion: false,
@@ -334,6 +354,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
         // reads the one published number rather than recomputing it.
         reserveWithKb: parseFloat(cs.paddingBottom) || 0,
         scrollTop: el.scrollTop,
+        scrollMax: el.scrollHeight - el.clientHeight,
         pinTop: pin ? pin.getBoundingClientRect().top - rect.top : null,
         contentEndTop: endRect ? endRect.top - rect.top : null,
         contentEndBottom: endRect ? endRect.bottom - rect.top : null,
@@ -475,17 +496,21 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     if (plan.owner !== s.current.owner) setOwner(plan.owner, "plan");
 
     let correction = 0;
-    if (plan.target != null) {
+    if (s.current.animTo != null && (plan.owner === "pin" || plan.target != null) && !m.snap.readerActive) {
+      // Under an ease of ours. A send's ease moves the question: content changing
+      // above it (a waiting card folding as the send goes past it) shifted it, so put
+      // it back, unseen. Not gated on the plan having a target: when that shift also
+      // clamped the position onto the pin target, the plan saw nothing left to do and
+      // the question skipped the rest of its glide in one frame.
+      const drift = plan.owner === "pin" && m.snap.pinTop != null ? m.snap.pinTop - s.current.pinOffset : 0;
+      if (Math.abs(drift) >= 1) write(m.el, m.el.scrollTop + drift);
+      // Clamped under a running ease: back first, unseen.
+      else if (clampedFrom != null) write(m.el, clampedFrom);
+      const to = plan.owner === "pin" ? pinTarget(m.snap) : plan.target;
+      if (to != null) s.current.animTo = to;
+    } else if (plan.target != null) {
       correction = plan.target - m.el.scrollTop;
-      if (s.current.animTo != null) {
-        // Under a send's ease the question is what moves: content changing above it
-        // (or the clamp of a shrink below it) shifted it, so put it back, unseen.
-        const drift = plan.owner === "pin" && m.snap.pinTop != null ? m.snap.pinTop - s.current.pinOffset : 0;
-        if (Math.abs(drift) >= 1) write(m.el, m.el.scrollTop + drift);
-        // Clamped under a running ease: back first, unseen.
-        else if (clampedFrom != null) write(m.el, clampedFrom);
-        s.current.animTo = plan.target;
-      } else if (plan.motion === "ease") animateTo(plan.target);
+      if (plan.motion === "ease") animateTo(plan.target);
       else write(m.el, plan.target);
     } else {
       // Nothing written, but the browser may have clamped the position when content
@@ -507,6 +532,17 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
       s.current.recomputeActive?.();
     }
     captureAnchor();
+    // Remember the reading position — only once the chat has been positioned, and
+    // only away from the end (a reader at the end, or anything driving, reopens there).
+    const key = s.current.chatKey;
+    if (s.current.settled && key) {
+      const row = s.current.anchorEl?.closest<HTMLElement>("[data-msg-id]");
+      positions.delete(key);
+      if (plan.owner === "reader" && !plan.endVisible && row?.dataset.msgId) {
+        positions.set(key, { id: row.dataset.msgId, offset: row.getBoundingClientRect().top - m.top });
+        if (positions.size > POSITIONS_MAX) positions.delete(positions.keys().next().value!);
+      }
+    }
 
     if (process.env.NODE_ENV !== "production") {
       (window as unknown as { __CAPKA_SCROLL__?: DebugState }).__CAPKA_SCROLL__ = {
@@ -548,8 +584,10 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
   // driving, and nothing else would notice.
   useIsoLayoutEffect(() => {
     s.current.streaming = isStreaming;
+    s.current.openAtId = openAtId ?? null;
+    s.current.needsYou = !!needsYou;
     if (enabled) settle();
-  }, [isStreaming, enabled, settle]);
+  }, [isStreaming, openAtId, needsYou, enabled, settle]);
 
   // ── Height changes ─────────────────────────────────────────────────────────
   // One observer for the content AND the container. Content covers every streamed
@@ -821,6 +859,28 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     // a turn resumed mid-stream is then followed for free.
     if (!s.current.settled) {
       s.current.settled = true;
+      // A live reply or something waiting on the person wins: those are at the end.
+      // Otherwise the first message new since they last read it, on the reading line,
+      // and failing that wherever they left it this session.
+      const st = s.current;
+      const want = st.streaming || st.needsYou ? undefined
+        : st.openAtId ? { id: st.openAtId, offset: null }
+        : st.chatKey ? positions.get(st.chatKey) : undefined;
+      const el = scrollRef.current;
+      const row = want && el?.querySelector<HTMLElement>(`[data-msg-id="${CSS.escape(want.id)}"]`);
+      const at = row ? measure() : null;
+      const top = row && at ? at.el.scrollTop + row.getBoundingClientRect().top - at.top - (want.offset ?? at.snap.line) : null;
+      // A place the transcript cannot scroll to is the end — opened as the end, so it
+      // keeps being the end as the footer's room and late content arrive.
+      if (at && top != null && top < at.snap.scrollMax - 1) {
+        // Held by the reader's own anchor from here, so history, images and the lazy
+        // highlighter landing above keep it where it was put.
+        st.anchorEl = row!;
+        setOwner("reader", "reopen");
+        write(at.el, top);
+        settle();
+        return;
+      }
       s.current.restoring = true;
       setOwner("tail", "first-paint");
       settle();

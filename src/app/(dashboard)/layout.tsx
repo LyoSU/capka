@@ -9,6 +9,7 @@ import { CommandPalette } from "@/components/layout/command-palette";
 import { OrgChangeBanner, ProviderStatusBanner, UpdateBanner } from "@/components/layout/top-banner";
 import { ProjectDialogs } from "@/components/projects/project-settings";
 import { TimezoneSync } from "@/components/layout/timezone-sync";
+import { ConnectionStatus } from "@/components/layout/connection-status";
 import { LaunchIntake } from "@/components/layout/launch-intake";
 import { isSetupComplete } from "@/lib/settings";
 import { currentSession } from "@/lib/auth";
@@ -66,6 +67,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <CommandPalette />
           <ProjectDialogs />
           <TimezoneSync />
+          <ConnectionStatus />
           <LaunchIntake />
         </SidebarProvider>
         </BranchListProvider>

@@ -8,6 +8,7 @@ import { Providers, ThemeScript } from "@/components/providers";
 import { Toaster } from "@/components/ui/sonner";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { TITLE_TEMPLATE } from "@/lib/metadata";
+import { resolveAccent } from "@/i18n/locale";
 import "./globals.css";
 
 // Onest is served from `fonts/`, not next/font/google. Fetching it
@@ -68,7 +69,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#F3F5F8" },
-    { media: "(prefers-color-scheme: dark)", color: "#07080B" },
+    { media: "(prefers-color-scheme: dark)", color: "#16181D" },
   ],
   viewportFit: "cover",
   // The on-screen keyboard shrinks the layout viewport (so `dvh` and a
@@ -94,6 +95,7 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
+      data-accent={await resolveAccent()}
       className={`${onest.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >

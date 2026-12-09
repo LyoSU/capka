@@ -119,7 +119,8 @@ function BranchRow({ chat, variant, showProject, onUpdate }: { chat: BranchItem;
                 )}
               </span>
             }
-            sub={status(chat)}
+            // The status wraps rather than truncate: a clipped "…since 5:1…" loses the time itself.
+            sub={<span className="block whitespace-normal">{status(chat)}</span>}
           />
           {page && showProject && chat.projectName && chat.projectId && (
             <Badge className="max-w-40 gap-1.5 max-sm:hidden">

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ComponentPropsWithoutRef } from "react";
+import { createContext, useContext, useState, type ComponentPropsWithoutRef, type MouseEvent } from "react";
 import { ChatImage } from "./chat-image";
 import { useTranslations } from "next-intl";
 import { visit, SKIP } from "unist-util-visit";
@@ -12,6 +12,8 @@ import { freshWorkspacePathRe, isSafeWorkspaceRel, workspaceRelFromHref } from "
 import { CitationChip } from "./sources";
 import type { NumberedSource } from "@/lib/mcp/search-normalize";
 import { Hint } from "@/components/ui/tooltip";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { linkNeedsConfirm } from "@/lib/link-safety";
 import { cn } from "@/lib/utils";
 
 /** An mdast link to a workspace file, captioned with just the file name. */
@@ -121,6 +123,46 @@ function WorkspacePathChip({ rel, chatId }: { rel: string; chatId: string }) {
   );
 }
 
+/** A link in a reply. One whose text is not plainly its own address asks first, showing
+ *  where it really goes (see linkNeedsConfirm). Middle-click asks too. */
+function ReplyLink({ href, children, ...rest }: ComponentPropsWithoutRef<"a">) {
+  const t = useTranslations("chat.link");
+  const tc = useTranslations("common");
+  const [open, setOpen] = useState(false);
+  const check = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.button > 1 || !href || !linkNeedsConfirm(href, e.currentTarget.textContent ?? "")) return;
+    e.preventDefault();
+    setOpen(true);
+  };
+  return (
+    <>
+      <a href={href} target="_blank" rel="noopener noreferrer nofollow" {...rest} onClick={check} onAuxClick={check}>
+        {children}
+      </a>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("title")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("body")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <p className="rounded-row bg-fill px-3 py-2 text-ui break-all text-foreground">{href}</p>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                window.open(href, "_blank", "noopener,noreferrer");
+                setOpen(false);
+              }}
+            >
+              {t("open")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
 /**
  * Markdown `components` for the chat transcript: render links the remark plugin
  * produced for `/workspace/` files as file chips, and the numbered links the
@@ -159,11 +201,7 @@ export function makeWorkspaceComponents(chatId?: string, sources?: NumberedSourc
           return <CitationChip n={source.n} source={source} />;
         }
       }
-      return (
-        <a href={href} target="_blank" rel="noopener noreferrer nofollow" {...rest}>
-          {children}
-        </a>
-      );
+      return <ReplyLink href={href} {...rest}>{children}</ReplyLink>;
     },
   };
 }

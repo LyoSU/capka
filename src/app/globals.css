@@ -27,6 +27,8 @@
   --color-popover: var(--popover);
   --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
+  /* Muted text on glass: pulled toward ink, since the backdrop shows through. */
+  --color-muted-glass: color-mix(in oklab, var(--muted-foreground) 65%, var(--foreground));
   --color-faint: var(--faint);
   --color-fill: var(--fill);
   --color-fill-strong: var(--fill-strong);
@@ -123,9 +125,13 @@
   --fill: rgb(20 20 30 / 0.055);
   --fill-strong: rgb(20 20 30 / 0.1);
   --border: rgb(20 20 30 / 0.09);
-  --primary: #16161A;
+  /* The person's accent (a preset, see "Accent" below). Graphite is ink, so its
+     primary, links and the defaults of ring, selection and bubble are today's look. */
+  --accent: #16161A;
+  --primary: var(--accent);
   --primary-foreground: #FFFFFF;
-  --ring: var(--state-work);
+  --ring: #2459E6;
+  --selection: rgb(36 89 230 / 0.16);
   --scrim: rgb(10 12 20 / 0.28);
   --bubble: #D3E4FF;
   --bubble-foreground: #0E1B33;
@@ -139,9 +145,22 @@
   --state-done-surface: rgb(30 150 85 / 0.14);
   --state-err: #B8322A;
 
-  --glass: rgb(255 255 255 / 0.78);
-  --glass-edge: linear-gradient(180deg, #fff, rgb(255 255 255 / 0.5));
-  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 12px 32px rgb(20 24 40 / 0.09), 0 1px 2px rgb(20 24 40 / 0.06);
+  /* Glass is three knobs — tint, filter, light — and the OS switches at the end of
+     this block flip all three together (see `.glass`). The edge and the shadow's
+     highlights are written in terms of `--glass-light`, so they go out with it. */
+  --glass-tint: rgb(255 255 255 / 0.78);
+  /* For white or accent labels on glass: dense enough to hold them over any backdrop. */
+  --glass-tint-dense: rgb(255 255 255 / 0.9);
+  --glass-filter: blur(28px) saturate(180%);
+  --glass-light: 1;
+  --glass-edge: linear-gradient(180deg, rgb(255 255 255 / var(--glass-light)), rgb(255 255 255 / calc(0.5 * var(--glass-light))));
+  /* Lit at both edges: the top highlight, a softer reflection along the bottom, and
+     a faint rim all round — then the drop. */
+  --glass-shadow:
+    0 1px 0 rgb(255 255 255 / calc(0.9 * var(--glass-light))) inset,
+    0 -1px 0 rgb(255 255 255 / calc(0.45 * var(--glass-light))) inset,
+    0 0 0 1px rgb(255 255 255 / calc(0.25 * var(--glass-light))) inset,
+    0 12px 32px rgb(20 24 40 / 0.09), 0 1px 2px rgb(20 24 40 / 0.06);
   /* The composer's corner, shared with its activity line's `rx`. */
   --radius-composer: 30px;
 
@@ -154,17 +173,21 @@
 
 .dark {
   color-scheme: dark;
-  --background: #07080B;
-  --card: #14161C;
-  --popover: #1B1E26;
+  /* Charcoal, not near-black: a lifted ground reads calmer and lets the card's own
+     lightness carry height. Every text/control pair here stays at WCAG AA. */
+  --background: #16181D;
+  --card: #1E2128;
+  --popover: #272A33;
   --foreground: #F4F4F6;
   --muted-foreground: #B4B4BE;
   --faint: #9A9AA6;
   --fill: rgb(255 255 255 / 0.08);
   --fill-strong: rgb(255 255 255 / 0.14);
   --border: rgb(255 255 255 / 0.1);
-  --primary: #F4F4F6;
+  --accent: #F4F4F6;
   --primary-foreground: #07080B;
+  --ring: #8FB0FF;
+  --selection: rgb(143 176 255 / 0.26);
   --scrim: rgb(0 0 0 / 0.55);
   --bubble: #27468F;
   --bubble-foreground: #FFFFFF;
@@ -177,16 +200,73 @@
   --state-done-surface: rgb(60 200 120 / 0.16);
   --state-err: #FF8A80;
 
-  --glass: rgb(24 26 33 / 0.72);
-  --glass-edge: linear-gradient(180deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05) 45%, rgb(255 255 255 / 0.02));
-  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.12) inset, 0 18px 50px rgb(0 0 0 / 0.6);
+  --glass-tint: rgb(38 41 50 / 0.72);
+  --glass-tint-dense: rgb(38 41 50 / 0.9);
+  --glass-edge: linear-gradient(180deg, rgb(255 255 255 / calc(0.3 * var(--glass-light))), rgb(255 255 255 / calc(0.05 * var(--glass-light))) 45%, rgb(255 255 255 / calc(0.02 * var(--glass-light))));
+  --glass-shadow:
+    0 1px 0 rgb(255 255 255 / calc(0.12 * var(--glass-light))) inset,
+    0 -1px 0 rgb(255 255 255 / calc(0.05 * var(--glass-light))) inset,
+    0 0 0 1px rgb(255 255 255 / calc(0.04 * var(--glass-light))) inset,
+    0 18px 50px rgb(0 0 0 / 0.5);
 
-  /* On near-black a drop shadow barely reads; the edge and the surface's own
+  /* On a dark ground a drop shadow barely reads; the edge and the surface's own
      lightness carry height, the shadow only seats the top rungs. */
   --elev-knob: 0 1px 3px rgb(0 0 0 / 0.5);
   --elev-paper: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.3);
   --elev-float: 0 0 0 1px rgb(255 255 255 / 0.14), 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 18px 50px rgb(0 0 0 / 0.6);
   --elev-dialog: 0 0 0 1px rgb(255 255 255 / 0.14), 0 30px 80px rgb(0 0 0 / 0.7);
+}
+
+/* The master switch. Reduced transparency, more contrast, or no backdrop-filter
+   at all: glass becomes paper by flipping its three knobs — an opaque tint, no
+   filter, no light. Unblurred glass would be see-through, not frosted. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root, .dark {
+    --glass-tint: var(--card);
+    --glass-tint-dense: var(--card);
+    --glass-filter: none;
+    --glass-light: 0;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root, .dark {
+    --glass-tint: var(--card);
+    --glass-tint-dense: var(--card);
+    --glass-filter: none;
+    --glass-light: 0;
+  }
+}
+
+/* --- Accent ---------------------------------------------------------------
+   One preset per person (`user.accent`, emitted as `data-accent` on <html> by the
+   root layout, so it is there before first paint). Not anchored to the root: a
+   settings swatch wears the same attribute to show its own colour. State, surface,
+   text, glass and channel colours never follow the accent. Contrast of every pair
+   is asserted in src/lib/__tests__/accent-contrast.test.ts. */
+[data-accent="graphite"] { --accent: #16161A; }
+[data-accent="blue"] { --accent: #2459E6; }
+[data-accent="indigo"] { --accent: #3F51B5; }
+[data-accent="violet"] { --accent: #6D4BD8; }
+[data-accent="teal"] { --accent: #0B7285; }
+[data-accent="rose"] { --accent: #C0305F; }
+.dark[data-accent="graphite"], .dark [data-accent="graphite"] { --accent: #F4F4F6; }
+.dark[data-accent="blue"], .dark [data-accent="blue"] { --accent: #8FB0FF; }
+.dark[data-accent="indigo"], .dark [data-accent="indigo"] { --accent: #A9B4FF; }
+.dark[data-accent="violet"], .dark [data-accent="violet"] { --accent: #B9A6FF; }
+.dark[data-accent="teal"], .dark [data-accent="teal"] { --accent: #5FD3E0; }
+.dark[data-accent="rose"], .dark [data-accent="rose"] { --accent: #FF9DBB; }
+/* A coloured accent also takes the focus ring, the selection and the person's
+   bubble; graphite keeps the blue ones above. Dark's bubble is 50%, not 55%: teal
+   at 55% put white text under 4.5:1. */
+[data-accent]:not([data-accent="graphite"]) {
+  --ring: var(--accent);
+  --selection: color-mix(in srgb, var(--accent) 30%, transparent);
+  --bubble: color-mix(in srgb, var(--accent) 22%, #fff);
+  --bubble-foreground: var(--foreground);
+}
+.dark[data-accent]:not([data-accent="graphite"]) {
+  --bubble: color-mix(in srgb, var(--accent) 50%, var(--card));
+  --bubble-foreground: #fff;
 }
 
 /* Modern "speed morph" reveal: content decelerates out of a soft blur. Used for
@@ -521,11 +601,19 @@
      read at length, never glass on glass. Fill clipped to the padding box, a lit
      gradient showing through the 1px transparent border. */
   .glass {
-    background: linear-gradient(var(--glass), var(--glass)) padding-box, var(--glass-edge) border-box;
+    /* The border layer only shows once `--glass-light` is 0 and the lit edge is gone. */
+    background:
+      linear-gradient(var(--glass-tint), var(--glass-tint)) padding-box,
+      var(--glass-edge) border-box,
+      linear-gradient(var(--border), var(--border)) border-box;
     border: 1px solid transparent;
     box-shadow: var(--glass-shadow);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
-            backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: var(--glass-filter);
+            backdrop-filter: var(--glass-filter);
+  }
+  /* Glass carrying white or accent labels. */
+  .glass-dense {
+    --glass-tint: var(--glass-tint-dense);
   }
   /* Content passing under a floating bar dissolves into `--edge` instead of
      meeting a line. A sibling placed behind the bar, pinned to the same edge. */
@@ -549,19 +637,12 @@
     top: 0;
     bottom: auto;
   }
-  /* Unblurred glass is see-through, not frosted: it turns into paper. */
+  /* Glass goes through the master switch; the fade, unblurred by the reduced-
+     transparency rule further down, turns solid sooner. */
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    .glass {
-      background: var(--card);
-      border-color: var(--border);
-      -webkit-backdrop-filter: none;
-              backdrop-filter: none;
-    }
     .edge-fade-b,
     .edge-fade-t {
       background: linear-gradient(var(--fade-to), var(--edge) 55%, transparent);
-      -webkit-backdrop-filter: none;
-              backdrop-filter: none;
     }
   }
   /* Press: scale to 0.96 over 100ms (the mockups' `.btn:active`). */
@@ -711,9 +792,10 @@
 }
 
 /* Some people find translucent, blurred surfaces harder to read. Honour the two
-   OS signals for that: drop the backdrop blur everywhere (it's exactly what
-   these settings ask to remove), and deepen the scrim so a dialog or drawer
-   still separates from the page behind it without the blur. apple-design §14. */
+   OS signals for that: glass flips its own knobs (the master switch up top); the
+   blur goes from everything else too — fades, third-party chrome — and the scrim
+   deepens so a dialog or drawer still separates from the page behind it without
+   the blur. apple-design §14. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   *,
   *::before,
@@ -736,17 +818,14 @@
   }
 }
 /* --- Text selection ------------------------------------------------------
-   The brand at low alpha: a wash the text stays at full strength on (13:1
-   light, 11:1 dark, measured over the page) and still visible against it.
-   Alpha is written into the colour directly rather than mixed with `color-mix`:
-   Lightning CSS emits a fallback for a mix it can't resolve at build time, and for
-   this one the fallback was the FULLY OPAQUE accent — selected text on it is
-   unreadable. A literal `rgb(… / α)` has no such failure mode. */
+   A wash the text stays at full strength on, and still visible against the page:
+   blue for graphite, the accent at 30% otherwise (`--selection`, set with the
+   tokens). Never `color-mix` in THIS declaration: Lightning CSS emits a fallback
+   for a mix it can't resolve at build time, and here the fallback was the FULLY
+   OPAQUE colour — selected text on it is unreadable. Inside a custom property the
+   value is passed through untouched. */
 ::selection {
-  background: rgb(36 89 230 / 0.16);
-}
-.dark ::selection {
-  background: rgb(143 176 255 / 0.26);
+  background: var(--selection);
 }
 
 /* --- Print ---------------------------------------------------------------
@@ -1202,7 +1281,7 @@
   background: var(--fill);
 }
 
-/* Links: blue is spent on state and focus, so `--link` is ink — a shade off the body
+/* Links wear the person's accent; for graphite that is ink, a shade off the body
    text and nothing more. That makes the underline the actual "clickable" signal
    rather than a hover confirmation, so it is on AT REST. It has to be: with link
    and prose this close in colour, hiding the underline until hover leaves a
@@ -1213,7 +1292,7 @@
    underline; without the exclusion these prose rules out-specify the chip's
    utility classes and paint a blue underlined number inside the pill. */
 .chat-prose a:not(.citation-chip) {
-  color: var(--foreground);
+  color: var(--primary);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-decoration-color: var(--faint);
@@ -1222,6 +1301,11 @@
 }
 .chat-prose a:hover:not(.citation-chip) {
   text-decoration-color: currentColor;
+}
+/* On the person's own (accent-tinted) bubble the accent would sink; ink holds. */
+[data-from="me"] a:not(.citation-chip),
+[data-from="me"] [data-streamdown="link"] {
+  color: inherit;
 }
 
 /* Horizontal rule: a hairline with generous breathing room. */

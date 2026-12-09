@@ -34,7 +34,7 @@ export async function ChatView({ chatId, qsProjectId, home, m }: {
   // (null = empty) — the client uses it to render the right shell on first paint
   // instead of flashing the empty channel while history is still being fetched.
   const [existingChat] = await db
-    .select({ title: chats.title, kind: chats.kind, projectId: chats.projectId, parentChatId: chats.parentChatId, model: chats.model, thinkAmount: chats.thinkAmount, activeLeafId: chats.activeLeafId })
+    .select({ title: chats.title, kind: chats.kind, projectId: chats.projectId, parentChatId: chats.parentChatId, model: chats.model, thinkAmount: chats.thinkAmount, activeLeafId: chats.activeLeafId, lastReadAt: chats.lastReadAt })
     .from(chats)
     .where(and(eq(chats.id, chatId), eq(chats.userId, session.user.id)))
     .limit(1);
@@ -104,6 +104,7 @@ export async function ChatView({ chatId, qsProjectId, home, m }: {
         shareImportEnabled={isShareImportEnabled()}
         // A main has no title of its own; it is called what it is.
         title={main ? t("main") : existingChat?.title}
+        lastReadAt={existingChat?.lastReadAt?.toISOString()}
       />
     </>
   );

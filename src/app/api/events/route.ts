@@ -1,9 +1,26 @@
 import { requireActive } from "@/lib/auth";
 import { isAppError, type AppError } from "@/lib/errors";
 import { realtime } from "@/lib/realtime";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PING_MS } from "@/lib/event-stream";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+// Which build this server runs, carried on every ping so an open tab can tell a
+// redeploy happened and offer a reload. Next's own BUILD_ID changes with every
+// `next build` (CI release images and self-built ones alike). Null under
+// `next dev` — there is no build, and HMR already keeps the page current — and
+// null if the file cannot be read, which simply turns the prompt off.
+const BUILD = (() => {
+  if (process.env.NODE_ENV !== "production") return null;
+  try {
+    return readFileSync(join(process.cwd(), ".next", "BUILD_ID"), "utf8").trim() || null;
+  } catch {
+    return null;
+  }
+})();
 
 export async function GET(req: Request) {
   let userId: string;
@@ -80,10 +97,11 @@ export async function GET(req: Request) {
         return;
       }
 
-      // Heartbeat every 30s
-      heartbeat = setInterval(() => {
-        send(`: heartbeat\n\n`);
-      }, 30_000);
+      // A named event, not an SSE comment: the client's watchdog has to SEE it to
+      // tell a quiet stream from a dead one. Sent once now, for the build identity.
+      const ping = `event: ping\ndata: ${JSON.stringify({ build: BUILD })}\n\n`;
+      send(ping);
+      heartbeat = setInterval(() => send(ping), PING_MS);
     },
     cancel() {
       // Called when client disconnects

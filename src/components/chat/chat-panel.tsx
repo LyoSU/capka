@@ -66,6 +66,9 @@ interface ChatPanelProps {
   shareImportEnabled?: boolean;
   /** The chat's name at first paint; the header keeps it live from there. */
   title?: string | null;
+  /** When the person last read this conversation (server time, ISO): what arrived
+   *  after it gets the "new since you left" line, and the chat opens there. */
+  lastReadAt?: string | null;
 }
 
 /**
@@ -130,7 +133,7 @@ function dayKey(d: Date, timeZone: string | undefined) {
 
 type ModelStatus = Parameters<NonNullable<ComposerModel["onResolved"]>>[0];
 
-export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId, parentChatId, projectName, isAdmin, main, aside, initialHasHistory, initialMessages, shareImportEnabled, title }: ChatPanelProps) {
+export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId, parentChatId, projectName, isAdmin, main, aside, initialHasHistory, initialMessages, shareImportEnabled, title, lastReadAt }: ChatPanelProps) {
   const t = useTranslations("chat");
   const tConv = useTranslations("conversation");
   const tTime = useTranslations("chat.time");
@@ -217,7 +220,18 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
 
   // Everything about scrolling this transcript: the pin, following the tail, holding
   // the reader's place, the reading-line anchor and the jump pill.
-  const scroll = useChatScroll({ turnKey: lastUserId, isStreaming: isLoading, messageCount: messages.length, enabled: !empty });
+  // The first reply new since the person last read this conversation (the sidebar's
+  // unread-dot rule) — fixed for this visit, so what arrives while they are here is not
+  // "new since they left", and gone on the next open, which is what marks it read.
+  // Never for a chat not read yet.
+  const [unreadId] = useState(() => {
+    const since = lastReadAt ? Date.parse(lastReadAt) : NaN;
+    return initialMessages?.find((m) => m.role === "assistant" && Date.parse((m.metadata as { createdAt?: string | null } | undefined)?.createdAt ?? "") > since)?.id ?? null;
+  });
+  const scroll = useChatScroll({
+    turnKey: lastUserId, isStreaming: isLoading, messageCount: messages.length, enabled: !empty,
+    chatKey: chatId, openAtId: unreadId, needsYou: awaitingInput,
+  });
   const scrollActions = scroll.actions;
   scrollBox.current = scrollActions;
   useMessageJump({ scroll: scrollActions, historyLoaded, has: (id) => messages.some((m) => m.id === id), seekMessage });
@@ -482,6 +496,14 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
             className="flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
             role="log"
             aria-label={t("panel.conversation")}
+            // Focusable, so PageUp/PageDown/Home/End scroll it (WCAG 2.1.1). Typing
+            // while it holds the focus goes on in the composer: moved in keydown, the
+            // keystroke itself lands there.
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget || e.key.length !== 1 || e.key === " " || e.ctrlKey || e.metaKey || e.altKey) return;
+              scroll.footerRef.current?.querySelector("textarea")?.focus();
+            }}
             // A turn lands as one announcement, not a token at a time.
             aria-busy={isLoading || showSkeleton || undefined}
             style={{
@@ -542,6 +564,13 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                       className="flow-root"
                       ref={message.id === lastUserId ? scroll.pinRef : undefined}
                     >
+                      {message.id === unreadId && (
+                        <div role="separator" className="flex items-center gap-3 px-4 pb-1 pt-4 text-caption text-muted-foreground md:px-6">
+                          <span aria-hidden className="h-px flex-1 bg-border" />
+                          {t("panel.unreadSince")}
+                          <span aria-hidden className="h-px flex-1 bg-border" />
+                        </div>
+                      )}
                       {stamp && <p className="pt-2 text-center text-caption text-faint">{stamp}</p>}
                       <ChatMessage
                         message={message as never}
@@ -630,16 +659,18 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               ways in that fill the composer, above it, with the header still on top. */}
           {empty && (
             <div className="absolute inset-x-0 top-0 flex items-center" style={{ bottom: `calc(${scroll.bottomReserve}px + var(--kb, 0px))` }}>
-              <section className="animate-blur-rise mx-auto flex w-full max-w-3xl flex-col gap-3 px-6 md:px-8">
-                <h1 className="text-page font-semibold text-foreground">{tConv("empty.title")}</h1>
-                {projectName && <p className="text-body text-muted-foreground">{tConv("empty.project", { name: projectName })}</p>}
+              {/* The entrance sits on each child, never on a parent of the glass buttons:
+                  an ancestor's opacity/filter cuts their backdrop blur for the whole 0.5s. */}
+              <section className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-6 md:px-8">
+                <h1 className="animate-blur-rise text-page font-semibold text-foreground">{tConv("empty.title")}</h1>
+                {projectName && <p className="animate-blur-rise text-body text-muted-foreground">{tConv("empty.project", { name: projectName })}</p>}
                 <div className="flex flex-wrap gap-2 pt-1">
                   {[
                     [tConv("empty.doc"), tConv("empty.docPrompt")],
                     [tConv("empty.table"), tConv("empty.tablePrompt")],
                     [tConv("empty.web"), tConv("empty.webPrompt")],
                   ].map(([label, prompt]) => (
-                    <Button key={label} variant="glass" onClick={() => fillFromStarter(prompt)}>
+                    <Button key={label} variant="glass" className="animate-blur-rise" onClick={() => fillFromStarter(prompt)}>
                       {label}
                     </Button>
                   ))}

@@ -24,6 +24,10 @@ function stubDocument(execResult: boolean | (() => boolean)) {
     createElement: vi.fn(() => el),
     body: { appendChild: vi.fn(), removeChild: vi.fn() },
     execCommand: vi.fn(() => (typeof execResult === "function" ? execResult() : execResult)),
+    // The legacy path's `copy` listener, fired by execCommand like the browser does.
+    listeners: [] as ((e: unknown) => void)[],
+    addEventListener: vi.fn((_: string, fn: (e: unknown) => void) => doc.listeners.push(fn)),
+    removeEventListener: vi.fn((_: string, fn: (e: unknown) => void) => { doc.listeners = doc.listeners.filter((l) => l !== fn); }),
   };
   vi.stubGlobal("document", doc);
   return { doc, el, selected };
@@ -76,6 +80,45 @@ describe("copyToClipboard", () => {
 
     expect(await copyToClipboard("nope")).toBe(false);
     expect(doc.body.removeChild).toHaveBeenCalled();
+  });
+
+  it("writes text/plain and text/html as one ClipboardItem when given html", async () => {
+    const write = vi.fn(async (items: unknown[]) => void items);
+    const writeText = vi.fn(async () => {});
+    class Item { constructor(public data: Record<string, Promise<Blob>>) {} }
+    vi.stubGlobal("ClipboardItem", Item);
+    vi.stubGlobal("navigator", { clipboard: { write, writeText } });
+    const { doc } = stubDocument(false);
+
+    expect(await copyToClipboard("a\tb", "<table><tr><td>a</td><td>b</td></tr></table>")).toBe(true);
+    const item = write.mock.calls[0][0][0] as Item;
+    expect(Object.keys(item.data).sort()).toEqual(["text/html", "text/plain"]);
+    expect(await (await item.data["text/html"]).text()).toContain("<td>a</td>");
+    expect(await (await item.data["text/plain"]).text()).toBe("a\tb");
+    expect(writeText).not.toHaveBeenCalled();
+    expect(doc.execCommand).not.toHaveBeenCalled();
+  });
+
+  it("puts both flavours on the copy event where ClipboardItem is missing (plain http)", async () => {
+    vi.stubGlobal("navigator", {});
+    const set: Record<string, string> = {};
+    const event = { clipboardData: { setData: (k: string, v: string) => { set[k] = v; } }, preventDefault: vi.fn() };
+    const { doc } = stubDocument(() => { doc.listeners.forEach((l) => l(event)); return true; });
+
+    expect(await copyToClipboard("plain", "<b>rich</b>")).toBe(true);
+    expect(set).toEqual({ "text/plain": "plain", "text/html": "<b>rich</b>" });
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(doc.listeners).toHaveLength(0); // the listener does not outlive the copy
+  });
+
+  it("leaves the legacy copy event alone without html", async () => {
+    vi.stubGlobal("navigator", {});
+    const event = { clipboardData: { setData: vi.fn() }, preventDefault: vi.fn() };
+    const { doc } = stubDocument(() => { doc.listeners.forEach((l) => l(event)); return true; });
+
+    expect(await copyToClipboard("plain")).toBe(true);
+    expect(event.clipboardData.setData).not.toHaveBeenCalled();
+    expect(event.preventDefault).not.toHaveBeenCalled();
   });
 
   it("reports failure rather than throwing when the cleanup itself fails", async () => {

@@ -189,6 +189,25 @@ export function ChatInput({
     isDictating: dictation.listening, dictationSupported: dictation.supported, awaitingInput,
   });
 
+  // Closing the tab drops an upload still on its way: ask first, only while one runs.
+  useEffect(() => {
+    if (!uploading) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [uploading]);
+
+  // Stop is replaced in place (by the mic, or Send): the second click of a double-click
+  // on Stop must not land on what took its place. Pointer clicks only (`detail` is 0
+  // for Enter/Space), so a keyboard is never held up.
+  const stoppedAt = useRef(-Infinity);
+  const swallowEcho = (e: React.MouseEvent) => {
+    if (e.detail > 0 && e.timeStamp - stoppedAt.current < 600) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
   // The button in the slot is replaced under a keyboard user's focus; keep focus in the composer.
   const slotHadFocus = useRef(false);
   useLayoutEffect(() => {
@@ -202,6 +221,17 @@ export function ChatInput({
       e.preventDefault();
       if (dictation.canUndo) dictation.undo();
       else dictation.stop();
+      return;
+    }
+    // Up in an empty box edits the person's last message, as in a messenger. Desktop
+    // only, never mid-IME or while a turn runs.
+    if (e.key === "ArrowUp" && !value && files.length === 0 && !isLoading && !isMobile && !e.nativeEvent.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      const own = document.querySelectorAll("[data-own-msg]");
+      const last = own[own.length - 1];
+      if (last) {
+        e.preventDefault();
+        last.dispatchEvent(new Event("capka:edit"));
+      }
       return;
     }
     // Enter sends on a physical keyboard only; on a phone it is the newline. Never mid-IME.
@@ -252,7 +282,7 @@ export function ChatInput({
           <div className="glass flex flex-col gap-2 rounded-(--radius-composer) p-2">
             <AttachmentTray files={files} chatId={chatId} onRemove={onRemoveFile} onRetry={onRetryFile} onInsertText={insertPastedAsText} />
             {blindModalities && blindModalities.length > 0 && (
-              <p className="flex items-center gap-2 px-2 text-meta text-muted-foreground">
+              <p className="flex items-center gap-2 px-2 text-meta text-muted-glass">
                 <Info className="size-4 shrink-0" aria-hidden />
                 {t("blindModalities", { modalities: blindModalities.map((m) => tNotice(`modality.${m}`)).join(", ") })}
               </p>
@@ -304,7 +334,7 @@ export function ChatInput({
                   className="block max-h-52 w-full resize-none overflow-y-hidden bg-transparent px-2 py-2.5 text-body text-foreground outline-none scrollbar-thin focus-visible:outline-none disabled:opacity-60"
                 />
                 {/* One truncating line: a native placeholder wraps on a narrow screen. */}
-                {!value && <span aria-hidden className="pointer-events-none absolute inset-x-2 top-2.5 truncate text-body text-faint">{placeholder}</span>}
+                {!value && <span aria-hidden className="pointer-events-none absolute inset-x-2 top-2.5 truncate text-body text-muted-glass">{placeholder}</span>}
               </div>
               {contextUsage && <ContextMeter used={contextUsage.used} window={contextUsage.window} />}
               {dictation.canUndo && (
@@ -319,10 +349,10 @@ export function ChatInput({
                   </IconButton>
                 </Hint>
               )}
-              <div className="size-control shrink-0" onFocus={() => (slotHadFocus.current = true)} onBlur={(e) => { if (e.relatedTarget) slotHadFocus.current = false; }}>
+              <div className="size-control shrink-0" onClickCapture={swallowEcho} onFocus={() => (slotHadFocus.current = true)} onBlur={(e) => { if (e.relatedTarget) slotHadFocus.current = false; }}>
                 <div key={slot} className="animate-slot-swap size-full">
                   {slot === "stop" ? (
-                    <IconButton variant="solid" label={t("stop")} {...keep} onClick={onStop}>
+                    <IconButton variant="solid" label={t("stop")} {...keep} onClick={(e) => { stoppedAt.current = e.timeStamp; onStop(); }}>
                       <Square className="size-3.5 fill-current" />
                     </IconButton>
                   ) : slot === "dictate-stop" ? (

@@ -299,7 +299,7 @@ export default function PdfDocument({ data, selectionBar }: {
           top would be a second header under the reader's bar. */}
       <div className="glass absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full p-1">
         {total > 0 && (
-          <span className="whitespace-nowrap px-3 text-caption tabular-nums text-muted-foreground" aria-label={t("pdfPage", { current, total })}>
+          <span className="whitespace-nowrap px-3 text-caption tabular-nums text-muted-glass" aria-label={t("pdfPage", { current, total })}>
             {current} / {total}
           </span>
         )}
@@ -307,7 +307,7 @@ export default function PdfDocument({ data, selectionBar }: {
           <Minus />
         </IconButton>
         <Hint label={t("zoomFit")}>
-          <Button variant="ghost" className="min-w-12 px-2 text-caption tabular-nums text-muted-foreground" onClick={() => zoomTo(1)} disabled={!doc}>
+          <Button variant="ghost" className="min-w-12 px-2 text-caption tabular-nums text-muted-glass" onClick={() => zoomTo(1)} disabled={!doc}>
             {Math.round(zoom * 100)}%
           </Button>
         </Hint>
