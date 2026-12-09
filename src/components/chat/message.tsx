@@ -1713,24 +1713,28 @@ function CancelBranch({ branchId }: { branchId: string }) {
     setBusy(false);
     if (!res?.ok) return void toast.error(t("cancelBranchFailed"));
     list?.reload();
-    router.push("/");
+    // Back to where the branch lives: its project's conversation, else the main one.
+    const chat = await fetch(`/api/chats/${branchId}`).then((r) => (r.ok ? (r.json() as Promise<{ projectId: string | null }>) : null)).catch(() => null);
+    router.push(chat?.projectId ? `/projects/${chat.projectId}` : "/");
   };
   return <Button variant="fill" disabled={busy} onClick={cancel}>{t("cancelBranch")}</Button>;
 }
 
-/** The branches a report notice is about, each with the state it reported. The notice
- *  is our own text ("Branch \"<title>\" finished|failed.", one line per branch, in the
- *  order `jobNotice.branches` lists them), so the state is read from it; notices written
- *  before `branches` was recorded still get their (unlinked) titles. */
-function reportedBranches(message: UIMessage, branches?: { id: string; title: string }[]) {
-  const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
-  const said = [...text.matchAll(/^Branch ("(?:[^"\\]|\\.)*") (finished|failed)\./gm)].map((m) => {
-    let title = "";
-    try { title = JSON.parse(m[1]) as string; } catch { /* not ours */ }
-    return { title, state: m[2] === "failed" ? ("failed" as const) : ("done" as const) };
+/** The branches a report notice is about, each with the state it reported, as the
+ *  server recorded them. A notice written before `branches` was recorded still gets its
+ *  (unlinked) titles from its own "Branch \"<title>\" finished|failed." lines — never
+ *  from a line inside a branch's fenced summary, which is the branch's text, not ours. */
+export function reportedBranches(message: UIMessage, branches?: { id: string; title: string; state?: "done" | "failed" }[]): { id?: string; title: string; state?: "done" | "failed" }[] {
+  if (branches?.length) return branches;
+  const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("").replace(/^(`{3,})$[\s\S]*?^\1$/gm, "");
+  return [...text.matchAll(/^Branch ("(?:[^"\\]|\\.)*") (finished|failed)\./gm)].flatMap((m) => {
+    try {
+      const title = JSON.parse(m[1]) as string;
+      return title ? [{ title, state: m[2] === "failed" ? ("failed" as const) : ("done" as const) }] : [];
+    } catch {
+      return [];
+    }
   });
-  if (branches?.length) return branches.map((b, i) => ({ id: b.id as string | undefined, title: b.title, state: said[i]?.state }));
-  return said.filter((b) => b.title).map((b) => ({ id: undefined as string | undefined, ...b }));
 }
 
 // Memoized: a keystroke or another message's token does not re-render the history.

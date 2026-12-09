@@ -84,15 +84,16 @@ const TOTAL_LABEL = /^(\u0440\u0430\u0437\u043e\u043c|\u0432\u0441\u044c\u043e\u
 /** What a numeric column is, read only from its cells' own text and its header:
  *  `percent` when every number is written with "%" (nothing is inferred from a bare
  *  value); `sum` only for a column whose header names an amount or a count and
- *  nothing per-unit — a wrong total is worse than none, so an unnamed column, a
- *  rate, a price, a change, an id or a year is never added up; `group` is whether
+ *  nothing per-unit, running, relative or itself a total — a wrong total is worse
+ *  than none, so an unnamed column, a rate, a price, a change, a balance, a running
+ *  total, an id or a year is never added up; `group` is whether
  *  thousands are grouped (never in a year or a code); `frac` the most decimals the
  *  file shows, for the computed total. */
 export type ColumnInfo = { numeric: boolean; percent: boolean; sum: boolean; group: boolean; frac: number; min: number; max: number; total: number | null };
 
 // Header words, matched as word prefixes, escaped (Cyrillic lives in messages/*.json only).
-const SUM_WORDS = "\u0441\u0443\u043c \u0432\u0438\u0440\u0443\u0447\u043a \u043f\u0440\u043e\u0434\u0430\u0436 \u0434\u043e\u0445\u0456\u0434 \u0434\u043e\u0445\u043e\u0434 \u0432\u0438\u0442\u0440\u0430\u0442 \u0432\u0438\u0434\u0430\u0442 \u043a\u0456\u043b\u044c\u043a \u0437\u0430\u043c\u043e\u0432\u043b\u0435\u043d \u043e\u0431\u0441\u044f\u0433 \u0431\u044e\u0434\u0436\u0435\u0442 \u043e\u043f\u043b\u0430\u0442 \u043f\u043b\u0430\u0442\u0456\u0436 \u043f\u043b\u0430\u0442\u0435\u0436 \u043f\u0440\u0438\u0431\u0443\u0442 \u043f\u043e\u0434\u0430\u0442\u043a \u043f\u043e\u0434\u0430\u0442\u043e\u043a \u0437\u0430\u0440\u043f\u043b\u0430\u0442 \u0432\u0430\u0440\u0442\u0456\u0441\u0442 \u043d\u0430\u0434\u0445\u043e\u0434\u0436\u0435\u043d \u0441\u043e\u0431\u0456\u0432\u0430\u0440\u0442\u0456\u0441\u0442 \u043d\u0430\u0440\u0430\u0445\u043e\u0432\u0430\u043d \u043f\u0440\u0435\u043c\u0456 \u0437\u0430\u0431\u043e\u0440\u0433\u043e\u0432\u0430\u043d \u0433\u043e\u0434\u0438\u043d \u0448\u0442\u0443\u043a \u0433\u0440\u043d amount sum total revenue sales income cost expense spend spent qty quantity count orders units volume budget payment profit tax salary fee hours uah usd eur".split(" ");
-const NO_SUM_WORDS = "\u0441\u0435\u0440\u0435\u0434\u043d avg average mean median \u0446\u0456\u043d \u0446\u0435\u043d price rate \u0441\u0442\u0430\u0432\u043a \u043a\u0443\u0440\u0441 \u0432\u0456\u0434\u0441\u043e\u0442 percent pct \u0447\u0430\u0441\u0442\u043a share \u0437\u043c\u0456\u043d change delta \u0440\u0456\u0441\u0442 growth \u043f\u0440\u0438\u0440\u0456\u0441\u0442 ratio \u043a\u043e\u0435\u0444 \u0440\u0435\u0439\u0442\u0438\u043d\u0433 rating score \u0431\u0430\u043b \u0447\u0435\u043a margin \u043c\u0430\u0440\u0436 per \u0434\u0430\u0442 date \u043c\u0456\u0441\u044f\u0446 month \u0432\u0456\u043a age".split(" ");
+const SUM_WORDS = "\u0441\u0443\u043c \u0432\u0438\u0440\u0443\u0447\u043a \u043f\u0440\u043e\u0434\u0430\u0436 \u0434\u043e\u0445\u0456\u0434 \u0434\u043e\u0445\u043e\u0434 \u0432\u0438\u0442\u0440\u0430\u0442 \u0432\u0438\u0434\u0430\u0442 \u043a\u0456\u043b\u044c\u043a \u0437\u0430\u043c\u043e\u0432\u043b\u0435\u043d \u043e\u0431\u0441\u044f\u0433 \u0431\u044e\u0434\u0436\u0435\u0442 \u043e\u043f\u043b\u0430\u0442 \u043f\u043b\u0430\u0442\u0456\u0436 \u043f\u043b\u0430\u0442\u0435\u0436 \u043f\u0440\u0438\u0431\u0443\u0442 \u043f\u043e\u0434\u0430\u0442\u043a \u043f\u043e\u0434\u0430\u0442\u043e\u043a \u0437\u0430\u0440\u043f\u043b\u0430\u0442 \u0432\u0430\u0440\u0442\u0456\u0441\u0442 \u043d\u0430\u0434\u0445\u043e\u0434\u0436\u0435\u043d \u0441\u043e\u0431\u0456\u0432\u0430\u0440\u0442\u0456\u0441\u0442 \u043d\u0430\u0440\u0430\u0445\u043e\u0432\u0430\u043d \u043f\u0440\u0435\u043c\u0456 \u0437\u0430\u0431\u043e\u0440\u0433\u043e\u0432\u0430\u043d \u0433\u043e\u0434\u0438\u043d \u0448\u0442\u0443\u043a amount revenue sales income cost expense spend spent qty quantity count orders units volume budget payment profit tax salary fee hours".split(" ");
+const NO_SUM_WORDS = "\u0441\u0435\u0440\u0435\u0434\u043d avg average mean median \u0446\u0456\u043d \u0446\u0435\u043d price rate \u0441\u0442\u0430\u0432\u043a \u043a\u0443\u0440\u0441 \u0432\u0456\u0434\u0441\u043e\u0442 percent pct \u0447\u0430\u0441\u0442\u043a share \u0437\u043c\u0456\u043d change delta \u0440\u0456\u0441\u0442 growth \u043f\u0440\u0438\u0440\u0456\u0441\u0442 ratio \u043a\u043e\u0435\u0444 \u0440\u0435\u0439\u0442\u0438\u043d\u0433 rating score \u0431\u0430\u043b \u0447\u0435\u043a margin \u043c\u0430\u0440\u0436 per \u0434\u0430\u0442 date \u043c\u0456\u0441\u044f\u0446 month \u0432\u0456\u043a age total subtotal sum running cumul balanc yoy mom qoq \u03b4 \u0440\u0430\u0437\u043e\u043c \u043f\u0456\u0434\u0441\u0443\u043c \u0432\u0441\u044c\u043e\u0433\u043e \u0443\u0441\u044c\u043e\u0433\u043e \u043d\u0430\u043a\u043e\u043f\u0438\u0447 \u0437\u0430\u043b\u0438\u0448 \u0431\u0430\u043b\u0430\u043d\u0441 \u0441\u0430\u043b\u044c\u0434\u043e".split(" ");
 const NO_GROUP_WORDS = "\u0440\u0456\u043a \u0440\u043e\u043a year id \u043a\u043e\u0434 code \u043d\u043e\u043c\u0435\u0440 no \u0442\u0435\u043b\u0435\u0444\u043e\u043d phone \u0456\u043d\u0434\u0435\u043a\u0441 index zip".split(" ");
 const hits = (name: string, stems: string[]) =>
   name.toLocaleLowerCase("uk").split(/[^\p{L}\p{N}]+/u).some((w) => w && stems.some((s) => w.startsWith(s)));
@@ -124,13 +125,13 @@ export function columnInfo(sheet: SheetModel, skip: number | null): ColumnInfo[]
       if (typeof cell !== "object" || cell?.n === undefined) continue;
       if (!cell.v.trim().endsWith("%")) percent = false;
       if (!Number.isInteger(cell.n) || cell.n < 1900 || cell.n > 2100) years = false;
-      frac = Math.max(frac, readNumber(cell.v)?.frac ?? 0);
+      frac = Math.max(frac, readCell(cell)?.frac ?? 0);
       min = Math.min(min, cell.n);
       max = Math.max(max, cell.n);
       total += cell.n;
     }
     const group = !years && !hits(name, NO_GROUP_WORDS);
-    const sum = !percent && group && !/[%#\u2116]/.test(name) && !hits(name, NO_SUM_WORDS) && (hits(name, SUM_WORDS) || /[\u20b4$\u20ac]/.test(name));
+    const sum = !percent && group && !/[%#\u2116]/.test(name) && !hits(name, NO_SUM_WORDS) && hits(name, SUM_WORDS);
     return { numeric, percent, sum, group, frac, min, max, total: sum ? total : null };
   });
 }
@@ -149,25 +150,33 @@ export function localNumber(n: number, locale: string, frac: number, o: { group?
   return f.format(n).replace(/-/g, "\u2212") + (o.pct ? "%" : "");
 }
 
+/** A cell's text read as the number it holds — under whichever decimal mark gives the
+ *  cell's own value ("1,234" is 1234 or 1.234) — or undefined when it does not plainly
+ *  hold it. xlsx keeps 1.2% as 0.012; the text's own number is what is returned. */
+function readCell(cell: { v: string; n?: number }) {
+  const n = cell.n;
+  if (n === undefined) return;
+  const same = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+  return [readNumber(cell.v, "."), readNumber(cell.v, ",")].find((r) => r && (same(r.n, n) || (r.pct && same(r.n, n * 100))));
+}
+
 /** A number cell for display: its own text re-set in the reader's locale ("3919" →
  *  "3 919", "-0.06" → "−0,06" in Ukrainian), keeping the file's decimals, percent
  *  and explicit plus. Display only — the value is the cell's. Anything the text does
- *  not plainly hold as that number (a currency, a date, an odd format) is shown as
- *  the file wrote it. */
+ *  not certainly hold as that number (a currency, a date, an odd format) is shown as
+ *  the file wrote it: a wrong number is worse than an unformatted one. */
 export function cellNumber(cell: { v: string; n?: number }, locale: string, group = true): string {
-  const r = readNumber(cell.v);
-  if (!r || cell.n === undefined) return showNumber(cell.v);
-  // xlsx keeps 1.2% as 0.012; the text's own number is what is shown.
-  const same = (x: number) => Math.abs(r.n - x) <= 1e-9 * Math.max(1, Math.abs(x));
-  if (!same(cell.n) && !(r.pct && same(cell.n * 100))) return showNumber(cell.v);
-  return localNumber(r.n, locale, r.frac, { group, plus: r.plus, pct: r.pct });
+  const r = readCell(cell);
+  return r ? localNumber(r.n, locale, r.frac, { group, plus: r.plus, pct: r.pct }) : showNumber(cell.v);
 }
 
 /** The parts of a number written as this audience writes it — "1 420 000", "12,5",
  *  "1,234.56", "−4%", "+31%". Undefined for what merely looks numeric: an ID or code
  *  with a leading zero ("007"), a date ("01.02.2023"), a phone ("+380 67 123 45 67"),
- *  a bare "+5". */
-export function readNumber(text: string): { n: number; frac: number; pct: boolean; plus: boolean } | undefined {
+ *  a bare "+5" — and for "1,234" or "1.234", which is a thousand and more in one
+ *  locale and a little over one in another, unless `mark` says which is decimal
+ *  (see columnMark). */
+export function readNumber(text: string, mark?: "." | ","): { n: number; frac: number; pct: boolean; plus: boolean } | undefined {
   const m = /^([-+\u2212]?)([\d \u00a0\u202f.,]*\d)(%?)$/.exec(text.trim());
   if (!m) return;
   const [, sign, body, pct] = m;
@@ -175,7 +184,11 @@ export function readNumber(text: string): { n: number; frac: number; pct: boolea
   const commas = body.split(",").length - 1;
   // Both marks: the later one is the decimal. One mark once: the decimal ("12,5"
   // in Ukrainian, "12.5" in English). One mark repeated: thousands ("1.234.567").
-  const dec = dots && commas ? body[Math.max(body.lastIndexOf("."), body.lastIndexOf(","))] : dots === 1 ? "." : commas === 1 ? "," : "";
+  let dec = dots && commas ? body[Math.max(body.lastIndexOf("."), body.lastIndexOf(","))] : dots === 1 ? "." : commas === 1 ? "," : "";
+  if (/^[1-9]\d{0,2}[.,]\d{3}$/.test(body)) {
+    if (!mark) return;
+    if (mark !== dec) dec = "";
+  }
   const at = dec ? body.lastIndexOf(dec) : body.length;
   const int = body.slice(0, at);
   const frac = body.slice(at + 1);
@@ -186,9 +199,28 @@ export function readNumber(text: string): { n: number; frac: number; pct: boolea
   return { n: sign === "-" || sign === "\u2212" ? -n : n, frac: dec ? frac.length : 0, pct: !!pct, plus: sign === "+" };
 }
 
+/** The decimal mark a column's own cells prove — "12,5", "1,234.50", "1,234,567" —
+ *  or undefined when none does or they disagree, so its "1,234"s stay text. */
+export function columnMark(texts: string[]): "." | "," | undefined {
+  const seen = new Set<string>();
+  for (const t of texts) {
+    const marks = t.replace(/[^.,]/g, "");
+    const r = marks && readNumber(t);
+    if (!r) continue;
+    const last = marks[marks.length - 1];
+    seen.add(r.frac ? last : last === "." ? "," : ".");
+  }
+  return seen.size === 1 ? ([...seen][0] as "." | ",") : undefined;
+}
+
 /** A rendered table (a reply's markdown table) as CSV, so the reader can open it as
- *  a sheet: header and body cells' text, quoted where needed (RFC 4180). */
+ *  a sheet: header and body cells' text, quoted where needed (RFC 4180), and a cell a
+ *  spreadsheet would run as a formula ("=…", "+…", "@…") prefixed with ' unless it is
+ *  a plain number ("-0,06", "+31%"). */
 export function tableCsv(table: HTMLTableElement): string {
-  const q = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const q = (t: string) => {
+    const s = /^[=+\-@\t\r]/.test(t) && !readNumber(t, ".") ? `'${t}` : t;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
   return [...table.rows].map((tr) => [...tr.cells].map((td) => q((td.textContent ?? "").trim())).join(",")).join("\r\n");
 }

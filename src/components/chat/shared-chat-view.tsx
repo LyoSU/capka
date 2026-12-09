@@ -84,7 +84,9 @@ export function SharedChatView({
             {/* A conversation can be published before anything is said in it, and
                 the header alone over blank space reads as a page that failed. */}
             {messages.length === 0 && <EmptyState icon={MessagesSquare} title={t("noMessages")} />}
-            {messages.map((m) => {
+            {/* Capka's own notice rows say nothing here: no branch link line on a public
+                page (the reply that relays the report stays). */}
+            {messages.filter((m) => !(m as { metadata?: { jobNotice?: unknown } }).metadata?.jobNotice).map((m) => {
               const msg = m as { id: string; role: string };
               return (
                 <div key={msg.id} data-role={msg.role}>

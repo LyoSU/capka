@@ -1,5 +1,5 @@
 import { read, SSF, utils, type CellObject, type WorkSheet } from "xlsx";
-import { readNumber } from "./sheet-view";
+import { columnMark, readNumber } from "./sheet-view";
 
 /**
  * A spreadsheet reduced to what the in-app table draws: formatted text per cell,
@@ -39,9 +39,10 @@ export type SheetModel = {
   totalCols: number;
 };
 
-/** The value of a CSV cell written as a number (see readNumber). The text stays
- *  what is shown; the value only sorts and aligns. */
-export const parseNumber = (text: string): number | undefined => readNumber(text)?.n;
+/** The value of a CSV cell written as a number (see readNumber), with its column's
+ *  decimal mark (see columnMark). The text stays what is shown; the value only sorts,
+ *  aligns and sums. */
+export const parseNumber = (text: string, mark?: "." | ","): number | undefined => readNumber(text, mark)?.n;
 
 /** Whether the first row names the columns: at least two filled cells, every one
  *  plain text that is not a number, no merge in it, and data below it. A wrong
@@ -110,6 +111,8 @@ export function sheetModel(name: string, ws: WorkSheet, delimited = false): Shee
   const nRows = Math.min(range.e.r + 1, MAX_SHEET_ROWS);
   const nCols = Math.min(range.e.c + 1, MAX_SHEET_COLS);
   const data = (ws["!data"] ?? []) as (CellObject | undefined)[][];
+  // A CSV has no typed cells, so "1,234" is read only by what its own column proves.
+  const marks = delimited ? Array.from({ length: nCols }, (_, c) => columnMark(data.slice(0, nRows).map((row) => cellText(row?.[c])))) : [];
 
   const rows: SheetCell[][] = [];
   for (let r = 0; r < nRows; r++) {
@@ -118,7 +121,7 @@ export function sheetModel(name: string, ws: WorkSheet, delimited = false): Shee
     for (let c = 0; c < nCols; c++) {
       const cell = src[c];
       const v = cellText(cell);
-      const n = cell?.t === "n" && typeof cell.v === "number" ? cell.v : delimited && v ? parseNumber(v) : undefined;
+      const n = cell?.t === "n" && typeof cell.v === "number" ? cell.v : delimited && v ? parseNumber(v, marks[c]) : undefined;
       row[c] = n !== undefined ? { v, n } : cell?.v == null && cell?.f ? { v: `=${cell.f}`, formula: true } : v;
     }
     rows.push(row);

@@ -284,7 +284,7 @@ export type MessageMeta = {
   // "branch": every row in it is a report from a branch this chat's agent started
   // (start_branch); the branch's card in the transcript is the surface for it.
   // `branches`: the branch chats among them, which the transcript links above the report.
-  jobNotice?: { outcome: "done" | "lost" | "unwatched" | "branch"; count: number; branches?: { id: string; title: string }[] };
+  jobNotice?: { outcome: "done" | "lost" | "unwatched" | "branch"; count: number; branches?: { id: string; title: string; state?: "done" | "failed" }[] };
   // This COMPLETED turn ended on a wrap-up step: it ran out of steps, time or tool
   // output, had its tools withdrawn, and was told to say what is done and what is
   // left (see wrapUpReason). The reply stands, but the work may not be finished, so

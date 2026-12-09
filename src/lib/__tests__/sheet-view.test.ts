@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { SheetCell, SheetModel } from "../sheet-model";
-import { cellNumber, colLetter, columnInfo, columnNames, localNumber, ownTotalsRow, rowFields, rowPrompt, showNumber, viewRows } from "../sheet-view";
+import { cellNumber, colLetter, columnInfo, columnMark, columnNames, localNumber, ownTotalsRow, readNumber, rowFields, rowPrompt, showNumber, tableCsv, viewRows } from "../sheet-view";
+import { parseSheetFile } from "../sheet-model";
 
 const num = (n: number): SheetCell => ({ v: String(n), n });
 function sheet(rows: SheetCell[][], header?: string[]): SheetModel {
@@ -143,5 +144,95 @@ describe("what adds up, and numbers in the reader's locale", () => {
     expect(cellNumber({ v: "3 714 \u20b4", n: 3714 }, "uk")).toBe("3 714 \u20b4");
     expect(cellNumber({ v: "01.02.26", n: 46054 }, "uk")).toBe("01.02.26");
     expect(localNumber(831920, "uk", 0)).toBe("831\u00a0920");
+  });
+});
+
+describe("a number whose mark could be either", () => {
+  const csv = (text: string) => parseSheetFile(new TextEncoder().encode(text), "csv")[0];
+
+  it("reads a lone mark before exactly three digits only when told which mark is decimal", () => {
+    for (const s of ["1,234", "1,000", "1.234", "-1,234"]) expect(readNumber(s), s).toBeUndefined();
+    expect(readNumber("1,234", ",")?.n).toBe(1.234);
+    expect(readNumber("1,234", ".")?.n).toBe(1234);
+    expect(readNumber("1.234", ",")?.n).toBe(1234);
+    // The hint never overrides what the text says itself.
+    expect(readNumber("12,5", ".")?.n).toBe(12.5);
+    expect(readNumber("1,234.50", ",")?.n).toBe(1234.5);
+  });
+
+  it("reads what is unambiguous, and leaves the rest as text", () => {
+    expect(readNumber("1 234")?.n).toBe(1234);
+    expect(readNumber("1 234")?.n).toBe(1234);
+    expect(readNumber("1 234")?.n).toBe(1234);
+    expect(readNumber("−0,06")).toEqual({ n: -0.06, frac: 2, pct: false, plus: false });
+    expect(readNumber("1,5")?.n).toBe(1.5);
+    expect(readNumber("12,50")).toMatchObject({ n: 12.5, frac: 2 });
+    expect(readNumber("0,123")?.n).toBe(0.123);
+    expect(readNumber("1234,567")?.n).toBe(1234.567);
+    for (const s of ["(500)", "2024-01", "3e5", "1'234"]) expect(readNumber(s), s).toBeUndefined();
+  });
+
+  it("decides a column's decimal mark only from unambiguous evidence in it", () => {
+    expect(columnMark(["1,234", "2,500"])).toBeUndefined();
+    expect(columnMark(["1,234", "1,234.50"])).toBe(".");
+    expect(columnMark(["1,234", "1,234,567"])).toBe(".");
+    expect(columnMark(["1.234", "1.234.567"])).toBe(",");
+    expect(columnMark(["1,234", "12,5"])).toBe(",");
+    expect(columnMark(["1,234", "1,2345"])).toBe(",");
+    expect(columnMark(["Revenue", "1,234", "1 420 000", ""])).toBeUndefined();
+    expect(columnMark(["12,5", "3.25"])).toBeUndefined(); // the column contradicts itself
+  });
+
+  it("an ambiguous column is shown as written and never summed", () => {
+    const s = csv('Name,Revenue\na,"1,234"\nb,"2,500"\n');
+    expect(s.rows.map((r) => r[1])).toEqual(["1,234", "2,500"]);
+    expect(columnInfo(s, null)[1]).toMatchObject({ numeric: false, sum: false, total: null });
+    const uk = csv('Name,Revenue\na,1.234\nb,2.500\n');
+    expect(uk.rows.map((r) => r[1])).toEqual(["1.234", "2.500"]);
+    expect(columnInfo(uk, null)[1].total).toBeNull();
+  });
+
+  it("a column that proves its mark is read by it", () => {
+    const en = csv('Name,Revenue\na,"1,234"\nb,"2,500.75"\n');
+    expect(en.rows.map((r) => r[1])).toEqual([{ v: "1,234", n: 1234 }, { v: "2,500.75", n: 2500.75 }]);
+    expect(columnInfo(en, null)[1]).toMatchObject({ sum: true, total: 3734.75, frac: 2 });
+    expect(cellNumber({ v: "1,234", n: 1234 }, "uk")).toBe("1 234");
+    const uk = csv('Name,Revenue\na,1.234\nb,1.234.567\n');
+    expect(uk.rows.map((r) => r[1])).toEqual([{ v: "1.234", n: 1234 }, { v: "1.234.567", n: 1234567 }]);
+    const dec = csv('Name,Revenue\na,"1,234"\nb,"12,5"\n');
+    expect(dec.rows[0][1]).toEqual({ v: "1,234", n: 1.234 });
+  });
+
+  it("a mixed column keeps its unambiguous numbers, shows the rest as written, and is not summed", () => {
+    const s = csv('Name,Revenue\na,"1,234"\nb,"12,5"\nc,3.25\n');
+    expect(s.rows.map((r) => r[1])).toEqual(["1,234", { v: "12,5", n: 12.5 }, { v: "3.25", n: 3.25 }]);
+    expect(columnInfo(s, null)[1]).toMatchObject({ numeric: false, total: null });
+  });
+
+  it("re-sets a cell only when its text certainly holds its value", () => {
+    // xlsx keeps the real value; the text's mark is whichever one gives it.
+    expect(cellNumber({ v: "1,234", n: 1234 }, "en")).toBe("1,234");
+    expect(cellNumber({ v: "1,234", n: 1.234 }, "en")).toBe("1.234");
+    expect(cellNumber({ v: "1,234", n: 5 }, "uk")).toBe("1,234");
+  });
+});
+
+describe("what never adds up", () => {
+  const col = (name: string) => columnInfo(sheet([["r", num(10)], ["s", num(20)]], ["Name", name]), null)[1];
+
+  it("not a running figure, a change, a share, a total of others, or a bare currency", () => {
+    for (const name of ["Running total", "Cumulative revenue", "Balance", "Revenue YoY", "Revenue MoM", "Sales QoQ", "Δ Revenue", "ΔRevenue", "Revenue growth", "Revenue share",
+      "Total", "Sum", "Subtotal", "Разом", "Підсумок", "Всього", "Накопичено", "Залишок", "Баланс", "$", "₴", "USD"])
+      expect(col(name), name).toMatchObject({ sum: false, total: null });
+    expect(col("Revenue, $")).toMatchObject({ sum: true, total: 30 });
+  });
+});
+
+describe("tableCsv", () => {
+  const table = (cells: string[]) => ({ rows: [{ cells: cells.map((textContent) => ({ textContent })) }] }) as unknown as HTMLTableElement;
+
+  it("defuses a cell a spreadsheet would run as a formula, never a number", () => {
+    expect(tableCsv(table(["=1+1", "+cmd", "-x", "@SUM(A1)", "=a,b"]))).toBe(`'=1+1,'+cmd,'-x,'@SUM(A1),"'=a,b"`);
+    expect(tableCsv(table(["-0,06", "+31%", "-1,234", "−5", "plain"]))).toBe(`"-0,06",+31%,"-1,234",−5,plain`);
   });
 });

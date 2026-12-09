@@ -123,9 +123,12 @@ export function jobNoticeText(rows: { jobId: string; command: string; result: un
   );
 }
 
-/** The branches a notice reports on, as `{ id, title }` for the transcript's link line. */
+/** The branches a notice reports on, as `{ id, title, state }` for the transcript's link line. */
 export function noticeBranches(rows: { jobId: string; command: string; result: unknown }[]) {
-  const out = rows.filter((r) => (r.result as JobResult | null)?.outcome === "branch").map((r) => ({ id: r.jobId, title: r.command }));
+  const out = rows.flatMap((r) => {
+    const res = r.result as JobResult | null;
+    return res?.outcome === "branch" ? [{ id: r.jobId, title: r.command, state: res.state === "failed" ? ("failed" as const) : ("done" as const) }] : [];
+  });
   return out.length ? out : undefined;
 }
 

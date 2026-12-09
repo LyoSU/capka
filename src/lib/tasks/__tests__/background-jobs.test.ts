@@ -48,7 +48,8 @@ describe("noticeBranches", () => {
     expect(noticeBranches([
       { jobId: "br_1", command: "Compare suppliers", result: { outcome: "branch", state: "done", summary: "B wins" } },
       { jobId: "j1", command: "make", result: { outcome: "done", exitCode: 0 } },
-    ])).toEqual([{ id: "br_1", title: "Compare suppliers" }]);
+      { jobId: "br_2", command: "Draft letter", result: { outcome: "branch", state: "failed" } },
+    ])).toEqual([{ id: "br_1", title: "Compare suppliers", state: "done" }, { id: "br_2", title: "Draft letter", state: "failed" }]);
     expect(noticeBranches([{ jobId: "j1", command: "make", result: { outcome: "done" } }])).toBeUndefined();
   });
 });

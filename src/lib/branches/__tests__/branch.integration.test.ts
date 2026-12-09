@@ -254,7 +254,7 @@ run("branches started by the main conversation's agent", () => {
       await commit("brt-d1");
       await dispatchChat(M);
       const [notice] = await notices();
-      expect(notice.metadata.jobNotice).toEqual({ outcome: "branch", count: 1 });
+      expect(notice.metadata.jobNotice).toEqual({ outcome: "branch", count: 1, branches: [{ id: "brt-d1", title: "Compare suppliers", state: "done" }] });
       expect(notice.untrusted_ingress).toBe(true);
       expect(notice.content).toContain('Branch "Compare suppliers" finished.');
       expect(notice.content).toContain("B is cheapest.");
