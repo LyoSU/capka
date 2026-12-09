@@ -22,7 +22,7 @@ import { classifyFiles, findBlindModalities, wrapTurnContext } from "@/lib/chat/
 import { mimeToModality, type Modality } from "@/lib/providers/registry";
 import { buildViewFileInjection } from "@/lib/sandbox/view-file";
 import { askFormSchema, type AskForm } from "@/lib/ask/types";
-import { buildModelContext, trimToRecent, type ContextRow } from "@/lib/chat/context/build";
+import { buildModelContext, recentWindowStart, RECENT_KEEP_TOKENS, trimToRecent, type ContextRow } from "@/lib/chat/context/build";
 import { contextBudget, COMPACT_THRESHOLD } from "@/lib/chat/context/budget";
 import { contextManagementOptions, mergeProviderOptions, shouldClearToolResults, thinkingIsDeep, markStepTail,
   mergeUserRuns, clearsToolResultsClientSide, toolClearTrigger, TOOL_CLEAR_KEEP_LAST } from "@/lib/chat/context/provider-edits";
@@ -35,7 +35,7 @@ import { auxGenerate } from "@/lib/chat/context/aux";
 import { reconcileUsage } from "@/lib/usage";
 import { releaseHold, reserveBudget } from "@/lib/billing/limits";
 import { take } from "@/lib/rate-limit";
-import { claimFinishedJobs, dispatchChat, jobNoticeText, BRANCH_SUMMARY_CHARS } from "./background-jobs";
+import { claimFinishedJobs, dispatchChat, jobNoticeText, branchSummary } from "./background-jobs";
 import { costUsd, toTokenUsage, type TokenUsage } from "@/lib/pricing";
 import { extractFacts } from "@/lib/vault/extract";
 import { generateChatTitle } from "@/lib/chat/title";
@@ -385,6 +385,11 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
   // approved inside that stream, so one that fails before it has run none of them.
   let streamStarted = false;
   const parts: StoredPart[] = [];
+  // `parts` as clients had been sent it when the turn's abort fired (see the listener
+  // beside the delta buffers). An aborted turn persists this, never `parts`: the stream
+  // and the event being handled can still add to `parts` after the abort, and none of
+  // that reached the person who pressed Stop.
+  let partsAtAbort: StoredPart[] | undefined;
   // How many of `parts` are the suspended half an approval/`ask` continuation loaded.
   // The history already replays that half, so a stall resume must not send it again.
   let suspendedParts = 0;
@@ -463,7 +468,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
   // failure still reports (the statement finds the parent), but the watcher delivers it.
   let branchParent: string | null = null;
   const branchReport = (state: "done" | "failed", summary: string) =>
-    ({ state, summary: summary.slice(0, BRANCH_SUMMARY_CHARS), chain: payload.jobChain ?? 0, requestModel: payload.requestModel, origin: payload.reportOrigin });
+    ({ state, summary: branchSummary(summary), chain: payload.jobChain ?? 0, requestModel: payload.requestModel, origin: payload.reportOrigin });
 
   // Run identity + the LIVE usage accumulator, hoisted to the outer scope so the
   // catch path can reconcile REAL spend (not just release the hold) when a turn
@@ -687,7 +692,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       }
       replyParentId = resumeMessageId;
     }
-    const { model, provider, modelId, modelInput, isShared, configId, tools: rawTools, viewFileBridge, closeMcp: close, prompt, contextLength, adminCap, toolSearch, profile, thinkAmount, modelEfforts, modelCannotReason, sourceCounter, userSpaceId, projectSpaceId, userTurnText, taint, quiet, parentChatId } =
+    const { model, provider, modelId, modelInput, isShared, configId, tools: rawTools, viewFileBridge, closeMcp: close, prompt, contextLength, adminCap, toolSearch, profile, thinkAmount, modelEfforts, modelCannotReason, sourceCounter, userSpaceId, projectSpaceId, userTurnText, taint, quiet, parentChatId, isMain } =
       // With the origin resolved above, so an MCP elicitation reaches the same window
       // an approval or a question does.
       await prepareRun(userId, sessionKey, { ...payload, origin }, chatId, msgId, taskId);
@@ -906,6 +911,9 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // The first row after the newest reply on this path, as loaded: a compaction
     // checkpoint landing above this turn re-parents exactly that row (see below).
     let loadedHead: { id: string; parentId: string | null } | undefined;
+    // The stored rows on this path before this turn's own, as loaded: what compaction
+    // picks the verbatim recent window from (recentWindowStart).
+    let pathRows: ContextRow[] = [];
     if (replyParentId) {
       // From the newest checkpoint on: the model's view starts there (applyCompaction),
       // and every rule below that reads the path stops there too — except the source
@@ -932,6 +940,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       // Past this turn's own row (a continuation's path ends at it) and every user row
       // since the reply: a batched burst chains its follow-ups below that reply.
       const own = nodes.at(-1)?.id === msgId ? nodes.slice(0, -1) : nodes;
+      pathRows = own as ContextRow[];
       const head = own[own.findLastIndex((n) => n.role !== "user") + 1];
       if (head) loadedHead = { id: head.id, parentId: head.parentId };
       // A reply on this path that still waits on the user is one this turn goes past —
@@ -1202,6 +1211,18 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // value taken FROM it is rejected too, stop negotiating and fall through to
     // the plain drop-reasoning path instead of ping-ponging.
     let effortNegotiated = false;
+    // reasoning + context-management + caching may all target the same provider
+    // namespace (e.g. anthropic) — merge so none clobbers the others. A function, read
+    // per stream, because a capability retry changes `reasoning`/`useReasoning`; the
+    // compaction pass reads it too, after the last stream, to send what that stream sent.
+    // OpenRouter's `session_id` keeps every call of this chat on the upstream provider
+    // that holds its cache (openrouter.ai/docs/guides/best-practices/prompt-caching,
+    // "Provider Sticky Routing"); the provider spreads its namespace into the body.
+    const turnProviderOptions = () => mergeProviderOptions(
+      useReasoning ? (reasoning as Record<string, Record<string, unknown>>) : undefined,
+      ctxMgmt as Record<string, Record<string, unknown>> | undefined,
+      provider === "openrouter" ? { openrouter: { session_id: chatId } } : undefined,
+    );
     const makeStream = () => {
       // A NEW stream voids the mid-turn cut: `pruneBoundary` indexes the list the
       // SDK rebuilds from its own `responseMessages`, and a fresh streamText throws
@@ -1242,12 +1263,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       // consumer, which awaits per event and so can still be behind when the SDK asks
       // for the next step — read alone, the brake fired a step late or not at all.
       const outputBefore = turnOutputChars;
-      // reasoning + context-management + caching may all target the same provider
-      // namespace (e.g. anthropic) — merge so none clobbers the others.
-      const providerOptions = mergeProviderOptions(
-        useReasoning ? (reasoning as Record<string, Record<string, unknown>>) : undefined,
-        ctxMgmt as Record<string, Record<string, unknown>> | undefined,
-      );
+      const providerOptions = turnProviderOptions();
       approvedAhead = true;
       return streamText({
         model,
@@ -1590,6 +1606,25 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       textBuf = "";
       await publishTaskEvent(userId, { type: "task:text-delta", taskId, chatId, messageId: msgId, delta, seq: ++seq });
     };
+    // The abort is the moment the turn ends for the person, so it is where the reply is
+    // fixed: `parts` minus the deltas still buffered (appended, never published), which
+    // are dropped rather than flushed after it. Synchronous, so no event lands between.
+    ac.signal.addEventListener("abort", () => {
+      partsAtAbort = structuredClone(parts);
+      for (const [type, unsent] of [["reasoning", reasonBuf.length], ["text", textBuf.length]] as const) {
+        let n = unsent;
+        for (let i = partsAtAbort.length - 1; i >= 0 && n > 0; i--) {
+          const p = partsAtAbort[i];
+          if (p.type !== type) continue;
+          const cut = Math.min(n, p.text.length);
+          p.text = p.text.slice(0, p.text.length - cut);
+          n -= cut;
+          if (!p.text) partsAtAbort.splice(i, 1);
+        }
+      }
+      textBuf = "";
+      reasonBuf = "";
+    }, { once: true });
     // Flush reasoning before text so the live stream keeps the model's order
     // (it reasons, then answers). The persisted `parts` array is the source of
     // truth, so any minor live drift self-heals on the next save.
@@ -1796,8 +1831,19 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       // calls are done.
       approvedHeld = approvedAhead ? pendingApproved().length : 0;
       for (let i = 0; i < approvedHeld; i++) watchdog.enterTool();
+      // Each read races the turn's and the attempt's abort. The SDK ends its stream on an
+      // abort only once the provider's own read settles, and one that never did kept a
+      // stopped turn "running" for good: the read is abandoned instead, never awaited.
+      const events = result.fullStream[Symbol.asyncIterator]();
+      const signal = AbortSignal.any([ac.signal, attemptAc.signal]);
+      const halted = new Promise<undefined>((r) => signal.aborted ? r(undefined) : signal.addEventListener("abort", () => r(undefined), { once: true }));
       try {
-      for await (const event of result.fullStream) {
+      for (;;) {
+        const read = events.next();
+        read.catch(() => {}); // an abandoned read may reject later, with nothing awaiting it
+        const next = await Promise.race([read, halted]);
+        if (!next || next.done) break;
+        const event = next.value;
         if (ac.signal.aborted) break;
         // A stall (or any abort) ends the stream via an "abort" event — stop
         // pulling at once so the retry path can take over.
@@ -2117,6 +2163,8 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
         if (!(stalled && !ac.signal.aborted)) throw e;
       } finally {
         watchdog.stop();
+        // Release the stream however the loop ended, without waiting on it (see above).
+        void events.return?.().catch(() => {});
         // Nothing may write the row once the stream is over: a timer's flush landing
         // after the finishing write would put a `running` snapshot back over it. What
         // is still owed is dropped (the finishing write or the next attempt covers
@@ -2464,6 +2512,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // Asked only on a path that will actually form a verdict, because this line runs on
     // every turn; and a failed read answers TRUE, since "you may have work, continue" is
     // the recoverable mistake and "start over" duplicates writes that already landed.
+    if (partsAtAbort) parts.splice(0, parts.length, ...partsAtAbort);
     const hadEffects = turnEffects.length > 0
       || ((deadlineHit || leaseLost || stalledOut)
           && await loadEffects(msgId).then((r) => r.length > 0, () => true));
@@ -2523,8 +2572,11 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // memory pass rode the hot prefix when the chat was long — but candidate
     // extraction sees one turn, not the conversation, so it makes the same small
     // standalone call either way.
+    // A main conversation compacts at a working-set cap, not near its window (see
+    // MAIN_COMPACT_AT); the history estimate is what keeps a heavy prefix from tripping it.
     const budget = usageMeta
-      ? contextBudget({ usedTokens: lastStepContextTokens, modelContextLength: contextLength, adminCap: adminCap || null })
+      ? contextBudget({ usedTokens: lastStepContextTokens, modelContextLength: contextLength, adminCap: adminCap || null,
+          main: isMain, ...(isMain ? { historyTokens: estimatePromptTokens(modelMessages) } : {}) })
       : undefined;
 
     // The reasoning/tool phase = start → first answer token (or the whole run if
@@ -3154,10 +3206,13 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
           // history still carries them — on a provider that clears server-side, and on
           // one we prune for once the mid-turn prune armed (it cuts into the history
           // too). So the request is shed the same way, the edit or the cut, or it replays
-          // what the live turn shed and overflows. Without the thinking edit: compaction
-          // runs with thinking off.
+          // what the live turn shed and overflows. With the turn's own options, tools and
+          // active tools besides, so the request reads the prefix the turn cached.
           return compactConversation(model, systemMessages, mergeUserRuns(compactionInput(history, reply, pruneArmedEarlier), provider), sourceTrust,
-            auxUsageRecorder("compaction"), contextManagementOptions(provider, effectiveLimit), tlog);
+            auxUsageRecorder("compaction"), {
+              providerOptions: turnProviderOptions(),
+              ...(hasTools ? { tools: tools as never, ...(toolSearch.defer ? { activeTools: toolSearch.activeToolNames() } : {}) } : {}),
+            }, tlog);
         })()
           .then(async (result) => {
             if (result === undefined) return;
@@ -3187,11 +3242,16 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
             // A reply left with no children (regenerated or edited above) keeps the
             // checkpoint as a dead end, which only ever helps if that branch comes back.
             const checkpointId = nanoid();
+            // The latest turns the next ones still read verbatim, the reply included — at
+            // most a fifth of the trigger, so they can never trip compaction on their own.
+            const keepFrom = recentWindowStart(
+              [...pathRows, { id: msgId, role: "assistant", content: "", metadata: { parts }, createdAt: null, platform: null }],
+              Math.min(RECENT_KEEP_TOKENS, Math.floor(budget.compactAt / 5)));
             await db.transaction(async (tx) => {
               await tx.insert(messages).values({
                 id: checkpointId, chatId, parentId: msgId, role: "assistant", content: "",
                 platform: payload.origin?.platform ?? "web",
-                metadata: { status: "completed", compaction: { summary: stripNul(summary), summarizedUpTo: msgId, tokensSaved: budget.used,
+                metadata: { status: "completed", compaction: { summary: stripNul(summary), summarizedUpTo: msgId, tokensSaved: budget.used, ...(keepFrom ? { keepFrom } : {}),
                   // The newest sources numbered above it, so a turn that reads from here on keeps numbering
                   // past them; capped, since each checkpoint carries the previous one's forward.
                   sources: [...turnSourceMap.values()].sort((a, b) => b.n - a.n).slice(0, 50).map(({ n, title, url }) => ({ n, title, url })) } },
@@ -3223,9 +3283,11 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       void job.finally(() => { if (compactionsInFlight.get(chatId) === job) compactionsInFlight.delete(chatId); });
     }
   } catch (e) {
-    const isAbort = e instanceof Error && e.name === "AbortError";
+    const isAbort = e instanceof Error && e.name === "AbortError" || ac.signal.aborted;
+    // Whatever a stream throws once the turn was aborted is the abort's doing, not a fault.
     // A lost lease aborts by throwing — it must NOT read as a clean user cancel.
     const status = isAbort && !deadlineHit && !leaseLost ? "cancelled" : "failed";
+    if (partsAtAbort) parts.splice(0, parts.length, ...partsAtAbort);
     // Same two sources as the finalize path above, and the same reason: the tool that
     // was mid-flight when this threw is in the ledger and nowhere else. Kept eager-but-
     // guarded rather than folded into a shared helper, because the two paths do not

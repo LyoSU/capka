@@ -4,7 +4,9 @@ import { providerConfigs, users } from "@/lib/db/schema";
 import { getMasterKey, sharedKeyEnabled, getModelMaxPrice, getBlockPrivateProviderUrls, getAuxModelRef } from "@/lib/settings";
 import { decrypt } from "@/lib/crypto";
 import { getModel, parseModelId, splitModelRef, providerLabel, isProviderName, type ApiStyle } from "@/lib/providers";
-import { assertSafeProviderConfig, getModelCompletionPriceUsdPerM, getModelInputModalities } from "@/lib/providers/list-models";
+import { applySharedGovernance, assertSafeProviderConfig, getModelCompletionPriceUsdPerM, getModelInputModalities, listProviderModels, type ModelInfo } from "@/lib/providers/list-models";
+import { encodeModelRef, type ProviderName } from "@/lib/providers/registry";
+import { arrangeModels } from "@/lib/models/arrange";
 import { ValidationError } from "@/lib/errors";
 import { UnsafeUrlError } from "@/lib/net/ssrf";
 import { log } from "@/lib/log";
@@ -123,8 +125,9 @@ export async function resolveConfigById(userId: string, configId: string) {
 
 /**
  * Where the background passes should run: the org's dedicated model if one is set
- * and still resolvable, otherwise the turn's own — handed in by the caller, so this
- * never has to re-resolve what the run already holds.
+ * and still resolvable; with none set, a light model from the turn's own connection
+ * (lightSibling); otherwise the turn's own — handed in by the caller, so this never
+ * has to re-resolve what the run already holds.
  *
  * FALLS BACK SILENTLY, on purpose. A setting pointing at a disconnected provider or
  * a model that left the catalog must not cost anyone their chat title; the pass
@@ -156,9 +159,50 @@ export function pickAuxTarget(turn: AuxTarget, resolved: AuxTarget | null): { ta
   return { target: resolved };
 }
 
+/** The light end of a vendor's lineup, as a whole word of the id. */
+const LIGHT_TIER = /(?:^|[-_/.:\s])(?:haiku|mini|nano|lite)(?:[-_.:\s]|$)/i;
+/** Ids that share those words and are not chat models. */
+const NOT_CHAT = /tts|transcribe|audio|realtime|embed|image|search|moderation|whisper|vision|instruct/i;
+
+/**
+ * The light model a background pass should run on when the admin set none: on the
+ * turn's own connection (so the same key pool by construction), from the same vendor
+ * (the part before "/" on a relay — a relay's cheapest model may be anyone's, and may
+ * log prompts), with a light tier word in its id, cheaper than the turn's model where
+ * both prices are known. Newest first (arrangeModels' order). Null when the turn's
+ * model is light already or nothing qualifies — the pass then stays on the turn's model.
+ */
+export function lightSibling(turnModelId: string, models: ModelInfo[]): string | null {
+  if (LIGHT_TIER.test(turnModelId)) return null;
+  const vendor = turnModelId.includes("/") ? turnModelId.slice(0, turnModelId.indexOf("/") + 1) : "";
+  const turnPrice = models.find((m) => m.id === turnModelId)?.pricing.prompt ?? 0;
+  const candidates = models.filter((m) => m.id !== turnModelId && m.id.startsWith(vendor)
+    && LIGHT_TIER.test(m.id) && !NOT_CHAT.test(m.id)
+    && !(turnPrice > 0 && m.pricing.prompt > 0 && m.pricing.prompt >= turnPrice));
+  // The closest generation first: the longest id prefix shared with the turn's model
+  // ("gpt-5.6" → "gpt-5.6-mini" over "gpt-4o-mini"), where the picker's name parse
+  // cannot tell versions in a bare id apart.
+  const shared = (id: string) => { let i = 0; while (i < id.length && id[i] === turnModelId[i]) i++; return i; };
+  const best = Math.max(0, ...candidates.map((m) => shared(m.id)));
+  return arrangeModels(candidates.filter((m) => shared(m.id) === best))[0]?.model.id ?? null;
+}
+
 export async function resolveAuxTarget(userId: string, turn: AuxTarget): Promise<AuxTarget> {
   const ref = await getAuxModelRef().catch(() => null);
-  if (!ref) return turn;
+  if (!ref) {
+    // Silent on failure, like the setting's own fallback: a listing that times out
+    // must not cost a chat title. The list is cached per credential set (listProviderModels).
+    const light = await (async () => {
+      const config = await resolveConfigById(userId, turn.configId);
+      if (!config) return null;
+      const apiKey = config.apiKey ? decrypt(config.apiKey, await getMasterKey()) : undefined;
+      const listed = await listProviderModels({ provider: config.provider as ProviderName, apiKey,
+        baseUrl: config.baseUrl ?? undefined, workspaceId: config.workspaceId ?? undefined });
+      const id = lightSibling(turn.modelId, config.isShared ? await applySharedGovernance(listed) : listed);
+      return id ? resolveUserModelInfo(userId, encodeModelRef(config.id, id)) : null;
+    })().catch(() => null);
+    return light ?? turn;
+  }
   const resolved = await resolveUserModelInfo(userId, ref).catch(() => null);
   const { target, declined } = pickAuxTarget(turn, resolved);
   if (declined) {

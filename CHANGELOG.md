@@ -43,6 +43,12 @@ All notable changes to Capka are documented here. Format follows
 - Deleting a project moves its own conversation to the branch archive; its branches stay.
 - A provider's 5xx error now reads as a problem on the AI service's side instead of a generic failure.
 - Approval cards show the old and new value in full; a Telegram approval message shows a long new value once, in full, below a shortened change line.
+- Main conversations compact once the last prompt reaches 64k tokens instead of near the model's window, keeping the latest ~12k tokens of turns verbatim; an explicit `max_context_tokens` replaces the 64k cap.
+- Compaction sends the turn's own tools and reasoning settings, so on Anthropic it reads the cached prefix instead of paying full input price.
+- With `aux_model` empty, chat titles and memory extraction run on a light model (Haiku/mini/nano/lite) from the conversation's own connection when one exists; set `aux_model` to pin a model.
+- OpenRouter requests carry `session_id` (the chat id) for sticky provider routing and prompt-cache hits.
+- The Branches side panel and the left navigation are closed by default and remember the person's choice (cookies `branches_state`, `sidebar_state`, `sidebar_width`); a previously saved sidebar width is not carried over.
+- Branch reports passed to the main conversation are up to 4000 characters, cut at a sentence boundary; memory extraction sends only the first and last 6000 characters of a very long message.
 
 ### Fixed
 - Stop ends a running reply within a fraction of a second (Postgres `NOTIFY task_cancel`) instead of on the 5 s heartbeat; the stopped reply no longer keeps growing or shows Stop again.
@@ -67,6 +73,9 @@ All notable changes to Capka are documented here. Format follows
 - A follow-up turn on a finished background job in a Telegram-linked main conversation is no longer counted as a Telegram turn in usage reports.
 - Capka's own `.capka/` folder copied under a subfolder (a chat moved into a project) no longer shows up as a reply's file or in the agent's workspace listing.
 - On a phone, Back closes an open file (and a table row's sheet above it) instead of leaving the conversation.
+- Stop ends a reply at once: nothing streamed after the click is kept, and a stopped reply no longer grows when the turn settles.
+- A stopped turn whose provider stream never closes no longer stays `running` forever; a Stop not honoured within 30 s is finalized as cancelled by the reaper.
+- Rows, chips and toast buttons show a pressed state on touch screens; a cancelled touch no longer opens the message menu by itself.
 
 ### Security
 - HTML file previews can no longer open network connections, submit forms, frame other pages or open popups.

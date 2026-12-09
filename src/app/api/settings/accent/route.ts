@@ -7,7 +7,8 @@ import { isAccent } from "@/lib/accent";
 /** Set the signed-in user's accent preset; read back per-request in `resolveAccent`. */
 export const PUT = apiHandler(async (req: Request) => {
   const { userId } = await requireSession();
-  const { accent } = await req.json();
+  // `?.`: a body of `null`, a number or a string is a bad request, not a crash.
+  const accent = ((await req.json()) as { accent?: unknown } | null)?.accent;
   if (!isAccent(accent)) {
     return Response.json({ error: "Unknown accent" }, { status: 400 });
   }

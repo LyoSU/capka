@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
@@ -41,13 +42,22 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   const t = await getTranslations("common");
+  // The layout this person chose on this device (written by SidebarProvider), read
+  // here so the first paint already has it: the nav and the branches panel stay
+  // closed until opened, and the nav keeps the width it was given.
+  const jar = await cookies();
+  const navWidth = Number(jar.get("sidebar_width")?.value);
 
   return (
     // Replaces the root scope rather than extending it — see i18n/messages.ts.
     <NextIntlClientProvider messages={await clientMessages(DASHBOARD_SCOPE)}>
       <IsAdminProvider value={isAdmin}>
         <BranchListProvider>
-        <SidebarProvider>
+        <SidebarProvider
+          defaultOpen={jar.get("sidebar_state")?.value === "true"}
+          defaultWidth={navWidth > 0 ? navWidth : null}
+          defaultBranchesOpen={jar.get("branches_state")?.value === "true"}
+        >
           {/* Keyboard users skip the navigation and land on the page content. */}
           <a
             href="#main-content"

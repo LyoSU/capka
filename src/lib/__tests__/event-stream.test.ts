@@ -172,6 +172,34 @@ describe("subscribeEvents", () => {
     }
   });
 
+  it("goes down the moment the browser goes offline, and comes back on online", () => {
+    vi.useFakeTimers();
+    try {
+      subscribeEvents({ onMessage: () => {} });
+      latest().open();
+      window.dispatchEvent(new Event("offline"));
+      // Not after the 35s watchdog: now.
+      expect(getConnection().down).toBe(true);
+      expect(FakeEventSource.instances[0].closed).toBe(true);
+      // Retries while offline fail like any other drop.
+      vi.advanceTimersByTime(500);
+      latest().fail();
+      expect(getConnection().down).toBe(true);
+      window.dispatchEvent(new Event("online"));
+      latest().open();
+      expect(getConnection().down).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ignores offline with nobody listening", () => {
+    subscribeEvents({ onMessage: () => {} })();
+    window.dispatchEvent(new Event("offline"));
+    expect(getConnection().down).toBe(false);
+    expect(FakeEventSource.instances).toHaveLength(1);
+  });
+
   it("leaves a healthy stream alone on online/visible", () => {
     subscribeEvents({ onMessage: () => {} });
     latest().open();

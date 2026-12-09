@@ -5,22 +5,33 @@ import { MockLanguageModelV3, simulateReadableStream } from "ai/test";
 // the person watching sees every word the turn writes in between, and the row then
 // keeps words they never saw arrive. A slow mock stream (~5 s of text) is cancelled
 // through the real queue and realtime, against the real database.
+// The provider each test streams from: a paced one, a fast one that keeps talking
+// after the abort, and one whose stream never settles once aborted (it ignores the
+// signal) — the shape that wedged a stopped turn on a real provider.
+const provider = vi.hoisted(() => ({ delay: 50, deltas: 100, hang: false }));
 vi.mock("@/lib/providers/resolve", () => ({
   resolveUserModelInfo: async () => ({
     model: new MockLanguageModelV3({
-      doStream: async () => ({
-        stream: simulateReadableStream({
-          chunkDelayInMs: 50,
-          chunks: [
-            { type: "stream-start", warnings: [] },
-            { type: "text-start", id: "1" },
-            ...Array.from({ length: 100 }, (_, i) => ({ type: "text-delta", id: "1", delta: `w${i} ` })),
-            { type: "text-end", id: "1" },
-            { type: "finish", finishReason: { unified: "stop", raw: "end_turn" }, usage: { inputTokens: { total: 10 }, outputTokens: { total: 100 } } },
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          ] as any,
-        }),
-      }),
+      doStream: async () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const head: any[] = [
+          { type: "stream-start", warnings: [] },
+          { type: "text-start", id: "1" },
+          ...Array.from({ length: provider.deltas }, (_, i) => ({ type: "text-delta", id: "1", delta: `w${i} ` })),
+        ];
+        return {
+          stream: provider.hang
+            ? new ReadableStream({ start(c) { for (const chunk of head) c.enqueue(chunk); } })
+            : simulateReadableStream({
+              chunkDelayInMs: provider.delay,
+              chunks: [
+                ...head,
+                { type: "text-end", id: "1" },
+                { type: "finish", finishReason: { unified: "stop", raw: "end_turn" }, usage: { inputTokens: { total: 10 }, outputTokens: { total: 100 } } },
+              ],
+            }),
+        };
+      },
     }),
     provider: "mock",
     modelId: "mock-model",
@@ -103,5 +114,71 @@ run("Stop reaches a running turn promptly", () => {
     expect((await pool.query(`SELECT status FROM tasks WHERE id=$1`, [T])).rows[0].status).toBe("cancelled");
     // One ledger row at most for the one task — a cancel never bills twice.
     expect((await pool.query(`SELECT count(*)::int AS n FROM usage WHERE task_id=$1`, [T])).rows[0].n).toBeLessThanOrEqual(1);
+  }, 30_000);
+
+  const start = async (id: string) => {
+    const { rows } = await pool.query<TaskRow>(
+      `INSERT INTO tasks (id, chat_id, user_id, status, payload, worker_id, lease_expires_at, heartbeat_at, attempts)
+       VALUES ($1, $2, $3, 'running', $4::jsonb, 'w-e2e', now() + interval '5 minutes', now(), 1)
+       RETURNING *`,
+      [id, C, U, JSON.stringify({ replyParentId: "cm1" })],
+    );
+    return rows[0];
+  };
+  const reply = async (id: string) => (await pool.query<{ content: string; metadata: { status: string } }>(
+    `SELECT content, metadata FROM messages WHERE metadata->>'taskId' = $1`, [id])).rows[0];
+
+  // The abort is delivered straight to the runner's own `task_cancel` handler, so the
+  // test knows the exact moment it was honoured and what had been published by then.
+  // ~25 deltas sit in the 100 ms publish buffer at that moment: flushing them after the
+  // abort is how a stopped reply kept growing on screen and in the row.
+  it("persists exactly what was published before the abort, however fast the provider talks", async () => {
+    Object.assign(provider, { delay: 1, deltas: 3000, hang: false });
+    const id = "e2e-cancel-fast";
+    const published: string[] = [];
+    let atAbort = -1;
+    let wake: ((d: unknown) => void) | undefined;
+    const subscribe = realtime.subscribe.bind(realtime);
+    const publish = realtime.publish.bind(realtime);
+    const subSpy = vi.spyOn(realtime, "subscribe").mockImplementation(async (ch, fn) => {
+      if (ch === "task_cancel") wake = fn;
+      return subscribe(ch, fn);
+    });
+    const pubSpy = vi.spyOn(realtime, "publish").mockImplementation((ch, e) => {
+      const ev = e as { type: string; taskId?: string; delta?: string };
+      if (ev.type === "task:text-delta" && ev.taskId === id) {
+        published.push(ev.delta!);
+        if (published.length === 3) setTimeout(() => { atAbort = published.length; wake!({ id }); }, 30);
+      }
+      return publish(ch, e);
+    });
+    try {
+      await runAgentTask(await start(id), "w-e2e");
+    } finally {
+      subSpy.mockRestore();
+      pubSpy.mockRestore();
+    }
+    expect(atAbort).toBe(3);
+    expect(published).toHaveLength(atAbort);
+    const row = await reply(id);
+    expect(row.metadata.status).toBe("cancelled");
+    expect(row.content).toBe(published.join("").trim());
+  }, 30_000);
+
+  // A provider stream that never settles once aborted kept the read pending forever:
+  // the turn stayed "running", its lease renewed by the monitor, the chat blocked.
+  it("ends a stopped turn whose provider stream never settles after the abort", async () => {
+    Object.assign(provider, { deltas: 20, hang: true });
+    const id = "e2e-cancel-hang";
+    const t0 = Date.now();
+    const done = runAgentTask(await start(id), "w-e2e");
+    await new Promise((r) => setTimeout(r, 500));
+    await requestCancel(id);
+    await done;
+    expect(Date.now() - t0).toBeLessThan(5_000);
+    expect((await pool.query(`SELECT status FROM tasks WHERE id=$1`, [id])).rows[0].status).toBe("cancelled");
+    const row = await reply(id);
+    expect(row.metadata.status).toBe("cancelled");
+    expect(row.content).toBe(Array.from({ length: 20 }, (_, i) => `w${i}`).join(" "));
   }, 30_000);
 });

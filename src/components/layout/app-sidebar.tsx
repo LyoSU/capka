@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
-import { File, LogOut, Monitor, Moon, MoreHorizontal, MessageCircle, Rows2, Search, Settings, ShieldCheck, Sun } from "lucide-react";
+import { File, LogOut, Monitor, Moon, MoreHorizontal, MessageCircle, PanelLeftIcon, Rows2, Search, Settings, ShieldCheck, Sun } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
-import { RESIZE_HANDLE_CLASS, shouldExpand, useResizableWidth } from "@/hooks/use-resizable-width";
+import { RESIZE_HANDLE_CLASS, useResizableWidth } from "@/hooks/use-resizable-width";
 import {
   Sidebar,
   SidebarContent,
@@ -71,7 +71,7 @@ function AccountMenu() {
   return (
     <DropdownMenu>
       <SidebarMenuButton render={<DropdownMenuTrigger />} aria-label={t("account")} tooltip={name} className="data-popup-open:bg-fill-strong">
-        <span className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-fill text-caption font-semibold text-foreground group-data-[collapsible=icon]:-m-1">
+        <span className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-fill text-caption font-semibold text-foreground">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {user?.image ? <img src={user.image} alt="" className="size-full object-cover" /> : initials(name)}
         </span>
@@ -123,29 +123,31 @@ function AccountMenu() {
 }
 
 /** The app's navigation (Main): one glass panel — the conversation and its
- *  branches on top, projects as channels below, the person at the foot. Collapses
- *  to an icon rail (⌘B); on a phone it is a glass sheet. */
+ *  branches on top, projects as channels below, the person at the foot. Closed
+ *  until the person opens it (⌘B or the button left at the top), then remembered
+ *  open or closed on this device; on a phone it is a glass sheet. */
 export function AppSidebar() {
   const pathname = usePathname();
   const t = useTranslations("nav");
-  const { toggleSidebar, state, setOpen: setSidebarOpen, setOpenMobile, openMobile, isMobile } = useSidebar();
-  const collapsed = state === "collapsed";
-  // The nav's width is the reader's to set (long channel names): 14–28rem,
-  // remembered per browser. Shoving it well past the minimum collapses it.
+  const { toggleSidebar, state, setOpen: setSidebarOpen, setOpenMobile, openMobile, isMobile, storedWidth, saveWidth } = useSidebar();
+  // The nav's width is the reader's to set (long channel names): 14–28rem, never
+  // leaving the conversation under 640px, remembered with the open/closed choice.
+  // Shoving it well past the minimum closes it.
   const sidebarResize = useResizableWidth({
     storageKey: "capka.layout.sidebar",
     defaultWidth: 272,
     min: 224,
-    maxWidth: () => 448,
+    maxWidth: () => Math.min(448, window.innerWidth - 640),
     label: t("resizeSidebar"),
     direction: 1,
     onCollapse: () => setSidebarOpen(false),
+    initial: storedWidth,
+    persist: saveWidth,
   });
-  // Where a pull on the collapsed rail's edge started, or null.
-  const pullFrom = useRef<number | null>(null);
   const { chats, mains } = useBranchList();
   const needsYou = chats.filter((c) => branchState(c) === "needs_you").length;
   const mainNeedsYou = mains.some((m) => !m.projectId && branchState(m) === "needs_you");
+  const anyNeedsYou = needsYou > 0 || mains.some((m) => branchState(m) === "needs_you");
   const tb = useTranslations("branches.status");
   const tf = useTranslations("conversation.header");
 
@@ -154,60 +156,35 @@ export function AppSidebar() {
   useBackDismiss(isMobile && openMobile, () => setOpenMobile(false));
 
   return (
-    <Sidebar variant="floating" collapsible="icon" width={`${sidebarResize.width}px`} resizing={sidebarResize.dragging}>
-      {/* The handle hangs off the panel into the 12px gap beside it. Absolute on
-          the panel: glass's backdrop-filter makes the panel the containing block. */}
-      {!collapsed ? (
-        <div {...sidebarResize.handleProps} className={cn(RESIZE_HANDLE_CLASS, "absolute inset-y-0 -right-2.5")} />
-      ) : (
-        /* Collapsed, the same edge brings the nav back: pull it, click it, or press
-           Enter on it. */
-        <div
-          role="button"
-          tabIndex={0}
-          aria-label={t("expandSidebar")}
-          onPointerDown={(e) => {
-            if (e.button !== 0) return;
-            e.preventDefault();
-            e.currentTarget.setPointerCapture(e.pointerId);
-            pullFrom.current = e.clientX;
-          }}
-          onPointerMove={(e) => {
-            if (pullFrom.current !== null && shouldExpand(e.clientX - pullFrom.current)) {
-              pullFrom.current = null;
-              setSidebarOpen(true);
-            }
-          }}
-          onPointerUp={(e) => {
-            const from = pullFrom.current;
-            pullFrom.current = null;
-            e.currentTarget.releasePointerCapture?.(e.pointerId);
-            if (from !== null && Math.abs(e.clientX - from) < 4) setSidebarOpen(true);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") {
-              e.preventDefault();
-              setSidebarOpen(true);
-            }
-          }}
-          className={cn(RESIZE_HANDLE_CLASS, "absolute inset-y-0 -right-2.5")}
-        />
-      )}
+    <>
+    {/* Closed, the nav is gone entirely; this is the way back, carrying the dot
+        when something waits on the person. */}
+    {state === "collapsed" && (
+      <Hint label={t("expandSidebar")} keys={["mod", "B"]}>
+        <IconButton
+          variant="glass"
+          label={t("expandSidebar")}
+          hint={false}
+          onClick={toggleSidebar}
+          className="fixed top-4 left-3 z-20 max-md:hidden"
+        >
+          <PanelLeftIcon className="stroke-[1.7]" />
+          {anyNeedsYou && <span role="img" aria-label={tb("needsYou")} className="absolute top-2 right-2 size-2 rounded-full bg-state-need" />}
+        </IconButton>
+      </Hint>
+    )}
+    <Sidebar variant="floating" collapsible="offcanvas" width={`${sidebarResize.width}px`} resizing={sidebarResize.dragging}>
+      {/* The grab zone fills the 12px gap beside the panel. Absolute on the panel:
+          glass's backdrop-filter makes the panel the containing block. */}
+      <div {...sidebarResize.handleProps} className={cn(RESIZE_HANDLE_CLASS, "absolute inset-y-0 -right-3")} />
 
-      <SidebarHeader className={cn("flex-row items-center gap-2.5 pt-3 pr-2 pl-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2", isMobile && "pr-14")}>
-        {/* The mark is the way back open from the rail; expanded it is only the brand.
-            On a phone the sheet's own close sits top-right, so search moves in. */}
-        {collapsed ? (
-          <IconButton label={t("expandSidebar")} onClick={toggleSidebar} className="bg-primary text-primary-foreground hover:bg-primary">
-            <ClawMark className="size-4" />
-          </IconButton>
-        ) : (
-          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-chip bg-primary text-primary-foreground">
-            <ClawMark className="size-4" />
-          </span>
-        )}
-        <span className="flex-1 text-read font-semibold group-data-[collapsible=icon]:hidden">Capka</span>
-        <div className="flex items-center group-data-[collapsible=icon]:hidden">
+      <SidebarHeader className={cn("flex-row items-center gap-2.5 pt-3 pr-2 pl-3.5", isMobile && "pr-14")}>
+        {/* On a phone the sheet's own close sits top-right, so search moves in. */}
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-chip bg-primary text-primary-foreground">
+          <ClawMark className="size-4" />
+        </span>
+        <span className="flex-1 text-read font-semibold">Capka</span>
+        <div className="flex items-center">
           <Hint label={t("search")} keys={["mod", "K"]}>
             <IconButton label={t("search")} hint={false} onClick={openPalette}>
               <Search />
@@ -262,5 +239,6 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
+    </>
   );
 }

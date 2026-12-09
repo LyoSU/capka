@@ -11,7 +11,6 @@ describe("linkNeedsConfirm", () => {
     ["https://Example.com/Docs", "example.com/Docs"],
     ["http://localhost:3000/x", "localhost:3000"],
     ["https://uk.wikipedia.org/wiki/%D0%9A%D0%B8%D1%97%D0%B2", "https://uk.wikipedia.org/wiki/\u041a\u0438\u0457\u0432"],
-    ["https://example.com/a b", "https://example.com/a%20b"],
   ])("opens %s shown as %s directly", (href, text) => {
     expect(linkNeedsConfirm(href, text)).toBe(false);
   });
@@ -32,6 +31,15 @@ describe("linkNeedsConfirm", () => {
     ["https://p\u0430ypal.com", "p\u0430ypal.com"],
     ["https://\u043f\u0440\u0438\u043c\u0435\u0440.\u0440\u0444", "\u043f\u0440\u0438\u043c\u0435\u0440.\u0440\u0444"],
     ["https://sub.xn--80ak6aa92e.com/path", "sub.xn--80ak6aa92e.com/path"],
+    // The parser rewrites a backslash, whitespace or control character: the text is
+    // checked against where the browser goes, and such an href always asks.
+    ["https://evil.io\\@bank.com", "https://evil.io\\@bank.com"],
+    ["https://evil.io\\@bank.com", "evil.io\\@bank.com"],
+    ["https://example.com/a b", "https://example.com/a%20b"],
+    ["https://example.com/a\tb", "https://example.com/a\tb"],
+    ["https://exa\nmple.com", "https://exa\nmple.com"],
+    ["https://example.com\u0000", "https://example.com"],
+    ["https://example.com/\u007f", "https://example.com/\u007f"],
     // Not http(s), unparseable, or no text at all.
     ["mailto:a@b.c", "mailto:a@b.c"],
     ["ftp://example.com", "ftp://example.com"],

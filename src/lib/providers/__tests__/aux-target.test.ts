@@ -28,7 +28,7 @@ vi.mock("@/lib/db", () => ({
   db: { select: () => { throw new Error("connection is gone"); } },
 }));
 
-import { resolveAuxTarget, pickAuxTarget, type AuxTarget } from "../resolve";
+import { resolveAuxTarget, pickAuxTarget, lightSibling, type AuxTarget } from "../resolve";
 
 const turn = {
   model: { modelId: "claude-opus-5" } as never,
@@ -44,7 +44,8 @@ beforeEach(() => {
 });
 
 describe("resolveAuxTarget", () => {
-  it("runs background work on the conversation's own model when nothing is set", async () => {
+  it("runs background work on the conversation's own model when nothing is set and no light model can be found", async () => {
+    // Nothing set: the light-model lookup runs, finds the connection gone, and stays quiet.
     await expect(resolveAuxTarget("user-1", turn)).resolves.toBe(turn);
     expect(warn).not.toHaveBeenCalled();
   });
@@ -100,5 +101,40 @@ describe("pickAuxTarget", () => {
 
   it("declines a model that did not resolve at all", () => {
     expect(pickAuxTarget(turn, null)).toEqual({ target: turn, declined: "unresolved" });
+  });
+});
+
+/** The default when no `aux_model` is set: a light model from the turn's own connection. */
+describe("lightSibling", () => {
+  const m = (id: string, prompt = 0, name = id) => ({ id, name, provider: "x", context: 200_000, pricing: { prompt, completion: prompt * 5 } });
+
+  it("picks the vendor's light model on a direct connection, newest first", () => {
+    const listed = [m("claude-opus-5", 5, "Claude Opus 5"), m("claude-sonnet-5-5", 2, "Claude Sonnet 5.5"),
+      m("claude-3-5-haiku-20241022", 0.8, "Claude Haiku 3.5"), m("claude-haiku-5-5", 0.1, "Claude Haiku 5.5")];
+    expect(lightSibling("claude-sonnet-5-5", listed)).toBe("claude-haiku-5-5");
+  });
+
+  it("stays with the same vendor on a relay, whatever is cheapest elsewhere", () => {
+    const listed = [m("anthropic/claude-sonnet-5.5", 2), m("anthropic/claude-haiku-5.5", 0.1),
+      m("somelab/tiny-mini", 0.01), m("google/gemini-3-flash-lite", 0.02)];
+    expect(lightSibling("anthropic/claude-sonnet-5.5", listed)).toBe("anthropic/claude-haiku-5.5");
+  });
+
+  it("prefers the turn's own generation, and skips models that are not for chat", () => {
+    const listed = [m("gpt-5.6", 2), m("gpt-4o-mini", 0.15), m("gpt-5.6-mini", 0.3), m("gpt-5.6-nano", 0.05),
+      m("gpt-5.6-mini-tts", 0.1), m("gpt-5.6-mini-transcribe", 0.1)];
+    expect(lightSibling("gpt-5.6", listed)).toBe("gpt-5.6-mini");
+  });
+
+  it("does not read a light word inside another word", () => {
+    // "gemini" holds "mini"; "minimax" starts with it.
+    expect(lightSibling("gemini-3-pro", [m("gemini-3-pro", 2), m("gemini-3-flash", 0.3), m("minimax-m2", 0.2)])).toBeNull();
+  });
+
+  it("returns nothing when the turn is light already, or the light model is not cheaper", () => {
+    expect(lightSibling("claude-haiku-5-5", [m("claude-haiku-5-5", 0.1), m("claude-3-haiku", 0.25)])).toBeNull();
+    expect(lightSibling("acme-large", [m("acme-large", 0.1), m("acme-mini", 0.5)])).toBeNull();
+    // Unknown prices do not block the pick: a direct listing often carries none.
+    expect(lightSibling("acme-large", [m("acme-large"), m("acme-mini")])).toBe("acme-mini");
   });
 });

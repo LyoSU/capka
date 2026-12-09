@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronRight, FileX } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Row } from "@/components/ui/row";
 import { cn } from "@/lib/utils";
@@ -171,9 +170,9 @@ export function FilesCard({ paths, chatId, viewable, live }: { paths: string[]; 
         ))}
       </div>
       {!all && paths.length > 3 && (
-        <Button variant="fill" className="w-full rounded-tile" onClick={() => setAll(true)}>
+        <Row className="text-muted-foreground" onClick={() => setAll(true)}>
           {t("more", { count: paths.length - 3 })}
-        </Button>
+        </Row>
       )}
     </Card>
   );

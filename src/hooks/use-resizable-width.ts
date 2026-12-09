@@ -37,32 +37,27 @@ export function shouldCollapse(rawWidth: number, min: number): boolean {
 }
 
 /**
- * Has a drag from a CLOSED edge gone far enough to mean "bring it back"?
- *
- * `dx` is how far the pointer has travelled in the growing direction, not a
- * width: a shut column has no width to drag, only a way back. The threshold is
- * the same overshoot that closed it, so the gesture is its own inverse — the
- * column comes back the way it went, and a drag that closes something the user
- * then cannot drag open is half a gesture.
- */
-export function shouldExpand(dx: number): boolean {
-  return dx > COLLAPSE_OVERSHOOT;
-}
-
-/**
  * Look and interaction of the drag handle, shared by both edges. Positioning is
- * the host's business (one edge is `fixed` beside the sidebar, the other sits
- * inside a clipped panel), so this carries no `position` of its own.
+ * the host's business (one sits in the gap beside the floating nav, the other on
+ * the reader's edge), so this carries no `position` of its own.
  *
- * The hairline is an `::after` rather than a child element so both hosts can
- * render the handle as a single self-closing div.
+ * The handle is an invisible 12px grab zone: no line and no accent hugging a
+ * rounded floating panel. A small neutral grip, an `::after` so each host renders
+ * one self-closing div, shows only while it is hovered, dragged or focused.
  */
 export const RESIZE_HANDLE_CLASS =
-  "z-20 hidden w-2 cursor-col-resize touch-none select-none md:block " +
-  "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2 after:bg-transparent " +
-  "after:transition-colors after:duration-150 motion-reduce:after:transition-none " +
-  "hover:after:bg-border data-[dragging=true]:after:bg-primary " +
-  "focus-visible:outline-none focus-visible:after:bg-primary focus-visible:after:w-0.5";
+  "z-20 hidden w-3 cursor-col-resize touch-none select-none outline-none md:block " +
+  "after:absolute after:top-1/2 after:left-1/2 after:h-10 after:w-1 after:-translate-1/2 after:rounded-full after:bg-foreground/0 " +
+  "after:transition-[background-color,height] after:duration-150 motion-reduce:after:transition-none " +
+  "hover:after:bg-foreground/20 data-[dragging=true]:after:h-14 data-[dragging=true]:after:bg-foreground/35 " +
+  "focus-visible:after:bg-foreground/35 focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring";
+
+/** While a column is dragged the whole page wears its cursor, nothing selects, and
+ *  an open PDF or page in the reader cannot swallow the pointer (globals.css). */
+const markDragging = (on: boolean) => {
+  if (on) document.documentElement.dataset.colResize = "";
+  else delete document.documentElement.dataset.colResize;
+};
 
 /** Whole pixels inside [min, max]. A `max` below `min` happens on a narrow
  *  window — the chat's floor wins, so the minimum is the one that survives. */
@@ -117,6 +112,8 @@ export function useResizableWidth({
   label,
   direction,
   onCollapse,
+  initial,
+  persist,
 }: {
   storageKey: string;
   defaultWidth: number;
@@ -132,11 +129,15 @@ export function useResizableWidth({
    *  well past the minimum then closes it instead of grinding against the clamp.
    *  Omit it and the minimum is simply the end of the road. */
   onCollapse?: () => void;
+  /** Where the host keeps the width instead of localStorage, with the value it
+   *  already read (the nav: a cookie, so the server paints it at that width). */
+  initial?: number | null;
+  persist?: (width: number | null) => void;
 }): { width: number; dragging: boolean; handleProps: ResizeHandleProps; reset: () => void } {
   // What the user asked for, before the ceiling. Starts at the default so the
   // server and the first client render agree; the stored value is adopted on mount.
-  const [preferred, setPreferred] = useState(defaultWidth);
-  const [max, setMax] = useState(() => Math.max(min, defaultWidth));
+  const [preferred, setPreferred] = useState(initial ?? defaultWidth);
+  const [max, setMax] = useState(() => Math.max(min, defaultWidth, initial ?? 0));
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ x: number; from: number } | null>(null);
 
@@ -145,10 +146,16 @@ export function useResizableWidth({
   const maxRef = useRef(maxWidth);
   maxRef.current = maxWidth;
 
+  const hosted = !!persist;
+  const save = useCallback(
+    (w: number | null) => (persist ? persist(w) : writeStoredWidth(storageKey, w)),
+    [persist, storageKey],
+  );
+
   useEffect(() => {
     setMax(Math.max(min, maxRef.current()));
-    setPreferred(readStoredWidth(storageKey, defaultWidth));
-  }, [storageKey, defaultWidth, min]);
+    if (!hosted) setPreferred(readStoredWidth(storageKey, defaultWidth));
+  }, [storageKey, defaultWidth, min, hosted]);
 
   useEffect(() => {
     const onResize = () => setMax(Math.max(min, maxRef.current()));
@@ -162,15 +169,15 @@ export function useResizableWidth({
     (next: number) => {
       const w = clampWidth(next, min, max);
       setPreferred(w);
-      writeStoredWidth(storageKey, w);
+      save(w);
     },
-    [min, max, storageKey],
+    [min, max, save],
   );
 
   const reset = useCallback(() => {
     setPreferred(defaultWidth);
-    writeStoredWidth(storageKey, null);
-  }, [defaultWidth, storageKey]);
+    save(null);
+  }, [defaultWidth, save]);
 
   const handleProps: ResizeHandleProps = {
     role: "separator",
@@ -189,6 +196,7 @@ export function useResizableWidth({
       setMax(Math.max(min, maxRef.current()));
       drag.current = { x: e.clientX, from: width };
       setDragging(true);
+      markDragging(true);
     },
     onPointerMove: (e) => {
       const start = drag.current;
@@ -202,6 +210,7 @@ export function useResizableWidth({
         // it still holds that pre-drag width.
         drag.current = null;
         setDragging(false);
+        markDragging(false);
         e.currentTarget.releasePointerCapture?.(e.pointerId);
         setPreferred(start.from);
         onCollapse();
@@ -213,8 +222,9 @@ export function useResizableWidth({
       if (!drag.current) return;
       drag.current = null;
       setDragging(false);
+      markDragging(false);
       e.currentTarget.releasePointerCapture?.(e.pointerId);
-      writeStoredWidth(storageKey, width);
+      save(width);
     },
     // A capture lost to a browser gesture must still end the drag, or the handle
     // keeps following the pointer with no button held.
@@ -222,7 +232,8 @@ export function useResizableWidth({
       if (!drag.current) return;
       drag.current = null;
       setDragging(false);
-      writeStoredWidth(storageKey, width);
+      markDragging(false);
+      save(width);
     },
     onDoubleClick: reset,
     onKeyDown: (e) => {

@@ -66,7 +66,8 @@ export function PlanTrace({ steps, running, live }: { steps: PlanStep[]; running
   return (
     <div>
       <div className="reveal" data-shut={running ? "" : undefined} inert={running}>
-        <div>
+        {/* The reveal clips 4px out; the line's 44px touch target needs 8. */}
+        <div className="[overflow-clip-margin:8px]">
           <button
             type="button"
             aria-expanded={open}
@@ -75,7 +76,7 @@ export function PlanTrace({ steps, running, live }: { steps: PlanStep[]; running
               anchor({ reason: "trigger-press", trigger: e.currentTarget });
               setOpen((o) => !o);
             }}
-            className="group/plan inline-flex max-w-full items-center gap-1.5 py-1 text-left text-meta text-muted-foreground transition-micro hover:text-foreground"
+            className="group/plan hit inline-flex max-w-full items-center gap-1.5 py-1 text-left text-meta text-muted-foreground transition-micro hover:text-foreground active:text-foreground"
           >
             <span className="min-w-0 truncate">{t("plan")} · {t("planSteps", { count: steps.length })}</span>
             <ChevronDown aria-hidden className={cn("size-4 shrink-0 opacity-60 transition-[opacity,transform] duration-200 group-hover/plan:opacity-100", open && "rotate-180")} />

@@ -81,9 +81,9 @@ export function JumpPill({
         // and `--ease-out` is the app's single entrance curve. The global
         // reduced-motion reset flattens all of it to instant. Glass: a control
         // floating over the transcript, on the app's 44px rung.
-        className={`glass relative inline-flex items-center gap-1.5 rounded-full text-meta text-foreground transition-[opacity,transform] duration-200 ease-out ${
+        className={`glass relative inline-flex items-center gap-1.5 rounded-full text-meta text-foreground transition-[opacity,scale,translate] duration-200 ease-out ${
           isNew ? "h-11 px-4" : "size-11 justify-center"
-        } ${show ? "pointer-events-auto scale-100 opacity-100" : "translate-y-0.5 scale-90 opacity-0"}`}
+        } ${show ? "pointer-events-auto scale-100 opacity-100 active:scale-96" : "translate-y-0.5 scale-90 opacity-0"}`}
       >
         {isNew && <span className="whitespace-nowrap font-medium">{newLabel}</span>}
         <span className="relative grid place-items-center">

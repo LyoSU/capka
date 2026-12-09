@@ -115,6 +115,25 @@ describe("while it streams, a reply only grows into its final shape", () => {
     }
   });
 
+  // Stop at any character: the row is then held (laid out `live`) on the text the server
+  // kept, which is never shorter than what streamed. Whatever was on screen in the last
+  // streamed frame is still there — every segment, each at least as long — and an
+  // unfinished table line never shows as raw pipes. The finished layout of the same text
+  // is what the frozen row used to get, and it did show them.
+  it("a stop at any point keeps everything the last streamed frame showed", () => {
+    for (let n = 1; n < STUB.length; n++) {
+      const seen = replyLayout(STUB.slice(0, n), { live: true }).segments;
+      for (const m of [n, n + 1, n + 7, n + 40].filter((m) => m < STUB.length)) {
+        const held = replyLayout(STUB.slice(0, m), { live: true }).segments;
+        expect(held.length, `${n}→${m}`).toBeGreaterThanOrEqual(seen.length);
+        seen.forEach((s, i) => expect(held[i].text.startsWith(s.text.replace(/\n+$/, "")), `${n}→${m}: ${JSON.stringify(s.text.slice(-30))}`).toBe(true));
+        expect(held.filter((s) => s.kind === "prose").some((s) => /^\s*\|/m.test(s.text)), `${n}→${m}`).toBe(false);
+      }
+    }
+    const cut = STUB.slice(0, STUB.indexOf("| Північ") + 4);
+    expect(replyLayout(cut).segments.some((s) => s.kind === "prose" && /^\| Пі/m.test(s.text))).toBe(true);
+  });
+
   it("a files-only reply is never folded into a document card; its paths become the files card", () => {
     const paths = Array.from({ length: 8 }, (_, i) => `- \`/workspace/Звіт за ${i} місяць.docx\``).join("\n");
     const l = replyLayout(`Готово. Ось файли:\n\n${paths}`, { files: true });

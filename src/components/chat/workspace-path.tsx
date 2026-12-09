@@ -115,7 +115,7 @@ function WorkspacePathChip({ rel, chatId }: { rel: string; chatId: string }) {
           const set = replySet(e.currentTarget, file);
           open(set.files, set.index);
         }}
-        className={cn(cls, "cursor-pointer transition-colors hover:bg-fill-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+        className={cn(cls, "hit cursor-pointer transition-colors hover:bg-fill-strong active:bg-fill-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
       >
         {inner}
       </button>

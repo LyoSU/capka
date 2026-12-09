@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Archive, ChevronLeft, ChevronRight, MoreVertical, Pin, Rows2 } from "lucide-react";
-import { useBranchList, type BranchItem } from "@/hooks/use-branch-list";
+import { Archive, ChevronLeft, ChevronRight, MoreVertical, Pin, Rows2, X } from "lucide-react";
+import { branchState, useBranchList, type BranchItem } from "@/hooks/use-branch-list";
+import { useSidebar } from "@/components/ui/sidebar";
 import { useLongPress } from "@/hooks/use-long-press";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -277,31 +279,94 @@ export function BranchList({ project, archive }: { project?: string; archive?: b
   );
 }
 
-/** Beside a main conversation on wide screens (Main, Project): what needs you, what
- *  failed, what is in flight, and the three latest done — of this project's
- *  branches, or of all of them. Flat rows on the glass, no cards inside it. */
+/** The branches page of a channel, where the panel's door leads when it cannot dock. */
+const branchesHref = (projectId?: string) => (projectId ? `/branches?project=${projectId}` : "/branches");
+
+/** The door to the branches panel in a main's bar, with the dot when a branch of
+ *  this channel waits on the person. Where the panel has no room to dock beside a
+ *  readable conversation, or a file is open in the reader (one right panel at a
+ *  time, the reader wins), it opens the branches page instead. */
+export function BranchesToggle({ projectId }: { projectId?: string }) {
+  const t = useTranslations("branches");
+  const tn = useTranslations("nav");
+  const router = useRouter();
+  const { branchesOpen, setBranchesOpen } = useSidebar();
+  const waiting = useBranchList().chats.filter((c) => (!projectId || c.projectId === projectId) && branchState(c) === "needs_you").length;
+  return (
+    <IconButton
+      id="branches-toggle"
+      variant="ghost"
+      label={branchesOpen ? t("hidePanel") : t("showPanel")}
+      aria-expanded={branchesOpen}
+      aria-controls="branches-panel"
+      onClick={() => {
+        const inset = document.querySelector("[data-slot=sidebar-inset]");
+        // 61rem: the panel's 332px beside a 640px conversation (BranchesPanel's container query).
+        const docks = (inset?.clientWidth ?? 0) >= 976 && !document.querySelector("[data-reading]");
+        if (docks) setBranchesOpen(!branchesOpen);
+        else router.push(branchesHref(projectId));
+      }}
+      className="relative"
+    >
+      <Rows2 />
+      {waiting > 0 && <span role="img" aria-label={tn("branchesNeedYou", { count: waiting })} className="absolute top-2 right-2 size-2 rounded-full bg-state-need" />}
+    </IconButton>
+  );
+}
+
+/** Beside a main conversation (Main, Project), once the person opens it: what needs
+ *  you, what failed, what is in flight, and the three latest done — of this
+ *  project's branches, or of all of them. Flat rows on the glass, no cards inside
+ *  it. Closed by default and remembered per device; it never opens by itself. It
+ *  docks only while the conversation keeps 640px beside it, and steps aside while
+ *  the reader is open (globals.css, `[data-reading] ~ aside`). */
 export function BranchesPanel({ projectId }: { projectId?: string }) {
   const t = useTranslations("branches");
   const rows = useBranches(projectId);
+  const { branchesOpen: open, setBranchesOpen } = useSidebar();
+  const close = () => {
+    setBranchesOpen(false);
+    document.getElementById("branches-toggle")?.focus();
+  };
   return (
-    <Glass
-      shape="panel"
-      render={<aside aria-labelledby="branches-panel" />}
-      className="my-3 mr-3 hidden w-80 shrink-0 overflow-y-auto px-2 xl:flex"
-    >
-      <div className="flex items-center gap-2 pl-3">
-        <h2 id="branches-panel" className="flex-1 text-read font-semibold">{t("title")}</h2>
-        <IconButton label={t("all")} render={<Link href={projectId ? `/branches?project=${projectId}` : "/branches"} />} nativeButton={false}>
-          <ChevronRight className="text-faint" />
-        </IconButton>
-      </div>
-      {rows === null ? (
-        <RowsSkeleton />
-      ) : rows.length === 0 ? (
-        <EmptyState icon={Rows2} title={t("empty.title")} hint={projectId ? t("projectEmpty") : t("empty.body")} className="flex-1" />
-      ) : (
-        <BranchGroups chats={rows} variant="panel" doneLimit={3} />
+    // Grows from 0 like the reader, so the conversation slides rather than jumps; the
+    // glass keeps its width inside and is revealed from the right, never re-wrapped.
+    <aside
+      id="branches-panel"
+      aria-labelledby="branches-panel-title"
+      inert={!open}
+      // Captured: a hint on the focused control would otherwise take the Escape. Not
+      // from a row's menu (portalled, outside this box) nor a rename field: those
+      // close themselves first.
+      onKeyDownCapture={(e) => {
+        const el = e.target as HTMLElement;
+        if (e.key !== "Escape" || !e.currentTarget.contains(el) || el.closest("input, textarea")) return;
+        e.stopPropagation();
+        close();
+      }}
+      className={cn(
+        "hidden shrink-0 justify-end overflow-hidden transition-[width] duration-300 ease-out motion-reduce:transition-none @min-[61rem]/inset:flex",
+        open ? "w-83" : "w-0",
       )}
-    </Glass>
+    >
+      <Glass shape="panel" className="my-3 mr-3 w-80 shrink-0 overflow-y-auto px-2">
+        <div className="flex items-center gap-1 pl-3">
+          <h2 id="branches-panel-title" className="flex-1 text-read font-semibold">{t("title")}</h2>
+          <IconButton label={t("all")} render={<Link href={branchesHref(projectId)} />} nativeButton={false}>
+            <ChevronRight className="text-faint" />
+          </IconButton>
+          <IconButton label={t("hidePanel")} onClick={close}>
+            <X className="text-muted-foreground" />
+          </IconButton>
+        </div>
+        {rows === null ? (
+          <RowsSkeleton />
+        ) : rows.length === 0 ? (
+          <EmptyState icon={Rows2} title={t("empty.title")} hint={projectId ? t("projectEmpty") : t("empty.body")} className="flex-1" />
+        ) : (
+          <BranchGroups chats={rows} variant="panel" doneLimit={3} />
+        )}
+      </Glass>
+    </aside>
   );
 }

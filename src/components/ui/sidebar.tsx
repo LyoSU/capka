@@ -24,8 +24,15 @@ import {
 } from "@/components/ui/tooltip"
 import { PanelLeftIcon, XIcon } from "lucide-react"
 
+// The layout a person chose on this device, in cookies so the server renders it
+// on the first paint (the dashboard layout reads them): the nav open or not, its
+// width, and the branches panel beside a main conversation open or not.
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
+const SIDEBAR_WIDTH_COOKIE_NAME = "sidebar_width"
+const BRANCHES_COOKIE_NAME = "branches_state"
+const remember = (name: string, value: string | null) => {
+  document.cookie = value === null ? `${name}=; path=/; max-age=0` : `${name}=${value}; path=/; max-age=${60 * 60 * 24 * 365}`
+}
 // A 248px glass panel inside a 12px margin.
 const SIDEBAR_WIDTH = "17rem"
 // A glass panel floating 8px off the phone's edges, the page dimmed behind it.
@@ -42,6 +49,12 @@ type SidebarContextProps = {
   setOpenMobile: (open: boolean) => void
   isMobile: boolean
   toggleSidebar: () => void
+  /** The nav's width as last chosen, in px; null for the default. */
+  storedWidth: number | null
+  saveWidth: (width: number | null) => void
+  /** The branches panel beside a main conversation. Closed unless opened. */
+  branchesOpen: boolean
+  setBranchesOpen: (open: boolean) => void
 }
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
@@ -56,7 +69,9 @@ function useSidebar() {
 }
 
 function SidebarProvider({
-  defaultOpen = true,
+  defaultOpen = false,
+  defaultWidth = null,
+  defaultBranchesOpen = false,
   open: openProp,
   onOpenChange: setOpenProp,
   className,
@@ -65,6 +80,8 @@ function SidebarProvider({
   ...props
 }: React.ComponentProps<"div"> & {
   defaultOpen?: boolean
+  defaultWidth?: number | null
+  defaultBranchesOpen?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
@@ -84,11 +101,16 @@ function SidebarProvider({
         _setOpen(openState)
       }
 
-      // This sets the cookie to keep the sidebar state.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+      remember(SIDEBAR_COOKIE_NAME, String(openState))
     },
     [setOpenProp, open]
   )
+  const saveWidth = React.useCallback((w: number | null) => remember(SIDEBAR_WIDTH_COOKIE_NAME, w === null ? null : String(Math.round(w))), [])
+  const [branchesOpen, _setBranchesOpen] = React.useState(defaultBranchesOpen)
+  const setBranchesOpen = React.useCallback((value: boolean) => {
+    _setBranchesOpen(value)
+    remember(BRANCHES_COOKIE_NAME, String(value))
+  }, [])
 
   // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
@@ -124,14 +146,21 @@ function SidebarProvider({
       openMobile,
       setOpenMobile,
       toggleSidebar,
+      storedWidth: defaultWidth,
+      saveWidth,
+      branchesOpen,
+      setBranchesOpen,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar, defaultWidth, saveWidth, branchesOpen, setBranchesOpen]
   )
 
   return (
     <SidebarContext.Provider value={contextValue}>
       <div
         data-slot="sidebar-wrapper"
+        // Closed, the nav leaves a floating button at the top left; a bar that
+        // starts there steps right of it (group-data-[nav=collapsed]/sidebar-wrapper).
+        data-nav={state}
         style={
           {
             "--sidebar-width": SIDEBAR_WIDTH,
@@ -333,7 +362,9 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
     <main
       data-slot="sidebar-inset"
       className={cn(
-        "relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-background",
+        // A container: what sits beside a conversation docks by the room left once
+        // the nav has taken its share, not by the window's width.
+        "@container/inset relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-background",
         className
       )}
       {...props}

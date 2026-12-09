@@ -193,7 +193,7 @@ function Chips({ labels, current, go, className }: ReaderSections & { className?
           aria-current={i === current ? "true" : undefined}
           onClick={() => go(i)}
           title={label}
-          className="h-control max-w-56 shrink-0 text-muted-foreground aria-current:bg-primary aria-current:text-primary-foreground"
+          className="h-control max-w-56 shrink-0 text-muted-foreground outline-offset-[-2px] aria-current:bg-primary aria-current:text-primary-foreground"
         >
           <span className="min-w-0 truncate">{label}</span>
         </Button>

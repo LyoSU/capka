@@ -12,6 +12,7 @@ import { NavMark } from "@/components/projects/projects-nav";
 import { openProjectSettings } from "@/components/projects/project-settings";
 import { branchState, useBranchListIfAny } from "@/hooks/use-branch-list";
 import { ChatMenuButton } from "@/components/chat/chat-menu-button";
+import { BranchesToggle } from "@/components/branches/branch-list";
 import { FilesButton } from "@/components/chat/files-button";
 import type { useFolderSync } from "@/components/chat/use-folder-sync";
 
@@ -102,7 +103,7 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
       <>
         <PhoneBar projectId={projectId} projectName={projectName} view="conv" />
         {projectId ? (
-          <div className={`${bar} w-full pl-3.5 max-md:hidden`}>
+          <div className={`${bar} w-full pl-3.5 max-md:hidden group-data-[nav=collapsed]/sidebar-wrapper:ml-10`}>
             <ChannelMark projectId={projectId} size="md" />
             {/* The channel's name is the way into its settings (name, instructions, delete). */}
             <h1 className="flex min-w-0 flex-1">
@@ -120,6 +121,7 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
             </h1>
             {files}
             {exportButton}
+            <BranchesToggle projectId={projectId} />
           </div>
         ) : (
           // The personal main says nothing at the top (Main mockup): only its files
@@ -128,6 +130,7 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
           <div className={`${bar} ml-auto max-md:hidden`}>
             {files}
             {exportButton}
+            <BranchesToggle />
           </div>
         )}
       </>
@@ -145,13 +148,17 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
           <ChevronLeft />
         </IconButton>
       )}
-      <div className="flex min-w-0 flex-1"><ChatMenuButton chatId={chatId} initialTitle={title} /></div>
       {/* Stopped is a state the person caused, said in words as the Chat mockup says it
           ("Stopped by you"): no pill, no square, nothing that reads as the Stop button
-          it replaced. */}
-      {state === "stop" ? (
-        <span className="shrink-0 px-2 text-meta font-medium whitespace-nowrap text-muted-foreground">{tMsg("cancelled")}</span>
-      ) : state && (
+          it replaced. The name comes first: on a phone the words go under it rather
+          than leave it a letter. */}
+      <div className="flex min-w-0 flex-1 items-center max-sm:flex-col max-sm:items-start">
+        <ChatMenuButton chatId={chatId} initialTitle={title} />
+        {state === "stop" && (
+          <span className="px-3 text-meta font-medium text-muted-foreground max-sm:-mt-2 max-sm:pb-1 sm:ml-auto sm:shrink-0 sm:px-2 sm:whitespace-nowrap">{tMsg("cancelled")}</span>
+        )}
+      </div>
+      {state && state !== "stop" && (
         <StatusPill state={state} className="max-sm:px-2.5">
           <span className="max-sm:sr-only">{tStatus(state === "need" ? "needsYou" : state === "err" ? "failed" : state === "work" ? "working" : "done")}</span>
         </StatusPill>

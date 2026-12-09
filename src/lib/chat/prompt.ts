@@ -72,20 +72,23 @@ function formatWhen(date: Date, tz: string, locale: string): string {
  * `startedAt` is the chat's creation time, NOT `new Date()` — see BuiltPrompt.
  */
 export function buildSessionContext(opts: {
-  user?: { name?: string | null; timezone?: string | null } | null;
+  user?: { name?: string | null; timezone?: string | null; isAdmin?: boolean } | null;
   startedAt?: Date | null;
   locale?: string | null;
 }): string {
   const name = opts.user?.name?.trim();
   const startedAt = opts.startedAt ?? null;
   // Nothing worth a whole cached system message → let the caller skip it.
-  if (!name && !startedAt) return "";
+  if (!name && !startedAt && !opts.user?.isAdmin) return "";
 
   const tz = opts.user?.timezone || "UTC";
   const locale = opts.locale || "en";
 
   const lines: string[] = [];
   if (name) lines.push(`- Name: ${name}`);
+  // Tool results and errors are worded for any user ("an administrator can enable it");
+  // relayed to the administrator themselves, that sentence sends them to themselves.
+  if (opts.user?.isAdmin) lines.push("- They administer this Capka. Never tell them to ask an administrator: say what to change, or change it for them.");
   if (startedAt) {
     lines.push(`- This conversation started on ${formatWhen(startedAt, tz, locale)}. The current date and time is given in the turn context; use it, not this, for "today" and "now".`);
   }
@@ -101,7 +104,7 @@ export function buildSystemPrompt(opts: {
   memoryManifest?: string;
   skills?: { name: string; description: string | null; body?: string | null }[];
   workspaceSnapshot?: string;
-  user?: { name?: string | null; timezone?: string | null } | null;
+  user?: { name?: string | null; timezone?: string | null; isAdmin?: boolean } | null;
   /** Server host folders bind-mounted into this session at /folders/<name>.
    *  Listed so the model knows they exist without probing the filesystem. */
   attachedFolders?: { name: string; readOnly: boolean }[];

@@ -265,7 +265,9 @@ export type MessageMeta = {
   // async compaction step. `tokensSaved` is best-effort, for the UI/analytics.
   // `sources`: every numbered search source above the checkpoint, so the runner, which
   // reads only from the checkpoint on, keeps branch-unique numbering (absent on older rows).
-  compaction?: { summary: string; summarizedUpTo: string; tokensSaved?: number; sources?: { n: number; title: string; url: string }[] };
+  // `keepFrom`: the first row of the recent turns the model still reads verbatim after
+  // the summary (see applyCompaction); absent, the summary alone stands in for them.
+  compaction?: { summary: string; summarizedUpTo: string; tokensSaved?: number; sources?: { n: number; title: string; url: string }[]; keepFrom?: string };
   // Mid-turn instructions the user added while this reply was streaming, in the
   // order the turn folded them in. Written by the SAME snapshot that writes
   // `parts` — this whole object replaces the row's metadata on every save, so a

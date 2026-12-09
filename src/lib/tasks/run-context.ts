@@ -562,7 +562,7 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
       memoryManifest,
       skills: availableSkills.map((s) => ({ name: s.name, description: s.description, body: s.body })),
       workspaceSnapshot,
-      user: user ? { name: user.name, timezone: user.timezone } : null,
+      user: user ? { name: user.name, timezone: user.timezone, isAdmin: user.role === "admin" } : null,
       attachedFolders: hostFolders.map((f) => ({ name: f.name, readOnly: f.readOnly })),
       syncedFolders: pcFolders.map((f) => ({ name: f.name })),
       conversationStartedAt: chat?.createdAt ?? null,
@@ -598,7 +598,7 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
     // taint is per-MESSAGE and this task may be the SECOND half writing that message (see
     // readResumeRow), while the runner holds two of its mark sites: the assembled-row fold
     // and the provider-executed tool result. One object, marked from both sides.
-    return { model, provider, modelId, modelInput, isShared, configId, tools, viewFileBridge, closeMcp: closeAll, prompt, contextLength, adminCap, toolSearch, profile, thinkAmount, modelEfforts, modelCannotReason, sourceCounter, userSpaceId, projectSpaceId, userTurnText, taint, quiet, parentChatId: chat?.parentChatId ?? null };
+    return { model, provider, modelId, modelInput, isShared, configId, tools, viewFileBridge, closeMcp: closeAll, prompt, contextLength, adminCap, toolSearch, profile, thinkAmount, modelEfforts, modelCannotReason, sourceCounter, userSpaceId, projectSpaceId, userTurnText, taint, quiet, parentChatId: chat?.parentChatId ?? null, isMain: chat?.kind === "main" };
   } catch (e) {
     await closeAll();
     throw e;

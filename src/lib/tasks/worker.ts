@@ -185,10 +185,11 @@ async function reconcile(): Promise<void> {
       // Per task: these rows are failed now and never come back, so one failed
       // publish must not cost the rest of the batch their notice.
       await publishTaskEvent(t.user_id, {
-        type: "task:finish", taskId: t.id, chatId: t.chat_id, status: "failed",
+        type: "task:finish", taskId: t.id, chatId: t.chat_id, status: t.status,
         // Same split the reaper just wrote into the row: a crash that landed on a
         // turn with files already written must not tell the user to start over.
-        error: t.partial ? INTERRUPTED_PARTIAL_MESSAGE : INTERRUPTED_MESSAGE,
+        // A reaped Stop is no failure and carries none.
+        ...(t.status === "failed" ? { error: t.partial ? INTERRUPTED_PARTIAL_MESSAGE : INTERRUPTED_MESSAGE } : {}),
       }).catch((e) => log.warn("zombie task:finish publish failed", { taskId: t.id, err: String(e) }));
     }
     if (dead.length) log.info("reconciled zombie tasks", { count: dead.length, taskIds: dead.map((t) => t.id) });

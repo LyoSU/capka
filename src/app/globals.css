@@ -389,10 +389,14 @@
   grid-template-rows: 0fr;
   opacity: 0;
 }
+/* `clip`, not `hidden`: no scroll container to be scrolled by focus, and a focus
+   ring (2px + 2px offset) on the panel's edge row draws whole instead of being
+   cut. The 4px band is paint only; a shut panel is transparent. */
 [data-slot="collapsible-content"] > *,
 .reveal > * {
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 4px;
 }
 /* `display: grid` above out-ranks the UA's `[hidden] { display: none }`, which a
    kept-mounted closed panel relies on. */
@@ -654,6 +658,21 @@
   .press:active:not(:disabled) {
     transform: scale(0.96);
   }
+  /* A small control's touch target: on a coarse pointer an invisible ::after grows
+     it to 44px tall, centred, without moving a pixel of layout (as switch.tsx's). */
+  @media (pointer: coarse) {
+    .hit {
+      position: relative;
+    }
+    .hit::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: 50%;
+      height: max(100%, 2.75rem);
+      translate: 0 -50%;
+    }
+  }
   .transition-micro {
     transition-property: color, background-color, border-color, box-shadow, transform, opacity;
     transition-duration: 150ms;
@@ -695,6 +714,13 @@
   summary,
   [role="button"] {
     touch-action: manipulation;
+  }
+  /* Tailwind v4 leaves buttons on the arrow. Menu, select and command rows keep
+     it (cursor-default, the desktop-menu convention); a utility still wins. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
   }
 }
 
@@ -1070,14 +1096,32 @@
     height: 2.75rem;
   }
 }
-[data-streamdown="code-block-actions"] > button:hover,
-[data-streamdown="mermaid-block-actions"] > button:hover {
+/* Hover only where a pointer hovers: on touch a :hover sticks after the tap. The
+   press is the same fill, everywhere. */
+@media (hover: hover) {
+  [data-streamdown="code-block-actions"] > button:hover,
+  [data-streamdown="mermaid-block-actions"] > button:hover {
+    background: var(--fill-strong);
+    color: var(--foreground);
+  }
+}
+[data-streamdown="code-block-actions"] > button:active,
+[data-streamdown="mermaid-block-actions"] > button:active {
   background: var(--fill-strong);
   color: var(--foreground);
 }
 /* The diagram's controls float over the drawing, so they keep a ground. */
 [data-streamdown="mermaid-block-actions"] > button {
   background: color-mix(in oklab, var(--background) 78%, transparent);
+}
+
+/* Sonner skins its toast buttons with unlayered CSS (24px, no outline, a dark
+   shadow for focus) that out-ranks every utility. Rolled back to the layered
+   styles, so the buttons are plain buttonVariants (ui/sonner.tsx) and focus is the
+   app's ring. The second selector out-ranks its :focus-visible/:first-of-type. */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button],
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button]:is(:focus-visible, :first-of-type) {
+  all: revert-layer;
 }
 
 /* Streamdown's word fade (markdown.tsx ANIMATED), the one rule of its styles.css we
@@ -1299,7 +1343,12 @@
   text-underline-offset: 2px;
   transition: text-decoration-color 150ms ease;
 }
-.chat-prose a:hover:not(.citation-chip) {
+@media (hover: hover) {
+  .chat-prose a:hover:not(.citation-chip) {
+    text-decoration-color: currentColor;
+  }
+}
+.chat-prose a:active:not(.citation-chip) {
   text-decoration-color: currentColor;
 }
 /* On the person's own (accent-tinted) bubble the accent would sink; ink holds. */
@@ -1372,6 +1421,10 @@
 /* While a file is open beside the conversation it takes the branches panel's
    room; the panel comes back when the reader closes (workspace-panel.tsx). */
 [data-reading] ~ aside { display: none; }
+/* While a column's edge is dragged (use-resizable-width.ts): its cursor everywhere,
+   no text selected on the way, and no PDF or page in the reader catching the pointer. */
+html[data-col-resize] * { cursor: col-resize !important; user-select: none; }
+html[data-col-resize] iframe, html[data-col-resize] embed, html[data-col-resize] object { pointer-events: none; }
 .doc-prose p,
 .doc-prose ul,
 .doc-prose ol,

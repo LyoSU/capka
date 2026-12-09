@@ -13,9 +13,10 @@ const track = {
   fill: "inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full bg-fill p-0.75",
   glass: "glass inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full p-1",
 }
+// The ring sits inside the knob: the track scrolls, so it clips anything outside.
 const segment = {
-  fill: "press flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 font-medium whitespace-nowrap text-muted-foreground hover:text-foreground data-on:bg-card data-on:text-foreground data-on:shadow-knob disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
-  glass: "press flex flex-1 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full px-5 font-medium whitespace-nowrap text-foreground hover:bg-fill data-on:bg-primary data-on:text-primary-foreground [&_svg]:size-4",
+  fill: "press flex shrink-0 cursor-pointer outline-offset-[-2px] items-center justify-center gap-1.5 rounded-full px-3.5 font-medium whitespace-nowrap text-muted-foreground hover:text-foreground data-on:bg-card data-on:text-foreground data-on:shadow-knob disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+  glass: "press flex flex-1 shrink-0 cursor-pointer outline-offset-[-2px] items-center justify-center gap-2 rounded-full px-5 font-medium whitespace-nowrap text-foreground hover:bg-fill data-on:bg-primary data-on:text-primary-foreground [&_svg]:size-4",
 }
 const height = {
   default: { fill: "h-9.5 text-meta pointer-coarse:h-control", glass: "h-control text-ui" },

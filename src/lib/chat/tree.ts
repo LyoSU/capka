@@ -218,6 +218,8 @@ async function loadSkeleton(chatId: string) {
     .select({
       id: messages.id, parentId: messages.parentId, createdAt: messages.createdAt, role: messages.role,
       cp: sql<boolean>`CASE WHEN ${messages.role} = 'assistant' AND ${messages.content} = '' THEN coalesce(${messages.metadata} ? 'compaction', false) ELSE false END`,
+      // The first row a checkpoint keeps verbatim (applyCompaction); null on every other row.
+      keepFrom: sql<string | null>`CASE WHEN ${messages.role} = 'assistant' AND ${messages.content} = '' THEN ${messages.metadata} -> 'compaction' ->> 'keepFrom' END`,
     })
     .from(messages)
     .where(eq(messages.chatId, chatId));
@@ -282,15 +284,19 @@ export async function insertMessageChunks(
 }
 
 /** The visible conversation for a chat, root → active leaf, with sibling info.
- *  With `fromLastCheckpoint`, only the newest compaction checkpoint onward: the
- *  model's view (`applyCompaction`) starts there, so the rows above it would be read
- *  in full only to be dropped. With `turnOf`, only that turn onward (see
+ *  With `fromLastCheckpoint`, only the newest compaction checkpoint onward — from the
+ *  row it keeps verbatim, when it keeps one: the model's view (`applyCompaction`)
+ *  starts there, so the rows above it would be read in full only to be dropped. With `turnOf`, only that turn onward (see
  *  `turnSuffix`); with `window`, only that stretch (see `windowPath`). Sibling info
  *  comes from the whole skeleton either way; full rows are read for the returned
  *  entries alone. */
 export async function loadActivePath(chatId: string, activeLeafId: string | null, turnOf?: string, window?: PathWindow, opts?: { fromLastCheckpoint?: boolean }): Promise<PathRow[]> {
   let path = activePath(await loadSkeleton(chatId), activeLeafId);
-  if (opts?.fromLastCheckpoint) path = path.slice(Math.max(0, path.findLastIndex((p) => p.node.cp)));
+  if (opts?.fromLastCheckpoint) {
+    const cp = path.findLastIndex((p) => p.node.cp);
+    const keep = cp === -1 ? -1 : path.findIndex((p, i) => i < cp && p.node.id === path[cp].node.keepFrom);
+    path = path.slice(keep === -1 ? Math.max(0, cp) : keep);
+  }
   if (turnOf !== undefined) path = turnSuffix(path, turnOf);
   if (window) path = windowPath(path, window);
   if (path.length === 0) return [];

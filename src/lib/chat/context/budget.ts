@@ -25,6 +25,23 @@ export function compactAt(effectiveLimit: number): number {
 }
 
 /**
+ * Where a person's MAIN conversation compacts, in prompt tokens, whatever the window.
+ * A main never ends, so the window is not its limit — cost is: every call re-reads the
+ * whole prompt, and on a 1M window `compactAt` alone let it grow to ~850k, re-read on
+ * every step of every turn. 64k keeps the working set near 30–60k (a ~15k prefix, the
+ * summary, the verbatim recent window, then growth back to here), and leaves ~36k of
+ * headroom for the turn that crosses it — its own tool output and the compaction
+ * request's added reply — before 100k, where Claude Haiku 5.5 bills the WHOLE request
+ * at 5x (platform.claude.com pricing, "long context pricing").
+ *
+ * Only while the admin has set no `max_context_tokens`: an explicit cap is the admin's
+ * own choice of working set, and mains then compact against it like every chat. That
+ * is the override — no second knob. Branches keep `compactAt`: they live for one task,
+ * and compacting one mid-task would summarize away the detail it is still working on.
+ */
+export const MAIN_COMPACT_AT = 64_000;
+
+/**
  * No longer the trigger (that is `compactAt`); what is left is the runner's
  * re-entrancy floor — a summary estimated at this share of the window or more is
  * not checkpointed. 0.5 because that is the LOWEST share `compactAt` ever reaches
@@ -76,17 +93,27 @@ export function contextBudget(input: {
   usedTokens: number;
   modelContextLength?: number | null;
   adminCap?: number | null;
+  /** The chat is a main conversation (see MAIN_COMPACT_AT). */
+  main?: boolean;
+  /** The conversation's own part of `usedTokens` (no system prompt, no tools), estimated.
+   *  The main cap waits until it is at least half the cap: a prefix that alone nears the
+   *  cap (a project's long instructions, many eager tools) would otherwise compact every
+   *  turn, since no summary makes the prefix smaller. Omitted, the cap applies as is. */
+  historyTokens?: number;
 }): ContextBudget {
   const modelWindow = input.modelContextLength ?? DEFAULT_CONTEXT_LENGTH;
   // An admin cap only ever tightens the budget; it can't widen it past the model.
   const effectiveLimit = input.adminCap ? Math.min(modelWindow, input.adminCap) : modelWindow;
   const used = input.usedTokens;
-  const trigger = compactAt(effectiveLimit);
+  const windowTrigger = compactAt(effectiveLimit);
+  const capped = !!input.main && !input.adminCap && MAIN_COMPACT_AT < windowTrigger;
+  const trigger = capped ? MAIN_COMPACT_AT : windowTrigger;
   return {
     effectiveLimit,
     used,
     fraction: used / effectiveLimit,
     compactAt: trigger,
-    shouldCompact: used >= trigger,
+    shouldCompact: used >= windowTrigger
+      || (capped && used >= MAIN_COMPACT_AT && (input.historyTokens ?? Infinity) >= MAIN_COMPACT_AT / 2),
   };
 }

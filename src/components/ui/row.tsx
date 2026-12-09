@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils"
 /**
  * The list row of the whole app — navigation, a project, a branch, a file.
  * 44px (`tall`: 52px, for a title over a subtitle), 14px corner, hover is the
- * fill, the current one is solid ink. Rows sit directly on a glass panel or
+ * fill and a press the stronger fill (never a shrink: a slab or a card's footer
+ * scaling reads as a glitch, and touch has no hover), the current one is solid ink. Rows sit directly on a glass panel or
  * inside one paper card; they never bring a surface of their own.
  */
 function Row({
@@ -29,9 +30,9 @@ function Row({
     props: mergeProps<"button">(
       {
         className: cn(
-          "press flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-row px-3 text-left text-ui font-medium text-foreground outline-offset-[-2px] hover:bg-fill disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0 [&_svg]:stroke-[1.7] [&_svg:not([class*='size-'])]:size-5",
+          "flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-row px-3 text-left text-ui font-medium text-foreground outline-offset-[-2px] transition-colors duration-150 ease-strong hover:bg-fill active:bg-fill-strong disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0 [&_svg]:stroke-[1.7] [&_svg:not([class*='size-'])]:size-5",
           size === "tall" ? "min-h-bar py-1.5" : "min-h-control",
-          active && "bg-primary text-primary-foreground hover:bg-primary",
+          active && "bg-primary text-primary-foreground hover:bg-primary active:bg-primary",
           className
         ),
         "aria-current": active ? "page" : undefined,

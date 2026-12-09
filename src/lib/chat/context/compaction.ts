@@ -1,4 +1,5 @@
 import type { StoredPart } from "@/lib/chat/contracts";
+import { clearStaleToolResults } from "./tool-clearing";
 
 /**
  * A normalized message on the active path, ready for context shaping. A node
@@ -10,7 +11,7 @@ export interface CtxMessage {
   role: string;
   parts?: StoredPart[];
   /** Present only on a compaction checkpoint node. */
-  compaction?: { summary: string; summarizedUpTo: string };
+  compaction?: { summary: string; summarizedUpTo: string; keepFrom?: string };
 }
 
 /** Heading prefixed to a checkpoint's summary so the model reads it as recap,
@@ -28,6 +29,13 @@ export const SUMMARY_HEADING = "[Summary of the earlier conversation]";
  * only for validation/UI. Several checkpoints fold naturally: we take the LAST
  * one, so an older checkpoint lands inside the summarized zone and its recap is
  * already subsumed by the newer summary.
+ *
+ * A checkpoint with `keepFrom` also keeps the most recent turns it summarized
+ * verbatim, after the summary: from that row (a turn's opening user message, chosen by
+ * `recentWindowStart`) to the checkpoint. The person's and the agent's own words stay;
+ * the tool exchanges in them keep their calls but lose their bodies, which the summary
+ * already carries — and an older checkpoint inside that stretch is skipped. A
+ * `keepFrom` not on the path (an edit above it) keeps nothing, as before.
  */
 export function applyCompaction(messages: CtxMessage[]): CtxMessage[] {
   let lastCheckpoint = -1;
@@ -42,5 +50,7 @@ export function applyCompaction(messages: CtxMessage[]): CtxMessage[] {
     role: "user",
     parts: [{ type: "text", text: `${SUMMARY_HEADING}\n${cp.compaction!.summary}` }],
   };
-  return [summaryMessage, ...messages.slice(lastCheckpoint + 1)];
+  const keep = messages.findIndex((m, i) => i < lastCheckpoint && m.id === cp.compaction!.keepFrom);
+  const kept = keep === -1 ? [] : clearStaleToolResults(messages.slice(keep, lastCheckpoint).filter((m) => !m.compaction), 0);
+  return [summaryMessage, ...kept, ...messages.slice(lastCheckpoint + 1)];
 }

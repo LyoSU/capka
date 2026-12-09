@@ -1,12 +1,15 @@
 "use client";
 
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { useTranslations } from "next-intl";
 import { ChevronRight } from "lucide-react";
 import { Streamdown, defaultRemarkPlugins, defaultUrlTransform, type CodeHighlighterPlugin, type Components, type ExtraProps, type PluginConfig, type UrlTransform } from "streamdown";
 import { Card } from "@/components/ui/card";
 import { Row } from "@/components/ui/row";
 import { tableCsv } from "@/lib/sheet-view";
+import { richCopy } from "@/lib/clipboard";
 import { PreviewContext } from "./files/preview-context";
 import { remarkWorkspacePaths, makeWorkspaceComponents, LiveContext } from "./workspace-path";
 import { remarkCitations } from "@/lib/chat/citations";
@@ -60,14 +63,17 @@ function ReplyTable({ children, node }: { children?: ReactNode } & ExtraProps) {
   const more = rows > TABLE_ROWS && !!preview;
   return (
     <Card data-reply-table="" data-edge="" data-clip={more ? "" : undefined} className="my-2 overflow-hidden">
-      <div className="scroll-fade-e overflow-x-auto overscroll-x-contain">
+      {/* No scrollbar of its own on touch: a styled one stays drawn there as a grey
+          strip over the footer; the fading edge already says there is more. */}
+      <div className="scroll-fade-e overflow-x-auto overscroll-x-contain pointer-coarse:no-scrollbar">
         <table ref={ref} data-streamdown="table">{children}</table>
       </div>
       {more && (
+        // The card's own bottom edge: the fill and the focus ring take its corners.
         <Row
           type="button"
           disabled={live}
-          className="rounded-none px-4 text-state-work"
+          className="rounded-none rounded-b-[inherit] px-4 text-state-work"
           onClick={() => ref.current && preview?.open([{ path: `reply-table-${rows}.csv`, name: `${t("tableName")}.csv`, text: tableCsv(ref.current) }], 0)}
         >
           <span className="min-w-0 flex-1 truncate">{t("openTable", { rows })}</span>
@@ -169,8 +175,10 @@ function readyOf(need: string): string {
   return need ? need.split(" ").filter((n) => n in loaded).join(" ") : "";
 }
 
-/** `reply`: the prose of an agent's reply — its tables render as ReplyTable cards. */
-export function Markdown({ children, isStreaming, chatId, sources, reply }: { children: string; isStreaming?: boolean; chatId?: string; sources?: NumberedSource[]; reply?: boolean }) {
+/** `reply`: the prose of an agent's reply — its tables render as ReplyTable cards.
+ *  `held`: the end of a reply that was cut off (stopped, failed) — its unfinished
+ *  marks are completed the way they were while it streamed, so `**bold` stays bold. */
+export function Markdown({ children, isStreaming, held, chatId, sources, reply }: { children: string; isStreaming?: boolean; held?: boolean; chatId?: string; sources?: NumberedSource[]; reply?: boolean }) {
   // Streamdown titles its own buttons (code copy, diagram controls) in English from a
   // defaults object. Memoized because Streamdown compares this prop by reference.
   const tPreview = useTranslations("chat.preview");
@@ -293,7 +301,7 @@ export function Markdown({ children, isStreaming, chatId, sources, reply }: { ch
     <LiveContext.Provider value={!!isStreaming}>
       <Streamdown
         key={citeKey}
-        parseIncompleteMarkdown={isStreaming}
+        parseIncompleteMarkdown={isStreaming || held}
         isAnimating={isStreaming}
         animated={ANIMATED}
         controls={STREAMDOWN_CONTROLS}
@@ -308,4 +316,14 @@ export function Markdown({ children, isStreaming, chatId, sources, reply }: { ch
       </Streamdown>
     </LiveContext.Provider>
   );
+}
+
+/** A reply the transcript does not show as text (a document card), rendered off-screen
+ *  by the same renderer for one synchronous read, so its copy carries the same HTML and
+ *  readable text as any other reply's. Synchronous, so the copy stays in the click. */
+export function markdownCopy(text: string): { html: string; text: string } {
+  const box = document.createElement("div");
+  const root = createRoot(box);
+  flushSync(() => root.render(<Streamdown mode="static" controls={false} remarkPlugins={REMARK_BASE} urlTransform={urlTransform}>{text}</Streamdown>));
+  try { return richCopy([box]); } finally { root.unmount(); }
 }

@@ -66,9 +66,11 @@ export function FilesButton({ chatId, projectId, folderSync }: {
           <File />
         </IconButton>
       ) : (
-        <Button variant="ghost" className="px-3.5 text-muted-foreground" onClick={() => setOpen(true)} aria-haspopup="dialog">
+        // On a phone the bar's name comes first: the count says only its number there.
+        <Button variant="ghost" className="px-3.5 text-muted-foreground max-sm:px-2.5" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={t("count", { count })}>
           <File />
-          {t("count", { count })}
+          <span aria-hidden className="max-sm:hidden">{t("count", { count })}</span>
+          <span aria-hidden className="sm:hidden">{count}</span>
         </Button>
       )}
       <Sheet open={open} onOpenChange={setOpen}>

@@ -93,6 +93,21 @@ describe("extractFacts — length finishReason bails before parsing", () => {
   });
 });
 
+// An 84k-char paste was re-sent whole to the aux model and cost half the turn again.
+describe("extractFacts — a long turn is sent as its two ends", () => {
+  it("keeps the head and tail of each side and drops the middle", async () => {
+    const userText = `I work in procurement. ${"body ".repeat(17_000)}Please always reply in EUR.`;
+    const generate = generateReturning('[{"statement":"works in procurement","from":"user"}]');
+    await extractFacts({ ...baseArgs, userText, assistantText: "x".repeat(50_000), generate });
+    const prompt = (generate.mock.calls[0][0] as { prompt: string }).prompt;
+    expect(prompt.length).toBeLessThan(26_000);
+    expect(prompt).toContain("I work in procurement.");
+    expect(prompt).toContain("Please always reply in EUR.");
+    expect(prompt).toMatch(/\[… \d+ characters left out …\]/);
+    expect(createClaim).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("extractFacts — tolerant parsing", () => {
   it("writes nothing when the model output isn't a JSON array", async () => {
     const generate = generateReturning("Sorry, I have nothing to extract here.");

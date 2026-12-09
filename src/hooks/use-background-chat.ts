@@ -32,6 +32,16 @@ type Message = {
 /** One transcript message as GET /api/chat (and the chat page) hands it over. */
 export type TranscriptMessage = Message;
 
+/** A reply stopped here (`stopped`) keeps what it showed at the click: the server's
+ *  rows for it bring their status and figures, never more of the reply — the worker
+ *  honours the Stop a beat later and keeps what it had sent by then. Only a turn the
+ *  server reports COMPLETED (it finished before the Stop reached it) is taken whole. */
+function holdStopped(stopped: ReadonlySet<string>, prev: Message[], m: Message): Message {
+  const status = (m.metadata as { taskStatus?: string } | undefined)?.taskStatus;
+  const seen = stopped.has(m.id) && status !== "completed" && prev.find((p) => p.id === m.id);
+  return !seen ? m : status === "running" ? seen : { ...m, parts: seen.parts };
+}
+
 const noSubscribe = () => () => {};
 const NO_MESSAGES: Message[] = [];
 
@@ -208,16 +218,20 @@ export function useBackgroundChat({
   const appliedSeqRef = useRef<Map<string, number>>(new Map());
   // Turns the user stopped, by task and by reply row. The cancel reaches the worker
   // a beat after the click, and what it streams in that beat still arrives: none of
-  // it is drawn, and none of it adopts the turn again, until the turn's task:finish
-  // settles the row to the server's snapshot (the truth a reload shows, and never
-  // shorter than what streamed — the runner persists every part it published).
+  // it is drawn, and none of it adopts the turn again: see holdStopped.
   // One entry per Stop click, for the life of this mount. `clicks` lets a send whose
   // POST was still out at the click cancel the task it learns of only afterwards.
   const stoppedRef = useRef({ tasks: new Set<string>(), messages: new Set<string>(), clicks: 0 });
   // Freeze every reply streaming now (each is the one being stopped) and go idle.
+  // The frozen row reads as stopped from the click — held as it streamed, "Stopped"
+  // under it — not from the worker's settle: a row task:start made carries no status,
+  // and drawn as an ordinary finished reply it showed its unfinished table as raw
+  // pipes until task:finish took them back.
   const freezeStopped = useCallback((id: string | null) => {
     if (id) stoppedRef.current.tasks.add(id);
-    for (const m of appliedSeqRef.current.keys()) stoppedRef.current.messages.add(m);
+    const frozen = [...appliedSeqRef.current.keys()];
+    for (const m of frozen) stoppedRef.current.messages.add(m);
+    setMessages((prev) => prev.map((m) => frozen.includes(m.id) ? { ...m, metadata: { ...m.metadata, taskStatus: "cancelled" } } : m));
     goIdle();
   }, [goIdle]);
   // The send's POST answered with its task: adopt it, unless Stop came first.
@@ -257,11 +271,7 @@ export function useBackgroundChat({
           // The first load usually answers exactly what the page already drew;
           // keep that array then, rather than re-render every message for nothing.
           setMessages((prev) => {
-            // A stopped reply the worker has not finalized yet keeps its frozen frame.
-            const frozen = history.map((m) =>
-              stoppedRef.current.messages.has(m.id) && (m.metadata as { taskStatus?: string } | undefined)?.taskStatus === "running"
-                ? prev.find((p) => p.id === m.id) ?? m
-                : m);
+            const frozen = history.map((m) => holdStopped(stoppedRef.current.messages, prev, m));
             const next = mergePendingMessages(spliceTail(prev, frozen), pendingRef.current);
             return preload && prev === preload.messages && JSON.stringify(next) === (preload.json ??= JSON.stringify(prev)) ? prev : next;
           });
@@ -367,7 +377,7 @@ export function useBackgroundChat({
           const live = prev.slice(at).filter((m) =>
             !ids.has(m.id) && (appliedSeqRef.current.has(m.id) || pendingRef.current.some((p) => p.id === m.id)),
           );
-          return mergePendingMessages([...prev.slice(0, at), ...tail, ...live], pendingRef.current);
+          return mergePendingMessages([...prev.slice(0, at), ...tail.map((m) => holdStopped(stoppedRef.current.messages, prev, m)), ...live], pendingRef.current);
         });
         setError(null);
       })

@@ -13,8 +13,9 @@
  * A socket can die without an `error`: after a laptop sleeps, or behind a NAT that
  * forgot it, EventSource sits "open" forever. The server sends a `ping` event
  * every PING_MS; a stream silent for WATCHDOG_MS is treated as dropped and
- * reopened. `online` and the tab becoming visible reconnect at once instead of
- * waiting out the backoff.
+ * reopened. `offline` marks it down at once (an EventSource can sit "open" through
+ * it for the whole watchdog); `online` and the tab becoming visible reconnect at
+ * once instead of waiting out the backoff.
  */
 
 export type StreamListener = {
@@ -131,6 +132,7 @@ function revive() {
 
 if (typeof window !== "undefined") {
   window.addEventListener("online", revive);
+  window.addEventListener("offline", () => { if (listeners.size > 0) drop(); });
   document.addEventListener("visibilitychange", revive);
 }
 

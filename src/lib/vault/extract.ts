@@ -187,6 +187,15 @@ export type ExtractionOutcome =
  * number after the shipped prompt drifted away from it. So the one thing an
  * extraction eval must never have is its own version of this function.
  */
+/** Characters kept from EACH end of a long turn text: about 1.5k tokens of English, 3k
+ *  of Cyrillic, so one side of the prompt stays under ~6k tokens whatever was pasted.
+ *  What a person says about themselves sits around a paste, not inside it: an 84k-char
+ *  input re-sent whole cost half the turn again and found nothing. Only the PROMPT is
+ *  clipped — the provenance quote stays the whole turn. */
+const EXTRACT_END_CHARS = 6_000;
+const clipTurn = (s: string) => s.length <= 2 * EXTRACT_END_CHARS ? s
+  : `${s.slice(0, EXTRACT_END_CHARS)}\n[… ${s.length - 2 * EXTRACT_END_CHARS} characters left out …]\n${s.slice(-EXTRACT_END_CHARS)}`;
+
 export async function extractFromTurn(args: {
   userText: string;
   assistantText: string;
@@ -200,7 +209,7 @@ export async function extractFromTurn(args: {
   try {
     result = await args.generate({
       system: EXTRACT_INSTRUCTION,
-      prompt: `${existing}<user_turn>\n${args.userText}\n</user_turn>\n<assistant_turn>\n${args.assistantText}\n</assistant_turn>`,
+      prompt: `${existing}<user_turn>\n${clipTurn(args.userText)}\n</user_turn>\n<assistant_turn>\n${clipTurn(args.assistantText)}\n</assistant_turn>`,
       maxOutputTokens: MAX_OUTPUT_TOKENS,
     });
   } catch (e) {

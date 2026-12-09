@@ -10,7 +10,7 @@ import { Bubble } from "@/components/ui/bubble";
 import { Card } from "@/components/ui/card";
 import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
-import { Markdown } from "@/components/chat/markdown";
+import { Markdown, markdownCopy } from "@/components/chat/markdown";
 import { withHardBreaks } from "@/lib/chat/user-markdown";
 import { staggerIndex } from "@/lib/chat/motion";
 import { haptic } from "@/lib/haptics";
@@ -739,7 +739,7 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
           shows a spinning node on the running step, so a pulsing header is the
           same fact stated a second time. `tabular-nums` keeps the ticking duration
           from reflowing the row a digit at a time. */}
-      <CollapsibleTrigger className="group/act inline-flex max-w-full items-center gap-1.5 py-1 text-left text-meta text-muted-foreground transition-micro hover:text-foreground [&[data-panel-open]_.chevron]:rotate-180">
+      <CollapsibleTrigger className="group/act hit inline-flex max-w-full items-center gap-1.5 py-1 text-left text-meta text-muted-foreground transition-micro hover:text-foreground active:text-foreground [&[data-panel-open]_.chevron]:rotate-180">
         {label && <span key={labelPhase} className={`${swap}min-w-0 truncate tabular-nums`}>{label}</span>}
         {countLabel && (
           <span className={`${swap}shrink-0 text-muted-foreground tabular-nums`}>· {countLabel}</span>
@@ -892,7 +892,7 @@ function TextContent({ text, isStreaming, held, chatId, touched, sources, editSt
       {segments.map((s, i) =>
         s.kind === "table" ? (
           <div key={i} data-copy="" className={`w-full ${isStreaming ? "animate-in fade-in duration-200" : ""}`}>
-            <Markdown reply isStreaming={isStreaming && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
+            <Markdown reply isStreaming={isStreaming && i === last} held={held && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
           </div>
         ) : (
           <Bubble
@@ -904,7 +904,7 @@ function TextContent({ text, isStreaming, held, chatId, touched, sources, editSt
             // empty for the frames that word is still transparent.
             className={`chat-prose-flush w-fit min-w-0 max-w-full break-words has-[pre,[data-streamdown=mermaid-block]]:w-full ${tail && !doc && i === last ? "rounded-bl-mark" : ""} ${isStreaming ? "animate-in fade-in duration-200" : ""}`}
           >
-            <Markdown reply isStreaming={isStreaming && !doc && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
+            <Markdown reply isStreaming={isStreaming && !doc && i === last} held={held && !doc && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
           </Bubble>
         ),
       )}
@@ -958,7 +958,7 @@ export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, c
       )}
       {(isAdmin || ownsResource) && detail && detail !== message && (
         <Collapsible onOpenChange={(_, d) => anchorDisclosure(d)}>
-          <CollapsibleTrigger className="mt-2 flex min-h-11 items-center gap-1 rounded-chip text-caption text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&[data-panel-open]>.chevron]:rotate-90">
+          <CollapsibleTrigger className="mt-2 flex min-h-11 items-center gap-1 rounded-chip text-caption text-muted-foreground hover:text-foreground active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&[data-panel-open]>.chevron]:rotate-90">
             <ChevronRight className="chevron size-3.5 transition-transform" />
             {t("technicalDetails")}
           </CollapsibleTrigger>
@@ -1105,9 +1105,14 @@ function UserBubble({
   // Opening and closing the editor changes this row's height: the reader's place is
   // handed to the scroll engine, as a disclosure's is.
   const anchorDisclosure = useDisclosureAnchor();
+  // An edit opened from the composer (Up) hands the focus back there when it closes,
+  // not to the page.
+  const returnTo = useRef<HTMLElement | null>(null);
   const toggleEditor = (on: boolean) => {
     setEditing(on);
     anchorDisclosure({ reason: "trigger-press" });
+    if (!on) returnTo.current?.focus();
+    returnTo.current = null;
   };
   const [menuOpen, setMenuOpen] = useState(false);
   const longPress = useLongPress(() => { setMenuOpen(true); haptic("tap"); });
@@ -1118,7 +1123,7 @@ function UserBubble({
   useEffect(() => {
     const el = rowRef.current;
     if (!el || !canEdit) return;
-    const edit = () => { setEditing(true); anchorDisclosure({ reason: "trigger-press" }); };
+    const edit = () => { returnTo.current = document.activeElement as HTMLElement | null; setEditing(true); anchorDisclosure({ reason: "trigger-press" }); };
     el.addEventListener("capka:edit", edit);
     return () => el.removeEventListener("capka:edit", edit);
     // `editing`: the row is a different element while the editor is open.
@@ -1278,7 +1283,7 @@ function QuietRow({ reason, children }: { reason: string; children: ReactNode })
     <Collapsible className="animate-message-in" onOpenChange={(_, d) => anchorDisclosure(d)}>
       <CollapsibleTrigger
         aria-label={t("quiet.showRun")}
-        className="mx-4 my-1 flex min-h-11 w-[calc(100%-2rem)] items-center gap-2 rounded-row text-left text-caption text-muted-foreground hover:text-foreground md:mx-6 md:w-[calc(100%-3rem)]"
+        className="mx-4 my-1 flex min-h-11 w-[calc(100%-2rem)] items-center gap-2 rounded-row text-left text-caption text-muted-foreground hover:text-foreground active:text-foreground md:mx-6 md:w-[calc(100%-3rem)]"
       >
         <BellOff className="size-4 shrink-0" aria-hidden />
         <span className="shrink-0">{t("quiet.title")}</span>
@@ -1495,10 +1500,10 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   const held = !isStreaming && (stoppedByYou || metadata?.taskStatus === "running" || metadata?.taskStatus === "failed");
   const copyText = groups.filter((g) => g.kind === "text").map((g) => g.text).join("\n\n").trim();
   // The reply as rendered, so a paste keeps its tables and lists. A document card holds
-  // only its title in the transcript: such a reply copies as its Markdown text.
+  // only its title in the transcript: such a reply is rendered off-screen for the copy.
   const copy = () => {
     const root = bodyRef.current;
-    const rich = root && !root.querySelector("[data-doc]") ? richCopy([...root.querySelectorAll("[data-copy]")]) : null;
+    const rich = !root ? null : root.querySelector("[data-doc]") ? markdownCopy(copyText) : richCopy([...root.querySelectorAll("[data-copy]")]);
     void copyToClipboard(rich?.text || copyText, rich?.text ? rich.html : undefined);
   };
   const details: TurnDetails = { durationMs: metadata?.durationMs, model: metadata?.model, usage: metadata?.usage, aux: metadata?.aux, llmCalls: metadata?.llmCalls, costUsd: metadata?.costUsd, costSource: metadata?.costSource, upstreamProvider: metadata?.upstreamProvider, hasGeneration: metadata?.hasGeneration, messageId: message.id };
@@ -1600,7 +1605,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   return (
     // `--table-bleed`: this row's own padding, which a table's scroll strip pulls out by
     // on a phone so it runs edge to edge.
-    <div className="group/msg px-4 pt-1.5 pb-3 md:px-6 [--table-bleed:1rem] md:[--table-bleed:0px] pointer-coarse:select-none" {...(isStreaming ? {} : longPress)}>
+    <div className="group/msg px-4 pt-1.5 pb-3 md:px-6 [--table-bleed:1rem] md:[--table-bleed:0px] pointer-coarse:select-none [-webkit-touch-callout:none]" {...(isStreaming ? {} : longPress)}>
       <TurnActions
         items={isStreaming ? [] : items}
         label={t("actions")}

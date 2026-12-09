@@ -5,6 +5,7 @@ import { Toaster as Sonner, useSonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, Loader2Icon, TriangleAlertIcon } from "lucide-react"
 
 import { useTheme } from "@/components/providers"
+import { buttonVariants } from "@/components/ui/button-variants"
 
 type Spot = Pick<ToasterProps, "offset" | "mobileOffset" | "style">
 
@@ -62,8 +63,9 @@ const Toaster = (props: ToasterProps) => {
         classNames: {
           toast: "!rounded-menu !bg-popover !text-foreground !shadow-float !border-0 !text-ui !gap-3 !px-4 !py-3",
           description: "!text-meta !text-muted-foreground",
-          actionButton: "!h-dense !rounded-full !bg-primary !px-4 !text-meta !font-semibold !text-primary-foreground",
-          cancelButton: "!h-dense !rounded-full !bg-fill !px-4 !text-meta !text-foreground",
+          // Plain app buttons: Sonner's own skin is reverted in globals.css.
+          actionButton: buttonVariants({ size: "dense" }),
+          cancelButton: buttonVariants({ variant: "fill", size: "dense" }),
         },
       }}
       {...props}

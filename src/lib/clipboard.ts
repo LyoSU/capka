@@ -98,7 +98,14 @@ export function richCopy(nodes: Element[]): { html: string; text: string } {
   });
   // A bare span (each streamed word wears one) says nothing: its words stay, it goes.
   box.querySelectorAll("span").forEach((s) => s.replaceWith(...s.childNodes));
+  // Word draws a table without borders unless the cells carry their own.
+  box.querySelectorAll("table").forEach((t) => { t.style.borderCollapse = "collapse"; });
+  box.querySelectorAll("th, td").forEach((c) => { (c as HTMLElement).style.cssText = "border:1px solid #999;padding:4px 8px"; });
   const html = box.innerHTML;
+  // A blank line after a table and before a heading, so what follows a table does not
+  // read as a row and a heading does not run on from a list.
+  box.querySelectorAll("table").forEach((t) => t.after(document.createElement("p")));
+  box.querySelectorAll("h1, h2, h3, h4, h5, h6").forEach((h) => h.before(document.createElement("p")));
   // `innerText` only lays text out (tabs between cells, breaks between blocks) for a
   // rendered node, so the box is laid out off-screen for the one read.
   box.querySelectorAll("li").forEach((li) => {

@@ -36,6 +36,9 @@ export const INTERRUPTED_TOOL_RESULT =
 export const UNANSWERED_ASK_RESULT = "The user did not answer this question.";
 /** The decline an approval the chat moved past without a decision is sealed with. */
 export const UNDECIDED_APPROVAL_REASON = "The user moved on without deciding, so this did not run.";
+/** What the model reads for a call the user declined. Without it the SDK's bare denial
+ *  read as an error, and the reply opened "it did not work" on the person's own choice. */
+export const DECLINED_APPROVAL_REASON = "The user chose not to do this. It is their decision, not a failure: acknowledge it in a few words without apologising, and do not ask again.";
 /** What a connector call refused over the SERVICE's sign-in fails with. English,
  *  because the model reads and relays it; the transcript matches it back with
  *  {@link CONNECTOR_SIGNIN_RE} and shows a localized sentence in its place. */

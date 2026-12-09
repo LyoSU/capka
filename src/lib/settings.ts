@@ -213,8 +213,9 @@ export async function getMaxContextTokens(): Promise<number> {
  */
 /**
  * The model that BACKGROUND passes run on — chat titles and the per-turn memory
- * sweep — as a `${configId}:${modelId}` ref, or null for "whatever the conversation
- * is using".
+ * sweep — as a `${configId}:${modelId}` ref, or null for "automatic": a light model
+ * from the conversation's own connection when it has one (lightSibling in
+ * providers/resolve.ts), else whatever the conversation is using.
  *
  * Worth its own knob because those two passes are mechanical: naming a chat and
  * pulling facts out of a turn do not need the model someone chose for the actual

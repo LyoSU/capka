@@ -13,6 +13,7 @@ import { publishTaskEvent } from "@/lib/tasks/events";
 import { makeDeliverySink, type TaskOrigin } from "@/lib/tasks/delivery";
 import { log } from "@/lib/log";
 import type { MessageMeta, StoredPart } from "@/lib/chat/contracts";
+import { DECLINED_APPROVAL_REASON } from "@/lib/chat/tool-results";
 import type { TaskPayload } from "@/lib/tasks/runner";
 import { buildRegistry } from "./controls";
 import { applyPending, preview } from "./dispatch";
@@ -145,7 +146,8 @@ export async function approveManageForUser(userId: string, d: ApprovalDecision):
   // Which rollback happened, for the caller's message. Set only on the retryable one.
   let refusal: "gone" | "busy" = "gone";
 
-  call.approval = { id: call.approval.id, approved: d.approved, ...(d.reason ? { reason: d.reason } : {}) };
+  const reason = d.reason ?? (d.approved ? undefined : DECLINED_APPROVAL_REASON);
+  call.approval = { id: call.approval.id, approved: d.approved, ...(reason ? { reason } : {}) };
 
   // Carry the original turn's model/project/origin so the continuation runs with
   // the same identity and delivers to the same channel (Telegram).

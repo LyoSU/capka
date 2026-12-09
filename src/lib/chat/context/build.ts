@@ -1,6 +1,7 @@
 import type { MessageMeta } from "@/lib/chat/contracts";
 import { applyCompaction, type CtxMessage } from "./compaction";
 import { clearStaleToolResults } from "./tool-clearing";
+import { BYTES_PER_TOKEN } from "./step-control";
 
 /**
  * The DB-row shape `toUIMessages` consumes. `buildModelContext` takes the active
@@ -36,6 +37,34 @@ export function trimToRecent<T extends { role: string }>(rows: T[], keepRecent: 
   let start = 0;
   while (start < tail.length && tail[start].role !== "user") start++;
   return tail.slice(start);
+}
+
+/** At most this many tokens of the latest turns stay verbatim across a compaction
+ *  (applyCompaction) — about six ordinary exchanges, sized by tokens rather than by
+ *  count so one long turn cannot carry a whole file back past the summary. */
+export const RECENT_KEEP_TOKENS = 12_000;
+
+/**
+ * Where the verbatim recent window opens: the earliest turn start (a user row after a
+ * non-user one) from which the rows to the end weigh at most `maxTokens`, or undefined
+ * when not even the last turn fits. Rows are whole messages, so a tool call and its
+ * result, and both halves of an ask/approval continuation (one row, written twice),
+ * are never split. Weighed as applyCompaction will send them: text and reasoning in
+ * full, every other part as a short placeholder. Never the first row: something has
+ * to be left for the summary to replace.
+ */
+export function recentWindowStart(rows: ContextRow[], maxTokens: number): string | undefined {
+  let bytes = 0;
+  let start: string | undefined;
+  for (let i = rows.length - 1; i > 0; i--) {
+    const meta = rows[i].metadata as MessageMeta | null;
+    if (meta?.compaction) continue;
+    bytes += Buffer.byteLength(rows[i].content ?? "");
+    for (const p of meta?.parts ?? []) bytes += p.type === "text" || p.type === "reasoning" ? Buffer.byteLength(p.text) : 100;
+    if (bytes / BYTES_PER_TOKEN > maxTokens) break;
+    if (rows[i].role === "user" && rows[i - 1].role !== "user") start = rows[i].id;
+  }
+  return start;
 }
 
 export interface BuildOptions {

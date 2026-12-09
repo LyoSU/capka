@@ -855,7 +855,9 @@
     "all": "All branches",
     "card": { "approval": "Waiting for your confirmation", "gone": "No longer available" },
     "brief": "Task from the conversation",
-    "back": "Back to branches"
+    "back": "Back to branches",
+    "showPanel": "Show branches",
+    "hidePanel": "Hide branches"
   },
   "conversation": {
     "main": "Main conversation",
@@ -1458,7 +1460,7 @@
       "changeIcon": "Change icon",
       "auxModel": "Model for background work",
       "auxModelHint": "Used to name branches and pull facts into memory. A cheaper model here does not affect the quality of replies.",
-      "auxModelSame": "Same as the conversation",
+      "auxModelSame": "Automatic: a light model on the same connection",
       "auxModelSaveFailed": "Could not save the background-work model",
       "providersTitle": "Providers",
       "providersDesc": "The AI services Capka talks to, with their keys. The first one switched on is where a new chat starts.",

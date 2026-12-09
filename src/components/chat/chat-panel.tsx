@@ -33,7 +33,7 @@ import { WorkspacePanel } from "@/components/chat/workspace-panel";
 import { PreviewProvider } from "@/components/chat/file-preview";
 import { SelectionActions } from "@/components/chat/selection-actions";
 import { useBackgroundChat, type TranscriptMessage } from "@/hooks/use-background-chat";
-import { useChatScroll, ChatScrollProvider, useDisclosureAnchor } from "@/components/chat/use-chat-scroll";
+import { useChatScroll, ChatScrollProvider, useDisclosureAnchor, useUnreadOnce } from "@/components/chat/use-chat-scroll";
 import { JumpPill } from "@/components/chat/jump-pill";
 import { chatTarget } from "@/lib/workspace-target";
 import { useConvSend } from "@/components/chat/conversation/use-conv-send";
@@ -181,7 +181,20 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
 
   const router = useRouter();
   const chat = useBackgroundChat({ chatId, projectId, initialMessages });
-  const { messages, isLoading, error, historyLoaded, regenerate, editMessage, switchBranch, hasEarlier, loadEarlier, seekMessage, forkChat, stop, ensureChat, reload, awaitingInput, taskInfo, queuedTurn, refreshQueuedTurn } = chat;
+  // The turn reads as over only once its last words are on screen. The reply's
+  // renderer (Streamdown) paints a text change one frame after it receives it, and
+  // the final words arrive in the same update that ends the turn — so the end
+  // ("Download all", the composer's Send, a card leaving its live state) landed a
+  // frame BEFORE the last paragraph, which then grew the reply under a finished turn.
+  // Starting is immediate; ending waits two frames.
+  const [isLoading, setIsLoading] = useState(chat.isLoading);
+  if (chat.isLoading && !isLoading) setIsLoading(true);
+  useEffect(() => {
+    if (chat.isLoading || !isLoading) return;
+    let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => setIsLoading(false)); });
+    return () => cancelAnimationFrame(raf);
+  }, [chat.isLoading, isLoading]);
+  const { messages, error, historyLoaded, regenerate, editMessage, switchBranch, hasEarlier, loadEarlier, seekMessage, forkChat, stop, ensureChat, reload, awaitingInput, taskInfo, queuedTurn, refreshQueuedTurn } = chat;
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const { setOpenMain } = useBranchList();
   useEffect(() => {
@@ -224,7 +237,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   // unread-dot rule) — fixed for this visit, so what arrives while they are here is not
   // "new since they left", and gone on the next open, which is what marks it read.
   // Never for a chat not read yet.
-  const [unreadId] = useState(() => {
+  const unreadId = useUnreadOnce(chatId, () => {
     const since = lastReadAt ? Date.parse(lastReadAt) : NaN;
     return initialMessages?.find((m) => m.role === "assistant" && Date.parse((m.metadata as { createdAt?: string | null } | undefined)?.createdAt ?? "") > since)?.id ?? null;
   });
@@ -240,7 +253,9 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   // docking or closing beside it re-wraps everything): the engine holds the line being
   // read, which would leave the last card under the composer and the pill on top of it.
   const atEnd = useRef(true);
-  atEnd.current = !scroll.showJump;
+  // Not while a reply streams: the engine is holding that turn itself, and a jump
+  // would drag a reply pinned under its question down to the composer mid-sentence.
+  atEnd.current = !scroll.showJump && !isLoading;
   useEffect(() => {
     const el = scroll.scrollRef.current;
     if (!el) return;
@@ -613,7 +628,9 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   streamed, after a tool returned and the model is deciding, during a
                   provider stall, and (deciding by the silence itself) under text that
                   stopped growing. In a main there is no rail for it to continue. */}
-              {isLoading && (() => {
+              {/* The task's own flag, not the trailing `isLoading`: the turn's info is
+                  already reset, and read for those two frames it said "Thinking…". */}
+              {chat.isLoading && (() => {
                 const last = messages[messages.length - 1] as { role: string; parts?: { type: string; state?: string; toolName?: string }[] } | undefined;
                 const tail = last?.parts?.at(-1);
                 const afterTool = last?.role === "assistant" && tail?.type === "dynamic-tool" && !!tail.state?.startsWith("output-");

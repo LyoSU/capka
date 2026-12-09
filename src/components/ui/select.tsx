@@ -24,7 +24,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       className={cn(
         field,
-        "flex w-fit cursor-pointer items-center gap-2 pr-3 pl-4 whitespace-nowrap select-none data-placeholder:text-faint [&_svg]:shrink-0",
+        "flex w-fit cursor-pointer items-center gap-2 pr-3 pl-4 whitespace-nowrap select-none hover:[&_svg]:text-muted-foreground data-placeholder:text-faint [&_svg]:shrink-0",
         size === "dense" ? "h-dense pl-3 text-meta pointer-coarse:h-control" : "h-control",
         className
       )}

@@ -33,8 +33,12 @@ vi.mock("@/lib/providers/resolve", () => ({
   resolveUserModelInfo: async () => ({
     model: new MockLanguageModelV3({
       doStream: async (opts) => {
-        prompts.push(opts.prompt as Msg[]);
-        const fail = failures.shift();
+        // The background compaction an overflow trim sets off streams through this model
+        // too, after the turn it follows: not one of the turn's requests, and it must not
+        // take a later turn's scripted step.
+        const compaction = JSON.stringify(opts.prompt.at(-1)).includes("Before we continue,");
+        if (!compaction) prompts.push(opts.prompt as Msg[]);
+        const fail = compaction ? undefined : failures.shift();
         if (fail === "overflow") throw new Error("prompt is too long: 213456 tokens > 200000 maximum");
         if (fail === "unavailable") throw new Error("503 Service Unavailable");
         return {

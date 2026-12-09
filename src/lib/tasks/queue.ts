@@ -19,6 +19,10 @@ import { log } from "@/lib/log";
  */
 
 export const LEASE_SECONDS = 60;
+/** How long a Stop may go unhonoured before reconcileZombies finalizes the turn as
+ *  cancelled itself. A live runner honours one within a second; this only catches a
+ *  run wedged on an await nothing aborts, and leaves a slow finishing write its time. */
+export const CANCEL_GRACE_SECONDS = 30;
 
 /**
  * Count of in-flight AUXILIARY work — the fire-and-forget LLM calls a finished
@@ -434,8 +438,12 @@ export async function commitTurnOutcome(input: {
  *  The wake is best-effort: the flag is committed, so a lost NOTIFY costs only the
  *  heartbeat's latency, and throwing here would report a recorded cancel as failed. */
 export async function requestCancel(id: string): Promise<void> {
+  // `updated_at` keeps the FIRST Stop's time: it is the clock reconcileZombies reads
+  // (CANCEL_GRACE_SECONDS), and a second click must not restart it.
   await pool.query(
-    `UPDATE tasks SET cancel_requested = true, updated_at = now() WHERE id = $1`,
+    `UPDATE tasks SET updated_at = CASE WHEN cancel_requested THEN updated_at ELSE now() END,
+                      cancel_requested = true
+      WHERE id = $1`,
     [id],
   );
   try {
@@ -630,7 +638,7 @@ export async function appendSteer(
   const { rows } = await pool.query<{ id: string }>(
     `UPDATE tasks
         SET steers = steers || $1::jsonb, updated_at = now()
-      WHERE id = $2 AND user_id = $3 AND status = 'running'
+      WHERE id = $2 AND user_id = $3 AND status = 'running' AND cancel_requested IS NOT TRUE
         AND jsonb_array_length(steers) < $4
       RETURNING id`,
     [JSON.stringify([steer]), taskId, userId, STEER_MAX_PER_TURN],
@@ -665,7 +673,7 @@ export async function isCancelRequested(id: string): Promise<boolean> {
 
 /** A task the reaper failed, plus whether its row still holds work worth keeping —
  *  the caller needs that to tell a live tab the same thing the reloaded row says. */
-export type ReconciledZombie = Pick<TaskRow, "id" | "user_id" | "chat_id"> & { partial: boolean };
+export type ReconciledZombie = Pick<TaskRow, "id" | "user_id" | "chat_id"> & { status: "failed" | "cancelled"; partial: boolean };
 
 /**
  * User-facing text for a task whose worker died mid-flight. Shared by the
@@ -763,16 +771,21 @@ export async function reconcileZombies(): Promise<ReconciledZombie[]> {
   const { rows } = await pool.query<ReconciledZombie>(
     `WITH dead AS (
         UPDATE tasks
-           SET status = 'failed',
-               error = 'worker lost (lease expired)',
+           SET status = CASE WHEN cancel_requested THEN 'cancelled' ELSE 'failed' END,
+               error = CASE WHEN cancel_requested THEN NULL ELSE 'worker lost (lease expired)' END,
                updated_at = now()
          -- Margin past expiry so a SINGLE missed heartbeat (a transient DB hiccup —
          -- the monitor swallows one and retries next tick) doesn't reap a task that's
          -- still streaming. Without it the reconciler could fail+publish a turn the
          -- runner then finalizes again → the user sees "interrupted" flip to the real
          -- answer (double finalize).
-         WHERE status = 'running' AND lease_expires_at < now() - interval '15 seconds'
-         RETURNING id, user_id, chat_id, payload->>'resumeMessageId' AS resume_message_id, payload
+         -- And a Stop its runner has not honoured within the grace (requestCancel keeps
+         -- the first Stop's time in updated_at), whatever its lease says: a run wedged on
+         -- an await nothing aborts still renews its lease from the monitor, and would
+         -- hold the conversation forever. The runner's own finish is CAS'd and stands down.
+         WHERE status = 'running' AND (lease_expires_at < now() - interval '15 seconds'
+            OR (cancel_requested AND updated_at < now() - make_interval(secs => $4)))
+         RETURNING id, user_id, chat_id, status, payload->>'resumeMessageId' AS resume_message_id, payload
      ), branch_reports AS (
         -- A reaped branch turn that was answering its brief tells its main it failed,
         -- as the runner's own failure path would have (commitTurnOutcome's report). The
@@ -783,14 +796,16 @@ export async function reconcileZombies(): Promise<ReconciledZombie[]> {
                jsonb_strip_nulls(jsonb_build_object('requestModel', d.payload->'requestModel', 'projectId', m.project_id, 'origin', d.payload->'reportOrigin')),
                'finished', jsonb_build_object('outcome', 'branch', 'state', 'failed', 'summary', $1::text), now()
           FROM dead d
-          JOIN chats b ON b.id = d.chat_id
+          JOIN chats b ON b.id = d.chat_id AND d.status = 'failed'
           JOIN chats m ON m.id = b.parent_chat_id AND m.kind = 'main' AND m.user_id = b.user_id
          WHERE EXISTS (SELECT 1 FROM messages r JOIN messages u ON u.id = r.parent_id AND u.platform = 'branch'
                         WHERE r.chat_id = d.chat_id AND (r.metadata->>'taskId' = d.id OR r.id = d.resume_message_id))
      ), reconciled_messages AS (
+        -- A reaped Stop keeps its last snapshot as the reply, as the runner would have.
         UPDATE messages m
            SET content = ${REPLY_TEXT_SQL},
-               metadata = m.metadata || ${INTERRUPTED_METADATA_SQL}
+               metadata = m.metadata || CASE WHEN dead.status = 'cancelled'
+                 THEN '{"status":"cancelled"}'::jsonb ELSE ${INTERRUPTED_METADATA_SQL} END
           FROM dead
          WHERE m.metadata->>'taskId' = dead.id
            AND m.metadata->>'status' = 'running'
@@ -858,11 +873,11 @@ export async function reconcileZombies(): Promise<ReconciledZombie[]> {
            AND u.created_at < now() - make_interval(secs => $3)
            AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = u.task_id)
      )
-     SELECT d.id, d.user_id, d.chat_id, COALESCE(rm.partial, rc.partial, false) AS partial
+     SELECT d.id, d.user_id, d.chat_id, d.status, COALESCE(rm.partial, rc.partial, false) AS partial
        FROM dead d
        LEFT JOIN reconciled_messages rm ON rm.task_id = d.id
        LEFT JOIN reconciled_continuations rc ON rc.task_id = d.id`,
-    [INTERRUPTED_MESSAGE, INTERRUPTED_PARTIAL_MESSAGE, ORPHAN_HOLD_AGE_MS / 1000],
+    [INTERRUPTED_MESSAGE, INTERRUPTED_PARTIAL_MESSAGE, ORPHAN_HOLD_AGE_MS / 1000, CANCEL_GRACE_SECONDS],
   );
   return rows;
 }

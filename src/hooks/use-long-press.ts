@@ -3,7 +3,7 @@ import { useCallback, useRef } from "react";
 /**
  * Touch long-press detection. Web reveals per-message actions on hover; phones
  * have no hover, so a press-and-hold stands in. Fires once after `ms` unless the
- * finger moves (a scroll) or lifts first. Returns handlers to spread onto the
+ * finger moves (a scroll), lifts, or the OS cancels the touch first. Returns handlers to spread onto the
  * pressable element; it also suppresses the OS callout so our gesture wins.
  */
 export function useLongPress(onLongPress: () => void, ms = 450) {
@@ -48,6 +48,8 @@ export function useLongPress(onLongPress: () => void, ms = 450) {
   return {
     onTouchStart: start,
     onTouchEnd: clear,
+    // The OS took the touch (a scroll began, a system gesture, a call): no press.
+    onTouchCancel: clear,
     onTouchMove: move,
     // Swallow only the OS callout raised by a *touch* long-press — our own menu is
     // already opening, and two menus fighting is worse than either. A mouse

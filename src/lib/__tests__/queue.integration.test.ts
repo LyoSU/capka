@@ -428,6 +428,40 @@ run("durable queue", () => {
     expect(leafAfter).toBe(leafBefore);
   });
 
+  // A run wedged on an await nothing aborts keeps renewing its lease from the monitor,
+  // so a lease-only reaper never touched it: Stop said 200 and the chat stayed busy.
+  it("finalizes a Stop its runner never honoured as cancelled, keeping the snapshot", async () => {
+    await enqueueTask({ id: "qt-wedged", chatId: C, userId: U, payload: {} });
+    await pool.query(
+      `UPDATE tasks SET status='running', worker_id='w1', lease_expires_at = now() + interval '1 minute' WHERE id='qt-wedged'`,
+    );
+    const parts: StoredPart[] = [{ type: "text", text: "what the person saw" }];
+    await pool.query(
+      `INSERT INTO messages (id, chat_id, role, content, metadata) VALUES ($1,$2,'assistant','',$3)`,
+      ["qmsg-wedged", C, JSON.stringify({ taskId: "qt-wedged", status: "running", parts })],
+    );
+    await requestCancel("qt-wedged");
+    // Fresh: the runner still has its grace.
+    expect((await reconcileZombies()).some((r) => r.id === "qt-wedged")).toBe(false);
+    await pool.query(`UPDATE tasks SET updated_at = now() - interval '31 seconds' WHERE id='qt-wedged'`);
+    // A second Stop does not restart the clock.
+    await requestCancel("qt-wedged");
+
+    const reaped = await reconcileZombies();
+    expect(reaped.find((r) => r.id === "qt-wedged")).toMatchObject({ status: "cancelled" });
+    const task = await pool.query(`SELECT status, error FROM tasks WHERE id='qt-wedged'`);
+    expect(task.rows[0]).toEqual({ status: "cancelled", error: null });
+    const msg = await pool.query<{ content: string; metadata: { status: string; error?: string; parts: StoredPart[] } }>(
+      `SELECT content, metadata FROM messages WHERE id='qmsg-wedged'`,
+    );
+    expect(msg.rows[0].metadata.status).toBe("cancelled");
+    expect(msg.rows[0].metadata.error).toBeUndefined();
+    expect(msg.rows[0].metadata.parts).toEqual(parts);
+    expect(msg.rows[0].content).toBe("what the person saw");
+    // The wedged run's own late outcome loses.
+    expect(await finalizeTask("qt-wedged", "completed", null, "w1")).toBe(false);
+  });
+
   it("reconciles the abandoned assistant message, not just the task", async () => {
     await enqueueTask({ id: "qt4", chatId: C, userId: U, payload: {} });
     await pool.query(

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { MockLanguageModelV3 } from "ai/test";
+import { MockLanguageModelV3, simulateReadableStream } from "ai/test";
 import { buildCompactionMessages, compactConversation, compactionInput, compactionReply, COMPACTION_INSTRUCTION, COMPACTION_UPDATE_INSTRUCTION } from "@/lib/chat/context/compactor";
 import { buildModelContext } from "@/lib/chat/context/build";
 import { toUIMessages } from "@/lib/chat/presenter";
@@ -11,7 +11,8 @@ import { DEFAULT_CONTEXT_LENGTH, compactAt } from "@/lib/chat/context/budget";
 import { CLEARED_TOOL_OUTPUT } from "@/lib/chat/context/tool-clearing";
 import { SUMMARY_HEADING } from "@/lib/chat/context/compaction";
 import type { StoredPart } from "@/lib/chat/contracts";
-import type { ModelMessage } from "ai";
+import { tool, type ModelMessage } from "ai";
+import { z } from "zod";
 import { log } from "@/lib/log";
 
 describe("buildCompactionMessages", () => {
@@ -36,7 +37,7 @@ describe("buildCompactionMessages", () => {
 
   it("asks for the fixed sections and the rules that keep a summary usable", () => {
     for (const instruction of [COMPACTION_INSTRUCTION, COMPACTION_UPDATE_INSTRUCTION]) {
-      for (const h of ["## Objective", "## Requirements", "## Decisions", "## Work State", "### Done", "### In progress",
+      for (const h of ["## Objective", "## Standing Instructions", "## Open Questions", "## Branch Reports", "## Requirements", "## Decisions", "## Work State", "### Done", "### In progress",
         "### Blocked", "## Next Move", "## Relevant Files", "## Important Context"]) {
         expect(instruction).toContain(h);
       }
@@ -195,11 +196,14 @@ describe("compactionInput", () => {
 });
 
 describe("compactConversation", () => {
-  const generated = (text: string) => ({
-    content: [{ type: "text", text }],
-    finishReason: { unified: "stop", raw: "stop" },
-    usage: { inputTokens: { total: 10, noCache: 10 }, outputTokens: { total: 2 } },
-    warnings: [],
+  // The request is streamed, as the turn's is (see compactConversation).
+  const generated = (text: string, finish = "stop", calls: { id: string; name: string }[] = []) => ({
+    stream: simulateReadableStream({ chunks: [
+      { type: "stream-start", warnings: [] },
+      ...(text ? [{ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: text }, { type: "text-end", id: "t" }] : []),
+      ...calls.map((c) => ({ type: "tool-call", toolCallId: c.id, toolName: c.name, input: "{}" })),
+      { type: "finish", finishReason: { unified: finish, raw: finish }, usage: { inputTokens: { total: 10, noCache: 10 }, outputTokens: { total: 2 } } },
+    ] }),
   }) as never;
   const history: ModelMessage[] = [
     { role: "user", content: "Convert it." },
@@ -209,15 +213,34 @@ describe("compactConversation", () => {
   it("sends the provider's server-side context edit, so the history is shed like the live turn's", async () => {
     // Anthropic's history is never cleared on our side; without the edit the request
     // replays every tool body the turn's measured size had already shed.
-    const model = new MockLanguageModelV3({ doGenerate: async () => generated("summary") });
+    const model = new MockLanguageModelV3({ doStream: async () => generated("summary") });
     const opts = contextManagementOptions("anthropic", DEFAULT_CONTEXT_LENGTH)!;
-    await compactConversation(model, [], history, false, undefined, opts);
-    expect(model.doGenerateCalls[0].providerOptions).toEqual(opts);
+    await compactConversation(model, [], history, false, undefined, { providerOptions: opts });
+    expect(model.doStreamCalls[0].providerOptions).toEqual(opts);
+  });
+
+  it("sends the turn's tools without their execute, and answers a tool call with one forced retry", async () => {
+    const execute = vi.fn(async () => "ran");
+    const tools = { read_file: tool({ description: "Read", inputSchema: z.object({ path: z.string() }), execute }) };
+    let n = 0;
+    const model = new MockLanguageModelV3({
+      doStream: async () => (n++ === 0 ? generated("", "tool-calls", [{ id: "c1", name: "read_file" }]) : generated("summary")),
+    });
+    const onUsage = vi.fn();
+    const out = await compactConversation(model, [], history, false, onUsage, { tools, activeTools: ["read_file"] });
+    expect(out).toEqual({ text: "summary", trust: false });
+    // The same definitions the turn sent, at the turn's default choice first.
+    expect(model.doStreamCalls[0].tools?.map((t) => t.name)).toEqual(["read_file"]);
+    expect(model.doStreamCalls[0].toolChoice).toEqual({ type: "auto" });
+    // The call ran nothing; the retry forced text, and both passes were billed.
+    expect(execute).not.toHaveBeenCalled();
+    expect(model.doStreamCalls[1].toolChoice).toEqual({ type: "none" });
+    expect(onUsage).toHaveBeenCalledTimes(2);
   });
 
   it("keeps a summary cut off at the output limit, marked so its missing end is not read as empty", async () => {
     const model = new MockLanguageModelV3({
-      doGenerate: async () => ({ ...(generated("## Objective\n- Q3 report\n## Requirements\n- formal") as object), finishReason: { unified: "length", raw: "max_tokens" } }) as never,
+      doStream: async () => generated("## Objective\n- Q3 report\n## Requirements\n- formal", "length"),
     });
     const warn = vi.fn();
     const logger = { ...log, warn } as typeof log;
@@ -228,13 +251,13 @@ describe("compactConversation", () => {
   });
 
   it("writes no checkpoint for an empty summary", async () => {
-    const model = new MockLanguageModelV3({ doGenerate: async () => generated("  ") });
+    const model = new MockLanguageModelV3({ doStream: async () => generated("  ") });
     expect(await compactConversation(model, [], history, false)).toBeNull();
   });
 
   it("retries once with reasoning folded when the backend rejects its echo", async () => {
     const model = new MockLanguageModelV3({
-      doGenerate: async ({ prompt }) => {
+      doStream: async ({ prompt }) => {
         if (JSON.stringify(prompt).includes('"type":"reasoning"')) {
           throw new Error("Invalid request: reasoning_content is not supported");
         }
@@ -242,9 +265,9 @@ describe("compactConversation", () => {
       },
     });
     expect(await compactConversation(model, [], history, true)).toEqual({ text: "summary", trust: true });
-    expect(model.doGenerateCalls).toHaveLength(2);
+    expect(model.doStreamCalls).toHaveLength(2);
     // Folded, not dropped: the reasoning is still in the summary's input.
-    expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain("The user wants metric.");
+    expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain("The user wants metric.");
   });
 
   describe("past an overflow", () => {
@@ -262,15 +285,15 @@ describe("compactConversation", () => {
 
     it("retries once with the tool bodies and reasoning shed, and every turn still in", async () => {
       const model = new MockLanguageModelV3({
-        doGenerate: async ({ prompt }) => {
+        doStream: async ({ prompt }) => {
           const text = JSON.stringify(prompt);
           if (text.includes(body) || text.includes("Long scratch.")) throw overflow();
           return generated("summary");
         },
       });
       expect(await compactConversation(model, [], input, false)).toEqual({ text: "summary", trust: false });
-      expect(model.doGenerateCalls).toHaveLength(2);
-      const retried = JSON.stringify(model.doGenerateCalls[1].prompt);
+      expect(model.doStreamCalls).toHaveLength(2);
+      const retried = JSON.stringify(model.doStreamCalls[1].prompt);
       // Shed, not dropped: both turns and the call/result pair are still there.
       expect(retried).toContain("Read the ledger.");
       expect(retried).toContain("The ledger balances.");
@@ -280,24 +303,24 @@ describe("compactConversation", () => {
     });
 
     it("gives up after that one retry", async () => {
-      const model = new MockLanguageModelV3({ doGenerate: async () => { throw overflow(); } });
+      const model = new MockLanguageModelV3({ doStream: async () => { throw overflow(); } });
       expect(await compactConversation(model, [], input, false)).toBeNull();
-      expect(model.doGenerateCalls).toHaveLength(2);
+      expect(model.doStreamCalls).toHaveLength(2);
     });
 
     it("sheds after an echo rejection whose folded retry overflows", async () => {
       // The fold keeps the reasoning as text, so the retry it buys is the larger one.
       const errors = [new Error("Invalid request: reasoning_content is not supported"), overflow()];
       const model = new MockLanguageModelV3({
-        doGenerate: async () => {
+        doStream: async () => {
           const e = errors.shift();
           if (e) throw e;
           return generated("summary");
         },
       });
       expect(await compactConversation(model, [], input, false)).toEqual({ text: "summary", trust: false });
-      expect(model.doGenerateCalls).toHaveLength(3);
-      const shed = JSON.stringify(model.doGenerateCalls[2].prompt);
+      expect(model.doStreamCalls).toHaveLength(3);
+      const shed = JSON.stringify(model.doStreamCalls[2].prompt);
       expect(shed).not.toContain('"type":"reasoning"');
       expect(shed).not.toContain("Long scratch.");
       expect(shed).not.toContain(body);
@@ -309,7 +332,8 @@ describe("compactConversation", () => {
   describe("past an overflow the shed retry cannot fix", () => {
     // Four turns, each with a marker only it carries. Any request over the window is
     // rejected; the whole conversation is over it, either half is not.
-    const window = 9_000;
+    // Sized to the instruction it travels with: the halves fit beside it, the whole does not.
+    const window = 10_000;
     const turns: ModelMessage[] = Array.from({ length: 4 }, (_, i): ModelMessage[] => [
       { role: "user", content: `Question ${i}: marker-${i}` },
       { role: "assistant", content: [{ type: "text", text: `Answer ${i}: ${"a".repeat(2_500)}` }] },
@@ -317,7 +341,7 @@ describe("compactConversation", () => {
     const fitting = () => {
       const ok: string[] = [];
       const model = new MockLanguageModelV3({
-        doGenerate: async ({ prompt }) => {
+        doStream: async ({ prompt }) => {
           const text = JSON.stringify(prompt);
           if (text.length > window) throw new Error("prompt is too long");
           ok.push(text);
@@ -334,12 +358,12 @@ describe("compactConversation", () => {
       expect(JSON.stringify(turns).length).toBeGreaterThan(window);
       expect(await compactConversation(model, [], turns, false, onUsage)).toEqual({ text: "recap 2", trust: false });
       expect(ok).toHaveLength(2);
-      const tail = model.doGenerateCalls.at(-1)!.prompt[0];
+      const tail = model.doStreamCalls.at(-1)!.prompt[0];
       expect(tail.role).toBe("user");
       expect((tail.content as { text: string }[])[0].text.startsWith(`${SUMMARY_HEADING}\nrecap 1`)).toBe(true);
       // Never dropped: every turn went into exactly one pass that succeeded.
       for (let i = 0; i < 4; i++) expect(ok.filter((t) => t.includes(`marker-${i}`))).toHaveLength(1);
-      expect(model.doGenerateCalls.length).toBeLessThanOrEqual(7);
+      expect(model.doStreamCalls.length).toBeLessThanOrEqual(7);
       // Each pass is billed, not only the last.
       expect(onUsage).toHaveBeenCalledTimes(ok.length);
     });
@@ -353,7 +377,7 @@ describe("compactConversation", () => {
         { role: "assistant", content: [{ type: "text", text: "Noted." }] },
       ];
       expect(await compactConversation(model, [], huge, false, onUsage)).toBeNull();
-      expect(model.doGenerateCalls.length).toBeLessThanOrEqual(7);
+      expect(model.doStreamCalls.length).toBeLessThanOrEqual(7);
       expect(ok).toHaveLength(1);
       expect(onUsage).toHaveBeenCalledTimes(1);
     });

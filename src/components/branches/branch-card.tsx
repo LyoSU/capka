@@ -58,7 +58,7 @@ export function BranchCard({ branchId, title, live, state }: { branchId?: string
   // A published conversation has no list (and no access); a deleted branch has nowhere to go.
   if (!list || !branchId || chat === null) return <p className={cn(shape, "text-muted-foreground")}>{body}</p>;
   return (
-    <Link href={`/chat/${branchId}`} className={cn(shape, "w-fit rounded-chip outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring", tone ? tone.text : cancelled ? "text-muted-foreground" : "text-foreground")}>
+    <Link href={`/chat/${branchId}`} className={cn(shape, "w-fit rounded-chip outline-hidden hover:underline active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring", tone ? tone.text : cancelled ? "text-muted-foreground" : "text-foreground")}>
       {body}
       <ChevronRight aria-hidden className="size-4 shrink-0 opacity-70" />
     </Link>

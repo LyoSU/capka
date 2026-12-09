@@ -21,8 +21,10 @@ import { z } from "zod";
 const REPLY = "There are forty-two active suppliers.";
 const FIRST_HALF = "Which quarter did you mean?";
 const compacted: ModelMessage[][] = [];
-// The providerOptions each call was handed, in step with `compacted`.
-const compactOpts: unknown[] = [];
+// What each call was handed beside its messages, in step with `compacted`.
+const compactOpts: { providerOptions?: Record<string, Record<string, unknown>>; tools?: Record<string, unknown> }[] = [];
+// The provider options of every turn request, in step with `prompts`.
+const turnOpts: unknown[] = [];
 // Read per turn, so one suite can run the same mock model as two providers.
 let provider = "mock";
 // The window the runner plans against, read in beforeAll the way run-context reads it.
@@ -58,7 +60,7 @@ const NEW = "n".repeat(4_000);
 let summarize: (() => Promise<string>) | undefined;
 vi.mock("@/lib/chat/context/compactor", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/chat/context/compactor")>()),
-  compactConversation: async (_m: unknown, _s: unknown, msgs: ModelMessage[], _t: unknown, _u: unknown, opts: unknown) => {
+  compactConversation: async (_m: unknown, _s: unknown, msgs: ModelMessage[], _t: unknown, _u: unknown, opts: (typeof compactOpts)[number]) => {
     compacted.push(msgs);
     compactOpts.push(opts);
     return summarize ? { text: await summarize(), trust: false } : null;
@@ -69,6 +71,7 @@ vi.mock("@/lib/providers/resolve", () => ({
     model: new MockLanguageModelV3({
       doStream: async (opts) => {
         prompts.push(opts.prompt as ModelMessage[]);
+        turnOpts.push(opts.providerOptions);
         // Past 75% of the window by default, so the turn trips compaction.
         const next = script.shift() ?? answer(Math.ceil(limit * 0.9));
         if (next === "overflow") throw new Error("prompt is too long");
@@ -105,7 +108,7 @@ vi.mock("@/lib/vault/extract", () => ({ extractFacts: async () => {} }));
 import { pool } from "../db";
 import { runAgentTask, type ClaimedTask } from "../tasks/runner";
 import { auxInFlight } from "../tasks/queue";
-import { contextBudget } from "../chat/context/budget";
+import { contextBudget, compactAt, MAIN_COMPACT_AT } from "../chat/context/budget";
 import { contextManagementOptions } from "../chat/context/provider-edits";
 import { getModelContextLength } from "../models/catalog";
 import { getMaxContextTokens } from "../settings";
@@ -241,7 +244,9 @@ run("runAgentTask: compaction summarizes the reply that triggered it", () => {
     expect(last.role).toBe("assistant");
     expect(JSON.stringify(last.content)).toContain(REPLY);
     // A provider we clear for ourselves gets no server-side edit.
-    expect(compactOpts.at(-1)).toBeUndefined();
+    expect(compactOpts.at(-1)!.providerOptions).toBeUndefined();
+    // The turn's own tools ride along, so the request shares its cached prefix.
+    expect(Object.keys(compactOpts.at(-1)!.tools ?? {})).toEqual(expect.arrayContaining(["read_file", "save_row"]));
   }, 30_000);
 
   it("on a continuation, includes the whole reply once — not its first half twice", async () => {
@@ -259,8 +264,11 @@ run("runAgentTask: compaction summarizes the reply that triggered it", () => {
     } finally {
       provider = "mock";
     }
-    // The window the runner sized the live edit against.
-    expect(compactOpts.at(-1)).toEqual(contextManagementOptions("anthropic", limit));
+    // Exactly what the turn's last request carried — reasoning and the live edit, sized
+    // to the same window — since any difference there misses the cached prefix.
+    expect(compactOpts.at(-1)!.providerOptions).toEqual(turnOpts.at(-1));
+    expect(compactOpts.at(-1)!.providerOptions!.anthropic.contextManagement)
+      .toEqual((contextManagementOptions("anthropic", limit) as Record<string, Record<string, unknown>>).anthropic.contextManagement);
   }, 30_000);
 
   it("after a tool loop whose mid-turn prune armed, hands over the history with its tool bodies cleared", async () => {
@@ -391,6 +399,49 @@ run("runAgentTask: compaction summarizes the reply that triggered it", () => {
     await settle();
     expect(compacted.length).toBe(before);
   }, 30_000);
+
+  describe("a main conversation", () => {
+    afterEach(() => { summarize = undefined; });
+
+    it("compacts at the working-set cap, keeps the latest turn verbatim, and the next turn reads it", async () => {
+      // Control: the same size in a branch is far under that window's trigger.
+      const branch = `${CX}-branchcap`;
+      const big = "x".repeat(120_000);
+      await seedPath(branch, [{ id: `${branch}-u0`, role: "user", content: big }]);
+      script.push(answer(MAIN_COMPACT_AT + 1_000));
+      expect(MAIN_COMPACT_AT + 1_000).toBeLessThan(compactAt(limit));
+      await runTask(`${branch}-task`, branch, { replyParentId: `${branch}-u0` }, false);
+      await settle();
+
+      const chat = `${CX}-main`;
+      await pool.query(`INSERT INTO chats (id, user_id, kind) VALUES ($1,$2,'main')`, [chat, U]);
+      await seedPath(chat, [
+        { id: `${chat}-u0`, role: "user", content: `Always answer in Ukrainian. ${big}` },
+        { id: `${chat}-a0`, role: "assistant", metadata: { status: "completed", parts: [{ type: "text", text: "Noted." }] } },
+        { id: `${chat}-u1`, role: "user", content: "How many suppliers?" },
+      ]);
+      summarize = async () => "## Standing Instructions\n- Always answer in Ukrainian.";
+      script.push(answer(MAIN_COMPACT_AT + 1_000));
+      await runTask(`${chat}-task`, chat, { replyParentId: `${chat}-u1` });
+      await settle();
+      const reply = await replyUnder(chat, `${chat}-u1`);
+      const { rows: [cp] } = await pool.query(`SELECT id, metadata FROM messages WHERE chat_id=$1 AND metadata ? 'compaction'`, [chat]);
+      expect(cp.metadata.compaction.keepFrom).toBe(`${chat}-u1`);
+
+      await send(chat, `${chat}-u2`, cp.id);
+      script.push(answer(1_000));
+      const from = prompts.length;
+      await runTask(`${chat}-task2`, chat, { replyParentId: `${chat}-u2` }, false);
+      const next = JSON.stringify(prompts[from]);
+      expect(next).toContain("Always answer in Ukrainian");
+      expect(next).not.toContain(big);
+      // The latest exchange, verbatim, between the summary and the new message.
+      expect(next.indexOf("How many suppliers?")).toBeGreaterThan(next.indexOf("Always answer in Ukrainian"));
+      expect(next).toContain(REPLY);
+      expect(next.indexOf(REPLY)).toBeLessThan(next.indexOf("and the year before?"));
+      expect(reply).toBeTruthy();
+    }, 60_000);
+  });
 
   describe("a summary that lands after the chat moved on", () => {
     afterEach(() => { summarize = undefined; });

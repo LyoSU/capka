@@ -54,4 +54,41 @@ describe("applyCompaction", () => {
     expect(summaryText?.text).toContain("second summary");
     expect(out[1].id).toBe("c");
   });
+
+  it("keeps the recent turns verbatim after the summary, from keepFrom, with their tool bodies cleared", () => {
+    const msgs: CtxMessage[] = [
+      msg("a", "user", "old"),
+      msg("b", "assistant", "old answer"),
+      msg("c", "user", "recent question"),
+      { id: "d", role: "assistant", parts: [
+        { type: "tool-call", id: "t1", name: "read_file", input: { path: "/workspace/q3.xlsx" } },
+        { type: "tool-result", id: "t1", name: "read_file", output: "BIG BODY" },
+        { type: "text", text: "recent answer" },
+      ] },
+      { ...checkpoint("cp", "summary", "d"), compaction: { summary: "summary", summarizedUpTo: "d", keepFrom: "c" } },
+      msg("e", "user", "next"),
+    ];
+    const out = applyCompaction(msgs);
+    expect(out.map((m) => m.id)).toEqual(["cp", "c", "d", "e"]);
+    const d = JSON.stringify(out[2].parts);
+    expect(d).toContain("recent answer");
+    // The call stays, so the timeline reads; its body is the summary's job now.
+    expect(d).toContain('"t1"');
+    expect(d).not.toContain("BIG BODY");
+  });
+
+  it("skips an older checkpoint inside the kept stretch, and keeps nothing for a keepFrom off the path", () => {
+    const older = checkpoint("cp1", "first", "b");
+    const kept = applyCompaction([
+      msg("b", "assistant", "x"), msg("c", "user", "q"), older, msg("d", "assistant", "a"),
+      { ...checkpoint("cp2", "second", "d"), compaction: { summary: "second", summarizedUpTo: "d", keepFrom: "c" } },
+    ]);
+    expect(kept.map((m) => m.id)).toEqual(["cp2", "c", "d"]);
+    const gone = applyCompaction([
+      msg("c", "user", "q"), msg("d", "assistant", "a"),
+      { ...checkpoint("cp", "s", "d"), compaction: { summary: "s", summarizedUpTo: "d", keepFrom: "edited-away" } },
+    ]);
+    expect(gone.map((m) => m.id)).toEqual(["cp"]);
+  });
 });
+

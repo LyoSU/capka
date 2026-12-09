@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { clampWidth, readStoredWidth, shouldCollapse, shouldExpand, writeStoredWidth } from "@/hooks/use-resizable-width";
+import { clampWidth, readStoredWidth, shouldCollapse, writeStoredWidth } from "@/hooks/use-resizable-width";
 
 // The hook itself needs a DOM; its decisions do not. Everything that can be
 // wrong about a remembered width — the clamp, the round-trip through storage,
@@ -61,38 +61,15 @@ describe("shouldCollapse", () => {
   });
 });
 
-describe("shouldExpand", () => {
-  it("ignores a nudge, and the wrong direction entirely", () => {
-    expect(shouldExpand(0)).toBe(false);
-    expect(shouldExpand(40)).toBe(false);
-    expect(shouldExpand(-200)).toBe(false);
-  });
-
-  it("opens on a deliberate pull", () => {
-    expect(shouldExpand(65)).toBe(true);
-    expect(shouldExpand(300)).toBe(true);
-  });
-
-  it("is the exact inverse of the shove that closed it", () => {
-    // Same overshoot both ways: whatever distance shuts a column at its minimum
-    // is the distance that brings it back, so the gesture is learnable once.
-    const MIN = 224;
-    for (const d of [63, 64, 65, 100]) {
-      expect(shouldExpand(d)).toBe(shouldCollapse(MIN - d, MIN));
-    }
-  });
-});
-
-describe("the hairline sits in the gap beside the floating panel", () => {
-  it("both nav handles hang off the panel itself, not off a viewport offset", () => {
+describe("the grab zone fills the gap beside the floating panel", () => {
+  it("the nav handle hangs off the panel itself, not off a viewport offset", () => {
     const nav = readFileSync("src/components/layout/app-sidebar.tsx", "utf8");
-    // The panel floats 12px off the page; an 8px strip spanning 2px to 10px
-    // past its right edge centres its hairline in that gap. It must be `absolute` on the
-    // panel: glass's backdrop-filter makes the panel the containing block even
-    // for `fixed`, so a `calc(var(--sidebar-width) ...)` viewport offset would
-    // land a whole panel-width too far right.
-    const handle = /cn\(RESIZE_HANDLE_CLASS, "absolute inset-y-0 -right-2\.5"\)/g;
-    expect(nav.match(handle)).toHaveLength(2);
+    // The panel floats 12px off the page; a 12px zone just past its right edge is
+    // that gap exactly. It must be `absolute` on the panel: glass's backdrop-filter
+    // makes the panel the containing block even for `fixed`, so a
+    // `calc(var(--sidebar-width) ...)` viewport offset would land a whole
+    // panel-width too far right.
+    expect(nav).toMatch(/cn\(RESIZE_HANDLE_CLASS, "absolute inset-y-0 -right-3"\)/);
     expect(nav).not.toMatch(/calc\(var\(--sidebar-width(-icon)?\) - [\d.]+px\)/);
   });
 });

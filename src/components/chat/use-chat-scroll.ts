@@ -134,7 +134,44 @@ interface Options {
  * reopens. In memory, so a reload opens fresh; bounded to the 50 most recent.
  */
 const positions = new Map<string, { id: string; offset: number }>();
+
+/** Where an anchor sits in the layout, without its own transform. A text block
+ *  enters with a 4px settle (`animate-message-in`): an offset recorded mid-entrance
+ *  was paid back as 4px of drift the next time anything above it changed, so a
+ *  reopened conversation crept down a little on every return. */
+function layoutTop(a: Element) {
+  const t = getComputedStyle(a).transform;
+  return a.getBoundingClientRect().top - (t && t !== "none" ? new DOMMatrixReadOnly(t).m42 : 0);
+}
 const POSITIONS_MAX = 50;
+
+/**
+ * The "new since you were away" line, once per reply per session. History
+ * navigation (Back, Forward) restores the page as it was rendered, with the
+ * `lastReadAt` of that render — so without this the line came back over replies
+ * the person had already been shown. The id it was shown above is remembered per
+ * conversation; a fresh render that reads a newer `lastReadAt` names a newer reply
+ * and shows again. Bounded like `positions`.
+ */
+const unreadShown = new Map<string, string>();
+
+/** `first()` names the first reply new since the person last read `chatKey`;
+ *  returns it, fixed for this visit, unless this session already showed it. */
+export function useUnreadOnce(chatKey: string, first: () => string | null): string | null {
+  const [id] = useState(() => {
+    const found = first();
+    return found && unreadShown.get(chatKey) !== found ? found : null;
+  });
+  // Recorded after commit, so a render React throws away (or StrictMode's second
+  // one) cannot suppress the line it is about to show.
+  useEffect(() => {
+    if (!id) return;
+    unreadShown.delete(chatKey);
+    unreadShown.set(chatKey, id);
+    if (unreadShown.size > POSITIONS_MAX) unreadShown.delete(unreadShown.keys().next().value!);
+  }, [chatKey, id]);
+  return id;
+}
 
 /** Stable actions, published so disclosures deep in the transcript can declare
  *  ownership without prop-drilling through `memo(ChatMessage)`. */
@@ -290,7 +327,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
     if (pin) s.current.pinOffset = pin.getBoundingClientRect().top - top;
     const a = s.current.anchorEl;
     if (!a?.isConnected) return;
-    s.current.anchorOffset = a.getBoundingClientRect().top - top;
+    s.current.anchorOffset = layoutTop(a) - top;
   }, []);
 
   /** Single writer. Every path that moves the transcript goes through here, so the
@@ -359,7 +396,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
         contentEndTop: endRect ? endRect.top - rect.top : null,
         contentEndBottom: endRect ? endRect.bottom - rect.top : null,
         spacerH: spacerRef.current ? parseFloat(spacerRef.current.style.height) || 0 : 0,
-        anchorNow: anchor?.isConnected ? anchor.getBoundingClientRect().top - rect.top : null,
+        anchorNow: anchor?.isConnected ? layoutTop(anchor) - rect.top : null,
         anchorWas: s.current.anchorOffset,
         // A finger ON THE GLASS counts, not only one that has already moved the
         // scroller. iOS treats touch as owning the scroller from contact, and a

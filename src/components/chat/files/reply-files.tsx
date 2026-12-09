@@ -107,7 +107,9 @@ export function ReplyFiles({ text, chatId, live, touched, stats }: { text: strin
       ) : (
         <>
           <FilesCard paths={paths} chatId={chatId} viewable={viewable} live={live} />
-          <div className="flex min-h-9 items-center gap-1 pl-1 text-meta text-muted-foreground">
+          {/* Tall enough for the button that joins it at the end (a control's height on
+              touch), so the row does not grow under the finished reply. */}
+          <div className="flex min-h-9 items-center gap-1 pl-1 text-meta text-muted-foreground pointer-coarse:min-h-control">
             <span>{tw("count", { count: paths.length })}</span>
             {!live && !allGone && (
               <Button variant="ghost" size="dense" className="text-muted-foreground" onClick={downloadAll}>

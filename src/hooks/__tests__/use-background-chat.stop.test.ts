@@ -7,10 +7,11 @@ import type { StreamListener } from "@/lib/event-stream";
  * Stop freezes the reply on the frame of the click. The cancel reaches the worker a
  * beat later, and whatever it streamed in that beat still arrives — applying it read
  * as "Stop did not stop", and a reload that found the row still running adopted the
- * turn again, Stop button and all. The rule: after Stop nothing of that turn is drawn
- * or adopted until its task:finish, which settles the row to the server's snapshot —
- * the truth a reload shows, and never shorter than what streamed (the runner persists
- * every part it published; runner.cancel.e2e asserts it).
+ * turn again, Stop button and all. The rule: after Stop nothing more of that turn is
+ * drawn or adopted. Its task:finish settles the row's status and figures; the reply
+ * itself changes only when the server says the turn COMPLETED (it finished before the
+ * Stop reached it). The runner persists exactly what it had published when the abort
+ * fired (runner.cancel.e2e asserts it).
  */
 let listener: StreamListener;
 vi.mock("@/lib/event-stream", () => ({ subscribeEvents: (l: StreamListener) => { listener = l; return () => {}; } }));
@@ -135,14 +136,45 @@ describe("Stop", () => {
     expect(text()).toBe("Hello there ");
   });
 
-  it("settles to the server's final snapshot at task:finish", async () => {
+  // The worker honours the Stop a beat after the click and keeps what it had sent by
+  // then, which this client may not have drawn yet: the reply grew under the person's
+  // eyes 2 s after "Stopped". The settled row brings its status and figures, not text.
+  it("keeps the frozen reply at task:finish when the cancelled row holds more", async () => {
     await mountRunning();
     await act(async () => { await api.stop(); });
-    turn = [msg("u1", "user"), msg("a1", "assistant", "Hello there and", { taskStatus: "cancelled" })];
+    turn = [msg("u1", "user"), msg("a1", "assistant", "Hello there and a second table", { taskStatus: "cancelled", usage: { input: 1, output: 2 } })];
     await emit({ type: "task:finish", messageId: "a1", status: "cancelled" });
     await wait(10);
-    expect(text()).toBe("Hello there and");
+    expect(text()).toBe("Hello there ");
+    const meta = api.messages.find((m) => m.id === "a1")!.metadata;
+    expect(meta).toMatchObject({ taskStatus: "cancelled", usage: { input: 1, output: 2 } });
     expect(api.status).toBe("idle");
+    // A full reload of the same settled row holds it too.
+    branch = [msg("u1", "user"), msg("a1", "assistant", "Hello there and a second table", { taskStatus: "cancelled" })];
+    await act(async () => { await api.reload(); });
+    await wait(10);
+    expect(text()).toBe("Hello there ");
+  });
+
+  it("marks the frozen reply stopped at the click, and a reload of the still-running row keeps it", async () => {
+    await mountRunning();
+    await act(async () => { await api.stop(); });
+    const status = () => api.messages.find((m) => m.id === "a1")!.metadata?.taskStatus;
+    expect(status()).toBe("cancelled");
+    branch = [msg("u1", "user"), running("Hello there and more ", 5)];
+    await act(async () => { await api.reload(); });
+    await wait(10);
+    expect(status()).toBe("cancelled");
+  });
+
+  it("lets the server's snapshot win at settle, even when the turn completed before the cancel landed", async () => {
+    await mountRunning();
+    await act(async () => { await api.stop(); });
+    turn = [msg("u1", "user"), msg("a1", "assistant", "Hello there, all of it", { taskStatus: "completed" })];
+    await emit({ type: "task:finish", messageId: "a1", status: "completed" });
+    await wait(10);
+    expect(api.messages.find((m) => m.id === "a1")!.metadata?.taskStatus).toBe("completed");
+    expect(text()).toBe("Hello there, all of it");
   });
 
   it("leaves the next turn streaming normally", async () => {
@@ -166,7 +198,7 @@ describe("Stop", () => {
     await emit({ type: "task:finish", messageId: "a1", status: "cancelled" });
     await wait(10);
     expect(api.status).toBe("running");
-    expect(text()).toBe("Hello there");
+    expect(text()).toBe("Hello there ");
   });
 
   // On a slow phone the click often beats the send's POST: no task id exists yet

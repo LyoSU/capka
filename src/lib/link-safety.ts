@@ -17,9 +17,13 @@ function plain(s: string): string {
  * password in front of the host (`https://bank.com@evil.io`), no punycode host — a
  * name in another script, or mixed scripts, arrives as `xn--` and may imitate a
  * familiar one. Anything else, including text that names a different address,
- * asks first.
+ * asks first. The text is compared with the address the browser will actually open
+ * (the parsed URL), never with the raw href: `https://evil.io\@bank.com` reads as
+ * bank.com and opens evil.io. A backslash, whitespace or control character in the
+ * href is one the parser rewrites, so such a link always asks.
  */
 export function linkNeedsConfirm(href: string, text: string): boolean {
+  if (/[\\\s\x00-\x1f\x7f]/.test(href)) return true;
   let url: URL;
   try {
     url = new URL(href);
@@ -30,5 +34,5 @@ export function linkNeedsConfirm(href: string, text: string): boolean {
   if (url.username || url.password) return true;
   if (url.hostname.split(".").some((label) => label.startsWith("xn--"))) return true;
   const shown = plain(text);
-  return !shown || ![plain(href), plain(url.href), plain(url.host)].includes(shown);
+  return !shown || ![plain(url.href), plain(url.host)].includes(shown);
 }

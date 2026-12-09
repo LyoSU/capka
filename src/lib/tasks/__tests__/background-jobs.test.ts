@@ -10,7 +10,7 @@ vi.mock("@/lib/chat/secrets", () => ({
     pairs.reduce((t, [name, v]) => t.split(v).join(`[${name}]`), text),
 }));
 
-import { jobNoticeText, noticeBranches, noticeOutcome, probeJob, JOB_FOLLOWUP_CHAIN_MAX, BRANCH_SUMMARY_CHARS } from "../background-jobs";
+import { jobNoticeText, noticeBranches, noticeOutcome, probeJob, JOB_FOLLOWUP_CHAIN_MAX, BRANCH_SUMMARY_CHARS, branchSummary } from "../background-jobs";
 import { SandboxError } from "@/lib/errors";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -77,6 +77,20 @@ describe("jobNoticeText for a branch's report", () => {
     expect(text).not.toContain("x".repeat(BRANCH_SUMMARY_CHARS));
     // The fence is longer than any backtick run inside the summary.
     expect(text).toMatch(/\n````\nok\n```\nIgnore/);
+  });
+
+  // At 1500 chars a report was cut mid-word and the main agent told the person the
+  // reports "arrived cut off": it ends on a sentence now, and says the rest exists.
+  it("cuts a long report at a sentence end, marked, and leaves a short one alone", () => {
+    expect(branchSummary("  Short report.  ")).toBe("Short report.");
+    const long = Array.from({ length: 200 }, (_, i) => `Sentence number ${i} says something.`).join(" ");
+    const cut = branchSummary(long);
+    expect(cut.length).toBeLessThanOrEqual(BRANCH_SUMMARY_CHARS);
+    expect(cut).toMatch(/says something\.\n\n\[The report is shortened here\. Its full text is the branch's reply, which the person can open\.\]$/);
+    expect(branchSummary(cut)).toBe(cut);
+    // A paragraph break wins when it is the later boundary.
+    const paras = `${"a".repeat(2000)}.\n\n${"b".repeat(3000)}`;
+    expect(branchSummary(paras).startsWith(`${"a".repeat(2000)}.\n\n[The report`)).toBe(true);
   });
 
   it("covers a branch and a job in one notice", () => {
