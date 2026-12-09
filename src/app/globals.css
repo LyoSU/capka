@@ -899,6 +899,9 @@
   border-radius: var(--radius-tile);
   background: var(--fill);
   box-shadow: none;
+  /* Streamdown sets `content-visibility: auto` with a 200px placeholder inline: a block
+     mounting mid-stream paints one frame at the placeholder's height, then snaps. */
+  content-visibility: visible !important;
 }
 /* Like the number tiles of Dense: the caption at the well's top, the code right under it. */
 [data-streamdown="code-block-header"] {
@@ -927,6 +930,14 @@
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   @apply scroll-fade-e;
+}
+/* In a narrow conversation (reader docked) a table card or a code line runs past the
+   edge: the default fade (12% of ~300px) still shows half a glyph, which reads as a
+   cut. A wider one reads as "more to the right". */
+[role="log"] .scroll-fade-e,
+[role="log"] [data-streamdown="code-block-body"],
+[role="log"] [data-streamdown="table-wrapper"] > :last-child {
+  --scroll-fade-e-size: 3.5rem;
 }
 /* Without line numbers Streamdown leaves each line an inline span with no break
    between them; a line is a block again (an empty one keeps its height). */

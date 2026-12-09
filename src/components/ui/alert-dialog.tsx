@@ -5,18 +5,29 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
-import { modal, scrim } from "@/components/ui/dialog"
+import { modal, scrim, useMainInset } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 
 const AlertDialog = AlertDialogPrimitive.Root
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger
 
-function AlertDialogContent({ className, ...props }: AlertDialogPrimitive.Popup.Props) {
+/** A confirm always belongs to the main area: centred there like `DialogContent inMain`.
+ *  The portal renders its children only while open, so the main area is measured then. */
+function AlertDialogContent(props: AlertDialogPrimitive.Popup.Props) {
   return (
     <AlertDialogPrimitive.Portal>
-      <AlertDialogPrimitive.Backdrop className={scrim} />
-      <AlertDialogPrimitive.Popup data-slot="alert-dialog-content" className={cn(modal, "max-w-[400px] gap-5 p-7", className)} {...props} />
+      <AlertDialogPopup {...props} />
     </AlertDialogPrimitive.Portal>
+  )
+}
+
+function AlertDialogPopup({ className, ...props }: AlertDialogPrimitive.Popup.Props) {
+  const place = useMainInset(true)
+  return (
+    <>
+      <AlertDialogPrimitive.Backdrop className={scrim} style={place.backdrop} />
+      <AlertDialogPrimitive.Popup data-slot="alert-dialog-content" style={place.popup} className={cn(modal, "max-w-[400px] gap-5 p-7", className)} {...props} />
+    </>
   )
 }
 

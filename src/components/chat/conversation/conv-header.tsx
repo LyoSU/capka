@@ -34,10 +34,11 @@ export function PhoneBar({ projectId, projectName, view }: {
   // The dot on "Branches": this channel's branches waiting on the person.
   const waiting = (useBranchListIfAny()?.chats ?? []).filter((c) => (!projectId || c.projectId === projectId) && branchState(c) === "needs_you").length;
   return (
-    <div className="pointer-events-auto flex w-full items-center gap-2 md:hidden">
+    <div className="pointer-events-auto flex w-full items-center gap-2 md:hidden max-[340px]:gap-1.5">
       {/* The pill takes what the tabs leave; only its name truncates, never below its
-          dot and chevron (`min-w-16` holds them), so nothing spills out down to 320px. */}
-      <Button variant="glass" className="min-w-16 shrink gap-1.5 pr-3 pl-2.5" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
+          dot and chevron (`min-w-16` holds them), so nothing spills out down to 320px.
+          The tabs tighten below 380px so a nine-letter name stays whole at 360px, "Home" at 320px. */}
+      <Button variant="glass" className="min-w-16 shrink gap-1.5 pr-3 pl-2.5 max-[340px]:gap-1 max-[340px]:pr-2.5" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
         {projectId ? <ChannelMark projectId={projectId} className="size-3.5 shrink-0 rounded-mark" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-primary" />}
         <span className="truncate">{projectId ? projectName : t("home")}</span>
         <ChevronDown className="size-3.5 shrink-0 text-faint" />
@@ -45,7 +46,7 @@ export function PhoneBar({ projectId, projectName, view }: {
       <Segmented
         variant="glass"
         label={t("views")}
-        className="ml-auto shrink-0 [&>button]:px-4"
+        className="ml-auto shrink-0 [&>button]:px-4 max-[380px]:[&>button]:px-3 max-[340px]:[&>button]:px-2"
         value={view}
         onChange={(k) => {
           if (k === view) return;

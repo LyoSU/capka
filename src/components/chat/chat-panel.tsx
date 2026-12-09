@@ -222,6 +222,26 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   scrollBox.current = scrollActions;
   useMessageJump({ scroll: scrollActions, historyLoaded, has: (id) => messages.some((m) => m.id === id), seekMessage });
   useFoldOldMessages(scroll.scrollRef, messages.length, isLoading);
+  // A reader resting at the end stays there when the pane's width changes (a reader
+  // docking or closing beside it re-wraps everything): the engine holds the line being
+  // read, which would leave the last card under the composer and the pill on top of it.
+  const atEnd = useRef(true);
+  atEnd.current = !scroll.showJump;
+  useEffect(() => {
+    const el = scroll.scrollRef.current;
+    if (!el) return;
+    // Followed for a moment after the width stops changing: a docking reader animates
+    // it, and the card it opened from re-lays out once the reader is there.
+    let w = el.clientWidth, until = 0;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== w && (atEnd.current || performance.now() < until)) until = performance.now() + 1000;
+      w = el.clientWidth;
+      if (performance.now() < until) scrollActions.jumpToBottom();
+    });
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, [scroll.scrollRef, scrollActions]);
 
 
   // Media among the staged files the model cannot read natively — warned before sending.
@@ -510,6 +530,10 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                       // Anchor candidate; assistant messages also mark their blocks.
                       data-scroll-anchor="msg"
                       data-anchor-id={message.id}
+                      // `flow-root`: a last child's margin stays inside the row, so the
+                      // measured fold placeholder (layout-contained) is the row's whole
+                      // extent and folding shifts nothing above the reply being read.
+                      className="flow-root"
                       ref={message.id === lastUserId ? scroll.pinRef : undefined}
                     >
                       {stamp && <p className="pt-2 text-center text-caption text-faint">{stamp}</p>}
@@ -562,7 +586,10 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                 const continuesRail = !main && afterTool && tail?.toolName !== "manage" && tail?.toolName !== "ask" && tail?.toolName !== "update_plan";
                 const quietText = last?.role === "assistant" && tail?.type === "text";
                 return showStatus || quietText ? (
-                  <div className={continuesRail ? "-mt-4 px-4 pb-4 md:px-6" : "px-4 py-4 md:px-6"}>
+                  // `empty:hidden`: under streaming text the row is withheld until the stream
+                  // goes quiet, and its padding alone would then leave the reply 32px to lose
+                  // the moment the turn ends.
+                  <div className={`empty:hidden ${continuesRail ? "-mt-4 px-4 pb-4 md:px-6" : "px-4 py-4 md:px-6"}`}>
                     <TaskStatus startedAt={taskInfo.startedAt} currentTool={taskInfo.currentTool} retrying={taskInfo.retrying} phase={taskInfo.phase} continuesRail={continuesRail} quietSince={quietText && !showStatus ? taskInfo.lastEventAt : undefined} />
                   </div>
                 ) : null;

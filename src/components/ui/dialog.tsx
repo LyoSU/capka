@@ -66,17 +66,22 @@ function DialogCloseButton({ className }: { className?: string }) {
   )
 }
 
-function DialogContent({
-  className,
-  children,
-  size = "default",
-  showCloseButton = true,
-  inMain = false,
-  ...props
-}: DialogPrimitive.Popup.Props & { size?: "default" | "wide"; showCloseButton?: boolean; /** Centre in the main area, beside the sidebar. */ inMain?: boolean }) {
-  const place = useMainInset(inMain)
+type ContentProps = DialogPrimitive.Popup.Props & { size?: "default" | "wide"; showCloseButton?: boolean; /** Centre in the main area, beside the sidebar. */ inMain?: boolean }
+
+/** The portal renders its children only while open, so the main area is measured on
+ *  open, not at page load (the sidebar may have been resized or collapsed since). */
+function DialogContent(props: ContentProps) {
   return (
     <DialogPortal>
+      <DialogPopup {...props} />
+    </DialogPortal>
+  )
+}
+
+function DialogPopup({ className, children, size = "default", showCloseButton = true, inMain = false, ...props }: ContentProps) {
+  const place = useMainInset(inMain)
+  return (
+    <>
       <DialogOverlay style={place.backdrop} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
@@ -87,7 +92,7 @@ function DialogContent({
         {children}
         {showCloseButton && <DialogCloseButton />}
       </DialogPrimitive.Popup>
-    </DialogPortal>
+    </>
   )
 }
 

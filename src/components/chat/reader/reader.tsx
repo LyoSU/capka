@@ -195,7 +195,8 @@ function Chips({ labels, current, go, className }: ReaderSections & { className?
       aria-label={t("contents")}
       onScroll={measure}
       className={cn("flex min-w-0 gap-0.5 overflow-x-auto [scrollbar-width:none]", className)}
-      style={edges.start || edges.end ? { maskImage: `linear-gradient(to right, ${edges.start ? "transparent, #000 2.5rem" : "#000"}, ${edges.end ? "#000 calc(100% - 2.5rem), transparent" : "#000"})` } : undefined}
+      // The fade clears fully half a rem short of the edge, so no sliver of a label stands against the controls.
+      style={edges.start || edges.end ? { maskImage: `linear-gradient(to right, ${edges.start ? "transparent 0.5rem, #000 3.5rem" : "#000"}, ${edges.end ? "#000 calc(100% - 3.5rem), transparent calc(100% - 0.5rem)" : "#000"})` } : undefined}
     >
       {labels.map((label, i) => (
         <Button

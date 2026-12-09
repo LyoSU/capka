@@ -360,7 +360,9 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
         onScroll={onScroll}
         className={cn("relative min-h-0 flex-1 overflow-auto overscroll-contain", isMobile && header && "snap-x snap-mandatory")}
         // On a phone the edge is a column boundary, so the fade stays inside the cell padding.
-        style={view.left + view.width < tableW - 1 ? { maskImage: `linear-gradient(to left, transparent, #000 ${isMobile && header ? "0.875rem" : "5rem"})` } : undefined}
+        // On a wide screen the edge cuts through text: the last 1rem is fully clear, so no
+        // glyph stands at the panel's edge and reads as clipped rather than fading.
+        style={view.left + view.width < tableW - 1 ? { maskImage: `linear-gradient(to left, ${isMobile && header ? "transparent, #000 0.875rem" : "transparent 1rem, #000 6rem"})` } : undefined}
         data-preview-text=""
       >
         {n === 0 && sheet.rows.length > 0 ? (

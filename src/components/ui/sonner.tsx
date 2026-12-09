@@ -11,25 +11,31 @@ type Spot = Pick<ToasterProps, "offset" | "mobileOffset" | "style">
 /** Where toasts stand: over the main column, just above its composer — clear of the
  *  sidebar, the docked panels and the composer's own controls, above the phone's
  *  safe area (the composer already sits over it). With no composer on screen, centred
- *  on the main area at its foot. Measured when a toast arrives and on resize. */
+ *  on the main area at its foot. Re-measured every frame while a toast is up: the
+ *  toast often outlives its page (cancel a branch, land in the conversation) and a
+ *  panel can dock beside it, neither of which is a window resize. */
 function useToastSpot(): Spot {
   const count = useSonner().toasts.length
   const [spot, setSpot] = React.useState<Spot>({})
   React.useLayoutEffect(() => {
     if (!count) return
+    let frame = 0
+    let last = ""
     const measure = () => {
+      frame = requestAnimationFrame(measure)
       const main = document.querySelector<HTMLElement>('[data-slot="sidebar-inset"]')
       const areas = main?.querySelectorAll("textarea")
       const composer = areas?.[areas.length - 1]?.closest<HTMLElement>(".glass")
       const box = (composer ?? main)?.getBoundingClientRect()
-      if (!box) return setSpot({})
-      const bottom = composer ? Math.round(innerHeight - box.top + 12) : 24
+      const bottom = box && composer ? Math.round(innerHeight - box.top + 12) : 24
       // Under 600px Sonner lays toasts edge to edge itself; above, its centre is ours.
-      setSpot({ offset: { bottom }, mobileOffset: { bottom }, style: innerWidth > 600 ? { left: Math.round(box.left + box.width / 2) } : undefined })
+      const left = box && innerWidth > 600 ? Math.round(box.left + box.width / 2) : null
+      if (`${bottom} ${left}` === last) return
+      last = `${bottom} ${left}`
+      setSpot(box ? { offset: { bottom }, mobileOffset: { bottom }, style: left === null ? undefined : { left } } : {})
     }
     measure()
-    window.addEventListener("resize", measure)
-    return () => window.removeEventListener("resize", measure)
+    return () => cancelAnimationFrame(frame)
   }, [count])
   return spot
 }

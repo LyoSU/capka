@@ -73,7 +73,7 @@ export function DeleteProjectDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent inMain>
         <DialogHeader>
           <DialogTitle>{t("title", { name: project.name })}</DialogTitle>
           <DialogDescription>{t("intro")}</DialogDescription>

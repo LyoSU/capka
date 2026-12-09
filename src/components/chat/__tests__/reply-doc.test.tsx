@@ -99,6 +99,8 @@ describe("while it streams, a reply only grows into its final shape", () => {
       expect(l.segments.length, `${n}: ${JSON.stringify(text.slice(n - 12, n))}`).toBeGreaterThanOrEqual(shown);
       shown = l.segments.length;
       l.segments.forEach((s, i) => {
+        // Never an empty bubble: every segment shows a word or a number, not only markup.
+        expect(s.text, `${n}`).toMatch(/[\p{L}\p{N}]/u);
         expect(s.kind, `${n}`).toBe(done.segments[i].kind);
         if (i < l.segments.length - 1) expect(s.text, `${n}`).toBe(done.segments[i].text);
         else expect(done.segments[i].text.startsWith(s.text.replace(/\n+$/, "")), `${n}: ${JSON.stringify(s.text.slice(-40))}`).toBe(true);

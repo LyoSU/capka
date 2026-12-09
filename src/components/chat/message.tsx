@@ -889,7 +889,7 @@ function TextContent({ text, isStreaming, chatId, touched, sources, editStats, t
     <div className="chat-prose flex flex-col items-start gap-1.5 text-read" data-answer="">
       {segments.map((s, i) =>
         s.kind === "table" ? (
-          <div key={i} className="w-full">
+          <div key={i} className={`w-full ${isStreaming ? "animate-in fade-in duration-200" : ""}`}>
             <Markdown reply isStreaming={isStreaming && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
           </div>
         ) : (
@@ -897,7 +897,9 @@ function TextContent({ text, isStreaming, chatId, touched, sources, editStats, t
             key={i}
             from="agent"
             data-edge=""
-            className={`chat-prose-flush w-fit min-w-0 max-w-full break-words has-[pre,[data-streamdown=mermaid-block]]:w-full ${tail && !doc && i === last ? "rounded-bl-mark" : ""}`}
+            // A bubble born mid-stream fades in with its first word, or its shell shows
+            // empty for the frames that word is still transparent.
+            className={`chat-prose-flush w-fit min-w-0 max-w-full break-words has-[pre,[data-streamdown=mermaid-block]]:w-full ${tail && !doc && i === last ? "rounded-bl-mark" : ""} ${isStreaming ? "animate-in fade-in duration-200" : ""}`}
           >
             <Markdown reply isStreaming={isStreaming && !doc && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
           </Bubble>
@@ -1009,7 +1011,7 @@ export function MessageAttachments({ chatId, files }: { chatId: string; files: {
  * the turn's LAST bubble or card (`data-edge`), beside its edge — not beside the widest
  * thing in the turn, which left them floating far from the bubble they belong to — on
  * hover or keyboard focus; on touch a long press opens the same list as a sheet. Placed
- * when the pointer arrives, so it follows whatever the turn grew into. Nothing here
+ * when the pointer arrives and again whenever the turn or the pane resizes. Nothing here
  * takes layout space, and the wrapper is the same while the turn streams and after, so
  * the end of a reply re-wraps nothing.
  */
@@ -1018,9 +1020,6 @@ function TurnActions({ items, label, title, open, onOpenChange, side, children, 
   const root = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ style: React.CSSProperties; float?: boolean }>();
-  // The pane's width the bar was placed for: a reader docked or closed under a resting
-  // pointer moves the turn without a new pointerenter, so a move re-places it then.
-  const placedFor = useRef(0);
   const place = () => {
     const r = root.current?.getBoundingClientRect();
     const edges = root.current?.querySelectorAll<HTMLElement>("[data-edge]");
@@ -1030,8 +1029,7 @@ function TurnActions({ items, label, title, open, onOpenChange, side, children, 
     const h = bar.current?.offsetHeight ?? 0;
     // Measured against the conversation pane, not the window: a docked reader or the
     // branches panel beside it would otherwise cover the bar.
-    const p = root.current?.closest("[role=log]")?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth, top: 0, width: 0 };
-    placedFor.current = p.width;
+    const p = root.current?.closest("[role=log]")?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth, top: 0 };
     const start = side === "start";
     if (start ? e.right + 4 + w <= p.right - 8 : e.left - 4 - w >= p.left + 8) {
       return setAt({ style: start ? { left: e.right - r.left + 4, bottom: r.bottom - e.bottom } : { right: r.right - e.left + 4, bottom: r.bottom - e.bottom } });
@@ -1041,9 +1039,22 @@ function TurnActions({ items, label, title, open, onOpenChange, side, children, 
     const top = Math.max(e.top - h / 2, p.top) - r.top;
     setAt({ float: true, style: start ? { right: r.right - e.right + 8, top } : { left: e.left - r.left + 8, top } });
   };
+  // Re-placed whenever the turn or the pane changes size under a resting pointer: a
+  // card growing a continuation, a reader docking or closing beside the conversation.
+  const placeRef = useRef(place);
+  placeRef.current = place;
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => placeRef.current());
+    ro.observe(el);
+    const pane = el.closest("[role=log]");
+    if (pane) ro.observe(pane);
+    return () => ro.disconnect();
+  }, []);
   return (
     <ActionMenu open={open} onOpenChange={onOpenChange} title={title} ariaLabel={label} items={items} contentProps={{ align: side, side: "bottom", className: "min-w-48" }}>
-      <div ref={root} onPointerEnter={place} onPointerMove={() => { if (root.current?.closest("[role=log]")?.getBoundingClientRect().width !== placedFor.current) place(); }} onFocus={place} className={`relative flex w-fit min-w-0 max-w-[86%] flex-col max-sm:max-w-full ${side === "end" ? "items-end self-end" : "items-start"} [-webkit-touch-callout:none]`}>
+      <div ref={root} onPointerEnter={place} onFocus={place} className={`relative flex w-fit min-w-0 max-w-[86%] flex-col max-sm:max-w-full ${side === "end" ? "items-end self-end" : "items-start"} [-webkit-touch-callout:none]`}>
         {/* Anchor for the long-press menu; never opened by a tap. */}
         <DropdownMenuTrigger aria-hidden tabIndex={-1} nativeButton={false} render={<span />} className={`pointer-events-none absolute bottom-1 size-0 ${side === "end" ? "right-2" : "left-2"}`} />
         {children}
