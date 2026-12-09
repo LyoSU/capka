@@ -13,6 +13,8 @@ const admissionPaths: Record<string, string | null> = {
   "lib/ask/authed.ts": "chat",
   // Daily cap + overlap guard instead of a flood bucket: nobody is typing.
   "lib/automations/runs.ts": null,
+  // A branch the main conversation's agent starts (start_branch); BRANCH_MAX_OPEN on top.
+  "lib/branches/tool.ts": "chat",
   "lib/manage/authed.ts": "chat",
   // A finished background job's follow-up turn; chain-bounded on top of the bucket.
   "lib/tasks/background-jobs.ts": "chat",

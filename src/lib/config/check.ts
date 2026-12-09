@@ -84,6 +84,7 @@ export const NUMERIC_KNOBS: {
   { key: "JOB_LOG_CAP_MB", fallback: 10, shape: "posInt", site: "src/lib/sandbox/tools.ts" },
   { key: "JOB_FOLLOWUP_CHAIN_MAX", fallback: 3, shape: "posInt", site: "src/lib/tasks/background-jobs.ts" },
   { key: "JOB_WATCH_MAX_HOURS", fallback: 6, shape: "posInt", site: "src/lib/tasks/background-jobs.ts" },
+  { key: "BRANCH_MAX_OPEN", fallback: 3, shape: "posInt", site: "src/lib/branches/tool.ts" },
   { key: "OUTPUT_KEEP_FILES", fallback: 5, shape: "nonNegInt", site: "src/lib/sandbox/tools.ts" },
   { key: "OUTPUT_FILE_CAP_MB", fallback: 10, shape: "posInt", site: "src/lib/sandbox/tools.ts" },
   { key: "VIEW_KEEP_DIRS", fallback: 4, shape: "nonNegInt", site: "src/lib/sandbox/view-file.ts" },

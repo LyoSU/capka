@@ -283,6 +283,13 @@ export function describeStep(t: StepTranslator, toolName: string, input?: unknow
     // The automation's quiet exit: it ends a run that found nothing for the owner.
     case "nothing_to_report":
       return { iconKey: "sparkles", label: t("nothingToReport"), activeLabel: t("working"), category: "other" };
+    // The branch's own title names the step; the card in the transcript carries the rest.
+    case "start_branch": {
+      const title = clip(args.title, 80);
+      return title
+        ? { iconKey: "sparkles", label: title, activeLabel: `${title}…`, category: "other" }
+        : { iconKey: "sparkles", label: t("usedTool"), activeLabel: t("working"), category: "other" };
+    }
     case "check_job":
       return { iconKey: "terminal", label: t("checkedJob"), activeLabel: t("checkingJob"), category: "exec" };
     // A code-running call carries the model's own few-word `summary` of what it

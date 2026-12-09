@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { nanoid } from "nanoid";
 import { db, pool } from "@/lib/db";
 import { realtime } from "@/lib/realtime";
 import { releaseHold } from "@/lib/billing/limits";
@@ -348,6 +349,16 @@ export async function commitTurnOutcome(input: {
      */
     insert?: { chatId: string; parentId: string | null; platform: string };
   };
+  /**
+   * A branch's report to the main conversation that started it: a `background_jobs`
+   * row born `finished` on the main, which the job-notice pipeline delivers. Written
+   * here, after the CAS, so only the run that owns the outcome reports, once. The
+   * statement itself decides whether this turn reports at all: only when the reply
+   * answers the branch's brief (`platform = 'branch'`, so not a message the person
+   * typed in the branch) and the parent is still a main conversation (a project's
+   * deleted main is retired, a deleted one is gone). Otherwise it inserts nothing.
+   */
+  report?: { state: "done" | "failed"; summary: string; chain: number; requestModel?: string };
 }): Promise<boolean> {
   const client = await pool.connect();
   try {
@@ -390,6 +401,21 @@ export async function commitTurnOutcome(input: {
         console.warn(`[queue] reply row ${id} is gone; standing down instead of reporting an outcome for task ${input.taskId}`);
         return false;
       }
+    }
+    if (input.report) {
+      const { state, summary, chain, requestModel } = input.report;
+      await client.query(
+        `INSERT INTO background_jobs (id, chat_id, user_id, session_key, job_id, command, chain, turn, status, result, finished_at)
+         SELECT $1, m.id, b.user_id, coalesce(m.project_id, m.id), b.id, coalesce(b.title, ''), $3,
+                jsonb_strip_nulls(jsonb_build_object('requestModel', $4::text, 'projectId', m.project_id)),
+                'finished', $5::jsonb, now()
+           FROM messages r
+           JOIN messages u ON u.id = r.parent_id AND u.platform = 'branch'
+           JOIN chats b ON b.id = r.chat_id
+           JOIN chats m ON m.id = b.parent_chat_id AND m.kind = 'main'
+          WHERE r.id = $2`,
+        [nanoid(), id, chain, requestModel ?? null, JSON.stringify({ outcome: "branch", state, summary })],
+      );
     }
     await client.query("COMMIT");
     return true;

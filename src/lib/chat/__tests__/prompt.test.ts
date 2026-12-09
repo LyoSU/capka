@@ -42,6 +42,16 @@ describe("buildSystemPrompt — concierge", () => {
   });
 });
 
+describe("buildSystemPrompt — branches", () => {
+  it("puts the branch block in the volatile tail, so a branch changing state busts no cached prefix", () => {
+    const withBranches = buildSystemPrompt({ branchPrompt: "## Branches started from this conversation\n- \"A\": working on it" });
+    const without = buildSystemPrompt({});
+    expect(withBranches.volatile).toContain("## Branches started from this conversation");
+    expect(withBranches.stable).toBe(without.stable);
+    expect(withBranches.session).toBe(without.session);
+  });
+});
+
 describe("buildSystemPrompt — network state", () => {
   it("tells the model it has network when egress is bridged", () => {
     const p = buildSystemPrompt({ networkMode: "bridge" });

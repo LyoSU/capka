@@ -10,7 +10,7 @@ export const NATIVE_TOOL_NAMES = [
   // sandbox (loadSandboxTools)
   "execute_bash", "execute_python", "execute_node", "check_job",
   "read_file", "write_file", "str_replace", "list_files", "search_files", "delete_path",
-  "view_file", "update_plan", "skill", "manage", "ask", "nothing_to_report",
+  "view_file", "update_plan", "skill", "manage", "ask", "nothing_to_report", "start_branch",
   // memory (makeVaultMemoryTools)
   "memory_search", "memory_fact_write", "memory_note_write", "memory_open", "memory_file", "memory_link", "memory_forget",
   // provider-executed (providerNativeTools) and progressive disclosure (planToolSearch)

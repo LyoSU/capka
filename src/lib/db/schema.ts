@@ -182,6 +182,10 @@ export const chats = pgTable("chats", {
   // A main is never archived, shared, deleted, renamed or moved: ck_chats_main_shape
   // holds what a row can express, src/lib/conversations/main.ts the rest.
   kind: text("kind").notNull().default("branch"), // "main" | "branch"
+  // The main conversation whose agent started this branch (`start_branch`, see
+  // src/lib/branches/tool.ts). Null for a branch the person opened. set null: deleting
+  // the main leaves the branch standing, and its report then finds no one to tell.
+  parentChatId: text("parent_chat_id").references((): AnyPgColumn => chats.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
@@ -195,6 +199,8 @@ export const chats = pgTable("chats", {
   // Two partial indexes rather than one NULLS NOT DISTINCT: external Postgres < 15 exists.
   uniqueIndex("uq_chats_main_personal").on(table.userId).where(sql`kind = 'main' AND project_id IS NULL`),
   uniqueIndex("uq_chats_main_project").on(table.projectId).where(sql`kind = 'main' AND project_id IS NOT NULL`),
+  check("ck_chats_parent", sql`${table.parentChatId} IS NULL OR (${table.kind} = 'branch' AND ${table.parentChatId} <> ${table.id})`),
+  index("idx_chats_parent").on(table.parentChatId).where(sql`parent_chat_id IS NOT NULL`),
 ]);
 
 /**

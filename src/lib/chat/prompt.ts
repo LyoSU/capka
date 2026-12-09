@@ -126,6 +126,11 @@ export function buildSystemPrompt(opts: {
    *  tool. Per-RUN (the same chat's next turn may be a person typing in it), so
    *  it lives in the volatile tail and never touches a cached prefix. */
   quietRun?: boolean;
+  /** Branch paragraphs (src/lib/branches): the `start_branch` instructions and the
+   *  main's open branches, or a branch's note that its opening message is a brief.
+   *  The branch list changes whenever a branch does, so the whole block rides the
+   *  volatile tail and never touches a cached prefix. */
+  branchPrompt?: string;
   /** Names — never values — of the credentials the user stored for THIS chat. They
    *  exist as environment variables inside the sandbox, so the model has to be told
    *  they are there and told, in the same breath, never to print one. Per-CHAT and
@@ -262,6 +267,7 @@ export function buildSystemPrompt(opts: {
       // automation's chat is one the person can also type in, and its next turn
       // has no quiet tool to call.
       opts.quietRun ? QUIET_PROMPT : undefined,
+      opts.branchPrompt || undefined,
       // Gated on `sandbox` because an environment variable exists only where commands
       // run: naming a credential to a model that has no sandbox this turn would offer
       // it something it cannot use and invite it to ask the user for the value instead.

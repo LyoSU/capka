@@ -279,7 +279,9 @@ export type MessageMeta = {
   // On a `platform: "job"` user-role row only: Capka's notice that background jobs
   // ended (src/lib/tasks/background-jobs.ts). The transcript draws a muted line, not
   // a bubble the person said; `outcome` is the one that most needs their attention.
-  jobNotice?: { outcome: "done" | "lost" | "unwatched"; count: number };
+  // "branch": every row in it is a report from a branch this chat's agent started
+  // (start_branch); the branch's card in the transcript is the surface for it.
+  jobNotice?: { outcome: "done" | "lost" | "unwatched" | "branch"; count: number };
   // This COMPLETED turn ended on a wrap-up step: it ran out of steps, time or tool
   // output, had its tools withdrawn, and was told to say what is done and what is
   // left (see wrapUpReason). The reply stands, but the work may not be finished, so

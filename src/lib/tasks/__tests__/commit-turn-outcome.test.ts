@@ -109,6 +109,22 @@ describe("commitTurnOutcome", () => {
     expect(sql.some((s) => s.startsWith("UPDATE chats"))).toBe(false);
   });
 
+  it("writes a branch's report after the CAS, inside the same transaction", async () => {
+    await commitTurnOutcome({ ...input, report: { state: "done", summary: "s", chain: 0 } });
+    const sql = statements();
+    const at = sql.findIndex((s) => s.startsWith("INSERT INTO background_jobs"));
+    expect(at).toBeGreaterThan(sql.findIndex((s) => s.startsWith("UPDATE tasks")));
+    expect(at).toBeLessThan(sql.indexOf("COMMIT"));
+  });
+
+  it("writes no report when it loses the CAS", async () => {
+    client.query.mockImplementation(async (sql: string) =>
+      String(sql).trim().startsWith("UPDATE tasks") ? { rowCount: 0 } : { rowCount: 1 },
+    );
+    await expect(commitTurnOutcome({ ...input, report: { state: "done", summary: "s", chain: 0 } })).resolves.toBe(false);
+    expect(statements().some((s) => s.startsWith("INSERT INTO background_jobs"))).toBe(false);
+  });
+
   it("rolls back, releases the client and rethrows when a statement fails", async () => {
     client.query.mockImplementation(async (sql: string) => {
       const s = String(sql).trim();

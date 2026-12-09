@@ -1,6 +1,6 @@
 import { streamText, convertToModelMessages, stepCountIs } from "ai";
 import type { JSONValue, ModelMessage, ToolResultPart, UserModelMessage } from "ai";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import { chats, messages, telegramLinks, users } from "@/lib/db/schema";
@@ -35,7 +35,7 @@ import { auxGenerate } from "@/lib/chat/context/aux";
 import { reconcileUsage } from "@/lib/usage";
 import { releaseHold, reserveBudget } from "@/lib/billing/limits";
 import { take } from "@/lib/rate-limit";
-import { claimFinishedJobs, jobNoticeText } from "./background-jobs";
+import { claimFinishedJobs, dispatchChat, jobNoticeText, BRANCH_SUMMARY_CHARS } from "./background-jobs";
 import { costUsd, toTokenUsage, type TokenUsage } from "@/lib/pricing";
 import { extractFacts } from "@/lib/vault/extract";
 import { generateChatTitle } from "@/lib/chat/title";
@@ -440,6 +440,14 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       .map((p) => p.text.trim()).filter(Boolean).join("\n\n");
   let streamError: string | undefined;
   let closeMcp: (() => Promise<void>) | undefined;
+  // The main conversation that started this branch (start_branch), once prepareRun has
+  // read it. A finished turn answering the branch's brief reports there (see the
+  // `report` handed to commitTurnOutcome). Unknown when prepareRun itself threw, and
+  // such a failure does not report: the branch's own failed card still shows it.
+  let branchParent: string | null = null;
+  const branchReport = (state: "done" | "failed", summary: string) => branchParent
+    ? { state, summary: summary.slice(0, BRANCH_SUMMARY_CHARS), chain: payload.jobChain ?? 0, requestModel: payload.requestModel }
+    : undefined;
 
   // Run identity + the LIVE usage accumulator, hoisted to the outer scope so the
   // catch path can reconcile REAL spend (not just release the hold) when a turn
@@ -658,10 +666,11 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       }
       replyParentId = resumeMessageId;
     }
-    const { model, provider, modelId, modelInput, isShared, configId, tools: rawTools, viewFileBridge, closeMcp: close, prompt, contextLength, adminCap, toolSearch, profile, thinkAmount, modelEfforts, modelCannotReason, sourceCounter, userSpaceId, projectSpaceId, userTurnText, taint, quiet } =
+    const { model, provider, modelId, modelInput, isShared, configId, tools: rawTools, viewFileBridge, closeMcp: close, prompt, contextLength, adminCap, toolSearch, profile, thinkAmount, modelEfforts, modelCannotReason, sourceCounter, userSpaceId, projectSpaceId, userTurnText, taint, quiet, parentChatId } =
       // With the origin resolved above, so an MCP elicitation reaches the same window
       // an approval or a question does.
       await prepareRun(userId, sessionKey, { ...payload, origin }, chatId, msgId, taskId);
+    branchParent = parentChatId;
     // `taint` — has this turn read anything it did not author? — is CONSTRUCTED in
     // prepareRun and arrives here, rather than being built here from a seed: the vault's
     // tool factory needs the same object, it runs inside prepareRun, and a turn with two
@@ -2659,10 +2668,15 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // one transaction. Everything after this point is that claim being acted on —
     // the realtime event, the automation streak, the channel push, the follow-up
     // work — so all of it hangs off the same answer.
+    // A suspended turn reports nothing yet: its continuation finishes the work and reports.
+    const report = finalStatus !== "cancelled" && !awaitingApproval && !awaitingAnswer
+      ? branchReport(finalStatus === "completed" ? "done" : "failed", finalStatus === "completed" ? getFullText() : failure?.userMessage ?? "")
+      : undefined;
     const owned = await commitTurnOutcome({
       taskId, workerId, status: finalStatus,
       error: failure?.adminDetail ?? streamError ?? null,
       message: { id: msgId, content: getFullText(), metadata: outcomeMeta },
+      report,
     });
     if (!owned) {
       // The zombie reconciler got here first (our lease expired) and has already
@@ -2688,6 +2702,9 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
         tlog.warn("automation outcome accounting failed", { err: String(e) }),
       );
     }
+    // Tell the main now rather than on the job watcher's next tick. Best-effort: the row
+    // is committed, so the watcher delivers it if this does not.
+    if (report && branchParent) void dispatchChat(branchParent).catch((e) => tlog.warn("branch report dispatch failed", { err: errMsg(e) }));
     // The outcome is committed: a realtime hiccup must not drop the epilogue below.
     await publishTaskEvent(userId, { type: "task:finish", taskId, chatId, messageId: msgId, status: finalStatus, ...(failure ? { error: failure.userMessage } : {}) })
       .catch((e) => tlog.warn("task:finish publish failed", { err: errMsg(e) }));
@@ -3022,7 +3039,9 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
           const [opening] = await db
             .select({ content: messages.content })
             .from(messages)
-            .innerJoin(chats, and(eq(chats.id, messages.chatId), eq(chats.kind, "branch")))
+            // Nor is a branch the agent started: it was named by its brief's title, and
+            // its opening message is that brief, not the person.
+            .innerJoin(chats, and(eq(chats.id, messages.chatId), eq(chats.kind, "branch"), isNull(chats.parentChatId)))
             .where(and(eq(messages.chatId, chatId), eq(messages.role, "user")))
             .orderBy(asc(messages.createdAt))
             .limit(1);
@@ -3271,10 +3290,12 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // UPDATE — the row is INSERTed and the chat's leaf moved to it, inside the same
     // transaction, so the failure is a visible message rather than a silent dead end.
     let owned: boolean;
+    const report = status === "failed" ? branchReport("failed", failure?.userMessage ?? "") : undefined;
     try {
       owned = await commitTurnOutcome({
         taskId, workerId, status,
         error: failure?.adminDetail ?? null,
+        report,
         message: {
           id: msgId,
           content: getFullText(),
@@ -3311,6 +3332,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       return; // `finally` still releases the hold and closes the MCP clients
     }
     await publishTaskEvent(userId, { type: "task:finish", taskId, chatId, messageId: msgId, status, ...(failure ? { error: failure.userMessage } : {}) }).catch(() => {});
+    if (report && branchParent) void dispatchChat(branchParent).catch((e) => tlog.warn("branch report dispatch failed", { err: errMsg(e) }));
 
     // The same debt the finalize path settles, on the path that used to skip it
     // outright: a provider or setup error that THROWS after a steer landed still

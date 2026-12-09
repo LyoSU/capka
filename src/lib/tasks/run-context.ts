@@ -19,6 +19,8 @@ import { hostFolderEnabled, sessionMounts } from "@/lib/manage/controls/folders"
 import { makeAskTool } from "@/lib/ask/tool";
 import { makePlanTool } from "@/lib/chat/plan-tool";
 import { makeQuietTool, type QuietState } from "@/lib/automations/quiet-tool";
+import { makeBranchTool, BRANCH_PROMPT, BRANCH_SELF_PROMPT } from "@/lib/branches/tool";
+import { branchStatusText } from "@/lib/branches/status-prompt";
 import { askAnswerSchema, askFormSchema } from "@/lib/ask/types";
 import { makeVaultMemoryTools } from "@/lib/vault/tools";
 import { makeVaultBudget } from "@/lib/vault/budget";
@@ -155,7 +157,7 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
       : Promise.resolve(undefined),
     db.select({ name: users.name, timezone: users.timezone, locale: users.locale, role: users.role, agentProfile: users.agentProfile })
       .from(users).where(eq(users.id, userId)).limit(1).then((r) => r[0]),
-    db.select({ createdAt: chats.createdAt, thinkAmount: chats.thinkAmount }).from(chats).where(eq(chats.id, chatId)).limit(1).then((r) => r[0]),
+    db.select({ createdAt: chats.createdAt, thinkAmount: chats.thinkAmount, kind: chats.kind, parentChatId: chats.parentChatId }).from(chats).where(eq(chats.id, chatId)).limit(1).then((r) => r[0]),
     getOrgAgentProfile(),
     getOrgInstructions(),
     // The user message this turn answers, from the tree — never from the payload.
@@ -233,9 +235,10 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
   // `ask`, which `userWordsFromAnswer` already narrows to free-text fields — is the one
   // ingress the turn taint is measured AGAINST. Marking it would make every turn untrusted
   // and the distinction empty.
-  // A background-job notice (platform "job") is a user-ROLE row nobody typed: it
-  // carries job output, so it must never count as what the person stated.
-  const userTurnText = (turnMessage?.platform === "job" ? "" : turnMessage?.content) || answeredAsk;
+  // A background-job notice (platform "job") and a branch's brief (platform "branch",
+  // written by the main conversation's agent) are user-ROLE rows nobody typed, so
+  // neither may count as what the person stated.
+  const userTurnText = (turnMessage?.platform === "job" || turnMessage?.platform === "branch" ? "" : turnMessage?.content) || answeredAsk;
 
   // THE TURN'S THREE PER-TURN OBJECTS, constructed once, here, because the tool factory
   // below is called exactly once per turn and all three have exactly its lifetime: the
@@ -391,6 +394,10 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
     // mutates is read by the runner at finalize.
     const quiet: QuietState = {};
     const quietTools = makeQuietTool(payload, quiet);
+    const branchTools = makeBranchTool({
+      chatKind: chat?.kind, chatId, userId, messageId, requestModel: payload.requestModel, jobChain: payload.jobChain, taint,
+    });
+    const branching = caps.manage && !!branchTools.start_branch;
     const tools = {
       ...quietTools,
       ...sandbox.tools,
@@ -439,6 +446,9 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
               model: payload.requestModel ?? null,
             }),
             ...makeAskTool(),
+            // Only in a main conversation (the factory's own gate), so a branch never
+            // starts a branch.
+            ...branchTools,
           }
         : {}),
       // EXACTLY ONCE per turn, and that is load-bearing: the factory keeps this
@@ -537,6 +547,9 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
       ? (await listSecretNames(chatId)).map((s) => s.name)
       : [];
 
+    // The main's open branches, so "how is the branch going?" has an answer.
+    const branchStatus = branching ? await branchStatusText(chatId) : "";
+
     const prompt = buildSystemPrompt({
       project,
       memoryManifest,
@@ -552,6 +565,7 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
       // Asked of the tool set itself, never re-derived: the paragraph must appear
       // exactly when the tool it names is on the turn.
       quietRun: !!quietTools.nothing_to_report,
+      branchPrompt: [branching ? BRANCH_PROMPT : "", branchStatus, chat?.parentChatId ? BRANCH_SELF_PROMPT : ""].filter(Boolean).join("\n\n"),
       secretNames,
       networkMode,
       profile,
@@ -577,7 +591,7 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
     // taint is per-MESSAGE and this task may be the SECOND half writing that message (see
     // readResumeRow), while the runner holds two of its mark sites: the assembled-row fold
     // and the provider-executed tool result. One object, marked from both sides.
-    return { model, provider, modelId, modelInput, isShared, configId, tools, viewFileBridge, closeMcp: closeAll, prompt, contextLength, adminCap, toolSearch, profile, thinkAmount, modelEfforts, modelCannotReason, sourceCounter, userSpaceId, projectSpaceId, userTurnText, taint, quiet };
+    return { model, provider, modelId, modelInput, isShared, configId, tools, viewFileBridge, closeMcp: closeAll, prompt, contextLength, adminCap, toolSearch, profile, thinkAmount, modelEfforts, modelCannotReason, sourceCounter, userSpaceId, projectSpaceId, userTurnText, taint, quiet, parentChatId: chat?.parentChatId ?? null };
   } catch (e) {
     await closeAll();
     throw e;

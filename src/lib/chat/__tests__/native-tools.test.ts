@@ -12,6 +12,7 @@ import { makeSkillTool } from "@/lib/skills/tool";
 import { makeManageTool } from "@/lib/manage/tool";
 import { makeAskTool } from "@/lib/ask/tool";
 import { makeQuietTool } from "@/lib/automations/quiet-tool";
+import { makeBranchTool } from "@/lib/branches/tool";
 import { makeVaultMemoryTools } from "@/lib/vault/tools";
 import { makeVaultBudget } from "@/lib/vault/budget";
 import { makeHandleMap } from "@/lib/vault/handles";
@@ -30,6 +31,7 @@ describe("NATIVE_TOOL_NAMES", () => {
       ...Object.keys(makeManageTool({ userId: "u", isAdmin: true, projectId: null })),
       ...Object.keys(makeAskTool()),
       ...Object.keys(makeQuietTool({ automationId: "a", notifyMode: "when_needed" }, {})),
+      ...Object.keys(makeBranchTool({ chatKind: "main", chatId: "c", userId: "u", messageId: "m", taint: { seen: () => false } })),
       ...Object.keys(await makeVaultMemoryTools({
         userId: "u", messageId: "m", taskId: "t", userTurnText: "",
         handles: makeHandleMap(), budget: makeVaultBudget(), taint: makeTurnTaint({ messageId: "m", seeded: false, write: async () => {} }),

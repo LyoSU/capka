@@ -8,6 +8,9 @@ All notable changes to Capka are documented here. Format follows
 
 > **⚠ Breaking — stop the old platform container before starting this release (no rolling or side-by-side deploy): an old container on the same database can rename or delete a main conversation.**
 
+### Added
+- The agent in a main conversation can start a branch that works on its own and reports back into the main when it finishes (`start_branch`); migration `0084_branch_parent` adds `chats.parent_chat_id` at boot. `BRANCH_MAX_OPEN` (default 3) caps the branches one main may have working at once.
+
 ### Changed
 - Redesigned interface throughout: new palette in both themes, floating glass sidebar and composer, message bubbles, and the same shapes on every screen including sign-in, setup, settings and the public share page. No action needed.
 - The bundled Lora font is no longer shipped.
