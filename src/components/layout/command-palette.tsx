@@ -12,7 +12,7 @@ import {
   Settings,
   PanelLeft,
   Moon,
-  FolderKanban,
+  ShieldCheck,
   Keyboard,
   Search,
   Link2,
@@ -46,7 +46,11 @@ import { useIsAdmin } from "@/hooks/use-is-admin";
 import { useBilling } from "@/hooks/use-billing";
 import { useShortcutLabel } from "@/hooks/use-shortcut-label";
 import { useBranchList } from "@/hooks/use-branch-list";
-import { BranchStateBadge } from "@/components/branches/branch-card";
+import { StateGlyph } from "@/components/ui/status-pill";
+import { branchTone } from "@/components/branches/state";
+import { ChannelMark } from "@/components/projects/channel";
+import { useProjects } from "@/components/projects/use-projects";
+import { cn } from "@/lib/utils";
 import { SETTINGS_DIRECTORY, visibleSettings } from "@/lib/settings-directory";
 import { DRAFT_PREFIX } from "@/components/chat/use-chat-draft";
 
@@ -103,6 +107,16 @@ function highlightSnippet(snippet: string) {
   );
 }
 
+/** A branch's state in a result row: the same glyph and ink as its list badge. */
+function BranchGlyph({ tone }: { tone: ReturnType<typeof branchTone> }) {
+  const tb = useTranslations("branches.status");
+  return (
+    <span role="img" aria-label={tb(tone.key)} className={cn("grid size-5 shrink-0 place-items-center [&_svg]:text-current!", tone.text)}>
+      <StateGlyph state={tone.state} className={tone.state === "need" ? "size-2.5" : "size-4"} />
+    </span>
+  );
+}
+
 export function CommandPalette() {
   const t = useTranslations("commandPalette");
   // Root-namespaced: directory entries carry full key paths so a palette row reads
@@ -132,6 +146,7 @@ export function CommandPalette() {
   // The live list's state, not the result's: /api/search does not carry one, so a
   // branch the list does not hold keeps the plain glyph rather than a false "done".
   const live = new Map(useBranchList().chats.map((b) => [b.id, b]));
+  const projects = useProjects();
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -297,7 +312,7 @@ export function CommandPalette() {
                 value={`${c.title ?? ""} ${c.id}`}
                 onSelect={() => run(() => router.push(`/chat/${c.id}`))}
               >
-                {live.has(c.id) ? <BranchStateBadge chat={live.get(c.id)!} className="size-5" /> : <MessageSquare />}
+                {live.has(c.id) ? <BranchGlyph tone={branchTone(live.get(c.id)!)} /> : <MessageSquare />}
                 <span className="truncate">{c.title || tRoot("nav.newBranch")}</span>
                 {/* What tells two same-titled chats apart: the project it lives in,
                     or failing that the day it was last touched — the same slot the
@@ -364,15 +379,29 @@ export function CommandPalette() {
             <Rows2 />
             {tRoot("nav.branches")}
           </CommandItem>
-          <CommandItem onSelect={() => run(() => router.push("/projects"))}>
-            <FolderKanban />
-            {t("projects")}
-          </CommandItem>
           <CommandItem onSelect={() => run(() => router.push("/settings"))}>
             <Settings />
             {t("settings")}
           </CommandItem>
+          {isAdmin && (
+            <CommandItem onSelect={() => run(() => router.push("/admin"))}>
+              <ShieldCheck />
+              {tRoot("nav.admin")}
+            </CommandItem>
+          )}
         </CommandGroup>
+
+        {/* Channels: each opens straight into its conversation. */}
+        {projects && projects.length > 0 && (
+          <CommandGroup heading={t("projects")}>
+            {projects.map((p) => (
+              <CommandItem key={p.id} value={`${p.name} ${p.id}`} onSelect={() => run(() => router.push(`/projects/${p.id}`))}>
+                <ChannelMark projectId={p.id} />
+                <span className="truncate">{p.name}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
 
         {/* Every individual setting, from the same declared index the settings
             sidebar filters — so ⌘K reaches a single switch, not just the page it
@@ -437,7 +466,7 @@ export function CommandPalette() {
       </CommandList>
       {/* The three keys the palette answers to, named once at the foot. It is what
           tells a first-time reader this is a launcher and not a search box. */}
-      <div className="flex items-center gap-4 border-t border-border px-5 py-2.5 text-caption text-muted-foreground">
+      <div className="flex items-center gap-4 px-3 pt-2 pb-1 text-caption text-muted-foreground max-sm:hidden">
         <span className="flex items-center gap-1.5"><CommandKbd>↑↓</CommandKbd>{t("hints.navigate")}</span>
         <span className="flex items-center gap-1.5"><CommandKbd>↵</CommandKbd>{t("hints.open")}</span>
         {/* Named only once there is text to carry over, so the resting palette

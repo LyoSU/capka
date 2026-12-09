@@ -44,7 +44,7 @@ describe("a file opened from the chat brings the column with it", () => {
     // A phone has one size — the whole screen — so the toggle is not drawn there
     // and the sheet cannot fall back to the 85dvh rung.
     expect(preview).toMatch(/const fullscreen = isMobile \|\| wide;/);
-    expect(preview).toMatch(/\{!isMobile && \(\s*<HeaderButton onClick=\{onRestore/);
+    expect(preview).toMatch(/\{!isMobile && \(\s*<IconButton onClick=\{onRestore/);
   });
 
   it("the column stops drawing the file while the window owns it", () => {
@@ -78,25 +78,23 @@ describe("a file opened from the chat brings the column with it", () => {
   it("on a phone the system Back closes the viewer, not the conversation under it", () => {
     const preview = read("src/components/chat/file-preview.tsx");
     const from = preview.indexOf("function FilePreview(");
-    expect(preview.slice(from, preview.indexOf("function HeaderButton(", from))).toMatch(/useBackDismiss\(isMobile, onRestore \?\? onClose\)/);
+    expect(preview.slice(from, preview.indexOf("<Dialog open", from))).toMatch(/useBackDismiss\(isMobile, onRestore \?\? onClose\)/);
   });
 
   it("a file being read gets its own remembered width, still leaving the chat its floor", () => {
     const panel = read("src/components/chat/workspace-panel.tsx");
     expect(panel).toMatch(/storageKey: "capka\.layout\.reader"/);
-    expect(panel).toMatch(/storageKey: "capka\.layout\.workspace"/);
-    expect(panel).toMatch(/const resize = preview \? reader : list;/);
-    // Both ceilings come from the same room, which subtracts the chat's floor and,
-    // for the file list, whatever stands beside the column (the branches panel).
-    expect(panel).toMatch(/row\.width - CHAT_FLOOR - \(next\?\.width/);
-    expect(panel).toMatch(/maxWidth: \(\) => room\(false\),/);
+    // The ceiling is the row minus the chat's floor; the file list no longer lives
+    // in this column (it is the header's sheet), so there is one width, not two.
+    expect(panel).toMatch(/- CHAT_FLOOR -/);
+    expect(panel).toMatch(/maxWidth: room,/);
     // …which is honest only because the branches panel steps aside while reading.
     expect(panel).toMatch(/data-reading=\{open && preview && !isMobile/);
     expect(read("src/app/globals.css")).toMatch(/\[data-reading\] ~ aside \{ display: none; \}/);
   });
 
   it("the HTML preview runs scripts with no network, forms, popups or same-origin", () => {
-    const preview = read("src/components/chat/file-preview.tsx");
+    const preview = read("src/components/chat/reader/text-viewers.tsx");
     expect(preview).toMatch(/srcDoc=\{previewSrcDoc\(loaded\.text\)\}/);
     const sandbox = /sandbox="([^"]*)"/.exec(preview.slice(preview.indexOf("function HtmlViewer(")))?.[1].split(" ");
     expect(sandbox).toBeDefined();

@@ -28,7 +28,7 @@ import { join } from "node:path";
  * happened.
  */
 
-const ROOTS = ["src/components/settings", "src/app/(dashboard)/settings/memory"];
+const ROOTS = ["src/components/settings"];
 
 /** The module that owns `Statement`, `useReveal` and `TrustBadge` — the three things
  *  allowed to know a statement's sensitivity, all of them rendering decisions.
@@ -37,9 +37,9 @@ const ROOTS = ["src/components/settings", "src/app/(dashboard)/settings/memory"]
  *  a `sensitive` boolean, for exactly the reason this file exists: a caller computing
  *  `sensitive={x.statement.sensitive}` to pick a chip would have been the second reader,
  *  and every breach in the paragraph above was a second reader. `SensitiveEditNote` left
- *  with the archive's edit control (§11.8) — see `memory-topics.tsx` for where its
+ *  with the archive's edit control (§11.8) — see `memory/topics.tsx` for where its
  *  argument went. */
-const OWNER = "src/components/settings/memory-topics.tsx";
+const OWNER = "src/components/settings/memory/topics.tsx";
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -69,7 +69,7 @@ describe("a statement's legibility is decided in one place", () => {
     // for the wrong reason — which, on a guard whose whole job is to fail later, would be
     // indistinguishable from working.
     expect(files).toContain(OWNER);
-    expect(files).toContain("src/components/settings/memory-review.tsx");
+    expect(files).toContain("src/components/settings/memory/review.tsx");
   });
 
   it("reads `sensitive` in exactly one module", () => {
@@ -114,7 +114,7 @@ describe("a statement's legibility is decided in one place", () => {
     // that looks like a rendering nicety rather than a decision about a secret.
     //
     // The two mechanisms a highlight actually uses, and nothing looser: prose is skipped by
-    // `codeLines`, so the paragraph in `memory-topics.tsx` explaining why there is no
+    // `codeLines`, so the paragraph in `memory/topics.tsx` explaining why there is no
     // highlighting does not trip its own rule.
     const offenders = files.filter((f) =>
       codeLines(readFileSync(f, "utf8")).some((l) => /<mark[\s/>]|dangerouslySetInnerHTML/.test(l)),
@@ -192,7 +192,7 @@ describe("a statement's legibility is decided in one place", () => {
     // other, and keeping an archived suggestion writes a real fact — and neither is a
     // decision anybody can take against words they cannot read. Same rule, same
     // mechanism, and it is `reveal.shown` rather than a second read of the flag.
-    const review = readFileSync("src/components/settings/memory-review.tsx", "utf8");
+    const review = readFileSync("src/components/settings/memory/review.tsx", "utf8");
     expect(review).toMatch(/disabled=\{[^}]*!reveal\.shown[^}]*\}/);
   });
 });

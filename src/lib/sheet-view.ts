@@ -77,3 +77,45 @@ export function rowPrompt(names: string[], row: SheetCell[]): string {
   const s = rowFields(names, row).map(([k, v]) => `${k}: ${v}`).join("; ").replace(/\s+/g, " ");
   return s.length > PROMPT_MAX ? `${s.slice(0, PROMPT_MAX - 1)}…` : s;
 }
+
+// Ukrainian (and Russian) "total" labels, escaped — Cyrillic lives in messages/*.json only — then English.
+const TOTAL_LABEL = /^(\u0440\u0430\u0437\u043e\u043c|\u0432\u0441\u044c\u043e\u0433\u043e|\u0443\u0441\u044c\u043e\u0433\u043e|\u043f\u0456\u0434\u0441\u0443\u043c\u043e\u043a|\u0438\u0442\u043e\u0433\u043e|\u0432\u0441\u0435\u0433\u043e|total|totals|grand total|sum)(?=$|[\s:.,])/i;
+
+/** What a numeric column is, read only from the cells' own text: a column whose
+ *  every number is written with "%" is a percent column (the workbook's format put
+ *  it there, or the person typed it); nothing is ever inferred from a bare value. */
+export type ColumnInfo = { numeric: boolean; percent: boolean; min: number; max: number; total: number | null };
+
+/** The sheet's own totals row — its last row, when the first cell names it
+ *  ("Разом", "Total") — or null. Shown pinned at the foot, out of search and sort. */
+export function ownTotalsRow(sheet: SheetModel): number | null {
+  const last = sheet.rows.length - 1;
+  if (!sheet.header || last < 1) return null;
+  return TOTAL_LABEL.test(cellText(sheet.rows[last][0]).trim()) ? last : null;
+}
+
+/** Per column: numeric or not, percent or not, its range (for inline bars) and its sum (for a computed totals row — never for percents, which do not add). */
+export function columnInfo(sheet: SheetModel, skip: number | null): ColumnInfo[] {
+  const rows = skip === null ? sheet.rows : sheet.rows.filter((_, i) => i !== skip);
+  return sheet.widths.map((_, c) => {
+    const numeric = c > 0 && isNumericColumn(rows, c);
+    if (!numeric) return { numeric, percent: false, min: 0, max: 0, total: null };
+    let percent = true;
+    let min = Infinity;
+    let max = -Infinity;
+    let total = 0;
+    for (const row of rows) {
+      const cell = row[c];
+      if (typeof cell !== "object" || cell?.n === undefined) continue;
+      if (!cell.v.trim().endsWith("%")) percent = false;
+      min = Math.min(min, cell.n);
+      max = Math.max(max, cell.n);
+      total += cell.n;
+    }
+    return { numeric, percent, min, max, total: percent ? null : total };
+  });
+}
+
+/** A number's text as the table shows it: the file's own formatting, with a true
+ *  minus sign in place of the hyphen. */
+export const showNumber = (text: string) => text.replace(/^-(?=[\d.,])/, "−");

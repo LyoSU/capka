@@ -6,6 +6,8 @@ export async function generateMetadata() {
   return { title: t("title") };
 }
 
-export default function BranchesPage() {
-  return <BranchList />;
+/** `?project=<id>` narrows the list to one channel; `?view=archive` shows the archive. */
+export default async function BranchesPage({ searchParams }: { searchParams: Promise<{ project?: string; view?: string }> }) {
+  const { project, view } = await searchParams;
+  return <BranchList key={`${project}-${view}`} project={project} archive={view === "archive"} />;
 }

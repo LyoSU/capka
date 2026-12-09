@@ -1,13 +1,13 @@
 import { type UIMessage } from "ai";
 import {
-  Send, Download, Copy, RotateCcw, Pencil,
+  Download, Copy, RotateCcw, Pencil, Info, TriangleAlert,
   ChevronDown, ChevronLeft, ChevronRight, GitBranch,
-  ArrowRight, Clock, BookMarked, CornerDownRight, BellOff,
+  BookMarked, CornerDownRight, BellOff,
 } from "lucide-react";
 import { toast } from "sonner";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Hint } from "@/components/ui/tooltip";
+import { Button, IconButton } from "@/components/ui/button";
+import { Bubble } from "@/components/ui/bubble";
+import { Card } from "@/components/ui/card";
 import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ActionMenu, type ActionItem } from "@/components/ui/action-menu";
 import { Markdown } from "@/components/chat/markdown";
@@ -44,9 +44,10 @@ import { PLAN_TOOL, latestPlan, type PlanStep } from "@/lib/chat/plan";
 import { ManageCard, ApprovalCard, isManageCard, manageStepLabel } from "./manage-cards";
 import { BranchCard } from "@/components/branches/branch-card";
 import { copyToClipboard } from "@/lib/clipboard";
-import { ACTION_BTN, CopyButton } from "./action-button";
 import { formatValue, ToolDetails, Invocation } from "./tool-details";
-import { MessageDetails, type TimeTranslator } from "./message-details";
+import { MessageDetails, hasDetails, type TurnDetails } from "./message-details";
+import { replyDoc } from "./conversation/reply-doc";
+import { ReplyDocCard } from "./conversation/reply-doc-card";
 
 /** useLayoutEffect warns during SSR; these are client components still rendered on
  *  the server, so fall back there. Stable per render. */
@@ -90,27 +91,6 @@ const PARTIAL_ERROR_CATEGORIES = new Set<string>([
   "interrupted_partial",
 ] satisfies LLMErrorCategory[]);
 
-/** Locale-aware relative timestamp. Intl formatters are built per call from the
- *  active locale, so the same component reads "2 hours ago" or its translation.
- *  Clock times use next-intl's zone, not the process's, so the server-rendered
- *  transcript and the browser's first render agree. */
-function formatRelativeTime(dateStr: string, locale: string, timeZone: string | undefined, t: TimeTranslator): string {
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-  const date = new Date(dateStr);
-  const diffSec = Math.round((Date.now() - date.getTime()) / 1000);
-  if (diffSec < 60) return t("justNow");
-  const diffMin = Math.round(diffSec / 60);
-  if (diffMin < 60) return rtf.format(-diffMin, "minute");
-  const diffHr = Math.round(diffMin / 60);
-  if (diffHr < 24) return rtf.format(-diffHr, "hour");
-  const diffDay = Math.round(diffHr / 24);
-  if (diffDay === 1) {
-    const time = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone }).format(date);
-    return t("yesterday", { time });
-  }
-  if (diffDay < 7) return rtf.format(-diffDay, "day");
-  return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone }).format(date);
-}
 
 // --- Tool types ---
 
@@ -193,34 +173,6 @@ function StepFileChip({ path, name, chatId, settled }: { path: string; name: str
 }
 
 // --- Sub-components ---
-
-function TextContent({ text, isStreaming, chatId, touched, sources, editStats, tail }: { text: string; isStreaming?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat>; tail?: boolean }) {
-  // `chat-prose` caps flowing text to a ~70ch measure (see globals.css) so long
-  // answers stay in the comfortable reading band; code blocks and tables are
-  // exempt and keep the full column width. 16px (text-body) is the readable
-  // floor — 15px sat just under it for Cyrillic body with tall diacritics.
-  // No caret and no tail treatment while streaming: the deltas are paced word by
-  // word on the client (delta-pacer.ts), so the growing text is its own write
-  // head, and the step rail already says when the model has parked.
-  // `data-answer` marks this as text a reader may highlight and hand to the agent
-  // (selection-actions.tsx) — a reply's prose, never a user message or tool output.
-  // The prose sits on opaque paper sized to its content; the file tiles stay off it.
-  // Wide blocks stay INSIDE the paper and scroll there: a code block or table makes
-  // the bubble as wide as the column (its max-content says so), and the table's
-  // full-bleed margins and its `--background` scroll covers are re-aimed at the
-  // paper so nothing pokes out of it or paints the page colour onto it. A mermaid
-  // diagram has no width of its own to ask for, so its presence widens the bubble.
-  // Only the reply's last bubble carries the 6px tail, like the end of a run of
-  // speech; the caller knows which one that is.
-  return (
-    <div className="chat-prose text-body leading-relaxed" data-answer="">
-      <div data-reply-bubble="" className={`chat-prose-flush w-fit max-w-full rounded-menu ${tail ? "rounded-bl-mark " : ""}border border-border bg-card px-4 py-[11px] [--background:var(--card)] [--table-bleed:0px] [--table-wide:0px] has-[[data-streamdown=mermaid-block]]:w-full`}>
-        <Markdown isStreaming={isStreaming} chatId={chatId} sources={sources}>{text}</Markdown>
-      </div>
-      {chatId && <WorkspaceLinks text={text} chatId={chatId} live={isStreaming} touched={touched} stats={editStats} />}
-    </div>
-  );
-}
 
 /** `+74 −41` under a written file's tile — the size of the change, in the
  *  vocabulary every code review uses. Nothing for a file the turn only read, and
@@ -339,18 +291,14 @@ function WorkspaceLinks({ text, chatId, live, touched, stats }: { text: string; 
   };
 
   return (
-    <div className="mt-4">
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-caption font-medium text-muted-foreground">{t("artifacts", { count: paths.length })}</span>
+    <div className="mt-2 w-full max-w-md">
+      <div className="mb-1 flex min-h-9 items-center justify-between gap-2">
+        <span className="text-caption text-faint">{t("artifacts", { count: paths.length })}</span>
         {paths.length > 1 && (
-          <button
-            type="button"
-            onClick={downloadAll}
-            className="flex items-center gap-1.5 text-caption text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <Download className="size-3" />
-            <span>{tw("downloadAll")}</span>
-          </button>
+          <Button variant="ghost" size="dense" className="text-muted-foreground" onClick={downloadAll}>
+            <Download />
+            {tw("downloadAll")}
+          </Button>
         )}
       </div>
       {/* "+74 −41" only for code and text: on a document it is machinery. */}
@@ -1061,168 +1009,109 @@ function MemoryRow({ item, connect, stagger, onUndone }: { item: TurnWrite; conn
   );
 }
 
-/** Friendly, role-aware failure notice. Everyone sees `message`; admins can
- *  expand the raw technical `detail`. */
+// --- The bubbles ---
 
-export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, calm, onContinue }: { message: string; detail?: string; isAdmin?: boolean; ownsResource?: boolean; partial?: boolean; calm?: boolean; onContinue?: (text: string) => void | Promise<boolean | void> }) {
-  const t = useTranslations("chat.tool");
-  const anchorDisclosure = useDisclosureAnchor();
-  // One-shot: the click sends a real user turn, and until that turn's message
-  // arrives this notice is still mounted. Without the latch a double-click asks
-  // the model to continue twice.
-  const [continued, setContinued] = useState(false);
+/** A reply's prose, in its bubble. `data-answer` marks text a reader may highlight and
+ *  hand to the agent (selection-actions.tsx) — a reply's prose, nothing else. A long or
+ *  structured reply keeps its lead in the bubble and becomes one document card (see
+ *  reply-doc.ts for the rule). Wide blocks scroll INSIDE the bubble: the table's bleed
+ *  is zeroed and its scroll covers re-aimed at the paper. Only the reply's last bubble
+ *  carries the tail. */
+function TextContent({ text, isStreaming, chatId, touched, sources, editStats, tail }: { text: string; isStreaming?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat>; tail?: boolean }) {
+  const doc = useMemo(() => (isStreaming ? null : replyDoc(text)), [text, isStreaming]);
+  const shown = doc ? doc.lead : text;
   return (
-    // A failure is a state of the turn, not a hazard sign taped over it. The old
-    // pink slab with a hard red border was the loudest object in the transcript,
-    // and it landed on someone who mostly just needs to press retry — so the panel
-    // is now the same calm shell as everything else here, and ALL the red lives in
-    // one 20px badge. That badge is the mirror of the rail's "Done ✓" node right
-    // above it, which is what makes it legible at a glance rather than alarming.
-    // Colour is never the only channel: role="alert", the mark, and the sentence.
-    <div role="alert" className="mt-2 rounded-menu bg-card px-3.5 py-3 shadow-paper">
-      <div className="flex items-start gap-2.5 text-meta">
-        {/* The badge is the whole tone of the notice, so it carries the one
-            distinction that matters here: did the turn lose everything, or did it
-            stop part-way with work still standing? A red mark on a turn that wrote
-            five files says "nothing happened" and pushes the reader toward
-            regenerating, which would redo it all. The part-way state gets the
-            "needs you" dot instead, and so does a calm one (a deleted project: this
-            step didn't run, nothing to redo). The same state glyphs as a branch row. */}
-        {partial || calm ? (
-          <span aria-hidden className="animate-step-in mt-px grid size-5 shrink-0 place-items-center text-state-need">
-            <span className="size-2.5 rounded-full bg-current" />
-          </span>
-        ) : (
-          <span aria-hidden className="animate-step-in mt-px grid size-5 shrink-0 place-items-center rounded-full border-2 border-current text-caption font-bold text-state-err">
-            !
-          </span>
-        )}
-        <span className="flex-1 leading-relaxed text-foreground">{message}</span>
-      </div>
-      {/* Offered only on the part-way state, and only where continuing is
-          meaningful (the newest reply — see chat-panel). It sends an ordinary
-          user message rather than resuming behind the scenes: the request stays
-          visible in the transcript, which is also what makes it obvious this is
-          "carry on", not the ↻ that starts the whole turn over. */}
-      {partial && onContinue && (
-        <div className="mt-2.5 ml-[30px]">
-          <Button
-            size="dense"
-            disabled={continued}
-            onClick={() => {
-              // Disabled on click so a second press cannot queue a second turn, and
-              // re-enabled if the send did not land — the composer gets the text back
-              // in that case, so a permanently dead button is the only thing left
-              // that a reload was needed to fix.
-              setContinued(true);
-              haptic("tap");
-              void Promise.resolve(onContinue(t("continuePrompt"))).then(
-                (ok) => { if (ok === false) setContinued(false); },
-                () => setContinued(false),
-              );
-            }}
-          >
-            <ArrowRight />
-            {t("continueTurn")}
-          </Button>
+    <div className="chat-prose text-read" data-answer="">
+      {shown && (
+        <Bubble
+          from="agent"
+          data-reply-bubble=""
+          className={`chat-prose-flush w-fit min-w-0 max-w-full break-words ${doc ? "" : "has-[table,pre,[data-streamdown=mermaid-block]]:w-full"} ${tail && !doc ? "rounded-bl-mark" : ""} [--background:var(--card)] [--table-bleed:0px] [--table-wide:0px]`}
+        >
+          <Markdown isStreaming={isStreaming} chatId={chatId} sources={sources}>{shown}</Markdown>
+        </Bubble>
+      )}
+      {doc && <ReplyDocCard text={text} title={doc.title} words={doc.words} chatId={chatId} />}
+      {chatId && <WorkspaceLinks text={text} chatId={chatId} live={isStreaming} touched={touched} stats={editStats} />}
+    </div>
+  );
+}
+
+/** Failure "card" (Components: "Зупинилося на кроці 3 / Зроблене збережено" + solid
+ *  Продовжити). Everyone reads `message`, in plain words; admins (or the owner of the
+ *  failing resource) can open the raw `detail`. A part-way stop offers to carry on; a
+ *  turn that lost everything offers to try again. */
+export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, calm, step, onContinue, onRetry }: { message: string; detail?: string; isAdmin?: boolean; ownsResource?: boolean; partial?: boolean; calm?: boolean; step?: number; onContinue?: (text: string) => void | Promise<boolean | void>; onRetry?: () => void }) {
+  const t = useTranslations("chat.tool");
+  const tPanel = useTranslations("chat.panel");
+  const anchorDisclosure = useDisclosureAnchor();
+  // One-shot: the press sends a real user turn; until it lands this card is still
+  // mounted, and a double press would ask twice. Re-armed if the send did not land.
+  const [busy, setBusy] = useState(false);
+  const title = partial && step ? t("stoppedAtStep", { step }) : message;
+  const action = partial && onContinue
+    ? () => {
+        setBusy(true);
+        haptic("tap");
+        void Promise.resolve(onContinue(t("continuePrompt"))).then((ok) => { if (ok === false) setBusy(false); }, () => setBusy(false));
+      }
+    : !partial && !calm && onRetry ? () => { setBusy(true); onRetry(); } : null;
+  return (
+    <Card role="alert" className="mt-2 max-w-md p-4">
+      <div className="flex items-start gap-3">
+        <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-inner ${partial || calm ? "bg-state-need-surface text-state-need" : "bg-fill text-state-err"}`}>
+          <TriangleAlert className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-ui font-semibold text-foreground">{title}</p>
+          {title !== message && <p className="mt-0.5 text-meta text-muted-foreground">{message}</p>}
         </div>
+      </div>
+      {action && (
+        <Button className="mt-3 w-full" disabled={busy} onClick={action}>
+          {partial ? t("continueTurn") : tPanel("retry")}
+        </Button>
       )}
       {(isAdmin || ownsResource) && detail && detail !== message && (
         <Collapsible onOpenChange={(_, d) => anchorDisclosure(d)}>
-          {/* Not red. Opening the raw detail is an ordinary affordance, and
-              painting it with the error colour made the notice read as two
-              alarms — one of which is just a disclosure triangle. */}
-          <CollapsibleTrigger className="mt-2 ml-[30px] flex items-center gap-1 text-caption text-muted-foreground transition-micro hover:text-foreground [&[data-panel-open]>.chevron]:rotate-90">
-            <ChevronRight className="chevron size-3 transition-transform" />
+          <CollapsibleTrigger className="mt-2 flex min-h-11 items-center gap-1 text-caption text-muted-foreground hover:text-foreground [&[data-panel-open]>.chevron]:rotate-90">
+            <ChevronRight className="chevron size-3.5 transition-transform" />
             {t("technicalDetails")}
           </CollapsibleTrigger>
           <CollapsibleContent>
-            {/* Same code treatment as the step chip and the answer's inline code
-                — read-only machine text is one thing throughout, and none of it
-                is a field to type in. */}
-            <pre className="mt-1.5 ml-[30px] max-h-40 overflow-auto whitespace-pre-wrap rounded-chip border border-border bg-fill p-2 font-mono text-caption text-muted-foreground">
-              {detail}
-            </pre>
+            <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-inner bg-fill p-3 font-mono text-caption text-muted-foreground">{detail}</pre>
           </CollapsibleContent>
         </Collapsible>
       )}
-    </div>
+    </Card>
   );
 }
 
-/** "‹ i/N ›" version switcher — shown only when a message has alternative
- *  siblings (from an edit or a regenerate). Flips the visible branch. */
-function BranchSwitcher({
-  index, count, messageId, onSwitch, disabled,
-}: {
-  index: number;
-  count: number;
-  messageId: string;
-  onSwitch: (messageId: string, direction: "prev" | "next") => void;
-  disabled?: boolean;
-}) {
+/** "‹ 2 з 3 ›" — only when an edit or a regenerate left alternative versions. */
+function BranchSwitcher({ index, count, messageId, onSwitch, disabled }: { index: number; count: number; messageId: string; onSwitch: (messageId: string, direction: "prev" | "next") => void; disabled?: boolean }) {
   const t = useTranslations("chat.message");
   if (count <= 1) return null;
   return (
-    <div className="flex items-center gap-0.5 text-caption text-muted-foreground" aria-label={t("versions", { count })}>
-      <Hint label={t("prevVersion")}>
-        <button
-          type="button"
-          onClick={() => onSwitch(messageId, "prev")}
-          disabled={disabled || index <= 0}
-          className={ACTION_BTN}
-        >
-          <ChevronLeft className="size-4" />
-        </button>
-      </Hint>
+    <div className="flex items-center text-caption text-muted-foreground" aria-label={t("versions", { count })}>
+      <IconButton size="icon-dense" label={t("prevVersion")} onClick={() => onSwitch(messageId, "prev")} disabled={disabled || index <= 0}>
+        <ChevronLeft />
+      </IconButton>
       <span className="tabular-nums">{index + 1}/{count}</span>
-      <Hint label={t("nextVersion")}>
-        <button
-          type="button"
-          onClick={() => onSwitch(messageId, "next")}
-          disabled={disabled || index >= count - 1}
-          className={ACTION_BTN}
-        >
-          <ChevronRight className="size-4" />
-        </button>
-      </Hint>
+      <IconButton size="icon-dense" label={t("nextVersion")} onClick={() => onSwitch(messageId, "next")} disabled={disabled || index >= count - 1}>
+        <ChevronRight />
+      </IconButton>
     </div>
   );
 }
 
-/** Fork from this message into a new chat — explore an alternative path without
- *  disturbing the current conversation. */
-function ForkButton({ messageId, onFork, disabled }: { messageId: string; onFork: (messageId: string) => void; disabled?: boolean }) {
-  const t = useTranslations("chat.message");
-  return (
-    <Hint label={t("fork")}>
-      <button
-        type="button"
-        onClick={() => onFork(messageId)}
-        disabled={disabled}
-        className={ACTION_BTN}
-      >
-        <GitBranch className="size-4" />
-      </button>
-    </Hint>
-  );
-}
-
-/** Same files, same order? Compared by sandbox name, which is what identifies a
- *  file to the model — an edit that only reordered nothing shouldn't cost a turn. */
+/** Same files, same order? An edit that changed nothing should not cost a turn. */
 function sameRefs(a: FileRef[], b?: { name: string; type: string }[]): boolean {
   const other = b ?? [];
   return a.length === other.length && a.every((r, i) => r.name === other[i].name);
 }
 
-/**
- * The files a user attached to a message, rendered with the same FileCard/FileRow
- * the AI uses for delivered files — visible name, real thumbnail, Quick Look on
- * click. Bytes are fetched lazily from the sandbox, never re-sent to the model.
- */
+/** The files a person attached, as the same tiles the agent's files get. */
 export function MessageAttachments({ chatId, files }: { chatId: string; files: { name: string; type: string }[] }) {
-  // Same square tiles the AI uses for delivered files — real thumbnail, visible
-  // name, Quick Look on click. Files live at /workspace root in the sandbox.
   const viewable: PreviewFile[] = files
     .filter((f) => previewKind(f.name) !== null)
     .map((f) => ({ path: f.name, name: f.name, chatId }));
@@ -1235,16 +1124,45 @@ export function MessageAttachments({ chatId, files }: { chatId: string; files: {
   );
 }
 
-/** A user message bubble. With `onEdit` it gains an inline editor: the pencil
- *  opens the shared {@link MessageEditor} — text and files together — and saving
- *  re-runs the conversation from that point. */
+/**
+ * The actions of a turn, never a permanent row: on a mouse they float in on hover (or
+ * keyboard focus) beside the bubble's foot; on touch a long press opens the same list as
+ * a sheet. Nothing here takes layout space, so a reply sits right under its question.
+ */
+function TurnActions({ items, label, title, open, onOpenChange, side, children, extra }: { items: ActionItem[]; label: string; title?: string; open: boolean; onOpenChange: (o: boolean) => void; side: "start" | "end"; children: ReactNode; extra?: ReactNode }) {
+  const visible = items.filter((it) => !it.hidden);
+  return (
+    <ActionMenu open={open} onOpenChange={onOpenChange} title={title} ariaLabel={label} items={items} contentProps={{ align: side, side: "bottom", className: "min-w-48" }}>
+      <div className={`relative flex w-full min-w-0 flex-col ${side === "end" ? "items-end" : "items-start"} [-webkit-touch-callout:none]`}>
+        {/* Anchor for the long-press menu; never opened by a tap. */}
+        <DropdownMenuTrigger aria-hidden tabIndex={-1} nativeButton={false} render={<span />} className={`pointer-events-none absolute bottom-1 size-0 ${side === "end" ? "right-2" : "left-2"}`} />
+        {children}
+        {(visible.length > 0 || extra) && (
+          <div
+            role="toolbar"
+            aria-label={label}
+            className={`absolute top-full z-10 -mt-2 flex items-center rounded-full bg-popover p-0.5 opacity-0 shadow-float transition-opacity duration-150 pointer-coarse:hidden group-hover/msg:opacity-100 focus-within:opacity-100 ${side === "end" ? "right-1" : "left-1"}`}
+          >
+            {extra}
+            {visible.map((it) => (
+              <IconButton key={it.key} size="icon-dense" label={it.label} disabled={it.disabled} onClick={it.onSelect}>
+                {it.icon}
+              </IconButton>
+            ))}
+          </div>
+        )}
+      </div>
+    </ActionMenu>
+  );
+}
+
+/** The person's message. With `onEdit` it gains the inline editor (text and files
+ *  together); saving re-runs the conversation from there. */
 function UserBubble({
-  text, messageId, timestamp, isTelegram, siblingIndex, siblingCount, chatId, attachedFiles, onEdit, onSwitchBranch, onFork, actionsDisabled, enter,
+  text, messageId, siblingIndex, siblingCount, chatId, attachedFiles, onEdit, onSwitchBranch, onFork, actionsDisabled, enter,
 }: {
   text: string;
   messageId: string;
-  timestamp: string;
-  isTelegram: boolean;
   siblingIndex: number;
   siblingCount: number;
   chatId?: string;
@@ -1257,34 +1175,18 @@ function UserBubble({
 }) {
   const tMsg = useTranslations("chat.message");
   const [editing, setEditing] = useState(false);
-  // Opening and closing the editor changes this message's height, so the reader's
-  // place is handed to the scroll engine rather than left to the browser — the
-  // same treatment a reasoning block's disclosure gets.
+  // Opening and closing the editor changes this row's height: the reader's place is
+  // handed to the scroll engine, as a disclosure's is.
   const anchorDisclosure = useDisclosureAnchor();
-  const editTriggerRef = useRef<HTMLElement | null>(null);
-  const openEditor = (trigger?: HTMLElement | null) => {
-    editTriggerRef.current = trigger ?? null;
-    setEditing(true);
-    anchorDisclosure({ reason: "trigger-press", trigger: trigger ?? undefined });
+  const toggleEditor = (on: boolean) => {
+    setEditing(on);
+    anchorDisclosure({ reason: "trigger-press" });
   };
-  const closeEditor = () => {
-    setEditing(false);
-    anchorDisclosure({ reason: "trigger-press", trigger: editTriggerRef.current ?? undefined });
-  };
-
-  // The edit/fork actions sit hidden until hover on the web; touch has no hover,
-  // so a long-press opens a labelled action menu anchored to the message (Base UI
-  // handles the dismiss-on-outside-tap and focus). Clearer than silently
-  // un-hiding the tiny icon row.
   const [menuOpen, setMenuOpen] = useState(false);
   const longPress = useLongPress(() => { setMenuOpen(true); haptic("tap"); });
 
-  // A long message — a pasted brief, an automation's standing prompt — folds to
-  // six lines with a toggle, so one question does not push the answer it asked
-  // for a screen away. Measured, not guessed from the character count: the
-  // break is wherever the text actually wraps at this width. Only past eight
-  // lines, so folding never hides just the last line or two. Before paint, so a
-  // long bubble never shows unfolded first.
+  // A long message (a pasted brief) folds to six lines with a toggle, measured where
+  // it actually wraps, before paint, and re-measured on a width change.
   const bodyRef = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -1293,10 +1195,6 @@ function UserBubble({
     if (!el) return;
     const measure = () => setLong(el.scrollHeight > (parseFloat(getComputedStyle(el).lineHeight) || 26) * 8);
     measure();
-    // The wrap point moves with the width (window resize, sidebar toggle, phone
-    // rotation), so re-measure then — only on a width change, which is also what
-    // skips the observer's first callback, already covered by the measure above.
-    // `expanded` is untouched: a person's choice outlives a resize.
     let width = el.clientWidth;
     const ro = new ResizeObserver(() => {
       if (el.clientWidth === width) return;
@@ -1309,21 +1207,17 @@ function UserBubble({
 
   if (editing) {
     return (
-      <div className="group/msg flex animate-message-in justify-end px-4 md:px-6 py-4">
-        <div className="w-full max-w-[85%]">
+      <div className="flex justify-end px-4 py-3 md:px-6">
+        <div className="w-full max-w-[86%]">
           <MessageEditor
             chatId={chatId ?? ""}
             initialText={text}
             initialFiles={attachedFiles}
             onSave={(next, refs) => {
-              // Unchanged in both text and files → nothing to re-run. Re-running
-              // would branch the conversation and spend a turn to arrive at the
-              // same question.
-              const same = next === text && sameRefs(refs, attachedFiles);
-              if (!same) onEdit?.(messageId, next, refs);
-              closeEditor();
+              if (!(next === text && sameRefs(refs, attachedFiles))) onEdit?.(messageId, next, refs);
+              toggleEditor(false);
             }}
-            onCancel={closeEditor}
+            onCancel={() => toggleEditor(false)}
           />
         </div>
       </div>
@@ -1331,71 +1225,23 @@ function UserBubble({
   }
 
   const hasFiles = !!chatId && !!attachedFiles && attachedFiles.length > 0;
-
-  const menuItems: ActionItem[] = [
-    {
-      key: "copy",
-      icon: <Copy />,
-      label: tMsg("copy"),
-      hidden: !text,
-      onSelect: () => void copyToClipboard(text),
-    },
-    {
-      key: "edit",
-      icon: <Pencil />,
-      label: tMsg("edit"),
-      hidden: !onEdit || !text,
-      disabled: actionsDisabled,
-      onSelect: () => openEditor(),
-    },
-    {
-      key: "fork",
-      icon: <GitBranch />,
-      label: tMsg("fork"),
-      hidden: !onFork,
-      disabled: actionsDisabled,
-      onSelect: () => onFork?.(messageId),
-    },
+  const items: ActionItem[] = [
+    { key: "copy", icon: <Copy />, label: tMsg("copy"), hidden: !text, onSelect: () => void copyToClipboard(text) },
+    { key: "edit", icon: <Pencil />, label: tMsg("edit"), hidden: !onEdit || !text, disabled: actionsDisabled, onSelect: () => toggleEditor(true) },
+    { key: "fork", icon: <GitBranch />, label: tMsg("fork"), hidden: !onFork, disabled: actionsDisabled, onSelect: () => onFork?.(messageId) },
   ];
 
   return (
-    <div
-      // `enter === false` for a message that was already on screen as a queued
-      // ghost. The entrance animation starts from opacity 0, so replaying it
-      // there would dip the bubble 0.55 → 0 → 1 at the exact moment it is
-      // supposed to read as solidifying — a blink, not an arrival.
-      className={`group/msg flex justify-end px-4 md:px-6 pt-4 pb-5 pointer-coarse:pb-4 pointer-coarse:select-none ${enter === false ? "" : "animate-message-in"}`}
-      {...longPress}
-    >
-      <ActionMenu
-        open={menuOpen}
-        onOpenChange={setMenuOpen}
-        title={text ? text.slice(0, 120) : undefined}
-        ariaLabel={tMsg("actions")}
-        items={menuItems}
-        contentProps={{ align: "end", side: "bottom", className: "min-w-40" }}
-      >
-        <div className="relative flex max-w-[86%] flex-col items-end sm:max-w-[78%] lg:max-w-[65%] [-webkit-touch-callout:none]">
-          {/* Invisible anchor for the long-press menu. pointer-events-none so it
-              never opens on a normal tap — only the long-press (setMenuOpen). */}
-          <DropdownMenuTrigger
-            aria-hidden
-            tabIndex={-1}
-            nativeButton={false}
-            render={<span />}
-            className="pointer-events-none absolute right-2 bottom-1 size-0"
-          />
+    // `enter === false`: it was already on screen as a queued ghost, so it solidifies
+    // in place instead of replaying an entrance from opacity 0.
+    <div className={`group/msg flex flex-col items-end px-4 pt-3 pb-1.5 md:px-6 pointer-coarse:select-none ${enter === false ? "" : "animate-message-in"}`} {...longPress}>
+      <TurnActions items={items} label={tMsg("actions")} title={text ? text.slice(0, 120) : undefined} open={menuOpen} onOpenChange={setMenuOpen} side="end">
+        <div className="flex max-w-[86%] flex-col items-end">
           {hasFiles && <MessageAttachments chatId={chatId!} files={attachedFiles!} />}
-          {/* When the turn is files-only, the thumbnails are the content — skip the
-              empty "…" bubble. */}
           {(text || !hasFiles) && (
-            <div className="chat-prose inline-block max-w-full break-words rounded-card rounded-br-mark bg-bubble text-bubble-foreground px-[18px] py-3 text-left text-body leading-relaxed">
-              {/* The same renderer as a reply, so what the person typed in Markdown
-                  (a list, **bold**, a fence) reads the way they meant it. Hard breaks
-                  keep their Enter as a new line — see withHardBreaks. */}
-              {/* The `.reveal` grammar, stopped at six lines instead of zero: the
-                  child's min-height is the folded track (0fr resolves to it), and
-                  the fade at its foot says "there is more" without a word. */}
+            <Bubble from="me" className="chat-prose max-w-full break-words text-left">
+              {/* The same renderer as a reply, so typed Markdown reads as meant; hard
+                  breaks keep Enter as a new line. */}
               <div className={long ? "reveal" : undefined} data-shut={long && !expanded ? "" : undefined} style={long ? { opacity: 1 } : undefined}>
                 <div
                   ref={bodyRef}
@@ -1406,76 +1252,24 @@ function UserBubble({
                 </div>
               </div>
               {long && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="dense"
                   aria-expanded={expanded}
+                  className="-ml-3 mt-1 text-bubble-foreground hover:bg-bubble-foreground/10"
                   onClick={(e) => {
                     setExpanded((v) => !v);
                     anchorDisclosure({ reason: "trigger-press", trigger: e.currentTarget });
                   }}
-                  className="mt-1 text-meta text-bubble-foreground/75 underline decoration-current/40 underline-offset-[3px] transition-colors hover:text-bubble-foreground hover:decoration-current"
                 >
                   {expanded ? tMsg("collapse") : tMsg("expand")}
-                </button>
+                </Button>
               )}
-            </div>
+            </Bubble>
           )}
-          {/* With a mouse the row hangs in the bottom padding (absolute) so the
-              answer sits close under the question and hovering shifts nothing;
-              touch keeps it in flow, where the timestamp is permanent. */}
-          <div className="mt-1 flex items-center gap-1 pointer-fine:absolute pointer-fine:top-full pointer-fine:right-0 pointer-fine:z-10">
-            {/* Inline icons are the desktop (hover) affordance; touch uses the
-                long-press menu instead, so these stay hover-only. */}
-            {text && (
-              <span className="opacity-0 transition group-hover/msg:opacity-100 group-focus-within/msg:opacity-100">
-                <CopyButton text={text} />
-              </span>
-            )}
-            {onEdit && text && (
-              <span className="opacity-0 transition group-hover/msg:opacity-100 group-focus-within/msg:opacity-100">
-                <Hint label={tMsg("edit")}>
-                  <button
-                    type="button"
-                    onClick={(e) => openEditor(e.currentTarget)}
-                    disabled={actionsDisabled}
-                    className={ACTION_BTN}
-                  >
-                    <Pencil className="size-4" />
-                  </button>
-                </Hint>
-              </span>
-            )}
-            {onFork && (
-              <span className="opacity-0 transition group-hover/msg:opacity-100 group-focus-within/msg:opacity-100">
-                <ForkButton messageId={messageId} onFork={onFork} disabled={actionsDisabled} />
-              </span>
-            )}
-            <TimestampRow timestamp={timestamp} isTelegram={isTelegram} />
-            {/* Last in the row, so on a right-aligned bubble the switcher sits
-                flush with its edge — the only control visible at rest, it would
-                otherwise float mid-row with nothing beside it. */}
-            {onSwitchBranch && (
-              <BranchSwitcher index={siblingIndex} count={siblingCount} messageId={messageId} onSwitch={onSwitchBranch} disabled={actionsDisabled} />
-            )}
-          </div>
         </div>
-      </ActionMenu>
-    </div>
-  );
-}
-
-function TimestampRow({ timestamp, isTelegram }: { timestamp: string; isTelegram: boolean }) {
-  const t = useTranslations("chat.message");
-  return (
-    <div className="mt-1 flex items-center gap-1.5 text-caption text-muted-foreground sm:opacity-0 transition-opacity duration-200 sm:group-hover/msg:opacity-100">
-      {/* A status marker, not a control — so it carries its own role: the Hint
-          puts the label on the span, and a bare <svg> would expose nothing. */}
-      {isTelegram && (
-        <Hint label={t("viaTelegram")}>
-          <span role="img" className="inline-flex"><Send className="size-3" /></span>
-        </Hint>
-      )}
-      <span>{timestamp}</span>
+      </TurnActions>
+      {onSwitchBranch && <BranchSwitcher index={siblingIndex} count={siblingCount} messageId={messageId} onSwitch={onSwitchBranch} disabled={actionsDisabled} />}
     </div>
   );
 }
@@ -1485,48 +1279,34 @@ function TimestampRow({ timestamp, isTelegram }: { timestamp: string; isTelegram
 interface ChatMessageProps {
   message: UIMessage;
   isStreaming?: boolean;
-  /** The turn is waiting on its sandbox container being built — surfaced as a
-   *  dim footnote under the running step, since that step is what's blocked. */
+  /** The turn waits on its sandbox being built — a dim note under the running step. */
   sandboxPending?: boolean;
   chatId?: string;
   isAdmin?: boolean;
-  /** Provided only on the latest assistant reply — re-runs the same prompt. */
+  /** The main conversation: no progress in it (Components: "progress lives in the
+   *  branches panel and the branch header") — its runs of steps stay out of sight. */
+  main?: boolean;
+  /** Only on the latest reply — re-runs the same prompt. */
   onRegenerate?: () => void;
-  /** Provided on user messages — replaces the text and re-runs from there. */
   onEdit?: (messageId: string, newText: string, refs: FileRef[]) => void;
-  /** Flip between alternative versions of this message (edits/regenerations). */
   onSwitchBranch?: (messageId: string, direction: "prev" | "next") => void;
-  /** Fork the conversation from this message into a new chat. */
   onFork?: (messageId: string) => void;
-  /** A turn is streaming: edit/fork/branch/regenerate render disabled instead
-   *  of unmounting — icons that vanish and reappear read as the UI glitching. */
+  /** A turn is streaming: the actions render disabled rather than vanishing. */
   actionsDisabled?: boolean;
-  /** Sends a message as the user — used by manage cards' confirm/undo buttons,
-   *  so a config change is driven through the same chat turn (works in Telegram
-   *  too, where the agent still holds the confirm/undo token in its context). */
+  /** Sends a message as the person — a manage card's confirm/undo. */
   onSend?: (text: string) => void;
-  /** Reloads the chat's history — a card whose request is no longer current calls
-   *  it, so the card settles into how it really ended. */
+  /** Reloads the history — a card whose request is no longer current calls it. */
   onReload?: () => void;
-  /** False for a user message that the transcript already showed as a queued
-   *  ghost — suppresses the entrance animation so it solidifies in place
-   *  instead of blinking out and sliding back in. */
+  /** False for a message already drawn as a queued ghost: no entrance. */
   enter?: boolean;
-  /** Same sender as `onSend`, but provided only on the latest assistant reply, so
-   *  the "continue" button on a part-way failure can't be offered on a turn the
-   *  conversation has already moved past. */
+  /** Only on the latest reply: "continue" after a part-way stop. */
   onContinue?: (text: string) => void | Promise<boolean | void>;
-  /** Steers the composer has just sent for THIS turn but that no snapshot has come
-   *  back with yet. Drawn at the tail of the rail so the user's words appear the
-   *  instant they are sent; retired by id once `metadata.steers` carries them. */
+  /** Steers sent for THIS turn that no snapshot has carried back yet. */
   pendingSteers?: { id: string; text: string }[];
-  /** On a branch the agent started: its main conversation, linked from the brief. */
-  parentChatId?: string;
 }
 
-/** A compaction checkpoint in the transcript: a labelled divider where earlier
- *  history was collapsed into a summary. Click to expand the summary the model
- *  now sees in place of those turns — the full history above stays scrollable. */
+/** A compaction checkpoint (Carry "Довга розмова"): a "Раніше — коротко" pill that opens
+ *  what the model now keeps in place of the turns above. */
 function CompactionDivider({ summary, createdAt }: { summary: string; createdAt?: string | null }) {
   const t = useTranslations("chat.message");
   const locale = useLocale();
@@ -1534,37 +1314,24 @@ function CompactionDivider({ summary, createdAt }: { summary: string; createdAt?
   const anchorDisclosure = useDisclosureAnchor();
   const date = createdAt ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone }).format(new Date(createdAt)) : "";
   return (
-    <Collapsible className="my-4 px-4 md:px-6" onOpenChange={(_, d) => anchorDisclosure(d)}>
-      <div className="flex items-center gap-3 text-caption text-muted-foreground">
-        <div className="h-px min-w-6 flex-1 bg-border" />
-        <CollapsibleTrigger className="min-h-9 max-w-[75%] text-balance rounded-full bg-fill px-3.5 py-1.5 text-meta transition-colors hover:bg-fill-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none pointer-coarse:min-h-11">
-          {t("compacted")}
-        </CollapsibleTrigger>
-        <div className="h-px min-w-6 flex-1 bg-border" />
-      </div>
-      <CollapsibleContent className="mt-2 rounded-menu bg-card px-4 py-3 text-meta text-muted-foreground shadow-paper">
-        {date && <p className="mb-2 font-medium text-foreground">{t("compactedHeader", { date })}</p>}
-        {/* An aside, like a thought: `reasoning-prose` sets its headings at body size. */}
-        <div className="reasoning-prose">
-          <Markdown>{summary}</Markdown>
-        </div>
-        <p className="mt-2">{t("compactedKeeps")}</p>
+    <Collapsible className="my-4 flex flex-col items-center px-4 md:px-6" onOpenChange={(_, d) => anchorDisclosure(d)}>
+      <CollapsibleTrigger render={<Button variant="fill" size="dense" />} className="[&[data-panel-open]_svg]:rotate-180">
+        {t("compacted")}
+        <ChevronDown className="transition-transform" />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="mt-3 w-full">
+        <Card className="px-5 py-4 text-meta text-muted-foreground">
+          {date && <p className="mb-2 font-medium text-foreground">{t("compactedHeader", { date })}</p>}
+          <div className="reasoning-prose"><Markdown>{summary}</Markdown></div>
+          <p className="mt-2">{t("compactedKeeps")}</p>
+        </Card>
       </CollapsibleContent>
     </Collapsible>
   );
 }
 
-/**
- * A monitor run that deliberately said nothing: the automation checked, found
- * nothing worth the owner's attention, and ended without notifying anyone.
- *
- * Deliberately NOT a bubble. This row is a receipt that the check ran, and it has
- * to read as quieter than an answer even when it sits between two of them — so:
- * one muted line, no card, no badge colour. The full turn (every step the agent
- * took, then its one-line reply) folds behind it, because "nothing new" is a
- * verdict the person must be able to audit — a receipt without the work behind
- * it would read as "it did not check".
- */
+/** A monitor run that deliberately said nothing: one muted line, the whole run folded
+ *  behind it so "nothing new" can be audited. */
 function QuietRow({ reason, children }: { reason: string; children: ReactNode }) {
   const t = useTranslations("chat.message");
   const anchorDisclosure = useDisclosureAnchor();
@@ -1572,82 +1339,51 @@ function QuietRow({ reason, children }: { reason: string; children: ReactNode })
     <Collapsible className="animate-message-in" onOpenChange={(_, d) => anchorDisclosure(d)}>
       <CollapsibleTrigger
         aria-label={t("quiet.showRun")}
-        className="mx-4 my-2 flex w-[calc(100%-2rem)] items-baseline gap-2 rounded-chip text-left text-caption text-muted-foreground transition-colors hover:text-foreground md:mx-6 md:w-[calc(100%-3rem)]"
+        className="mx-4 my-1 flex min-h-11 w-[calc(100%-2rem)] items-center gap-2 rounded-row text-left text-caption text-muted-foreground hover:text-foreground md:mx-6 md:w-[calc(100%-3rem)]"
       >
-        <BellOff className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
-        <span className="shrink-0 text-muted-foreground">{t("quiet.title")}</span>
+        <BellOff className="size-4 shrink-0" aria-hidden />
+        <span className="shrink-0">{t("quiet.title")}</span>
         <span className="min-w-0 flex-1 truncate">{reason}</span>
       </CollapsibleTrigger>
-      {/* The whole turn — steps, files, the one-line reply, the (i) popover — exactly
-          as a spoken turn renders it. The fold hides it by default; it never drops it. */}
       <CollapsibleContent>{children}</CollapsibleContent>
     </Collapsible>
   );
 }
 
-/** Capka's notice that background tasks ended. Stored as a user-ROLE row (the agent
- *  needs a turn to answer), but nobody typed it — so one muted line, never a bubble
- *  the person "said". The agent's reply below it carries the substance. */
-function JobNoticeRow({ outcome, count }: { outcome: "done" | "lost" | "unwatched" | "branch"; count: number }) {
-  const t = useTranslations("chat.message.jobNotice");
-  return (
-    <div className="animate-message-in mx-4 my-2 flex items-baseline gap-2 text-caption text-muted-foreground md:mx-6">
-      <Clock className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
-      <span>{t(outcome, { count })}</span>
-    </div>
-  );
-}
-
-/** The brief a branch was started with: a quiet card, with the way back. */
-function BranchBrief({ message, parentChatId }: { message: UIMessage; parentChatId?: string }) {
-  const t = useTranslations("branches.brief");
+/** A branch's opening task: the first bubble, in plain words (Chat mockup). The agent
+ *  wrote it, so there is nothing to edit or fork; the header leads back. */
+function BranchBrief({ message }: { message: UIMessage }) {
   const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
   return (
-    <div className="animate-message-in px-4 py-4 md:px-6">
-      <div className="rounded-menu bg-card px-4 py-3 shadow-paper">
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <p className="text-meta font-medium text-muted-foreground">{t("title")}</p>
-          {parentChatId && (
-            <Link href={`/chat/${parentChatId}`} className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-meta font-medium text-foreground underline decoration-border underline-offset-2 outline-hidden transition-colors hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring">
-              {t("back")}
-              <ArrowRight aria-hidden className="size-4" />
-            </Link>
-          )}
-        </div>
-        <div className="chat-prose mt-1 break-words text-body leading-relaxed">
-          <Markdown>{withHardBreaks(text)}</Markdown>
-        </div>
-      </div>
+    <div className="animate-message-in flex justify-end px-4 pt-3 pb-1.5 md:px-6">
+      <Bubble from="me" className="chat-prose break-words">
+        <div className="chat-prose-flush"><Markdown>{withHardBreaks(text)}</Markdown></div>
+      </Bubble>
     </div>
   );
 }
 
-function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin, onRegenerate, onEdit, onSwitchBranch, onFork, actionsDisabled, onSend, onReload, onContinue, enter, pendingSteers }: ChatMessageProps) {
-  const locale = useLocale();
-  const timeZone = useTimeZone();
+function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin, main, onRegenerate, onEdit, onSwitchBranch, onFork, actionsDisabled, onSend, onReload, onContinue, enter, pendingSteers }: ChatMessageProps) {
   const t = useTranslations("chat.message");
-  const tTime = useTranslations("chat.time");
   const tErr = useTranslations("errors.llm");
   const tErrAdmin = useTranslations("errors.llmAdmin");
+  const tDetails = useTranslations("chat.details");
   const isUser = message.role === "user";
   const metadata = message.metadata as
     | { createdAt?: string | null; platform?: string | null; taskStatus?: string | null; error?: string | null; errorDetail?: string | null; errorCategory?: string | null; errorOwned?: boolean | null; siblingIndex?: number; siblingCount?: number; regenerable?: boolean; attachedFiles?: { name: string; type: string }[]; durationMs?: number; reasoningMs?: number; runningMs?: number; model?: string; usage?: { input: number; output: number; cached: number; cacheWrite?: number; reasoning?: number }; aux?: AuxRecord[]; llmCalls?: number; costUsd?: number; costSource?: "provider" | "catalog"; upstreamProvider?: string; hasGeneration?: boolean; touchedFiles?: string[]; citedSources?: { n: number; title: string; url: string }[]; compaction?: { summary: string; summarizedUpTo: string; tokensSaved?: number }; memoryWrites?: TurnWrite[]; steers?: { id: string; text: string; afterToolCallId: string | null }[]; wrapUp?: WrapUpReason }
     | undefined;
 
   const [createdAt] = useState(() => metadata?.createdAt ?? new Date().toISOString());
-  const timestamp = formatRelativeTime(createdAt, locale, timeZone, tTime);
-  const isTelegram = metadata?.platform === "telegram";
   const siblingIndex = metadata?.siblingIndex ?? 0;
   const siblingCount = metadata?.siblingCount ?? 1;
-  // Lines written per file, from the file tools' results — the `+N −M` under the
-  // artifact tiles. Keyed on the parts array, which the presenter rebuilds only
-  // when the message changes. Above the user-bubble return: hooks run on every
-  // path, and a user message simply has no tool parts to fold.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const longPress = useLongPress(() => { setMenuOpen(true); haptic("tap"); });
+  // Lines written per file (`+N −M` under a text file's card). Above the user return:
+  // hooks run on every path.
   const edits = useMemo(() => editStatsFromParts(message.parts.filter(isToolPart)), [message.parts]);
-  // The plan from the latest `update_plan` call (null when the turn never made
-  // one). `sawLive`: this row watched the turn run, so the live checklist above the
-  // answer is mounted and can fold away when it ends; a finished turn loaded from
-  // history only has the copy inside its "Worked for" spoiler.
+  // The plan from the latest `update_plan` call. `sawLive`: this row watched the turn
+  // run, so the live checklist is mounted and can fold away when it ends.
   const plan = isUser ? null : latestPlan(message.parts as { type: string; toolName?: string; input?: unknown }[], !!isStreaming);
   const [sawLive, setSawLive] = useState(!!isStreaming);
   if (isStreaming && !sawLive) setSawLive(true);
@@ -1657,13 +1393,10 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
       .filter((p): p is { type: "text"; text: string } => p.type === "text")
       .map((p) => p.text)
       .join("");
-
     return (
       <UserBubble
         text={text}
         messageId={message.id}
-        timestamp={timestamp}
-        isTelegram={isTelegram}
         siblingIndex={siblingIndex}
         siblingCount={siblingCount}
         chatId={chatId}
@@ -1677,9 +1410,8 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     );
   }
 
-  // Assistant — group consecutive parts: answer text stays on its own, while
-  // runs of reasoning + tool calls merge into one "activity" rail so thinking
-  // and actions read as a single timeline rather than two competing styles.
+  // Assistant — consecutive parts grouped: answer text on its own, runs of reasoning +
+  // tool calls merged into one rail.
   const parts = message.parts;
   type Group =
     | { kind: "text"; text: string }
@@ -1689,20 +1421,14 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     | { kind: "approval"; part: ToolPart }
     | { kind: "ask"; part: ToolPart };
   const groups: Group[] = [];
-  // A steer joins the rail that is being built, and opens one when there isn't a
-  // rail yet (a turn steered before it called anything still has to show the words).
+  // A steer joins the rail being built, or opens one.
   const pushSteer = (s: { id: string; text: string }) => {
     const last = groups[groups.length - 1];
     if (last?.kind === "activity") last.items.push({ kind: "steer", id: s.id, text: s.text });
     else groups.push({ kind: "activity", items: [{ kind: "steer", id: s.id, text: s.text }] });
   };
-  // Where each steer landed, keyed by the part it goes AFTER — `-1` for one that
-  // arrived before the turn had called anything, which opens the rail. The runner
-  // records the id of the tool call it followed rather than an index, because these
-  // `parts` are the presenter's (a call and its result folded into one) and not the
-  // ones it was counting (see ConsumedSteer). An anchor that isn't on screen — a
-  // live snapshot taken between a call being recorded and its part appearing —
-  // falls to the tail with the pending ones, which is where the turn is working.
+  // Where each steer landed, keyed by the part it goes AFTER (`-1`: before anything).
+  // An anchor not on screen yet falls to the tail with the pending ones.
   const persistedSteers = metadata?.steers ?? [];
   const liveSteers = (pendingSteers ?? []).filter((p) => !persistedSteers.some((s) => s.id === p.id));
   const steerAt = new Map<number, typeof persistedSteers>();
@@ -1715,69 +1441,48 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     const bucket = steerAt.get(at);
     if (bucket) bucket.push(s); else steerAt.set(at, [s]);
   }
+  // Text the agent says BEFORE it starts a branch ("I'll run this separately") is
+  // progress chatter: the branch link says it. Text after the call is kept.
+  const firstBranchAt = parts.findIndex((p) => isToolPart(p) && getToolName(p as ToolPart) === "start_branch");
   for (let pi = 0; pi < parts.length; pi++) {
     const part = parts[pi];
-    // Flushed at the TOP of the next iteration rather than the bottom of this one:
-    // the card branches below `continue`, and a steer after an approval card would
-    // otherwise be skipped.
+    // Flushed at the top of the next iteration: the card branches below `continue`.
     for (const s of steerAt.get(pi - 1) ?? []) pushSteer(s);
-    // The plan is drawn as its own checklist, never as a step on the rail.
     if (isToolPart(part) && getToolName(part as ToolPart) === PLAN_TOOL) continue;
-    // A `manage` call suspended for native approval (and its resolved states) is
-    // the user's one required action — it always renders as the prominent card.
+    // The user's one required action — always its own card.
     if (isToolPart(part) && isApprovalPart(part as ToolPart)) {
       groups.push({ kind: "approval", part: part as ToolPart });
       continue;
     }
-    // An `ask` call suspended for a human answer — the question card, likewise the
-    // user's one required action.
     if (isToolPart(part) && isAskPart(part as ToolPart)) {
       groups.push({ kind: "ask", part: part as ToolPart });
       continue;
     }
-    // A completed `manage` result that's a confirmation or an applied change
-    // escapes the quiet activity rail and renders as its own prominent card.
     if (isToolPart(part) && getToolName(part as ToolPart) === "manage" && isManageCard((part as ToolPart).output)) {
       groups.push({ kind: "manage", output: (part as ToolPart).output });
       continue;
     }
-    // A branch this turn started: its card, live, in place of the step.
+    // A branch this turn started: its inline link, live, in place of the step.
     const branch = isToolPart(part) && getToolName(part as ToolPart) === "start_branch" ? (part as ToolPart).output as { branchId?: string; title?: string } | undefined : undefined;
     if (branch?.branchId) {
       groups.push({ kind: "branch", branchId: branch.branchId, title: branch.title ?? "" });
       continue;
     }
     if (part.type === "text") {
+      if (pi < firstBranchAt) continue;
       // A tool call the model wrote out as text instead of making — see pseudo-tool-call.ts.
       const text = stripPseudoToolCalls((part as { text: string }).text, isKnownToolName);
-      // The same asymmetry the reasoning branch below documents, one part type
-      // over: a model that has nothing to say between two tool calls still emits
-      // a text part, and a bare "\n\n" is truthy. The block built for it draws a
-      // rule and a gap with nothing under them — and, worse, it SPLITS the rail,
-      // so one run of work reads as two spoilers with a hole between them. Ask
-      // what the markdown will actually render, the way `hasContent` in the
-      // runner and `msgText` in the panel already do.
-      // No continuation case to protect here, unlike reasoning: the runner folds
-      // a whole text run into ONE part, and two text groups render as separate
-      // blocks regardless, so a skipped break joins nothing that was apart.
+      // A bare "\n\n" between two tool calls is truthy and would split the rail.
       if (text.trim()) groups.push({ kind: "text", text });
     } else if (part.type === "reasoning") {
       const text = (part as { text: string }).text;
-      // Raw provider reasoning is English third-person machinery — admin-only. A
-      // regular user's rail carries the tool steps; the panel's working indicator
-      // already covers the stretch while the model thinks.
+      // Raw provider reasoning is admin-only machinery.
       if (!isAdmin || !text) continue;
       const last = groups[groups.length - 1];
       const lastItem = last?.kind === "activity" ? last.items[last.items.length - 1] : undefined;
-      // Continuing a thought that is already on the rail: append the text as-is.
-      // A bare "\n\n" part here is the paragraph break between two halves of one
-      // thought, and dropping it would run the halves together.
+      // Continuing a thought: append as-is (a bare "\n\n" is its paragraph break).
       if (lastItem?.kind === "reasoning") { lastItem.text += text; continue; }
-      // OPENING a new one is the asymmetric case: models emit a bare "\n"/"\n\n"
-      // reasoning part between tool calls, and a row built for it renders as an
-      // empty lightbulb node — a gap in the rail with nothing to read. Ask what
-      // will actually be displayed (`cleanReasoning`), not whether the raw
-      // string is truthy.
+      // Opening one: only if something would actually display.
       if (!hasVisibleReasoning(text)) continue;
       if (last?.kind === "activity") last.items.push({ kind: "reasoning", text });
       else groups.push({ kind: "activity", items: [{ kind: "reasoning", text }] });
@@ -1787,27 +1492,27 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
       else groups.push({ kind: "activity", items: [{ kind: "tool", part: part as ToolPart }] });
     }
   }
-  // After the last part the reply recorded — and, with no parts at all, the `-1`
-  // bucket, so a turn steered before it did anything still shows the words.
   for (const s of steerAt.get(parts.length - 1) ?? []) pushSteer(s);
   for (const s of strandedSteers) pushSteer(s);
   for (const s of liveSteers) pushSteer(s);
+  // The main conversation keeps only the answer: what the agent said on its way
+  // through tool calls ("let me check…") goes when an answer came after them.
+  if (main) {
+    const lastWork = groups.findLastIndex((g) => g.kind === "activity");
+    if (groups.some((g, i) => g.kind === "text" && i > lastWork)) {
+      for (let i = lastWork - 1; i >= 0; i--) if (groups[i].kind === "text") groups.splice(i, 1);
+    }
+  }
 
   const lastTextIdx = groups.reduce((acc, g, i) => g.kind === "text" ? i : acc, -1);
   const lastIdx = groups.length - 1;
   const firstActivityIdx = groups.findIndex((g) => g.kind === "activity");
   const lastActivityIdx = groups.reduce((acc, g, i) => g.kind === "activity" ? i : acc, -1);
-  // What the turn wrote to memory, once the turn is over — rows named mid-stream could
-  // still be superseded by the turn itself. Listed on the LAST rail, the one nearest the
-  // answer, as the turn's closing actions.
+  // What the turn wrote to memory, once it is over — listed on the LAST rail.
   const memoryWrites = !isStreaming && metadata?.memoryWrites?.length ? metadata.memoryWrites : undefined;
 
-  // Every numbered source this turn's search results produced, plus the
-  // resolved snapshot finalize persisted (`metadata.citedSources`) — numbers
-  // are unique across the BRANCH, so a reply may cite a source a previous
-  // turn's search minted, and only the snapshot carries those here. Own parts
-  // win on a collision (they carry snippet/date; the snapshot is lean).
-  // The footer lists only the cited subset.
+  // Every numbered source the turn's searches produced, plus the persisted snapshot
+  // (numbers are unique across the branch). The footer lists only the cited ones.
   const turnSources: NumberedSource[] = [];
   for (const part of parts) {
     if (!isToolPart(part)) continue;
@@ -1822,10 +1527,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     : [];
   const ordinals = new Map(groupByUrl(cited).map((r, i) => [r.source.url, i + 1]));
 
-  // A turn that finished "completed" with nothing to read. Runs since the runner
-  // learnt to fail these (no_reply) never land here; older rows still do, and a
-  // bare "Worked for 21s" header with no answer under it reads as a hang. Shown
-  // as the same notice a failed turn gets, so it offers Continue too.
+  // A turn that "completed" with nothing to read reads as a hang: same notice as a failure.
   const noReply =
     !isStreaming &&
     metadata?.taskStatus === "completed" &&
@@ -1834,207 +1536,149 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     ? metadata.errorCategory ?? ""
     : noReply ? (groups.length ? "no_reply_partial" : "no_reply") : null;
 
-  // An assistant turn that's still warming up (no parts yet) renders nothing —
-  // the single "working…" indicator in the panel owns that state. Rendering an
-  // empty padded bubble here would just shove the indicator down a notch the
-  // moment the row is created, then again when the first step replaces it.
-  if (!isUser && groups.length === 0 && !plan && isStreaming && metadata?.taskStatus !== "failed") {
+  // Still warming up: the panel's one "working…" row owns that state.
+  if (groups.length === 0 && !plan && isStreaming && metadata?.taskStatus !== "failed") {
     return null;
   }
 
-  return (
-    // `--table-bleed` is this element's own horizontal padding — the list in
-    // chat-panel has none, so it is the full distance from an answer's text to
-    // the screen edge. A markdown table's scroll strip pulls itself out by exactly
-    // that (globals.css) so it runs edge to edge on a phone. Zeroed from md up,
-    // where the column is centred and that margin is deliberate empty space.
-    <div className="group/msg px-4 md:px-6 py-4 [--table-bleed:1rem] md:[--table-bleed:0px]">
-      <CitationOrdinals.Provider value={ordinals}>
-      <div className="max-w-none">
-        {/* While the turn runs the plan sits above everything it is producing; when
-            it ends this folds shut (the `.reveal` grid-rows grammar) and the plan
-            lives on inside the first "Worked for" spoiler instead. */}
-        {plan && sawLive && (
-          <div className="reveal" data-shut={isStreaming ? undefined : ""} inert={!isStreaming}>
-            <div>
-              <div className="pb-2">
-                <PlanChecklist steps={plan} live />
-              </div>
-            </div>
-          </div>
-        )}
-        {groups.length > 0 ? (
-          groups.map((g, gi) => {
-            // Each part settles in on mount (message-in) — new steps and text
-            // surface live as they stream. Calm opacity+4px, never the cinematic
-            // blur-rise: this block re-mounts as an answer grows, so blur here
-            // would strobe on the hottest surface in the app.
-            if (g.kind === "text") {
-              const afterActivity = gi > 0 && groups[gi - 1].kind !== "text";
-              return (
-                <div key={gi} data-scroll-anchor="text" className={`animate-message-in ${afterActivity ? "mt-4" : gi > 0 ? "mt-3" : ""}`}>
-                  {/* `touchedFiles` belongs to the whole turn, not to one text
-                      block, so it hangs off the LAST one — where the eye already
-                      is when the answer ends. */}
-                  <TextContent
-                    text={g.text}
-                    isStreaming={isStreaming && gi === lastTextIdx}
-                    chatId={chatId}
-                    touched={gi === lastTextIdx ? metadata?.touchedFiles : undefined}
-                    editStats={gi === lastTextIdx ? edits : undefined}
-                    tail={gi === lastTextIdx}
-                    sources={turnSources.length ? turnSources : undefined}
-                  />
-                </div>
-              );
-            }
-            if (g.kind === "approval") {
-              return <ApprovalCard key={gi} messageId={message.id} toolCallId={g.part.toolCallId} toolName={getToolName(g.part)} input={g.part.input} state={g.part.state} approval={g.part.approval} output={g.part.output} errorText={g.part.errorText} onSend={onSend} onReload={onReload} />;
-            }
-            if (g.kind === "ask") {
-              // An `elicit:` toolCallId marks a block-and-poll MCP elicitation — the
-              // answer routes to the row writer, not a suspended tool call.
-              const kind = g.part.toolCallId?.startsWith("elicit:") ? "elicitation" : "ask";
-              // A failed turn whose last thing is this answer never went on from it.
-              const stopped = metadata?.taskStatus === "failed" && gi === groups.length - 1;
-              return <AskCard key={gi} messageId={message.id} toolCallId={g.part.toolCallId} form={g.part.askForm!} value={g.part.askValue} state={g.part.state} kind={kind} stopped={stopped} onReload={onReload} />;
-            }
-            if (g.kind === "manage") {
-              return <ManageCard key={gi} output={g.output} onSend={onSend} chatId={chatId} />;
-            }
-            if (g.kind === "branch") {
-              return <BranchCard key={gi} branchId={g.branchId} title={g.title} live={isStreaming} />;
-            }
-            // No wrapper blur-rise here — the spoiler header animates itself in,
-            // and on expand each rail row surfaces with .animate-step-in.
-            return (
-              <div key={gi} data-scroll-anchor="activity" className={gi > 0 ? "mt-1.5" : ""}>
-                <ActivityGroup
-                  items={g.items}
-                  isStreaming={isStreaming && gi === lastIdx}
-                  // Only the FIRST run of a turn gets a duration. `reasoningMs`
-                  // measures start → first answer token, a span that is already
-                  // over by the time a later run (a tool call after the answer
-                  // began) starts — so printing it on every group repeated the
-                  // same number down the message. Later runs show their action
-                  // count, which is genuinely theirs.
-                  timing={gi === firstActivityIdx ? { measuredMs: metadata?.reasoningMs, startedMsAgo: metadata?.runningMs } : undefined}
-                  writes={gi === lastActivityIdx ? memoryWrites : undefined}
-                  plan={gi === firstActivityIdx && !isStreaming ? plan ?? undefined : undefined}
-                  chatId={chatId}
-                  isAdmin={isAdmin}
-                  sandboxPending={sandboxPending}
-                />
-              </div>
-            );
-          })
-        ) : isStreaming || failure != null ? null : (
-          <span className="text-muted-foreground text-meta">
-            {metadata?.taskStatus === "cancelled" ? t("cancelled") : "…"}
-          </span>
-        )}
-        {cited.length > 0 && !isStreaming && <CitedSourcesFooter list={cited} />}
-        {failure != null && (
-          <ErrorNotice
-            message={
-              failure && LOCALIZED_ERROR_CATEGORIES.has(failure)
-                ? isAdmin && tErrAdmin.has(failure) ? tErrAdmin(failure) : tErr(failure)
-                : metadata?.error || t("genericError")
-            }
-            detail={metadata?.errorDetail || undefined}
-            isAdmin={isAdmin}
-            ownsResource={metadata?.errorOwned ?? undefined}
-            // Every one of these means "the reply stops mid-way but stands" — the
-            // notice offers Continue instead of the retry advice a real failure gets.
-            partial={PARTIAL_ERROR_CATEGORIES.has(failure)}
-            // A deleted project is not a failure to redo: nothing to retry until the
-            // deletion finishes, then a new message just works.
-            calm={failure === "project_deleted"}
-            onContinue={onContinue}
-          />
-        )}
-        {/* The reply was written with its tools withdrawn — out of steps, time or tool
-            output — so the work behind it may be unfinished. Not a failure: the same
-            part-way notice and Continue a cut-off turn gets, with which limit fired
-            behind the admin-only details rather than in the sentence. */}
-        {failure == null && !isStreaming && metadata?.wrapUp && (
-          <ErrorNotice
-            message={t("wrapUp")}
-            detail={t(`wrapUpDetail.${metadata.wrapUp}`)}
-            isAdmin={isAdmin}
-            partial
-            onContinue={onContinue}
-          />
-        )}
-        {/* A turn that wrote memory but shows no rail to list it on (its tool parts are
-            not in the transcript) still owes the person the visible half of the write:
-            a rail with no steps, whose header is only the count and which opens onto
-            the rows. */}
-        {memoryWrites && lastActivityIdx < 0 && (
-          <div className="mt-1.5"><ActivityGroup items={[]} writes={memoryWrites} chatId={chatId} /></div>
-        )}
-        {!isStreaming && (() => {
-          const copyText = groups.filter((g) => g.kind === "text").map((g) => g.text).join("\n\n").trim();
+  const steps = parts.filter(isToolPart).length;
+  const copyText = groups.filter((g) => g.kind === "text").map((g) => g.text).join("\n\n").trim();
+  const details: TurnDetails = { durationMs: metadata?.durationMs, model: metadata?.model, usage: metadata?.usage, aux: metadata?.aux, llmCalls: metadata?.llmCalls, costUsd: metadata?.costUsd, costSource: metadata?.costSource, upstreamProvider: metadata?.upstreamProvider, hasGeneration: metadata?.hasGeneration, messageId: message.id };
+  const items: ActionItem[] = [
+    { key: "copy", icon: <Copy />, label: t("copy"), hidden: !copyText, onSelect: () => void copyToClipboard(copyText) },
+    { key: "regenerate", icon: <RotateCcw />, label: t("regenerate"), hidden: !onRegenerate || metadata?.regenerable === false || metadata?.errorCategory === "project_deleted", disabled: actionsDisabled, onSelect: () => onRegenerate?.() },
+    { key: "fork", icon: <GitBranch />, label: t("fork"), hidden: !onFork, disabled: actionsDisabled, onSelect: () => onFork?.(message.id) },
+    { key: "details", icon: <Info />, label: tDetails("show"), hidden: !hasDetails(details), onSelect: () => setDetailsOpen(true) },
+  ];
+
+  const body = (
+    <CitationOrdinals.Provider value={ordinals}>
+      {/* While the turn runs the plan sits above what it produces; when it ends it
+          folds shut and lives on inside the first "Worked for" spoiler. */}
+      {plan && sawLive && (
+        <div className="reveal" data-shut={isStreaming ? undefined : ""} inert={!isStreaming}>
+          <div><div className="pb-2"><PlanChecklist steps={plan} live /></div></div>
+        </div>
+      )}
+      {groups.map((g, gi) => {
+        if (g.kind === "text") {
           return (
-            // Arrives one `--settle` after the turn ends, not with it. This row
-            // mounts in the same frame as the reasoning spoiler collapsing and the
-            // produced-file tiles landing, and appearing mid-collapse is what made
-            // the end of a turn read as a pile-up. Geometry first, trim after.
-            // `--i:2` is that settle expressed as two cascade steps (120ms); the
-            // old `[animation-delay:var(--settle)]` utility never applied — an
-            // unlayered `animation` shorthand out-ranks it (see globals.css).
-            <div className="animate-fade-up [--i:2] mt-1 flex items-center gap-1">
-              {onSwitchBranch && (
-                <BranchSwitcher index={siblingIndex} count={siblingCount} messageId={message.id} onSwitch={onSwitchBranch} disabled={actionsDisabled} />
-              )}
-              {copyText && <CopyButton text={copyText} />}
-              {onRegenerate && metadata?.regenerable !== false && metadata?.errorCategory !== "project_deleted" && (
-                <Hint label={t("regenerate")}>
-                  <button
-                    type="button"
-                    onClick={onRegenerate}
-                    disabled={actionsDisabled}
-                    className={ACTION_BTN}
-                  >
-                    <RotateCcw className="size-4" />
-                  </button>
-                </Hint>
-              )}
-              {onFork && <ForkButton messageId={message.id} onFork={onFork} disabled={actionsDisabled} />}
-              <MessageDetails
-                details={{ durationMs: metadata?.durationMs, model: metadata?.model, usage: metadata?.usage, aux: metadata?.aux, llmCalls: metadata?.llmCalls, costUsd: metadata?.costUsd, costSource: metadata?.costSource, upstreamProvider: metadata?.upstreamProvider, hasGeneration: metadata?.hasGeneration, messageId: message.id }}
-                createdAt={createdAt}
-                isAdmin={isAdmin}
-                steps={parts.filter(isToolPart).length}
+            <div key={gi} data-scroll-anchor="text" className={`animate-message-in ${gi > 0 ? "mt-1.5" : ""}`}>
+              {/* `touchedFiles` belongs to the whole turn, so it hangs off the LAST text. */}
+              <TextContent
+                text={g.text}
+                isStreaming={isStreaming && gi === lastTextIdx}
+                chatId={chatId}
+                touched={gi === lastTextIdx ? metadata?.touchedFiles : undefined}
+                editStats={gi === lastTextIdx ? edits : undefined}
+                tail={gi === lastTextIdx}
+                sources={turnSources.length ? turnSources : undefined}
               />
-              <TimestampRow timestamp={timestamp} isTelegram={isTelegram} />
             </div>
           );
-        })()}
-      </div>
-      </CitationOrdinals.Provider>
+        }
+        if (g.kind === "approval") {
+          return <ApprovalCard key={gi} messageId={message.id} toolCallId={g.part.toolCallId} toolName={getToolName(g.part)} input={g.part.input} state={g.part.state} approval={g.part.approval} output={g.part.output} errorText={g.part.errorText} onSend={onSend} onReload={onReload} />;
+        }
+        if (g.kind === "ask") {
+          // `elicit:` marks a block-and-poll MCP elicitation: the answer goes to the row writer.
+          const kind = g.part.toolCallId?.startsWith("elicit:") ? "elicitation" : "ask";
+          const stopped = metadata?.taskStatus === "failed" && gi === groups.length - 1;
+          return <AskCard key={gi} messageId={message.id} toolCallId={g.part.toolCallId} form={g.part.askForm!} value={g.part.askValue} state={g.part.state} kind={kind} stopped={stopped} onReload={onReload} />;
+        }
+        if (g.kind === "manage") return <ManageCard key={gi} output={g.output} onSend={onSend} chatId={chatId} />;
+        if (g.kind === "branch") return <BranchCard key={gi} branchId={g.branchId} title={g.title} live={isStreaming} />;
+        // In the main conversation a run of steps is not shown — unless it carries what
+        // the turn saved to memory, whose undo must stay in sight.
+        if (main && !(gi === lastActivityIdx && memoryWrites)) return null;
+        return (
+          <div key={gi} data-scroll-anchor="activity" className={gi > 0 ? "mt-1.5" : ""}>
+            <ActivityGroup
+              items={g.items}
+              isStreaming={isStreaming && gi === lastIdx}
+              // Only the FIRST run gets a duration (`reasoningMs` is start → first
+              // answer token); later runs show their own count.
+              timing={gi === firstActivityIdx ? { measuredMs: metadata?.reasoningMs, startedMsAgo: metadata?.runningMs } : undefined}
+              writes={gi === lastActivityIdx ? memoryWrites : undefined}
+              plan={gi === firstActivityIdx && !isStreaming ? plan ?? undefined : undefined}
+              chatId={chatId}
+              isAdmin={isAdmin}
+              sandboxPending={sandboxPending}
+            />
+          </div>
+        );
+      })}
+      {groups.length === 0 && !isStreaming && failure == null && (
+        <span className="text-meta text-muted-foreground">{metadata?.taskStatus === "cancelled" ? t("cancelled") : "…"}</span>
+      )}
+      {cited.length > 0 && !isStreaming && <CitedSourcesFooter list={cited} />}
+      {failure != null && (
+        <ErrorNotice
+          message={
+            failure && LOCALIZED_ERROR_CATEGORIES.has(failure)
+              ? isAdmin && tErrAdmin.has(failure) ? tErrAdmin(failure) : tErr(failure)
+              : metadata?.error || t("genericError")
+          }
+          detail={metadata?.errorDetail || undefined}
+          isAdmin={isAdmin}
+          ownsResource={metadata?.errorOwned ?? undefined}
+          // The reply stops mid-way but stands: carry on, never regenerate over it.
+          partial={PARTIAL_ERROR_CATEGORIES.has(failure)}
+          // A deleted project: nothing to redo.
+          calm={failure === "project_deleted"}
+          step={steps}
+          onContinue={onContinue}
+          onRetry={metadata?.regenerable === false ? undefined : onRegenerate}
+        />
+      )}
+      {/* Written with its tools withdrawn (out of steps, time or tool output): the same
+          part-way notice and Continue, the limit behind the admin details. */}
+      {failure == null && !isStreaming && metadata?.wrapUp && (
+        <ErrorNotice message={t("wrapUp")} detail={t(`wrapUpDetail.${metadata.wrapUp}`)} isAdmin={isAdmin} partial onContinue={onContinue} />
+      )}
+      {/* Memory written with no rail to list it on still owes the visible half. */}
+      {memoryWrites && lastActivityIdx < 0 && (
+        <div className="mt-1.5"><ActivityGroup items={[]} writes={memoryWrites} chatId={chatId} /></div>
+      )}
+    </CitationOrdinals.Provider>
+  );
+
+  return (
+    // `--table-bleed`: this row's own padding, which a table's scroll strip pulls out by
+    // on a phone so it runs edge to edge.
+    <div className="group/msg px-4 pt-1.5 pb-3 md:px-6 [--table-bleed:1rem] md:[--table-bleed:0px] pointer-coarse:select-none" {...(isStreaming ? {} : longPress)}>
+      {isStreaming ? body : (
+        <TurnActions
+          items={items}
+          label={t("actions")}
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          side="start"
+          extra={onSwitchBranch && <BranchSwitcher index={siblingIndex} count={siblingCount} messageId={message.id} onSwitch={onSwitchBranch} disabled={actionsDisabled} />}
+        >
+          <div className="flex w-full min-w-0 max-w-[82%] flex-col max-sm:max-w-full">{body}</div>
+        </TurnActions>
+      )}
+      {!isStreaming && hasDetails(details) && (
+        <MessageDetails open={detailsOpen} onOpenChange={setDetailsOpen} details={details} createdAt={createdAt} isAdmin={isAdmin} steps={steps} viaTelegram={metadata?.platform === "telegram"} />
+      )}
     </div>
   );
 }
 
-// Memoized: with stable message identities (state changes only mutate the one
-// streaming message), keystrokes in the input and tokens for OTHER messages no
-// longer re-render the whole history.
-// Checkpoint rows render as a transcript divider, not a bubble. Branching here —
-// in the memo wrapper, which calls no hooks itself — keeps ChatMessageImpl free
-// of a conditional return sitting between hook calls (rules-of-hooks).
+/** Capka's own notice turns ("[Automatic notice from Capka — …]", a job or branch that
+ *  ended) are stored as user-role rows so the agent can answer them, but nobody said
+ *  them: they are never drawn. The agent's answer below carries the substance. */
+const NOTICE_PREFIX = "[Automatic notice from Capka";
+
+// Memoized: a keystroke or another message's token does not re-render the history.
+// Rows of a different kind branch here, in the hook-free wrapper.
 export const ChatMessage = memo(function ChatMessage(props: ChatMessageProps) {
-  const rowMeta = props.message.metadata as { createdAt?: string | null; compaction?: { summary: string }; quiet?: { reason: string }; jobNotice?: { outcome: "done" | "lost" | "unwatched" | "branch"; count: number }; platform?: string } | undefined;
+  const rowMeta = props.message.metadata as { compaction?: { summary: string }; quiet?: { reason: string }; jobNotice?: unknown; platform?: string; createdAt?: string | null } | undefined;
   if (rowMeta?.compaction) return <CompactionDivider summary={rowMeta.compaction.summary} createdAt={rowMeta.createdAt} />;
-  if (rowMeta?.jobNotice) return <JobNoticeRow outcome={rowMeta.jobNotice.outcome} count={rowMeta.jobNotice.count} />;
-  // A branch's opening brief, written by the main conversation's agent: not the
-  // person's words, so not their bubble, and nothing to edit or fork.
-  if (rowMeta?.platform === "branch" && props.message.role === "user") {
-    return <BranchBrief message={props.message} parentChatId={props.parentChatId} />;
-  }
-  // Same branch point as a checkpoint, and for the same reason: a quiet run is
-  // not an assistant bubble with a flag on it, it is a different row. `quiet` is
-  // only ever written at finalize, so a still-streaming turn never lands here.
+  if (rowMeta?.jobNotice || rowMeta?.platform === "job") return null;
+  if (props.message.role === "user" && props.message.parts.some((p) => p.type === "text" && p.text.trimStart().startsWith(NOTICE_PREFIX))) return null;
+  if (rowMeta?.platform === "branch" && props.message.role === "user") return <BranchBrief message={props.message} />;
   if (rowMeta?.quiet) {
     return (
       <QuietRow reason={rowMeta.quiet.reason}>

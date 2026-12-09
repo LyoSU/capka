@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Loader2, Lock, Minus, Plus } from "lucide-react";
+import { Lock, Minus, Plus } from "lucide-react";
 import { TextLayer, type PDFDocumentLoadingTask, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { openPdf, outlineSections, type PdfSection } from "./pdf-load";
 import { usePublishSections } from "../reader-sections";
+import { Button, IconButton } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
+import { ViewerLoading } from "../reader/load";
 import { cn } from "@/lib/utils";
 import styles from "./pdf-document.module.css";
 
@@ -285,45 +287,33 @@ export default function PdfDocument({ data, selectionBar }: {
   if (failure)
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-        {failure === "password" && <Lock className="h-8 w-8 text-muted-foreground/30" aria-hidden />}
-        <p className="max-w-xs text-meta text-muted-foreground">{failure === "password" ? t("pdfPassword") : t("loadError")}</p>
+        {failure === "password" && <Lock className="size-8 text-faint" aria-hidden />}
+        <p className="max-w-xs text-ui text-muted-foreground">{failure === "password" ? t("pdfPassword") : t("loadError")}</p>
       </div>
     );
 
   const total = sizes.length;
-  const btn =
-    "flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-fill hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
   return (
     <div className="relative h-full">
-      {/* Page and zoom float over the pages, like the image viewer's: a strip
-          across the top would be a second header under the reader's bar. */}
+      {/* Page and zoom float over the pages, above the safe area: a strip across the
+          top would be a second header under the reader's bar. */}
       <div className="glass absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full p-1">
         {total > 0 && (
-          <span className="px-3 text-caption tabular-nums whitespace-nowrap text-muted-foreground" aria-label={t("pdfPage", { current, total })}>
+          <span className="whitespace-nowrap px-3 text-caption tabular-nums text-muted-foreground" aria-label={t("pdfPage", { current, total })}>
             {current} / {total}
           </span>
         )}
-        <Hint label={t("zoomOut")} side="top">
-          <button type="button" className={btn} onClick={() => step(-1)} disabled={!doc || zoom <= ZOOMS[0]}>
-            <Minus className="size-4" />
-          </button>
-        </Hint>
-        <Hint label={t("zoomFit")} side="top">
-          <button
-            type="button"
-            onClick={() => zoomTo(1)}
-            disabled={!doc}
-            className="h-11 min-w-12 rounded-full px-2 text-caption tabular-nums text-muted-foreground transition-colors hover:bg-fill hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+        <IconButton label={t("zoomOut")} onClick={() => step(-1)} disabled={!doc || zoom <= ZOOMS[0]}>
+          <Minus />
+        </IconButton>
+        <Hint label={t("zoomFit")}>
+          <Button variant="ghost" className="min-w-12 px-2 text-caption tabular-nums text-muted-foreground" onClick={() => zoomTo(1)} disabled={!doc}>
             {Math.round(zoom * 100)}%
-          </button>
+          </Button>
         </Hint>
-        <Hint label={t("zoomIn")} side="top">
-          <button type="button" className={btn} onClick={() => step(1)} disabled={!doc || zoom >= ZOOMS[ZOOMS.length - 1]}>
-            <Plus className="size-4" />
-          </button>
-        </Hint>
+        <IconButton label={t("zoomIn")} onClick={() => step(1)} disabled={!doc || zoom >= ZOOMS[ZOOMS.length - 1]}>
+          <Plus />
+        </IconButton>
       </div>
       <div
         ref={scrollerRef}
@@ -333,9 +323,7 @@ export default function PdfDocument({ data, selectionBar }: {
         className="h-full overflow-auto overscroll-contain outline-none [touch-action:pan-x_pan-y]"
       >
         {!doc || !scale ? (
-          <div className="flex h-full items-center justify-center">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground/40 motion-reduce:animate-none" />
-          </div>
+          <ViewerLoading />
         ) : (
           <div ref={contentRef} className="mx-auto flex w-max min-w-full flex-col items-center" style={{ gap: PAD, padding: PAD, paddingBottom: 72 }} data-preview-text="">
             {sizes.map(([w, h], i) => (
@@ -460,7 +448,7 @@ function PdfPage({ doc, index, scale, width, height, near, register, onSize }: {
     <div
       ref={setBox}
       data-page={index}
-      className={cn(styles.page, "relative shrink-0 bg-white shadow-paper dark:brightness-[.92]", !drawn && "animate-pulse motion-reduce:animate-none")}
+      className={cn(styles.page, "relative shrink-0 bg-white ring-1 ring-border dark:brightness-[.92]", !drawn && "animate-pulse motion-reduce:animate-none")}
       style={{ width: Math.floor(width * scale), height: Math.floor(height * scale), "--total-scale-factor": scale } as React.CSSProperties}
     >
       <div ref={hostRef} className="absolute inset-0" />

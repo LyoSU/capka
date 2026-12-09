@@ -40,14 +40,15 @@ function ShellNav({
 function ShellNavItem({
   href,
   active,
+  replace,
   className,
   children,
   ...props
-}: { href?: string; active?: boolean } & React.ComponentProps<"button">) {
+}: { href?: string; active?: boolean; replace?: boolean } & React.ComponentProps<"button">) {
   return (
     <Row
       active={active}
-      render={href ? <Link href={href} /> : undefined}
+      render={href ? <Link href={href} replace={replace} /> : undefined}
       className={cn("max-md:w-auto max-md:shrink-0 max-md:rounded-full max-md:px-4", className)}
       {...props}
     >
@@ -66,22 +67,30 @@ function SheetShell({
   open,
   onOpenChange,
   title,
+  back,
   nav,
   children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** The current section's name: the dialog's title and the page heading. */
-  title: string
+  title: React.ReactNode
+  /** Optional control before the title (the phone's way back to the section list). */
+  back?: React.ReactNode
   /** A ShellNav. */
   nav: React.ReactNode
   children: React.ReactNode
 }) {
+  const popup = React.useRef<HTMLDivElement>(null)
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Backdrop className={scrim} />
         <DialogPrimitive.Popup
+          // Opened by a pointer or by loading the URL, focus rests on the sheet itself
+          // rather than ringing its first nav row; a keyboard open keeps the default.
+          initialFocus={(type) => (type === "keyboard" ? true : popup.current)}
+          ref={popup}
           className={cn(
             modal,
             "max-w-[920px] overflow-hidden p-2.5 md:h-[min(640px,calc(100dvh-2rem))] md:flex-row max-md:inset-2 max-md:max-h-none max-md:w-auto max-md:translate-x-0 max-md:translate-y-0"
@@ -90,10 +99,11 @@ function SheetShell({
           {nav}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4.5 pt-4.5 pr-4.5 pb-3.5 pl-3.5">
             <div className="flex items-center gap-3">
+              {back}
               <DialogPrimitive.Title className="min-w-0 flex-1 truncate text-page font-semibold">{title}</DialogPrimitive.Title>
               <DialogCloseButton className="static shrink-0" />
             </div>
-            <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-1 pb-2">{children}</div>
+            <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-1 pb-2 [&>*]:shrink-0">{children}</div>
           </div>
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
@@ -124,7 +134,7 @@ function WindowShell({
   badge?: React.ReactNode
   nav: React.ReactNode
   /** The current section's heading. */
-  title: string
+  title: React.ReactNode
   note?: string
   children: React.ReactNode
 }) {

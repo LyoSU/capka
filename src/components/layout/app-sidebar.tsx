@@ -2,20 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useCallback, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
-import {
-  Settings,
-  Archive,
-  LogOut,
-  Search,
-  ChevronsUpDown,
-  Monitor,
-  Sun,
-  Moon,
-  MessageCircle,
-  Rows2,
-} from "lucide-react";
+import { LogOut, Monitor, Moon, MoreHorizontal, MessageCircle, Rows2, Search, Settings, ShieldCheck, Sun } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { RESIZE_HANDLE_CLASS, shouldExpand, useResizableWidth } from "@/hooks/use-resizable-width";
 import {
@@ -23,7 +12,6 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupContent,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -31,8 +19,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { buttonVariants } from "@/components/ui/button";
-import { Hint } from "@/components/ui/tooltip";
+import { IconButton } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,7 +27,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -49,94 +35,130 @@ import {
 import { ClawMark } from "@/components/brand/claw-mark";
 import { useTheme } from "@/components/providers";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
-import { ProjectsNav } from "@/components/projects/projects-nav";
-import { cn } from "@/lib/utils";
-import { useShortcutLabel } from "@/hooks/use-shortcut-label";
+import { useIsAdmin } from "@/hooks/use-is-admin";
+import { Hint } from "@/components/ui/tooltip";
 import { branchState, useBranchList } from "@/hooks/use-branch-list";
+import { NavMark, ProjectsNav } from "@/components/projects/projects-nav";
+import { cn } from "@/lib/utils";
 
-// Up-to-two-letter monogram for the avatar fallback when a user has no photo.
 const subscribeNever = () => () => {};
+const openPalette = () => window.dispatchEvent(new Event("open-command-palette"));
+const THEMES = [["system", Monitor], ["light", Sun], ["dark", Moon]] as const;
 
+/** Up to two letters for the avatar when a person has no photo. */
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase();
+  return parts.length ? (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase() : "?";
 }
 
-export function AppSidebar() {
-  const pathname = usePathname();
-  const router = useRouter();
+/** The person's own menu at the foot of the nav: settings, the admin window for
+ *  admins, theme, sign out. */
+function AccountMenu() {
   const t = useTranslations("nav");
   const tTheme = useTranslations("theme");
-  const { toggleSidebar, state: sidebarState, setOpen: setSidebarOpen, setOpenMobile, openMobile, isMobile } = useSidebar();
-  // The nav's expanded width is the reader's to set: chat titles are the one
-  // thing in here that has no natural length, and a fixed 18rem truncates most
-  // of them. 14–28rem, remembered per browser. Bounds in px because the drag
-  // arrives in px; they are 14rem / 18rem / 28rem at the root font size.
+  const router = useRouter();
+  const isAdmin = useIsAdmin();
+  const { theme, setTheme } = useTheme();
+  const { data: session } = authClient.useSession();
+  // The session can be cached on the client before the server knew it: read it
+  // only once hydrated, or the name mismatches the server HTML.
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
+  const user = hydrated ? session?.user : undefined;
+  const name = user?.name || user?.email || t("account");
+  const ThemeIcon = THEMES.find(([k]) => k === theme)?.[1] ?? Monitor;
+
+  return (
+    <DropdownMenu>
+      <SidebarMenuButton render={<DropdownMenuTrigger />} aria-label={t("account")} tooltip={name} className="data-popup-open:bg-fill-strong">
+        <span className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-fill text-caption font-semibold text-foreground group-data-[collapsible=icon]:-m-1">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {user?.image ? <img src={user.image} alt="" className="size-full object-cover" /> : initials(name)}
+        </span>
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        <MoreHorizontal className="text-faint" />
+      </SidebarMenuButton>
+      <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-60">
+        <DropdownMenuItem render={<Link href="/settings" />}>
+          <Settings />
+          {t("settings")}
+        </DropdownMenuItem>
+        {isAdmin && (
+          <DropdownMenuItem render={<Link href="/admin" />}>
+            <ShieldCheck />
+            {t("admin")}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <ThemeIcon />
+            {t("theme")}
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-44">
+            <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as (typeof THEMES)[number][0])}>
+              {THEMES.map(([key, Icon]) => (
+                <DropdownMenuRadioItem key={key} value={key}>
+                  <Icon />
+                  {tTheme(key)}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          onClick={async () => {
+            await authClient.signOut();
+            router.push("/login");
+          }}
+        >
+          <LogOut />
+          {t("signOut")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The app's navigation (Main): one glass panel — the conversation and its
+ *  branches on top, projects as channels below, the person at the foot. Collapses
+ *  to an icon rail (⌘B); on a phone it is a glass sheet. */
+export function AppSidebar() {
+  const pathname = usePathname();
+  const t = useTranslations("nav");
+  const { toggleSidebar, state, setOpen: setSidebarOpen, setOpenMobile, openMobile, isMobile } = useSidebar();
+  const collapsed = state === "collapsed";
+  // The nav's width is the reader's to set (long channel names): 14–28rem,
+  // remembered per browser. Shoving it well past the minimum collapses it.
   const sidebarResize = useResizableWidth({
     storageKey: "capka.layout.sidebar",
-    defaultWidth: 288,
+    defaultWidth: 272,
     min: 224,
     maxWidth: () => 448,
     label: t("resizeSidebar"),
     direction: 1,
-    // Shoving the handle well past 14rem means "get this out of my way", so it
-    // collapses to the icon rail — the same state ⌘B and the header button give.
     onCollapse: () => setSidebarOpen(false),
   });
-  // Where a pull on the collapsed rail's edge started, or null when none is in
-  // flight. A ref, not state: nothing renders differently until it opens.
+  // Where a pull on the collapsed rail's edge started, or null.
   const pullFrom = useRef<number | null>(null);
-  const { theme, setTheme } = useTheme();
-  const shortcut = useShortcutLabel();
-  const { data: session } = authClient.useSession();
-  const signOut = useCallback(async () => {
-    await authClient.signOut();
-    router.push("/login");
-  }, [router]);
-  // The only list state the nav still needs: does any branch, or the person's own
-  // main conversation, wait on them.
   const { chats, mains } = useBranchList();
   const needsYou = chats.filter((c) => branchState(c) === "needs_you").length;
   const mainNeedsYou = mains.some((m) => !m.projectId && branchState(m) === "needs_you");
-  const tb = useTranslations("branches");
+  const tb = useTranslations("branches.status");
 
-  // On mobile the sidebar is a full-screen sheet; once the user navigates it must
-  // get out of the way.
-  useEffect(() => {
-    setOpenMobile(false);
-  }, [pathname, setOpenMobile]);
-
-  // Full-screen on mobile → the Back gesture should close the nav, not navigate.
+  // On a phone the nav is a sheet: navigating, or Back, puts it away.
+  useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
   useBackDismiss(isMobile && openMobile, () => setOpenMobile(false));
-
-  // The session can already be cached on the client when it hydrates, while the
-  // server rendered without it: read it only once hydrated, or the name and its
-  // initials mismatch the server HTML.
-  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
-  const user = hydrated ? session?.user : undefined;
-  const displayName = user?.name || user?.email || t("account");
-  const avatarUrl = user?.image;
 
   return (
     <Sidebar variant="floating" collapsible="icon" width={`${sidebarResize.width}px`} resizing={sidebarResize.dragging}>
-      {/* The handle hangs off the floating panel and sits in the middle of the
-          12px gap between the panel and the page: an 8px strip 2px past the
-          panel's edge, so its hairline lands 6px out. Absolute, off the panel
-          itself — glass's backdrop-filter makes the panel the containing block
-          even for `fixed`, so a viewport offset would not land where it says. */}
-      {sidebarState === "expanded" ? (
-        <div
-          {...sidebarResize.handleProps}
-          className={cn(RESIZE_HANDLE_CLASS, "absolute inset-y-0 -right-2.5")}
-        />
+      {/* The handle hangs off the panel into the 12px gap beside it. Absolute on
+          the panel: glass's backdrop-filter makes the panel the containing block. */}
+      {!collapsed ? (
+        <div {...sidebarResize.handleProps} className={cn(RESIZE_HANDLE_CLASS, "absolute inset-y-0 -right-2.5")} />
       ) : (
-        /* Collapsed, the same edge carries the way back. There is no width to
-           drag here — the icon rail's width is a state — so this is not a
-           separator but a control: pull it right and the nav returns. A drag that
-           closes something the user then cannot drag open is half a gesture, and
-           the pull threshold is the same overshoot that shut it. Click and Enter
-           do it too, for anyone who would rather not drag at all. */
+        /* Collapsed, the same edge brings the nav back: pull it, click it, or press
+           Enter on it. */
         <div
           role="button"
           tabIndex={0}
@@ -157,8 +179,6 @@ export function AppSidebar() {
             const from = pullFrom.current;
             pullFrom.current = null;
             e.currentTarget.releasePointerCapture?.(e.pointerId);
-            // A press that went nowhere is a click, and a click on the edge of a
-            // shut panel means the same thing as pulling it.
             if (from !== null && Math.abs(e.clientX - from) < 4) setSidebarOpen(true);
           }}
           onKeyDown={(e) => {
@@ -170,188 +190,63 @@ export function AppSidebar() {
           className={cn(RESIZE_HANDLE_CLASS, "absolute inset-y-0 -right-2.5")}
         />
       )}
-      <SidebarHeader className="p-2">
-        <div className="flex items-center justify-between group-data-[collapsible=icon]:justify-center">
-          <div className="flex items-center gap-2">
-            <Hint label={sidebarState === "collapsed" && t("expandSidebar")} side="right">
-              {/* A button only while it does something: expanded, it is the brand
-                  mark and stays out of the tab order. */}
-              <button
-                type="button"
-                aria-label={sidebarState === "collapsed" ? t("expandSidebar") : "Capka"}
-                tabIndex={sidebarState === "collapsed" ? undefined : -1}
-                onClick={sidebarState === "collapsed" ? toggleSidebar : undefined}
-                className={cn("shrink-0 rounded-chip transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card", sidebarState === "collapsed" && "hover:opacity-70 cursor-pointer")}
-              >
-                <span className="flex size-8 items-center justify-center rounded-chip bg-primary text-primary-foreground">
-                  <ClawMark className="size-4" />
-                </span>
-              </button>
-            </Hint>
-            <span className="text-body font-semibold group-data-[collapsible=icon]:hidden">Capka</span>
-          </div>
-          {/* Search is an icon here, where ChatGPT and Grok keep it, and it opens
-              the ⌘K palette: one search, one place. The bordered field this
-              replaced was the loudest thing in the panel, louder than the active
-              chat, for a control most people reach by keyboard. */}
-          <div className="flex items-center gap-0.5 group-data-[collapsible=icon]:hidden">
-            <Hint label={`${t("search")} · ${shortcut("K")}`}>
-              <button
-                type="button"
-                aria-label={t("search")}
-                onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
-                className={cn(buttonVariants({ variant: "ghost", size: "icon-dense" }), "text-muted-foreground hover:bg-fill hover:text-foreground")}
-              >
-                <Search className="size-5" strokeWidth={1.7} />
-              </button>
-            </Hint>
-            <SidebarTrigger className="text-muted-foreground hover:bg-fill hover:text-foreground [&_svg]:stroke-[1.7]" />
-          </div>
+
+      <SidebarHeader className={cn("flex-row items-center gap-2.5 pt-3 pr-2 pl-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2", isMobile && "pr-14")}>
+        {/* The mark is the way back open from the rail; expanded it is only the brand.
+            On a phone the sheet's own close sits top-right, so search moves in. */}
+        {collapsed ? (
+          <IconButton label={t("expandSidebar")} onClick={toggleSidebar} className="bg-primary text-primary-foreground hover:bg-primary">
+            <ClawMark className="size-4" />
+          </IconButton>
+        ) : (
+          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-chip bg-primary text-primary-foreground">
+            <ClawMark className="size-4" />
+          </span>
+        )}
+        <span className="flex-1 text-read font-semibold group-data-[collapsible=icon]:hidden">Capka</span>
+        <div className="flex items-center group-data-[collapsible=icon]:hidden">
+          <Hint label={t("search")} keys={["mod", "K"]}>
+            <IconButton label={t("search")} hint={false} onClick={openPalette}>
+              <Search />
+            </IconButton>
+          </Hint>
+          {!isMobile && <SidebarTrigger className="size-control" />}
         </div>
       </SidebarHeader>
 
       <SidebarContent>
-        {/* The two places a person works: their conversation, and the branches it
-            spun off. Ink rather than muted, as in the design — these are the
-            panel's destinations, not a list to skim. They stay in the icon rail. */}
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-1">
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip={t("conversation")}
-                  className="text-foreground"
-                  data-active={pathname === "/" || undefined}
-                  render={<Link href="/" />}
-                >
-                  <MessageCircle />
-                  <span className="min-w-0 flex-1 truncate">{t("conversation")}</span>
-                  {mainNeedsYou && (
-                    <span
-                      role="img"
-                      aria-label={tb("status.needsYou")}
-                      className="size-2 shrink-0 rounded-full bg-state-need group-data-active/menu-button:bg-primary-foreground group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:right-2 group-data-[collapsible=icon]:top-2"
-                    />
-                  )}
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip={t("branches")}
-                  className="text-foreground"
-                  data-active={pathname.startsWith("/branches") || pathname.startsWith("/chat") || undefined}
-                  render={<Link href="/branches" />}
-                >
-                  <Rows2 />
-                  <span className="min-w-0 flex-1 truncate">{t("branches")}</span>
-                  {needsYou > 0 && (
-                    <span
-                      role="img"
-                      aria-label={t("branchesNeedYou", { count: needsYou })}
-                      className="size-2 shrink-0 rounded-full bg-state-need group-data-active/menu-button:bg-primary-foreground group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:right-2 group-data-[collapsible=icon]:top-2"
-                    />
-                  )}
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
+        <SidebarGroup className="pb-0">
+          <SidebarMenu className="gap-1">
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip={t("conversation")} data-active={pathname === "/" || undefined} render={<Link href="/" />}>
+                <MessageCircle />
+                <span className="min-w-0 flex-1 truncate">{t("conversation")}</span>
+                <NavMark need={mainNeedsYou} label={tb("needsYou")} />
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip={t("branches")}
+                // A branch's own page is inside "Branches".
+                data-active={pathname.startsWith("/branches") || pathname.startsWith("/chat/") || undefined}
+                render={<Link href="/branches" />}
+              >
+                <Rows2 />
+                <span className="min-w-0 flex-1 truncate">{t("branches")}</span>
+                <NavMark need={needsYou > 0} label={t("branchesNeedYou", { count: needsYou })} />
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
         </SidebarGroup>
-
-        {/* Hidden, not unmounted, in the icon rail: SidebarContent keeps its
-            `flex-1` so the footer stays at the bottom. */}
-        <div className="contents group-data-[collapsible=icon]:hidden">
-          <ProjectsNav />
-        </div>
+        <ProjectsNav />
       </SidebarContent>
 
-      <SidebarFooter className="p-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={t("account")}
-            className={cn(
-              "flex h-11 w-full items-center gap-3 rounded-row px-3 text-left outline-none transition-colors motion-reduce:transition-none",
-              "hover:bg-fill focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-fill-strong",
-              "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
-            )}
-          >
-            <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-fill text-caption font-medium text-foreground">
-              {avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatarUrl} alt="" className="size-full object-cover" />
-              ) : (
-                initials(displayName)
-              )}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-ui font-medium group-data-[collapsible=icon]:hidden">
-              {displayName}
-            </span>
-            <ChevronsUpDown className="size-5 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" strokeWidth={1.7} />
-          </DropdownMenuTrigger>
-
-          <DropdownMenuContent
-            side="top"
-            align="start"
-            sideOffset={8}
-            className="w-56"
-          >
-            <DropdownMenuItem
-              onClick={() => window.dispatchEvent(new Event("open-command-palette"))}
-            >
-              <Search />
-              {t("search")}
-              <DropdownMenuShortcut>{shortcut("K")}</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            {/* No Projects link here: the sidebar has a Projects section two
-                inches up, with the same "all projects" link inside it. */}
-            <DropdownMenuItem render={<Link href="/chat/archived" />}>
-              <Archive />
-              {t("archived")}
-            </DropdownMenuItem>
-
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                {theme === "light" ? (
-                  <Sun />
-                ) : theme === "dark" ? (
-                  <Moon />
-                ) : (
-                  <Monitor />
-                )}
-                {t("theme")}
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-44">
-                <DropdownMenuRadioGroup
-                  value={theme}
-                  onValueChange={(value) => setTheme(value as "light" | "dark" | "system")}
-                >
-                  <DropdownMenuRadioItem value="system">
-                    <Monitor />
-                    {tTheme("system")}
-                  </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="light">
-                    <Sun />
-                    {tTheme("light")}
-                  </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="dark">
-                    <Moon />
-                    {tTheme("dark")}
-                  </DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-
-            <DropdownMenuSeparator />
-
-            <DropdownMenuItem render={<Link href="/settings" />}>
-              <Settings />
-              {t("settings")}
-            </DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onClick={signOut}>
-              <LogOut />
-              {t("signOut")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+      <SidebarFooter className="p-2.5">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <AccountMenu />
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   );

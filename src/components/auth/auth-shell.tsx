@@ -1,71 +1,96 @@
-"use client";
-
 import type { ReactNode } from "react";
-import { Github } from "lucide-react";
+import { Github, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ClawMark } from "@/components/brand/claw-mark";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 const REPO_URL = "https://github.com/LyoSU/capka";
 
+const TONE = {
+  need: "bg-state-need-surface text-state-need",
+  err: "bg-state-need-surface text-state-err",
+  neutral: "bg-fill text-muted-foreground",
+} as const;
+
 /**
- * The first-run / sign-in chrome: a calm claw monogram far behind, an opaque
- * centered card with the brand mark, a plain title, and a soft entrance morph.
- * Shared by login, register, and (in spirit) the setup wizard so every
- * pre-app surface reads as one product.
+ * Every surface before the app: sign-in, sign-up, first-run setup, the pending
+ * and suspended stops. The mark and the name over one centred paper sheet, the
+ * same sheet the States board draws: an optional 44px tinted tile, a page title,
+ * one calm sentence, then the form or the way forward. No server-only code and no
+ * hooks beyond translations, so a client form and a server page can both use it.
  */
 export function AuthShell({
   title,
   description,
+  icon: Icon,
+  tone = "neutral",
   children,
   footer,
 }: {
   title: string;
   description?: ReactNode;
-  children: ReactNode;
+  /** A state tile above the title (pending, suspended); forms go without one. */
+  icon?: LucideIcon;
+  tone?: keyof typeof TONE;
+  children?: ReactNode;
   footer?: ReactNode;
 }) {
   const t = useTranslations("settings.general");
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-background">
-      <ClawMark className="pointer-events-none absolute left-1/2 top-1/2 h-[165vmin] w-[165vmin] -translate-x-1/2 -translate-y-1/2 text-foreground opacity-[0.03]" />
-
-      <div className="relative flex min-h-dvh items-center justify-center px-5 py-12">
-        <div className="animate-card-morph w-full max-w-md rounded-panel bg-card p-7 shadow-float sm:p-8">
-          <div className="flex flex-col items-center gap-3 text-center">
-            <span className="flex size-16 items-center justify-center rounded-card bg-primary text-primary-foreground shadow-sm">
-              <ClawMark animated className="size-9" />
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10">
+      <p className="flex items-center gap-2.5 text-title font-semibold">
+        <span aria-hidden className="grid size-control place-items-center rounded-row bg-primary text-primary-foreground">
+          <ClawMark animated className="size-6" />
+        </span>
+        Capka
+      </p>
+      <section className="flex w-full max-w-md flex-col gap-6 rounded-dialog bg-card p-6 shadow-paper sm:p-8">
+        <header className="flex flex-col gap-1.5">
+          {Icon && (
+            <span aria-hidden className={cn("mb-2.5 grid size-control place-items-center rounded-row", TONE[tone])}>
+              <Icon className="size-5" strokeWidth={1.7} />
             </span>
-            <span className="text-meta font-medium text-muted-foreground">Capka</span>
-          </div>
+          )}
+          <h1 className="text-page font-semibold text-balance">{title}</h1>
+          {description && <p className="text-body text-pretty text-muted-foreground">{description}</p>}
+        </header>
+        {children}
+      </section>
+      {footer && <div className="text-center text-ui text-muted-foreground">{footer}</div>}
+      <a
+        href={REPO_URL}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex min-h-control items-center gap-2 text-meta text-muted-foreground hover:text-foreground"
+      >
+        <Github className="size-4" aria-hidden />
+        {t("openSourceShort")}
+      </a>
+    </main>
+  );
+}
 
-          <div className="animate-blur-rise mt-7 space-y-6">
-            <div className="space-y-1.5">
-              <h1 className="text-page font-semibold text-balance">{title}</h1>
-              {description && (
-                <p className="text-meta leading-relaxed text-muted-foreground text-pretty">{description}</p>
-              )}
-            </div>
-            {children}
-          </div>
-
-          {footer && <div className="mt-6 text-center text-meta text-muted-foreground">{footer}</div>}
-
-          {/* Open-source attribution — shown on every pre-app surface (login,
-              register, pending) since AuthShell wraps them all. */}
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-            // Full-strength muted, not /70: at 12px the dimmed variant composited
-            // to roughly 3:1 on the card in both themes, under the 4.5:1 that text
-            // this small needs. Hover already carries the emphasis.
-            className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-1.5 text-caption text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <Github className="size-3.5" />
-            {t("openSourceShort")}
-          </a>
-        </div>
-      </div>
+/** A labelled field: 14px label over the 44px input, an optional hint under it. */
+export function AuthField({ id, label, hint, children }: { id?: string; label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {hint && <p className="text-meta text-pretty text-muted-foreground">{hint}</p>}
     </div>
   );
 }
+
+/** The inline sentence a form answers with when it is refused — on screen until the
+ *  next try, never a toast that fades while the person is still reading the fields. */
+export function AuthError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} role="alert" className="text-ui text-state-err">
+      {children}
+    </p>
+  );
+}
+
+/** A link written inline in a footer sentence. */
+export const inlineLink = "font-medium text-foreground underline underline-offset-4";

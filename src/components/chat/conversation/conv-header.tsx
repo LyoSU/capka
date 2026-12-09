@@ -1,0 +1,104 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { ChevronDown, ChevronLeft, Download } from "lucide-react";
+import { Button, IconButton } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
+import { StatusPill, type State } from "@/components/ui/status-pill";
+import { useSidebar } from "@/components/ui/sidebar";
+import { ChannelMark } from "@/components/projects/channel";
+import { ChatMenuButton } from "@/components/chat/chat-menu-button";
+import { FilesButton } from "@/components/chat/files-button";
+import type { useFolderSync } from "@/components/chat/use-folder-sync";
+
+/**
+ * The glass bar over a conversation (Chat, Project, Phone mockups). A branch reads
+ * "‹ Name ● state": back to its conversation, the name (its menu), the state. A
+ * project's conversation wears its channel: colour, name, files. The personal main
+ * has no name to show on a wide screen, only its files. On a phone a main swaps the
+ * bar for the channel pill and "Conversation / Branches".
+ */
+export function ConvHeader({ chatId, title, projectId, projectName, main, branch, state, folderSync }: {
+  chatId: string;
+  title?: string | null;
+  projectId?: string;
+  projectName?: string;
+  main?: boolean;
+  /** A branch: where "back" leads. */
+  branch?: string;
+  /** A branch's state, said in its header. */
+  state?: State | null;
+  folderSync: ReturnType<typeof useFolderSync>;
+}) {
+  const t = useTranslations("conversation.header");
+  const tStatus = useTranslations("branches.status");
+  const router = useRouter();
+  const { setOpenMobile } = useSidebar();
+  const files = <FilesButton chatId={chatId} projectId={projectId} folderSync={folderSync} />;
+  const name = projectName ?? t("personal");
+  const bar = "glass pointer-events-auto flex min-h-bar min-w-0 items-center gap-1 rounded-bar px-1.5";
+
+  if (main) {
+    return (
+      <>
+        {/* Phone: channel pill (opens the channel list) + the two views. */}
+        <div className="pointer-events-auto flex w-full items-center gap-2 md:hidden">
+          <Button variant="glass" className="max-w-44 shrink-0 gap-2 px-3" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
+            {projectId && <ChannelMark projectId={projectId} />}
+            <span className="truncate">{name}</span>
+            <ChevronDown className="size-3.5 text-faint" />
+          </Button>
+          <Segmented
+            variant="glass"
+            label={t("views")}
+            className="flex-1"
+            value="conv"
+            onChange={(k) => { if (k === "branches") router.push(projectId ? `/branches?project=${projectId}` : "/branches"); }}
+            options={[{ key: "conv", label: t("conversation") }, { key: "branches", label: t("branches") }]}
+          />
+        </div>
+        {projectId ? (
+          <div className={`${bar} w-full pl-3.5 max-md:hidden`}>
+            <ChannelMark projectId={projectId} size="md" />
+            <h1 className="min-w-0 flex-1 truncate px-1.5 text-read font-semibold">{projectName}</h1>
+            {files}
+            <IconButton variant="ghost" label={t("export")} onClick={() => window.open(`/api/chats/${chatId}/export?format=markdown`, "_blank")}>
+              <Download />
+            </IconButton>
+          </div>
+        ) : (
+          // The personal main says nothing at the top (Main mockup): only its files
+          // and the export, at the right, and only a pill when there is something.
+          <div className={`${bar} ml-auto max-md:hidden`}>
+            {files}
+            <IconButton variant="ghost" label={t("export")} onClick={() => window.open(`/api/chats/${chatId}/export?format=markdown`, "_blank")}>
+              <Download />
+            </IconButton>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className={`${bar} mx-auto w-full max-w-3xl lg:max-w-4xl`}>
+      {branch ? (
+        <IconButton variant="ghost" label={t("back")} onClick={() => router.push(branch)}>
+          <ChevronLeft />
+        </IconButton>
+      ) : (
+        <IconButton variant="ghost" label={t("switchChannel")} className="md:hidden" onClick={() => setOpenMobile(true)}>
+          <ChevronLeft />
+        </IconButton>
+      )}
+      <div className="flex min-w-0 flex-1"><ChatMenuButton chatId={chatId} initialTitle={title} /></div>
+      {state && (
+        <StatusPill state={state} className="max-sm:px-2.5">
+          <span className="max-sm:sr-only">{tStatus(state === "need" ? "needsYou" : state === "err" ? "failed" : state === "work" ? "working" : "done")}</span>
+        </StatusPill>
+      )}
+      {files}
+    </div>
+  );
+}

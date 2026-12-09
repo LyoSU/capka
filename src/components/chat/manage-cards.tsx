@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Check, Undo2, AlertTriangle, SlidersHorizontal, ShieldQuestion, ExternalLink, Stethoscope, Plug, Trash2, Power, Loader2, RefreshCw, ArrowUpRight, FilePen, FolderPlus } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { haptic } from "@/lib/haptics";
 import { FOLDER_MAX_FILES, FOLDER_MAX_TOTAL_MB } from "@/lib/folder-bridge/filter";
 import { formatSize } from "@/lib/constants";
@@ -220,8 +222,9 @@ function Diff({ before, after }: { before: string; after: string }) {
   );
 }
 
+/** The paper every card here sits on (Components: "Погодження"). */
 function CardShell({ children }: { children: React.ReactNode }) {
-  return <div className="animate-blur-rise my-3 rounded-menu bg-card p-4 shadow-paper">{children}</div>;
+  return <Card className="animate-blur-rise my-2 w-full max-w-md p-4">{children}</Card>;
 }
 
 type T = ReturnType<typeof useTranslations>;
@@ -541,9 +544,9 @@ export function ApprovalCard({
           <div className="mt-2 text-meta text-muted-foreground">{ta("prompt", { tool: gatedToolLabel(toolName, input) })}</div>
           {/* The skill's only argument IS the label, so a details fold would repeat it. */}
           {toolName !== "skill" && <GatedArgsFold input={input} label={ta("showArgs")} />}
-          <div className="mt-3 flex gap-2">
-            <Button size="default" onClick={() => decide(true)} disabled={submitting}>{ta("allow")}</Button>
-            <Button size="default" variant="ghost" onClick={() => decide(false)} disabled={submitting}>{ta("decline")}</Button>
+          <div className="mt-4 grid grid-cols-[1fr_2fr] gap-2">
+            <Button variant="fill" onClick={() => decide(false)} disabled={submitting}>{ta("decline")}</Button>
+            <Button onClick={() => decide(true)} disabled={submitting}>{ta("allow")}</Button>
           </div>
         </>
       )}
@@ -583,9 +586,9 @@ export function ApprovalCard({
               <Loader2 className="size-3.5 animate-spin" />{t("checking")}
             </div>
           )}
-          <div className="mt-3 flex gap-2">
-            <Button size="default" onClick={() => decide(true)} disabled={submitting}>{t("apply")}</Button>
-            <Button size="default" variant="ghost" onClick={() => decide(false)} disabled={submitting}>{t("cancel")}</Button>
+          <div className="mt-4 grid grid-cols-[1fr_2fr] gap-2">
+            <Button variant="fill" onClick={() => decide(false)} disabled={submitting}>{t("cancel")}</Button>
+            <Button onClick={() => decide(true)} disabled={submitting}>{t("apply")}</Button>
           </div>
         </>
       )}
@@ -713,20 +716,16 @@ function ChoiceCard({ o, t, onSend }: { o: ManageOutput; t: T; onSend?: (text: s
         {options.map((op) => {
           const active = op.value === value;
           return (
-            <button
+            <Button
               key={op.value}
-              type="button"
+              variant={active ? "solid" : "fill"}
+              size="dense"
               disabled={active || !onSend}
               aria-pressed={active}
               onClick={() => { haptic("tap"); onSend?.(t("setInstruction", { title, value: op.label })); }}
-              className={
-                active
-                  ? "rounded-full border border-primary bg-primary/10 px-3 py-1 text-meta font-medium text-primary"
-                  : "rounded-full border border-border px-3 py-1 text-meta text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground disabled:opacity-50"
-              }
             >
               {op.label}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -799,7 +798,7 @@ export function ManageCard({ output, onSend, chatId }: { output: unknown; onSend
           {t("debugTitle")}: {itemTitle}
         </div>
         <div className="mt-2 text-meta">
-          <span className="rounded-full bg-fill px-2 py-0.5 text-caption font-medium text-muted-foreground">{o.data.state}</span>
+          <Badge>{o.data.state}</Badge>
         </div>
         {o.data.detail && <div className="mt-2 text-meta text-muted-foreground">{o.data.detail}</div>}
         {o.data.hint && <div className="mt-1 text-meta text-muted-foreground">{o.data.hint}</div>}

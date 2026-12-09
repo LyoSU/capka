@@ -5,8 +5,9 @@ import { ChatImage } from "./chat-image";
 import { useTranslations } from "next-intl";
 import { visit, SKIP } from "unist-util-visit";
 import type { Root, RootContent } from "mdast";
-import { usePreview, useFileStatus, type PreviewFile } from "./file-preview";
-import { fileKind, previewKind } from "@/lib/file-kinds";
+import { useFileStatus, type PreviewFile } from "./files/file-status";
+import { usePreview } from "./files/preview-context";
+import { fileKind } from "@/lib/file-kinds";
 import { freshWorkspacePathRe, isSafeWorkspaceRel, workspaceRelFromHref } from "@/lib/chat/artifacts";
 import { CitationChip } from "./sources";
 import type { NumberedSource } from "@/lib/mcp/search-normalize";
@@ -58,19 +59,29 @@ export function remarkWorkspacePaths() {
   };
 }
 
-/** Inline pill for a workspace file the model named: type icon + file name,
- *  opening Quick Look (or downloading non-previewable kinds) on click. A path the
- *  model named but never created is greyed out and inert (see useFileStatus). */
 /**
  * Whether the reply the chips sit in is still being written. Published as context
  * rather than closed over by `makeWorkspaceComponents`: Streamdown's memo does not
  * compare `components`, so a factory re-run on the streaming flag could only reach
- * the renderer by remounting it — a full re-parse and re-highlight of the whole
- * message at the very moment the reader's eye is on its last line. A context value
- * changes without the tree changing.
+ * the renderer by remounting it — a full re-parse of the whole message at the very
+ * moment the reader's eye is on its last line. A context value changes without the
+ * tree changing.
  */
 export const LiveContext = createContext(false);
 
+/** Every file the reply around `el` names — its chips and its cards, in reading
+ *  order — so the reader pages through the reply's set, not one file alone. */
+function replySet(el: HTMLElement, file: PreviewFile): { files: PreviewFile[]; index: number } {
+  const reply = el.closest("[data-msg-id]") ?? el.parentElement;
+  const paths = [...new Set([...(reply?.querySelectorAll<HTMLElement>("[data-workspace-file]") ?? [])].map((n) => n.dataset.workspaceFile!))];
+  const files = paths.map((path) => ({ path, name: path.split("/").pop() || path, chatId: file.chatId }));
+  const index = paths.indexOf(file.path);
+  return index >= 0 ? { files, index } : { files: [file], index: 0 };
+}
+
+/** A workspace file the model named, as a fill pill in the prose: type glyph and
+ *  name, opening the reader. A path the model named but never created is struck
+ *  through and inert (see useFileStatus). */
 function WorkspacePathChip({ rel, chatId }: { rel: string; chatId: string }) {
   const live = useContext(LiveContext);
   const { open } = usePreview();
@@ -78,43 +89,34 @@ function WorkspacePathChip({ rel, chatId }: { rel: string; chatId: string }) {
   const name = rel.split("/").pop() || rel;
   const { Icon, color } = fileKind(name);
   const file: PreviewFile = { path: rel, name, chatId };
-  // Verify once the reply is final (live=false); while streaming stay optimistic.
+  // Verify once the reply is final; while streaming stay optimistic.
   const missing = useFileStatus(file, !live) === "gone";
-  const cls =
-    "mx-0.5 inline-flex max-w-full items-center gap-1 rounded-chip border border-border bg-fill/50 px-1.5 py-px align-baseline text-[0.85em] font-medium leading-tight text-foreground no-underline transition-colors hover:border-primary/40 hover:bg-fill";
+  const cls = "mx-0.5 inline-flex max-w-full items-center gap-1 rounded-full bg-fill px-2 align-baseline font-medium text-foreground no-underline";
   const inner = (
     <>
-      <Icon className={`size-3.5 shrink-0 ${color}`} />
+      <Icon aria-hidden className={cn("size-4 shrink-0", !missing && color)} />
       <span className="truncate">{name}</span>
     </>
   );
-  if (missing) {
+  if (missing)
     return (
       <Hint label={tw("notCreated")}>
-        <span className={cn(cls, "cursor-default border-dashed text-muted-foreground line-through opacity-70 hover:border-border hover:bg-fill")}>
-          {inner}
-        </span>
+        <span className={cn(cls, "text-muted-foreground line-through")}>{inner}</span>
       </Hint>
     );
-  }
-  if (previewKind(name) !== null) {
-    return (
-      <Hint label={`/workspace/${rel}`}>
-        <button type="button" onClick={() => open([file], 0)} className={cls}>
-          {inner}
-        </button>
-      </Hint>
-    );
-  }
   return (
     <Hint label={`/workspace/${rel}`}>
-      <a
-        href={`/api/sandbox/files/download?chatId=${chatId}&path=${encodeURIComponent(rel)}`}
-        download={name}
-        className={cls}
+      <button
+        type="button"
+        data-workspace-file={rel}
+        onClick={(e) => {
+          const set = replySet(e.currentTarget, file);
+          open(set.files, set.index);
+        }}
+        className={cn(cls, "cursor-pointer transition-colors hover:bg-fill-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
       >
         {inner}
-      </a>
+      </button>
     </Hint>
   );
 }

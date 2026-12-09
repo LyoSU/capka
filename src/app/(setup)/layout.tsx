@@ -9,13 +9,8 @@ export async function generateMetadata() {
   return { title: t("title") };
 }
 
-// The first-run shell (brand panel + form) lives in <SetupWizard> so the brand
-// panel can reflect live step progress. This layout owns the viewport and the
-// one namespace the wizard adds to the signed-out scope.
+// Adds the one namespace the wizard needs to the signed-out scope; the sheet itself
+// (AuthShell) owns the viewport.
 export default async function SetupLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <NextIntlClientProvider messages={await clientMessages(SETUP_SCOPE)}>
-      <div className="min-h-dvh bg-background">{children}</div>
-    </NextIntlClientProvider>
-  );
+  return <NextIntlClientProvider messages={await clientMessages(SETUP_SCOPE)}>{children}</NextIntlClientProvider>;
 }

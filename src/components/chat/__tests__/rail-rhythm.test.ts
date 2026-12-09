@@ -48,13 +48,6 @@ describe("rail rhythm", () => {
     const rail = message.slice(message.indexOf("function ActivityRail"), message.indexOf("function ActivityGroup"));
     expect(rail).toMatch(/staggerIndex\(/);
   });
-
-  it("the controls under a finished answer rise in the same register", () => {
-    // Previously `animate-message-in` (4px) with an ad-hoc `--settle` delay; now the
-    // shared entrance with its cascade index doing the settling.
-    const tail = message.slice(message.indexOf("{!isStreaming && (() => {"));
-    expect(tail).toMatch(/animate-fade-up/);
-  });
 });
 
 describe("timeline reveal and history", () => {

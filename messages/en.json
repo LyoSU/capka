@@ -115,6 +115,7 @@
     "archived": "Archived",
     "settings": "Settings",
     "signOut": "Sign out",
+    "admin": "Manage Capka",
     "search": "Search",
     "theme": "Theme",
     "account": "Account",
@@ -192,7 +193,6 @@
     "panel": {
       "showEarlier": "Show earlier messages",
       "greeting": "What can I help with?",
-      "workspaceFiles": "Workspace files",
       "sendFailed": "Failed to send message",
       "recent": "Recent",
       "getToWork": {
@@ -264,11 +264,8 @@
       "newMessage": "New message",
       "conversation": "Conversation",
       "retry": "Retry",
-      "navigation": "Conversation navigation",
       "newChatInProject": "New branch in the project “{name}”",
       "importedFrom": "Imported from {service}",
-      "cancelQueued": "Cancel this message",
-      "editQueued": "Edit this message",
       "steerQueued": "Add to the current reply",
       "queuedHint": "{count, plural, one {Sends} other {Send}} when the reply finishes",
       "queuedAwaiting": "{count, plural, one {Sends} other {Send}} after you respond to the request above",
@@ -370,60 +367,18 @@
       "noneAvailable": "No models available",
       "syncing": "Preparing the model list…",
       "loadError": "Could not load models",
-      "active": "active",
       "unavailable": "unavailable",
       "currentUnavailable": "The current model is unavailable. Pick another below.",
-      "shared": "shared",
-      "sharedTooltip": "Using admin's shared provider config",
-      "context": "Context size: how much it can keep in mind at once",
-      "caps": {
-        "vision": "Reads images",
-        "pdf": "Reads PDFs",
-        "audio": "Understands audio",
-        "video": "Understands video",
-        "tools": "Can use tools",
-        "reasoning": "Thinks step by step"
-      },
-      "close": "Close",
       "recent": "Recent",
-      "newlyAdded": "New",
       "other": "Other",
-      "newBadge": "New",
-      "featured": "Featured",
-      "all": "All",
-      "filter": {
-        "title": "Filters",
-        "clear": "Clear",
-        "vision": "Images",
-        "pdf": "PDF",
-        "audio": "Audio",
-        "video": "Video",
-        "reasoning": "Reasoning",
-        "free": "Free"
-      },
-      "variants": "{count, plural, one {# version} other {# versions}}",
       "aux": {
         "more": "{count, plural, one {# more auxiliary model} other {# more auxiliary models}}",
         "hint": "speech, transcription, embeddings, images",
         "hide": "Hide auxiliary models"
-      },
-      "price": {
-        "label": "Approx. cost",
-        "free": "free",
-        "unknown": "Price unknown",
-        "tier": {
-          "budget": "Budget",
-          "moderate": "Moderate",
-          "premium": "Premium",
-          "top": "Very expensive"
-        },
-        "io": "in {in} / out {out} per 1M tokens"
       }
     },
     "thinking": {
       "label": "Answer depth",
-      "faster": "Faster",
-      "smarter": "Smarter",
       "amount": {
         "off": "Off",
         "brief": "Low",
@@ -450,7 +405,10 @@
       "add": "Add",
       "menu": {
         "capabilities": "Capabilities",
-        "secrets": "Secrets for this conversation",
+        "files": "File or photo",
+        "folder": "Folder from your computer",
+        "key": "Password or key for this conversation",
+        "model": "Model",
         "skills": "Skills",
         "connectors": "Connectors",
         "plugins": "Plugins"
@@ -465,12 +423,12 @@
         "language": "The browser's speech engine does not support this language. Pick another one beside the microphone.",
         "insecure": "Dictation works only over HTTPS or on localhost.",
         "languageLabel": "Dictation language",
-        "languageTrigger": "Dictation language: {language}",
         "microphone": "Microphone",
         "microphoneDefault": "System default microphone",
         "level": "Microphone level",
         "microphoneHint": "Dictation uses the microphone your system has as default. To change it, pick another input in the system sound settings.",
         "start": "Dictate",
+        "startHint": "Dictate · hold for the language",
         "stop": "Stop dictating",
         "undo": "Undo dictation",
         "permissionDenied": "No access to the microphone. Allow it in your browser settings, then try again.",
@@ -479,9 +437,8 @@
       "remove": "Remove {name}",
       "tooLarge": "Too large (max {max}): {files}",
       "dropHere": "Drop files to attach",
-      "uploadFailed": "Upload failed: {files}",
+      "uploadFailedShort": "Didn't upload",
       "retryUpload": "Retry upload of {name}",
-      "pastedAsText": "As text",
       "pastedAsTextHint": "Insert as plain, editable text",
       "blindModalities": "This model won't see {modalities} directly"
     },
@@ -516,7 +473,6 @@
       "next": "Next",
       "prev": "Back",
       "progress": "Question {current} of {total}",
-      "goTo": "Go to question {number}",
       "skip": "Skip",
       "answered": "Answered",
       "skipped": "Skipped",
@@ -543,17 +499,6 @@
       "loadErrorHint": "Try again in a moment — this is usually temporary.",
       "notReadyTitle": "The workspace isn't created yet",
       "uploadFailed": "Failed to upload {name}",
-      "sortName": "By name",
-      "sortDate": "By date modified",
-      "sortSize": "By size",
-      "sortDesc": "Reverse order",
-      "groupByType": "Group by type",
-      "viewList": "List",
-      "viewGrid": "Grid",
-      "groupFolders": "Folders",
-      "groupImages": "Images",
-      "groupDocuments": "Documents",
-      "groupOther": "Other",
       "synced": "Synced",
       "syncedFolder": "Synced with your computer",
       "statusSynced": "Synced to your computer",
@@ -564,7 +509,6 @@
       "sharedHint": "Available in every conversation",
       "backToFiles": "Back to conversation files",
       "resize": "Resize the files panel",
-      "breadcrumb": "Folder path",
       "emptyTitle": "No files here yet",
       "emptyHint": "Drop files here — or just ask the assistant to do something, and the results land here.",
       "dropHere": "Drop to upload",
@@ -573,7 +517,10 @@
       "deleteBody": "The file will be gone from the workspace. This can't be undone.",
       "deleted": "File deleted",
       "deleteFailed": "Couldn't delete the file",
-      "modified": "Changed {ago}"
+      "modified": "Changed {ago}",
+      "count": "{count, plural, one {# file} other {# files}}",
+      "actions": "Actions for {name}",
+      "open": "Open"
     },
     "artifact": {
       "open": "Open {name}",
@@ -595,7 +542,6 @@
       "next": "Next",
       "download": "Download",
       "close": "Close",
-      "openInNewTab": "Open in a new tab",
       "loadError": "Couldn't open this file",
       "gone": "This file is no longer in the conversation's workspace",
       "temporary": "This file is temporarily unavailable, try again in a moment",
@@ -644,6 +590,16 @@
       "sheetCutCols": "Showing the first {shown, number} of {total, number} columns.",
       "sheetEmpty": "This sheet is empty",
       "sheetTabs": "Sheets",
+      "columns": "{count, plural, one {# column} other {# columns}}",
+      "headerFound": "column names from the first row",
+      "headerNone": "no header row, columns by letter",
+      "askSummarize": "Sum up this table",
+      "askSummarizePrompt": "Look at the table {name} and tell me in a few sentences what stands out in it.",
+      "askColumn": "What stands out in “{column}”?",
+      "askColumnPrompt": "In the table {name}, which values in the “{column}” column stand out, and why might that be?",
+      "totalComputed": "Total (calculated)",
+      "unpickRow": "Unselect the row",
+      "rowNumber": "Row {n}",
       "kind": {
         "folder": "Folder",
         "image": "Image",
@@ -686,7 +642,8 @@
       "showAll": "Show all",
       "showLess": "Show less",
       "truncated": "Showing {shown, number} of {total, number} characters",
-      "openFile": "Open {name}"
+      "openFile": "Open {name}",
+      "stoppedAtStep": "Stopped at step {step}"
     },
     "notice": {
       "modality": {
@@ -705,7 +662,6 @@
     "details": {
       "show": "Message details",
       "model": "Model",
-      "more": "Details",
       "provider": "Provider",
       "steps": "Steps",
       "inputTokens": "Input tokens",
@@ -713,23 +669,20 @@
       "reasoningTokens": "Reasoning tokens",
       "cache": "Cache read",
       "cacheWrite": "Cache write",
-      "speed": "Speed",
-      "speedValue": "{n} tok/s",
       "cost": "Cost",
       "duration": "Work time",
       "latency": "Latency",
-      "generationTime": "Generation time",
-      "route": "Route",
-      "loadingRoute": "Loading…",
       "durationSec": "{s}s",
       "requests": "Model requests",
-      "purposeTurn": "Reply",
       "purposeTitle": "Branch title",
       "purposeMemory": "Remembering",
       "purposeCompaction": "Conversation summary",
-      "purposeCount": "{label} ×{n}",
-      "backgroundWork": "Background work",
-      "auxTokens": "{input} / {output} tok."
+      "auxTokens": "{input} / {output} tok.",
+      "adminOnly": "Only an administrator sees this"
+    },
+    "reply": {
+      "docTitle": "Reply",
+      "docMeta": "Document · {minutes, plural, one {# min} other {# min}} read"
     },
     "message": {
       "expand": "Show all",
@@ -776,12 +729,6 @@
       "quiet": {
         "title": "Nothing new",
         "showRun": "Show what it did"
-      },
-      "jobNotice": {
-        "branch": "{count, plural, one {A branch reported back} other {# branches reported back}}",
-        "done": "{count, plural, one {A background task finished} other {# background tasks finished}}",
-        "lost": "A background task stopped before it finished — its workspace was shut down",
-        "unwatched": "A background task is still running after several hours and is no longer being watched"
       }
     },
     "memory": {
@@ -801,11 +748,9 @@
       "restore": "Restore branch",
       "delete": "Delete permanently",
       "confirmTitle": "Delete branch permanently?",
-      "confirmDescription": "This action cannot be undone. The branch and all its messages will be permanently deleted.",
       "emptyHint": "Branches you archive end up here.",
       "loadError": "Couldn't load the archive",
       "loadErrorHint": "Check your connection and try again.",
-      "restoreFailed": "Couldn't restore the branch",
       "deleteFailed": "Couldn't delete the branch"
     },
     "hook": {
@@ -897,8 +842,6 @@
       "folderPicked": "I connected the folder \"{name}\""
     },
     "folders": {
-      "uploadFiles": "Upload files",
-      "connect": "Connect a folder",
       "reconnect": "Reconnect",
       "busyElsewhere": "Another window is syncing this folder",
       "reconnectNeeded": "{n, plural, one {# folder needs} other {# folders need}} reconnecting",
@@ -913,15 +856,12 @@
         "uploading": "Uploading {done}/{total}",
         "downloading": "Downloading {done}/{total}"
       },
-      "skipped": "{n} skipped (too large or system files)",
       "tooLarge": "This folder is too large to sync ({count, plural, one {# file} other {# files}}, {size}). Limit: {maxFiles, plural, one {# file} other {# files}} / {maxMb} MB.",
       "syncedAgo": "Synced {ago}",
       "justNow": "just now",
       "conflicts": "{n, plural, one {# file} other {# files}} changed on both sides — both versions kept",
       "syncFailed": "Couldn't sync — will retry",
       "attachFailed": "Couldn't add the folder. Try again.",
-      "unsupportedBrowser": "Live folder sync needs Chrome or Edge",
-      "importFolder": "Import a folder",
       "imported": "Imported {n, plural, one {# file} other {# files}} from “{name}”",
       "nothingImported": "Nothing to import — every file was skipped (too large or not syncable).",
       "downloadZip": "Download as zip"
@@ -988,21 +928,35 @@
     "empty": {
       "title": "No branches yet",
       "body": "Everything Capka works on for you appears here.",
-      "cta": "New branch"
+      "toConversation": "Give a task"
     },
     "projectEmpty": "This project's branches will appear here.",
     "showMore": "Show more",
     "pinned": "Pinned",
     "search": "Search branches…",
     "all": "All branches",
-    "fromConversation": "From the conversation",
     "card": { "approval": "Waiting for your confirmation", "gone": "No longer available" },
-    "brief": { "title": "Task from the conversation", "back": "Back to the conversation" },
     "back": "Back to branches"
   },
   "conversation": {
     "main": "Main conversation",
-    "placeholderProject": "Write in {name}"
+    "placeholderProject": "Write in {name}",
+    "digest": {
+      "title": "While you were away",
+      "untitled": "Untitled branch",
+      "waiting": "{name} is waiting for you",
+      "stopped": "{name} stopped",
+      "done": "{name} is ready"
+    },
+    "header": {
+      "personal": "Personal",
+      "switchChannel": "Switch channel",
+      "views": "Views",
+      "conversation": "Conversation",
+      "branches": "Branches",
+      "export": "Download the conversation",
+      "back": "Back to the conversation"
+    }
   },
   "projects": {
     "title": "Projects",
@@ -1019,6 +973,7 @@
     "updateError": "Could not update project. Please try again.",
     "nameRequired": "Name is required",
     "createDesc": "Create a new project to organize your branches",
+    "settingsTitle": "Project settings",
     "form": {
       "name": "Name",
       "namePlaceholder": "My project",
@@ -1072,7 +1027,6 @@
       "systemPromptHint": "How the assistant should work in this project: tone, what to always include, what to avoid."
     },
     "chatCount": "{n, plural, one {# branch} other {# branches}}",
-    "lastChat": "Last branch: {date}",
     "hub": {
       "tabsLabel": "Project sections",
       "tabs": {
@@ -1083,29 +1037,14 @@
       "newChat": "New branch",
       "settings": "Settings",
       "recentChats": "Recent branches",
-      "allChats": "All branches",
       "untitledChat": "Untitled",
-      "noChats": "This project has no branches yet.",
-      "emptyExplainer": "This project's conversation and branches work with the same files, memory and instructions.",
       "workspace": "Workspace",
-      "openFiles": "Open files",
       "fileCount": "{n, plural, one {# file} other {# files}}",
       "folderCount": "{n, plural, one {# connected folder} other {# connected folders}}",
       "hasInstructions": "Has instructions",
-      "noInstructions": "No instructions",
       "defaultModel": "Default model",
-      "internetOn": "Internet on",
-      "internetOff": "Internet off",
-      "memoryLabel": "What the assistant remembered",
-      "memoryHint": "The assistant writes this itself as it works.",
-      "memoryPlaceholder": "This is where what the assistant remembers about this project builds up.",
-      "basics": "Name and description",
-      "howItWorks": "How the assistant works here",
       "unsaved": "You have unsaved changes",
-      "dangerTitle": "Delete project",
-      "dangerHint": "Workspace files will be deleted. Branches will be kept.",
       "delete": "Delete project",
-      "menuOptions": "Project options",
       "empty": "No branches here yet"
     },
     "delete": {
@@ -1140,11 +1079,53 @@
     },
     "emptyHint": "Create one to keep the branches and files of a topic together.",
     "loadError": "Couldn't load your projects",
-    "loadErrorHint": "Check your connection and try again.",
-    "noChatsYet": "No branches yet"
+    "loadErrorHint": "Check your connection and try again."
   },
   "settings": {
     "title": "Settings",
+    "notifications": {
+      "inApp": "In Capka",
+      "inAppHint": "A branch waiting for your decision is marked in the sidebar.",
+      "always": "Always",
+      "telegram": "Copy to Telegram",
+      "telegramOn": "Questions and approvals from your conversations also arrive in Telegram.",
+      "telegramOff": "Link Telegram to get questions and approvals there too.",
+      "on": "On",
+      "connect": "Link",
+      "automations": "Automations",
+      "automationsHint": "Each automation decides when it reports and whether to Telegram.",
+      "open": "Open"
+    },
+    "shell": {
+      "title": "Settings",
+      "back": "All settings",
+      "nav": {
+        "general": "General",
+        "notifications": "Notifications",
+        "memory": "Memory",
+        "connectors": "Connections",
+        "automations": "Automations"
+      },
+      "admin": {
+        "name": "Capka administration",
+        "back": "Back to chat",
+        "role": "Administrator",
+        "sections": "All sections",
+        "versionCurrent": "Version {version} · up to date",
+        "versionBehind": "Version {version} · {latest} is out",
+        "nav": {
+          "overview": "Overview",
+          "models": "Models and keys",
+          "people": "People",
+          "rules": "Rules",
+          "connections": "Connections",
+          "spending": "Spending",
+          "activity": "Log",
+          "security": "Security",
+          "updates": "Updates"
+        }
+      }
+    },
     "nav": {
       "general": "General",
       "connections": "Providers",
@@ -1164,11 +1145,39 @@
       "agent": "Agent",
       "people": "People"
     },
+    "overview": {
+      "statusOk": "Everything is working.",
+      "statusAttention": "Everything is working. {count, plural, one {One thing needs} other {# things need}} your attention.",
+      "statusBroken": "The assistant can't answer right now. See below.",
+      "providerDown": "The AI provider is refusing requests",
+      "providerCause": { "credits": "The account has run out of credit", "key": "The key is no longer accepted" },
+      "fix": "Fix",
+      "keyExposed": "Provider keys are stored unprotected",
+      "keyExposedHint": "The encryption key sits in the database",
+      "protect": "Protect",
+      "updateOut": "Version {version} is out",
+      "update": "Update",
+      "budgetOverrun": "Spend is heading for {projected} this month, over the {budget} budget",
+      "memberNearBudget": "{name} has used {pct} of their monthly limit",
+      "failureSpike": "{rate} of answers failed recently",
+      "idleSeats": "{count, plural, one {# person hasn't} other {# people haven't}} used Capka for two weeks",
+      "look": "Look",
+      "people": "People with access",
+      "active": "Active in 30 days",
+      "answers": "Answers in 30 days",
+      "spent": "Spent in 30 days",
+      "ofBudget": "{spent} of {budget}",
+      "sandbox": "Sandbox",
+      "running": "Working",
+      "unreachable": "Not responding",
+      "bot": "Telegram bot",
+      "configured": "Set up",
+      "setUp": "Set up"
+    },
     "usersPage": {
       "title": "Users",
       "subtitle": "Approve, assign roles, and see what each person is spending.",
       "searchPlaceholder": "Search people",
-      "colUser": "User",
       "colRole": "Role",
       "empty": "No users yet",
       "emptyHint": "People appear here once they sign in, or after you approve their request to join.",
@@ -1184,7 +1193,6 @@
         "viewer": "Viewer"
       },
       "changeRole": "Change role",
-      "joined": "joined {date}",
       "pendingTitle": "Awaiting approval",
       "approve": "Approve",
       "reject": "Reject",
@@ -1199,13 +1207,8 @@
       "cancel": "Cancel",
       "spendHint": "Spend is this person's usage on the organization's shared key over the last 30 days. Own-key usage isn't counted.",
       "filterAll": "All",
-      "colAccess": "Access",
-      "colUsage": "Turns (30d)",
-      "colBudget": "Budget",
-      "colStatus": "Status",
       "openDetails": "Open details for {name}",
       "activePrefix": "last seen {when}",
-      "exceptionsChip": "{count, plural, one {# exception} other {# exceptions}}",
       "statuses": {
         "active": "Active",
         "pending": "Pending",
@@ -1243,7 +1246,6 @@
       "windowMonth": "This month",
       "turnsCompleted": "Completed",
       "turnsFailed": "Failed",
-      "topModels": "Top models",
       "detailUnavailable": "Details are unavailable right now.",
       "securityTitle": "Security & history",
       "sessionSeen": "seen {when}",
@@ -1271,11 +1273,10 @@
       "workloadLabel": "Branches and projects",
       "workloadValue": "{chats} · {projects}",
       "tierIsDefault": "{name} — the default",
-      "callsN": "{count, plural, one {# request} other {# requests}}"
+      "exceptionsTitle": "Exceptions"
     },
     "general": {
       "account": "Account",
-      "accountDesc": "Your profile details",
       "name": "Name",
       "namePlaceholder": "Your name",
       "email": "Email",
@@ -1283,10 +1284,8 @@
       "nameSaved": "Name updated",
       "nameSaveFailed": "Failed to update name",
       "appearance": "Appearance",
-      "appearanceDesc": "Choose how Capka looks on your device",
       "theme": "Theme",
       "registration": "Registration",
-      "registrationEnabled": "Registration enabled",
       "about": "About",
       "aboutDesc": "Capka is open-source software",
       "openSource": "Open source under the <license>AGPL-3.0</license> license.",
@@ -1299,13 +1298,11 @@
     },
     "memory": {
       "title": "Memory",
-      "subtitle": "Short files the assistant keeps about you and your work. It writes and edits them while you chat; ask it there to change or forget something.",
       "saveFailed": "Failed to save memory",
       "loadError": "Could not load memory. Please refresh the page.",
       "enabled": "Remember things about me",
       "enabledHint": "Off, the assistant starts every conversation fresh. What it has already saved is kept.",
       "enabledLocked": "Memory is turned off for everyone right now.",
-      "memoryMovedNotice": "This project's memory is shown with everything else on the Memory settings page.",
       "factsTitle": "What the assistant remembers",
       "emptyTitle": "Nothing saved yet",
       "empty": "Tell the assistant something worth remembering.",
@@ -1323,7 +1320,6 @@
       "deleteFailed": "Could not delete the fact. Please try again.",
       "reviewConflict": "This disagrees with something already remembered.",
       "resetTitle": "Forget everything",
-      "resetHint": "Clears your own memory and every project's, including the earlier suggestions. Conversations and files are not touched, and the assistant starts saving again from your next conversation.",
       "reset": "Forget everything",
       "resetConfirm": "Forget everything the assistant remembers?",
       "resetConfirmBody": "The assistant will forget {facts, plural, =0 {the earlier suggestions} one {# saved fact and the earlier suggestions} other {# saved facts and the earlier suggestions}}, in your own memory and in every project. Your conversations and files stay. This can't be undone.",
@@ -1363,7 +1359,6 @@
         "area": "Areas",
         "person": "People"
       },
-      "sectionProjects": "Projects",
       "updatedOn": "Updated {date}",
       "detailBack": "Memory",
       "detailDelete": "Delete",
@@ -1387,7 +1382,16 @@
       "stale": "Not mentioned for a long time, so the assistant no longer relies on it.",
       "stillTrue": "Still true",
       "keepFailed": "Could not save that. Please try again.",
-      "previewFactCount": "{count, plural, one {# fact} other {# facts}}"
+      "previewFactCount": "{count, plural, one {# fact} other {# facts}}",
+      "generalTopic": "General",
+      "topicNoBody": "The assistant has not written anything here yet, only filed the facts below.",
+      "topicEmpty": "Nothing is filed here yet.",
+      "staleTitle": "Is this still so?",
+      "staleHint": "Nobody has mentioned these in a long while, so the assistant no longer relies on them.",
+      "staleAsk": "Not mentioned in a long while",
+      "forgetStale": "Not any more, forget it",
+      "projectMemory": "Project “{name}”",
+      "resetCount": "{rules, plural, one {# rule} other {# rules}} and {facts, plural, one {# fact} other {# facts}}. This cannot be undone."
     },
     "integrations": {
       "title": "Integrations",
@@ -1409,7 +1413,6 @@
       "link": {
         "title": "Link Telegram account",
         "desc": "Connect your Telegram account to chat with Capka from Telegram.",
-        "checkingStatus": "Checking status…",
         "linked": "Linked",
         "linkedAs": "Linked as @{username}",
         "connected": "Connected",
@@ -1428,8 +1431,7 @@
         "configureFirstAdmin": "Add the bot token in",
         "configureFirstAdminLink": "Integrations settings",
         "configureFirstUser": "Not set up yet. Ask your administrator to connect Telegram."
-      },
-      "linkMovedHint": "Users link their own Telegram accounts from Settings → General."
+      }
     },
     "limits": {
       "title": "Your limit",
@@ -1472,6 +1474,7 @@
         "hint": "Amounts in $. When a window is exhausted, new requests are blocked while running ones finish.",
         "ownOnlyTitle": "Nothing to limit here",
         "ownOnlyNote": "In own-only mode there's no shared key, so limits don't apply. Switch the key mode above to set them.",
+        "empty": "Empty means no limit",
         "window": {
           "h5": "Last 5 hours",
           "d7": "Last 7 days",
@@ -1487,11 +1490,9 @@
     "connections": {
       "title": "Providers",
       "subtitle": "Manage AI provider connections and API keys",
-      "listTitle": "Connections",
       "empty": "No providers connected",
       "emptyHint": "Add an API key to start using AI models",
       "active": "active",
-      "activate": "Activate",
       "enabled": "enabled",
       "enable": "Enable",
       "disable": "Disable",
@@ -1505,7 +1506,6 @@
       "defaultModel": "Default model",
       "pickModel": "Pick a model",
       "providerField": "Provider",
-      "recommended": "Recommended",
       "apiKey": "API key",
       "showKey": "Show API key",
       "hideKey": "Hide API key",
@@ -1523,11 +1523,9 @@
       "confirmRemoveTitle": "Remove provider?",
       "confirmRemoveDesc": "This will disconnect the provider and remove its API key.",
       "loadError": "Could not load providers. Please refresh the page.",
-      "activated": "Provider activated",
       "removed": "Provider removed",
       "removeError": "Could not remove provider. Please try again.",
       "modelUpdated": "Default model updated",
-      "modelUpdateError": "Could not update default model. Please try again.",
       "keyRequired": "API key is required",
       "baseUrlRequired": "Base URL is required",
       "pickModelError": "Please pick a model",
@@ -1568,11 +1566,34 @@
       "auxModel": "Model for background work",
       "auxModelHint": "Used to name branches and pull facts into memory. A cheaper model here does not affect the quality of replies.",
       "auxModelSame": "Same as the conversation",
-      "auxModelSaveFailed": "Could not save the background-work model"
+      "auxModelSaveFailed": "Could not save the background-work model",
+      "providersTitle": "Providers",
+      "providersDesc": "The AI services Capka talks to, with their keys. The first one switched on is where a new chat starts.",
+      "dialogDesc": "Capka checks the connection before saving it.",
+      "recommendedOption": "{name} (recommended)",
+      "enabledRow": "Switched on",
+      "defaultBadge": "Default",
+      "disabledBadge": "Off",
+      "noContextFloor": "no lower limit",
+      "own": {
+        "title": "Your own AI key",
+        "desc": "Add your own key to use your account with the AI service instead of the shared one. Only you can see it."
+      }
     },
     "usage": {
       "title": "Analytics",
       "subtitleShared": "What the organization is spending on its shared AI key.",
+      "report": "Spending report",
+      "scopeLabel": "Whose key",
+      "rangeLabel": "Period",
+      "allPeople": "Everyone",
+      "trendUp": "{pct} more than the period before",
+      "trendDown": "{pct} less than the period before",
+      "projected": "Projected for the month",
+      "budgetShare": "{pct} of the {budget} monthly budget",
+      "breakdown": "Breakdown",
+      "dim": { "people": "By person", "models": "By model", "projects": "By project", "connections": "By connection", "channels": "By channel", "recent": "Latest requests" },
+      "col": { "who": "Who", "model": "Model", "when": "When", "cost": "Cost", "calls": "Requests", "share": "Share" },
       "subtitleOwn": "How members are using their own provider keys — their own spend, not the organization's.",
       "scopeShared": "Shared key",
       "scopeOwn": "Own keys",
@@ -1582,19 +1603,12 @@
       "filters": "Filters",
       "filterAll": "All",
       "filterMember": "Member",
-      "filterModel": "Model",
-      "filterProject": "Project",
-      "filterConnection": "Connection",
-      "filterChannel": "Channel",
-      "clearFilters": "Clear all",
       "channel": {
         "web": "Web",
         "telegram": "Telegram",
         "automation": "Automations"
       },
       "spend": "Spend",
-      "projectedMonthly": "Projected {cost}/mo",
-      "projectedOfBudget": "Projected {cost}/mo · {pct} of budget",
       "completedTurns": "Completed turns",
       "completedTurnsSub": "technically completed · {rate} failed",
       "activeMembers": "Active members",
@@ -1609,40 +1623,18 @@
       "byModel": "By model",
       "byUser": "By member",
       "byProject": "By project",
-      "byProjectHint": "By the conversation's current project.",
       "byConnection": "By connection",
-      "byConnectionHint": "Which provider connection the spend went through.",
       "noProject": "No project",
       "noConnection": "Unattributed",
       "byChannel": "By channel",
-      "callsN": "{count, plural, one {# request} other {# requests}}",
-      "userTurns": "{count, plural, one {# turn} other {# turns}}",
-      "lastActive": "last active {ago}",
       "unknownUser": "Unknown user",
       "empty": "No usage recorded yet",
       "emptyHint": "Once people start chatting, spend and activity for this period show up here.",
       "emptyFiltered": "No activity matches these filters",
       "emptyFilteredHint": "Remove a filter or pick a longer period.",
-      "removeFilter": "Remove filter",
       "totalTokens": "Total tokens",
-      "tokenSplit": "{input} in · {output} out",
-      "cacheRate": "Cache hit rate",
       "cachedTokens": "{tokens} from cache",
-      "tokensN": "{tokens} tokens",
-      "vsPrevious": "vs. previous period",
-      "dailyTrend": "Daily cost",
-      "peakDay": "Peak {cost}/day",
-      "recentActivity": "Recent activity",
-      "blendedRate": "Blended rate",
-      "perMillionTokens": "per 1M tokens",
-      "avgLine": "avg {cost}/day",
-      "modelMeta": "{rate}/1M · {tokens} tok",
-      "userMeta": "avg {cost}/req",
       "technicalDetails": "Technical details",
-      "tokensSummary": "{tokens} tokens",
-      "searchUser": "Search member",
-      "noRecentForUser": "No recent activity for this member",
-      "noRecentForUserHint": "They spent nothing in this period. Pick someone else, or a longer period.",
       "noMatches": "No one matches your search",
       "noMatchesHint": "Try a different name, or clear the search.",
       "attn": {
@@ -1651,8 +1643,7 @@
         "memberNearBudget": "{name} has used {used} — {pct} of their {cap} monthly limit.",
         "failureSpike": "Turn failures rose to {rate} (was {prev}) across {turns} turns this period.",
         "idleSeats": "{count, plural, one {# active member hasn't run a turn in two weeks} other {# active members haven't run a turn in two weeks}}: {names}."
-      },
-      "openMemberCard": "Open card: {name}"
+      }
     },
     "skills": {
       "title": "Extensions",
@@ -1673,15 +1664,13 @@
       "addSuccess": "Added “{name}”",
       "addFailed": "Couldn't add the skill",
       "searchPlaceholder": "Search skills…",
-      "sortAria": "Sort skills",
       "sort": {
         "name": "Name",
         "status": "On first"
       },
       "group": {
         "personal": "Your skills",
-        "team": "Added by your team",
-        "teamHint": "Uploaded for everyone in the organization"
+        "team": "Added by your team"
       },
       "reach": {
         "personal": "Just you",
@@ -1690,13 +1679,10 @@
       "noMatches": "Nothing matches “{query}”",
       "emptyTitle": "No skills of your own yet",
       "emptyHint": "Skills are reusable instructions the assistant loads when they fit a task. Upload your own here — skills that come with plugins are managed on the Plugins tab.",
-      "browseMarketplace": "Browse marketplace",
       "summary": "{enabled} of {total} enabled",
-      "noDescription": "No description",
       "noDescriptionHint": "No description. Add one so the assistant knows when to use this.",
       "deleted": "Deleted “{name}”",
       "deleteFailed": "Couldn't delete the skill",
-      "deleteAria": "Delete {name}",
       "deleteTitle": "Delete “{name}”?",
       "deleteWarn": "This removes the skill for everyone it's available to. This can't be undone.",
       "cancel": "Cancel",
@@ -1722,7 +1708,6 @@
           "mixed": "Partly on",
           "applying": "Updating",
           "installing": "Installing",
-          "needsAttention": "Needs attention",
           "needsAttentionBody": "The last update did not finish. The plugin is not in use for now — review the changes and try again, or remove it.",
           "reviewAndRetry": "Review and try again",
           "applyingBody": "While the update is running, the plugin is not in use."
@@ -1799,6 +1784,12 @@
         "browse": "Browse"
       },
       "chatHint": "You can also add and manage extensions by asking the assistant in a conversation.",
+      "tabsLabel": "What to show",
+      "rowMenu": "Actions for “{name}”",
+      "installedTitle": "Installed",
+      "adminPlugins": "Plugins for everyone",
+      "adminPluginsHint": "Installed, updated and removed in Capka administration.",
+      "openAdmin": "Open",
       "orphaned": "Plugin removed",
       "orphanedHint": "The plugin that installed this is gone, so nothing can use it. Delete it to tidy up.",
       "orphanedDeleteWarn": "Delete “{name}”? Nothing will bring it back — the plugin that installed it is already gone."
@@ -1823,7 +1814,6 @@
       "toggleAria": "Toggle {name}",
       "toggleFailed": "Couldn't update the automation",
       "menuAria": "Actions for {name}",
-      "deleteAria": "Delete {name}",
       "deleteTitle": "Delete “{name}”?",
       "deleteWarn": "This stops future runs and removes the automation. This can't be undone.",
       "deleted": "Deleted “{name}”",
@@ -1831,7 +1821,6 @@
       "cancel": "Cancel",
       "delete": "Delete",
       "edit": "Edit",
-      "editTitle": "Edit automation",
       "nameLabel": "Name",
       "promptLabel": "What to do",
       "promptHint": "The instruction the assistant runs from scratch on every occurrence.",
@@ -1869,8 +1858,6 @@
       "timezoneLabel": "Time zone",
       "freqPlaceholder": "Choose a frequency",
       "tzNote": "Times are in {tz}",
-      "tzChange": "Change",
-      "tzUseMine": "Use my zone: {tz}",
       "customScheduleHint": "This schedule was set up in a conversation. Pick a simple frequency below to replace it.",
       "save": "Save",
       "saved": "Changes saved",
@@ -1910,6 +1897,7 @@
         "busy": "the previous run was still working",
         "condition": "the condition was not met"
       },
+      "resultsTitle": "After a run",
       "threadModeLabel": "Where runs go",
       "threadMode": {
         "fresh": "A new branch each run",
@@ -1928,7 +1916,6 @@
         "copyFailed": "Couldn't copy the address",
         "secretWarning": "Anyone who has this address can start a run. Treat it like a password and share it only with the system that should trigger it.",
         "rotate": "Replace the address",
-        "rotateHint": "The current address stops working immediately. Anything already using it needs the new one.",
         "rotated": "New address created",
         "rotateFailed": "Couldn't create a new address",
         "tzNote": "The daily run limit resets at midnight in {tz}"
@@ -2001,7 +1988,6 @@
       "commandHint": "Runs inside the sandbox. The package installs itself on first use (e.g. npx, uvx).",
       "envPlaceholder": "KEY=value (one per line)",
       "envHint": "Environment variables (e.g. access keys), if the package needs any. Optional.",
-      "localBadge": "Local",
       "localRuns": "Runs in the sandbox",
       "orphaned": "Plugin removed",
       "orphanedHint": "The plugin that installed this is gone, so nothing can use it. Delete it to tidy up."
@@ -2053,7 +2039,14 @@
       "tokenSaveFailed": "Couldn't save the token",
       "tokenClear": "Clear",
       "tokenCleared": "Token removed",
-      "tokenClearFailed": "Couldn't remove the token"
+      "tokenClearFailed": "Couldn't remove the token",
+      "count": "{count, plural, one {# plugin} other {# plugins}}",
+      "browse": "Browse",
+      "addTitle": "Add a marketplace",
+      "catalogTitle": "Catalogue",
+      "accessTitle": "Access",
+      "memberSubtitle": "Plugins you install here are for you only.",
+      "emptyCatalog": "This marketplace has no plugins yet"
     },
     "permissions": {
       "title": "Permissions",
@@ -2111,6 +2104,9 @@
       "configuredEmpty": "Nothing is restricted — everything runs on the default.",
       "defaultsTitle": "Everything else is allowed by default · {count}",
       "searchCapability": "Search skills and connectors",
+      "open": "Open rules for “{name}”",
+      "showDefaults": "Show",
+      "hideDefaults": "Hide",
       "noMatches": "Nothing found"
     },
     "authentication": {
@@ -2158,7 +2154,9 @@
       },
       "pending": {
         "moved": "Approve or remove people on the People tab."
-      }
+      },
+      "sectionTitle": "Signing in",
+      "sectionDesc": "Who may create an account, and how."
     },
     "security": {
       "title": "Security",
@@ -2174,6 +2172,7 @@
         "removeDbCopy": "Remove database copy",
         "removed": "Database copy removed",
         "removeFailed": "Couldn't remove the database copy",
+        "protected": "Protected",
         "secureClean": "Provider keys are protected by an environment key"
       },
       "network": "Network",
@@ -2196,13 +2195,12 @@
       "folders": "Folders",
       "foldersDesc": "Real folders the assistant may read, beyond each conversation's own workspace.",
       "sandboxOffNote": "Folder access lives in the sandbox, which is currently off for this instance.",
-      "sandboxOffLink": "Turn it on in Settings → Agent"
+      "sandboxOffLinkRules": "Turn it on in Rules"
     },
     "updates": {
       "title": "Updates",
       "subtitle": "Keep Capka up to date with the latest release.",
       "adminOnly": "Only admins can manage updates",
-      "adminOnlyHint": "Ask an administrator of this instance if an update is needed.",
       "running": "Running version",
       "devBuild": "development build",
       "updateAvailable": "{version} available",
@@ -2217,15 +2215,12 @@
       "copyFailed": "Couldn't copy",
       "autoCheck": "Check for updates automatically",
       "autoCheckHint": "Periodically asks GitHub for the latest release. Turn off to make no outbound calls.",
-      "checkEnabled": "Update checks on",
-      "checkDisabled": "Update checks off",
       "updateFailed": "Couldn't save the change"
     },
     "activity": {
       "title": "Activity",
       "subtitle": "A record of admin and configuration changes across the organization.",
       "adminOnly": "Only admins can view activity",
-      "adminOnlyHint": "Ask an administrator of this instance if you need this record.",
       "empty": "Nothing has happened yet",
       "systemActor": "System",
       "today": "Today",
@@ -2328,6 +2323,8 @@
       "title": "Agent",
       "subtitle": "Who the assistant is and what it may do, across the whole workspace.",
       "adminOnly": "Only admins can change this",
+      "telegramToken": "Bot token",
+      "telegramLinkHint": "Each person links their own Telegram in their settings, under Connections.",
       "saved": "Saved",
       "saveFailed": "Could not save",
       "instructions": {
@@ -2364,7 +2361,12 @@
       "tab": {
         "people": "People",
         "signin": "Sign-in"
-      }
+      },
+      "membersTitle": "Members",
+      "membersDesc": "{count, plural, one {# person} other {# people}} with access",
+      "pendingDesc": "{count, plural, one {# person is} other {# people are}} asking for access",
+      "invite": "Copy invite link",
+      "inviteCopied": "Link copied. Anyone who opens it can sign up."
     },
     "search": {
       "profile": "name profile",
@@ -2410,14 +2412,7 @@
       "hint": "Running scripts/up.sh generates the token for you and prints a ready-to-click link."
     },
     "brand": {
-      "wordmark": "Capka",
-      "sub": "Connect a provider once. Then everyone can just write to Capka and get to work — in a browser or Telegram.",
       "footnote": "Setup takes about a minute"
-    },
-    "steps": {
-      "account": "Account",
-      "provider": "Provider",
-      "telegram": "Telegram"
     },
     "account": {
       "title": "Create your account",
@@ -2452,7 +2447,6 @@
       "model": "Model",
       "enterKeyFirst": "Enter your API key first",
       "pickModel": "Pick a model",
-      "selectProvider": "Select a provider",
       "keyRequired": "API key is required",
       "baseUrlRequired": "Base URL is required",
       "pickModelError": "Please pick a model",
@@ -2462,15 +2456,6 @@
       "submit": "Test & save",
       "submitting": "Testing…",
       "apiKeyPlaceholder": "sk-…"
-    },
-    "telegram": {
-      "title": "Telegram integration",
-      "subtitle": "Optionally connect a Telegram bot",
-      "botToken": "Bot token",
-      "hint": "Get a token from @BotFather on Telegram. You can skip this and set it up later.",
-      "skip": "Skip",
-      "submit": "Save & finish",
-      "submitting": "Saving…"
     },
     "stepOf": "Step {current} of {total}"
   },
@@ -2532,7 +2517,6 @@
       "haveAccount": "Already have an account?",
       "signIn": "Sign in",
       "disabledTitle": "Registration disabled",
-      "disabledDescription": "New account registration is currently disabled by the administrator.",
       "backToSignIn": "Back to sign in",
       "disabledAskAdmin": "Ask your administrator to create an account for you."
     },
@@ -2552,7 +2536,6 @@
     },
     "pending": {
       "title": "Almost there",
-      "description": "Your account was created and is waiting for approval",
       "hint": "An administrator needs to approve your account before you can start. You'll be able to sign in as soon as they do.",
       "recheck": "Check again",
       "signOut": "Sign out",
@@ -2560,7 +2543,6 @@
     },
     "suspended": {
       "title": "Your access is suspended",
-      "description": "An administrator has paused your access",
       "hint": "Your conversations and files are kept. Contact your administrator to have your access restored — you'll be able to sign in again as soon as they do.",
       "recheck": "Check again",
       "signOut": "Sign out",

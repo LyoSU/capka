@@ -16,8 +16,7 @@ function fmtTokens(n: number): string {
  * last turn's actual input usage against the effective window (model ∩ admin
  * cap). Sits just left of the send button — deliberately unobtrusive (a ring,
  * not a full-width bar). Hover (or tap) reveals an island with the exact
- * figures, rendered via a portal so the composer's `overflow-hidden` can't clip
- * it. Hidden below 50%, turns amber once usage reaches the point where the
+ * figures through the Popover primitive's portal. Hidden below 50%, turns amber once usage reaches the point where the
  * server compacts (`compactAt`, which depends on the window size). Purely
  * informational; compaction is automatic.
  */
@@ -46,7 +45,7 @@ export function ContextMeter({ used, window: limit }: { used: number; window: nu
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
         aria-label={t("contextFull", { pct })}
-        className="flex shrink-0 items-center gap-1 rounded-chip text-caption text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="flex h-control min-w-control shrink-0 items-center justify-center gap-1 rounded-full px-2 text-caption text-muted-foreground hover:bg-fill"
       >
         {warn && <span className="tabular-nums text-state-need">{pct}%</span>}
         <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden>
@@ -65,15 +64,15 @@ export function ContextMeter({ used, window: limit }: { used: number; window: nu
           />
         </svg>
       </PopoverTrigger>
-      <PopoverContent side="top" align="end" sideOffset={8} className="max-w-56 text-caption">
+      <PopoverContent side="top" align="end" sideOffset={8} className="max-w-64 text-meta">
         <div className="font-medium text-foreground">{t("contextFull", { pct })}</div>
         {/* What this means for the reader, not the number behind it. The exact
             token pair is telemetry: useful to whoever pays for the key, noise to
             someone who just wants to know whether the conversation is too long.
             It follows the same admin split as the (i) popover on a message. */}
-        <div className="mt-0.5 text-muted-foreground">{t("contextHint")}</div>
+        <div className="mt-1 text-muted-foreground">{t("contextHint")}</div>
         {isAdmin && (
-          <div className="mt-1 whitespace-nowrap text-muted-foreground tabular-nums">
+          <div className="mt-1 text-caption whitespace-nowrap text-faint tabular-nums">
             {t("contextTokens", { used: fmtTokens(used), total: fmtTokens(limit) })}
           </div>
         )}

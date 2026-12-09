@@ -34,10 +34,13 @@ describe("mobile viewport", () => {
   it("gives every dashboard page a scroller, or delegates to a layout that has one", () => {
     // A page under a route group whose layout scrolls (settings) is covered by it;
     // the chat routes hand the whole pane to ChatPanel, which scrolls internally.
-    const covered = /\/settings\/|\/chat\//;
+    // The @modal slot renders a sheet over the page, never the pane itself.
+    const covered = /\/settings\/|\/chat\/|\/@modal\//;
     const pages = walk(DASHBOARD).filter((f) => /\/page\.tsx$/.test(f) && !covered.test(f));
     const unscrollable = pages.filter((f) => {
       const src = readFileSync(f, "utf8");
+      // A page that only redirects renders no pane at all.
+      if (/\bredirect\(/.test(src) && !/<[A-Za-z]/.test(src)) return false;
       // Either the page scrolls itself, or it hands the pane to a component that
       // does. Named exactly — matching `<Project` would have counted the modal
       // `<ProjectDialog>` a /projects page renders alongside its (unscrollable)

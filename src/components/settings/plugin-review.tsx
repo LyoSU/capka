@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { AlertTriangle, ChevronDown, Terminal } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Switch } from "@/components/ui/switch";
 
 /**
  * What an install or upgrade will reach, in the two registers §9 asks for: plain sentences
@@ -117,12 +118,9 @@ export function PluginReviewPanel({
   };
 
   return (
-    <div className="space-y-3">
-      {/* `text-state-err`, not `text-state-err`: the latter is the FILL colour,
-          meant for a solid button, and on a 10% tint it measures 3.98:1 — below AA. The
-          -text token exists for exactly this pairing (see usage-limit-card.tsx). */}
+    <div className="space-y-3 text-meta">
       {review.gate === "cannot_apply" && (
-        <div className="rounded-row bg-fill p-3 text-caption text-state-err">
+        <div className="rounded-row bg-fill p-3 text-meta text-state-err">
           <p className="font-medium">{t("cannotApply")}</p>
           <p className="mt-1">{t("cannotApplyBody")}</p>
         </div>
@@ -131,7 +129,7 @@ export function PluginReviewPanel({
       {/* Above the list, not as a diff row: it is true of the plugin as a whole, and a row
           would let it scroll out of sight among the changes. */}
       {runsCode && (
-        <div className="flex items-start gap-2 rounded-row bg-state-need-surface p-3 text-caption text-state-need">
+        <div className="flex items-start gap-2 rounded-row bg-state-need-surface p-3 text-meta text-state-need">
           <Terminal className="mt-0.5 size-3.5 shrink-0" />
           <div className="space-y-1">
             <p className="font-medium">{t("sandboxTitle")}</p>
@@ -144,12 +142,12 @@ export function PluginReviewPanel({
       )}
 
       {rows.length === 0 ? (
-        <p className="text-caption text-muted-foreground">{t("nothingChanges")}</p>
+        <p className="text-meta text-muted-foreground">{t("nothingChanges")}</p>
       ) : (
-        <ul className="space-y-1.5 text-caption">
+        <ul className="space-y-1.5 text-meta">
           {rows.map((e) => (
             <li key={`${e.resource}:${e.key}`} className="flex items-start gap-1.5">
-              <span className="mt-1.5 size-1 shrink-0 rounded-full bg-muted-foreground/70" />
+              <span aria-hidden className="mt-2 size-1 shrink-0 rounded-full bg-current opacity-60" />
               <span>{sentence(e)}</span>
             </li>
           ))}
@@ -157,7 +155,7 @@ export function PluginReviewPanel({
       )}
 
       {locallyModified && (
-        <p className="flex items-start gap-1.5 text-caption text-muted-foreground">
+        <p className="flex items-start gap-1.5 text-meta text-muted-foreground">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           {t("localModifications")}
         </p>
@@ -165,9 +163,9 @@ export function PluginReviewPanel({
 
       {policies.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-caption font-medium">{t("policiesTitle")}</p>
+          <p className="text-meta font-medium">{t("policiesTitle")}</p>
           {policies.map((p) => (
-            <div key={p.key} className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
+            <div key={p.key} className="flex flex-wrap items-center gap-2 text-meta text-muted-foreground">
               <span>
                 {p.outlook === "still_applies"
                   ? t("policyStillApplies", { name: p.capabilityKey })
@@ -177,15 +175,14 @@ export function PluginReviewPanel({
                   answers to the rule, deleting it would change something the review is not
                   about. */}
               {p.outlook === "applies_to_nothing" && (
-                <label className="inline-flex items-center gap-1">
-                  <input
-                    type="checkbox"
-                    className="size-3.5 accent-primary"
+                <span className="inline-flex items-center gap-2">
+                  <Switch
                     checked={dispositions[p.key] === "delete"}
-                    onChange={(ev) => onDisposition(p.key, ev.target.checked ? "delete" : "keep")}
+                    onCheckedChange={(on) => onDisposition(p.key, on ? "delete" : "keep")}
+                    aria-label={`${t("policyDelete")}: ${p.capabilityKey}`}
                   />
-                  <span>{t("policyDelete")}</span>
-                </label>
+                  <span aria-hidden>{t("policyDelete")}</span>
+                </span>
               )}
             </div>
           ))}
@@ -193,7 +190,7 @@ export function PluginReviewPanel({
       )}
 
       <Collapsible>
-        <CollapsibleTrigger className="inline-flex items-center gap-1 rounded-chip text-caption text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 [&[data-panel-open]_.chevron]:rotate-180">
+        <CollapsibleTrigger className="inline-flex min-h-control items-center gap-1 text-meta text-muted-foreground hover:text-foreground [&[data-panel-open]_.chevron]:rotate-180">
           {t("details")}
           <ChevronDown className="chevron size-3.5 transition-transform" />
         </CollapsibleTrigger>
@@ -201,7 +198,7 @@ export function PluginReviewPanel({
           {review.surface.connectors.map((c) => {
             const exec = byName.get(c.name);
             return (
-              <div key={c.originKey} className="space-y-0.5 rounded-inner bg-fill p-2">
+              <div key={c.originKey} className="space-y-0.5 rounded-inner bg-fill p-3">
                 <p className="font-medium">{c.name}</p>
                 {c.endpoint && (
                   <p className="break-all text-muted-foreground">
@@ -222,7 +219,7 @@ export function PluginReviewPanel({
             );
           })}
           {review.surface.skills.map((s) => (
-            <div key={s.name} className="rounded-inner bg-fill p-2">
+            <div key={s.name} className="rounded-inner bg-fill p-3">
               <p className="font-medium">{s.name}</p>
               <p className="font-mono text-muted-foreground">{s.originPath}</p>
             </div>

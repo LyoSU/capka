@@ -1,25 +1,18 @@
 "use client"; // Error boundaries must be Client Components
 
 import { useEffect } from "react";
+import { buttonVariants } from "@/components/ui/button-variants";
 import "./globals.css";
 
 /**
- * Last-resort boundary for errors in the root layout itself. It replaces the
- * root layout, so there is no i18n provider, theme script, or fonts here — the
- * copy is inlined in both languages and picked from the browser locale. Keep it
- * dependency-free and guaranteed-readable.
+ * Last resort, for an error in the root layout itself. It replaces that layout, so
+ * there is no i18n provider, theme script or font here: the copy is inlined in both
+ * languages and picked from the browser, and the colours are the light theme's,
+ * written out so the page is readable even if the stylesheet is what broke.
  */
 const COPY = {
-  en: {
-    title: "Something went wrong",
-    message: "The app ran into an unexpected problem. Please reload the page.",
-    retry: "Reload",
-  },
-  uk: {
-    title: "Щось пішло не так",
-    message: "Застосунок зіткнувся з неочікуваною помилкою. Перезавантажте сторінку.",
-    retry: "Перезавантажити",
-  },
+  en: { title: "Something went wrong", message: "Capka ran into an unexpected problem. Reload the page to try again.", retry: "Reload" },
+  uk: { title: "Щось пішло не так", message: "Capka натрапила на неочікувану помилку. Перезавантажте сторінку, щоб спробувати ще раз.", retry: "Перезавантажити" },
 } as const;
 
 export default function GlobalError({
@@ -35,31 +28,25 @@ export default function GlobalError({
     console.error(error);
   }, [error]);
 
-  const isUk =
-    typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("uk");
-  const lang = isUk ? "uk" : "en";
+  const lang = typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("uk") ? "uk" : "en";
   const t = COPY[lang];
-  const retry = unstable_retry ?? reset ?? (() => window.location.reload());
 
   return (
     <html lang={lang}>
-      <body
-        style={{ background: "#F3F5F8", color: "#16161A" }}
-        className="bg-background text-foreground"
-      >
-        <div className="flex min-h-[100dvh] w-full flex-col items-center justify-center gap-5 p-6 text-center">
-          <div className="space-y-1.5">
-            <h1 className="text-read font-semibold">{t.title}</h1>
-            <p className="mx-auto max-w-sm text-meta" style={{ color: "#55555E" }}>{t.message}</p>
+      <body style={{ background: "#F3F5F8", color: "#16161A" }} className="bg-background font-sans text-foreground">
+        <main className="flex min-h-dvh items-center justify-center p-4">
+          <div role="alert" className="flex w-full max-w-md flex-col gap-6 rounded-dialog bg-card p-6 shadow-paper sm:p-8" style={{ background: "#FFF" }}>
+            <div className="flex flex-col gap-1.5">
+              <h1 className="text-page font-semibold">{t.title}</h1>
+              <p className="text-body text-muted-foreground" style={{ color: "#55555E" }}>
+                {t.message}
+              </p>
+            </div>
+            <button type="button" onClick={unstable_retry ?? reset ?? (() => window.location.reload())} className={buttonVariants({ className: "w-full" })}>
+              {t.retry}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={retry}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-foreground px-5 text-ui font-semibold text-background"
-          >
-            {t.retry}
-          </button>
-        </div>
+        </main>
       </body>
     </html>
   );

@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
  * `contain-intrinsic-size` taken from the element's own box.
  */
 const PANEL = "src/components/chat/chat-panel.tsx";
+const FOLD = "src/components/chat/conversation/use-conv-effects.ts";
 
 describe("folding old messages", () => {
   const panel = readFileSync(PANEL, "utf8");
@@ -21,10 +22,13 @@ describe("folding old messages", () => {
   });
 
   it("folds imperatively, with a measured placeholder from the same pass", () => {
-    const fold = panel.slice(panel.indexOf("placeholderPx("));
+    const hook = readFileSync(FOLD, "utf8");
+    expect(hook).not.toMatch(/\[content-visibility/);
+    expect(panel).toMatch(/useFoldOldMessages\(/);
+    const fold = hook.slice(hook.indexOf("placeholderPx("));
     const pass = fold.slice(0, fold.indexOf("\n\n"));
     expect(pass).toMatch(/containIntrinsicSize/);
     expect(pass).toMatch(/contentVisibility = "auto"/);
-    expect(panel).toMatch(/foldableCount\(/);
+    expect(hook).toMatch(/foldableCount\(/);
   });
 });

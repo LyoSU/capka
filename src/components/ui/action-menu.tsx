@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
  * narrow desktop window keeps the dropdown and an iPad still gets the sheet.
  * SSR-safe: false until the effect runs, matching the server's markup.
  */
-function useCoarsePointer() {
+export function useCoarsePointer() {
   const [coarse, setCoarse] = React.useState(false);
   React.useEffect(() => {
     const mql = window.matchMedia("(pointer: coarse)");

@@ -7,9 +7,10 @@ import en from "../../../../messages/en.json";
 import uk from "../../../../messages/uk.json";
 
 /**
- * A branch the main conversation's agent started is shown three ways: its live card
- * where the tool was called, the muted notice when it reports back, and — inside the
- * branch — its brief as a card rather than a bubble the person "said".
+ * A branch the main conversation's agent started is shown as one live inline link
+ * where the tool was called; Capka's notice that it reported back is never drawn
+ * (the agent's reply carries it); inside the branch, its brief is a plain first
+ * bubble with nothing to edit.
  */
 
 const { events } = vi.hoisted(() => ({ events: { emit: (() => {}) as (e: unknown) => void } }));
@@ -67,21 +68,19 @@ const html = (message: unknown, props: Record<string, unknown> = {}, locale: "en
   }));
 
 describe("in the transcript", () => {
-  it("draws a branch report as one muted line, in both languages", () => {
-    const [message] = toUIMessages([{ id: "n", role: "user", content: "[notice]", createdAt: null, platform: "job", metadata: { jobNotice: { outcome: "branch", count: 1 } } }]);
-    expect(html(message)).toContain("A branch reported back");
-    expect(html(message, {}, "uk")).toContain("Гілка повернулася з результатом");
-    expect(html(message)).not.toContain("[notice]");
+  it("never draws Capka's own notice turns", () => {
+    const [notice] = toUIMessages([{ id: "n", role: "user", content: "[notice]", createdAt: null, platform: "job", metadata: { jobNotice: { outcome: "branch", count: 1 } } }]);
+    expect(html(notice)).toBe("");
+    const [raw] = toUIMessages([{ id: "r", role: "user", content: "[Automatic notice from Capka — not a message from the user] done", createdAt: null, platform: "web", metadata: null }]);
+    expect(html(raw)).toBe("");
   });
 
-  it("draws the brief as a card linking back, never as the person's editable bubble", () => {
+  it("draws the brief as the first bubble, with nothing to edit or fork", () => {
     const [message] = toUIMessages([{ id: "b", role: "user", content: "Sum up **Q3**.", createdAt: null, platform: "branch", metadata: null }]);
     const out = html(message, { parentChatId: "main_1", onEdit: () => {}, onFork: () => {} });
-    expect(out).toContain(en.branches.brief.title);
-    expect(out).toContain('href="/chat/main_1"');
     expect(out).toContain('data-streamdown="strong">Q3<');
-    expect(out).not.toContain("bg-bubble");
     expect(out).not.toContain(en.chat.message.edit);
+    expect(out).not.toContain(en.chat.message.fork);
   });
 
   it("a published conversation shows the started branch's title, with no link and no state", () => {

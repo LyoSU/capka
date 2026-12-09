@@ -19,7 +19,10 @@ const TRANSCRIPT = [
   "src/components/chat/tool-details.tsx",
   "src/components/chat/message-details.tsx",
   "src/components/chat/queued-bubble.tsx",
-  "src/components/chat/chat-nav.tsx",
+  "src/components/chat/conversation/conv-digest.tsx",
+  "src/components/chat/conversation/reply-doc-card.tsx",
+  "src/components/chat/conversation/use-conv-effects.ts",
+  "src/components/chat/conversation/use-conv-send.ts",
   // Opening an editor changes the transcript's height and sits inside it, which
   // is exactly the shape of the four writers this guard was put up against.
   "src/components/chat/message-editor.tsx",

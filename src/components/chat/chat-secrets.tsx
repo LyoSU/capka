@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Loader2, X } from "lucide-react";
+import { KeyRound, Loader2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 
 type StoredSecret = { name: string };
 
@@ -117,32 +117,27 @@ export function ChatSecrets({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("title")}</DialogTitle>
           <DialogDescription>{t("hint")}</DialogDescription>
         </DialogHeader>
 
         {secrets.length > 0 && (
-          <ul className="space-y-1">
+          <ul aria-label={t("label")} className="flex flex-col gap-1.5">
             {secrets.map((s) => (
-              <li key={s.name} className="flex items-center gap-3 rounded-inner bg-fill/50 px-3 py-2 text-meta">
-                <span className="flex-1 truncate font-mono text-caption text-foreground">{s.name}</span>
-                <button
-                  type="button"
-                  onClick={() => remove(s.name)}
-                  disabled={busy}
-                  aria-label={t("remove", { name: s.name })}
-                  className="text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-                >
-                  <X className="size-3.5" />
-                </button>
+              <li key={s.name} className="flex min-h-control items-center gap-3 rounded-row bg-fill pr-1 pl-4">
+                <KeyRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="min-w-0 flex-1 truncate text-ui text-foreground" title={s.name}>{s.name}</span>
+                <IconButton size="icon-dense" label={t("remove", { name: s.name })} onClick={() => remove(s.name)} disabled={busy}>
+                  <X />
+                </IconButton>
               </li>
             ))}
           </ul>
         )}
 
-        <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -163,7 +158,7 @@ export function ChatSecrets({
             disabled={busy}
           />
           <Button type="submit" className="w-full" disabled={busy || !name.trim() || !value}>
-            {busy && <Loader2 className="animate-spin" />}
+            {busy && <Loader2 className="animate-spin motion-reduce:animate-none" />}
             {t("save")}
           </Button>
         </form>

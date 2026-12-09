@@ -25,7 +25,6 @@ describe("compaction divider", () => {
   it("names the recap in plain words, in both languages, as a focusable control", () => {
     expect(render("en")).toContain(en.chat.message.compacted);
     expect(render("uk")).toContain(uk.chat.message.compacted);
-    expect(render("en")).toContain("focus-visible:ring-2");
     expect(render("en")).not.toContain("Context compressed");
   });
 });

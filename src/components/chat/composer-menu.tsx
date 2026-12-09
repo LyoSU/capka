@@ -2,257 +2,209 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import {
-  FileUp, FolderPlus, FolderUp, Folder, FolderOpen, RefreshCw, Download, Loader2, X,
-  KeyRound, BookOpen, Blocks, Puzzle, ChevronRight, ChevronLeft, FolderInput, Sparkles,
-} from "lucide-react";
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { ChevronLeft, ChevronRight, FileUp, FolderInput, FolderPlus, KeyRound, Loader2, Plus, Sparkles, Brain, Cpu } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Row, RowText } from "@/components/ui/row";
 import type { useFolderSync } from "@/components/chat/use-folder-sync";
-import { rel } from "@/components/chat/folder-chips";
+import { FloatingPanel } from "@/components/chat/composer/floating-panel";
+import { ModelList } from "@/components/chat/composer/model-list";
+import { type ModelsState } from "@/components/chat/composer/models";
+import { ThinkingPicker } from "@/components/chat/thinking-picker";
 import { targetQuery } from "@/lib/workspace-target";
 import { FOLDER_MAX_FILES, FOLDER_MAX_TOTAL_MB } from "@/lib/folder-bridge/filter";
 import { formatSize } from "@/lib/constants";
+import type { ModelInfo } from "@/app/api/models/route";
+import type { ThinkAmount } from "@/lib/models/thinking";
 
 type FolderSync = ReturnType<typeof useFolderSync>;
 
+/** What the menu can say and do about the model; absent where the chat has none. */
+export type MenuModel = {
+  /** Model choice is provider plumbing: an admin's row only. */
+  isAdmin: boolean;
+  state: ModelsState;
+  currentRef: string;
+  currentName: string;
+  missing: boolean;
+  onSelect: (m: ModelInfo) => void;
+  /** Depth, offered to everyone whose model has a real choice (`stops` non-empty). */
+  think: ThinkAmount;
+  onThinkChange: (v: ThinkAmount) => void;
+  provider?: string;
+  reasoning?: boolean | null;
+  efforts?: string[] | null;
+  depthLabel: string | null;
+};
+
+type View = "main" | "capabilities" | "model" | "depth";
+
 /**
- * The composer's "+" menu: everything a person can bring INTO this chat, in one
- * place — files, a folder from their computer (when folder access is on), the
- * credentials the assistant may use here — and, below a rule, where the chat lives
- * (its project) and the doors to what extends the assistant (skills, connectors,
- * plugins), the last behind one "Capabilities" row that drills in. One button
- * rather than a row of icons, so the footer stays legible on a phone and a new
- * option never costs the composer another glyph.
+ * The composer's "+": everything a person can give Capka, in one place — a file,
+ * a folder from their computer, a password for this conversation, where the
+ * conversation lives — and, for an admin, which model answers. Answer depth joins
+ * when the model offers a real choice. Sub-lists open in place behind a back row,
+ * so one surface holds it all on a phone and on a desktop.
  */
 export function ComposerMenu({
-  folders,
-  onUpload,
-  onOpenSecrets,
-  onMoveToProject,
-  projectName,
-  children,
+  folders, onUpload, onOpenSecrets, onMoveToProject, projectName, model,
 }: {
   folders?: FolderSync;
   onUpload: () => void;
-  /** Absent for a chat that cannot hold credentials (read-only, no id yet). */
+  /** Absent for a chat that cannot hold credentials. */
   onOpenSecrets?: () => void;
-  /** Opens the move-to-project dialog. Absent for a chat that is not saved yet,
-   *  which has nothing to move. */
+  /** Absent for a chat that is not saved yet. */
   onMoveToProject?: () => void;
   projectName?: string | null;
-  children: React.ReactNode;
+  model?: MenuModel;
 }) {
-  const t = useTranslations("chat.folders");
-  const tInput = useTranslations("chat.input");
-  const tMenu = useTranslations("chat.input.menu");
-  const locale = useLocale();
-  const tChat = useTranslations("chat.menu");
+  const t = useTranslations("chat.input");
+  const tf = useTranslations("chat.folders");
+  const tc = useTranslations("chat.menu");
+  const tm = useTranslations("chat.model");
+  const tt = useTranslations("chat.thinking");
   const [open, setOpen] = useState(false);
-  // "main" is the list; "capabilities" drills in (a touch-friendly stand-in for a
-  // flyout, which has no hover to open it).
-  const [view, setView] = useState<"main" | "capabilities">("main");
+  const [view, setView] = useState<View>("main");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const [imported, setImported] = useState<{ name: string; count: number } | null>(null);
+  const close = () => setOpen(false);
+  const go = (fn: () => void) => () => { close(); fn(); };
 
-  const connect = async () => {
-    if (!folders) return;
-    setBusy(true); setErr("");
-    const r = await folders.connect();
-    if (!r.ok) {
-      // A folder that did attach is listed in this menu with the status line's "will retry";
-      // only one that was never added needs a line of its own — and nothing retries it.
-      if (r.tooLarge) setErr(t("tooLarge", { count: r.tooLarge.count, size: formatSize(r.tooLarge.bytes), maxFiles: FOLDER_MAX_FILES, maxMb: FOLDER_MAX_TOTAL_MB }));
-      else if (!r.attached) setErr(t("attachFailed"));
-    }
-    setBusy(false);
-    if (r.ok) setOpen(false);
-  };
+  const tooLarge = (count: number, bytes: number) =>
+    toast.error(tf("tooLarge", { count, size: formatSize(bytes), maxFiles: FOLDER_MAX_FILES, maxMb: FOLDER_MAX_TOTAL_MB }));
 
-  const importFolder = async () => {
+  // Live sync where the browser can (Chrome/Edge); a one-shot import elsewhere.
+  const addFolder = async () => {
     if (!folders) return;
-    setBusy(true); setErr("");
+    setBusy(true);
     try {
-      const r = await folders.importFallback();
-      if (r) setImported(r);
+      if (folders.supported) {
+        const r = await folders.connect();
+        // An attached folder shows its own state on its chip; only one that never
+        // made it needs a word here.
+        if (!r.ok && r.tooLarge) tooLarge(r.tooLarge.count, r.tooLarge.bytes);
+        else if (!r.ok && !r.attached) toast.error(tf("attachFailed"));
+        else if (r.ok) close();
+      } else {
+        const r = await folders.importFallback();
+        if (r && r.count > 0) {
+          const zip = `/api/sandbox/files/download-all?${targetQuery(folders.target)}&paths=${encodeURIComponent(r.name)}`;
+          toast(tf("imported", { n: r.count, name: r.name }), { action: { label: tf("downloadZip"), onClick: () => Object.assign(document.createElement("a"), { href: zip }).click() } });
+          close();
+        } else if (r) toast(tf("nothingImported"));
+      }
     } catch (e) {
-      // Same ceiling as live sync — surface the same localized "too large" message.
-      // Anything else: nothing retries a one-shot import.
-      if (e instanceof Error && e.name === "FolderTooLargeError") {
-        const m = e as Error & { count?: number; bytes?: number };
-        setErr(t("tooLarge", { count: m.count ?? 0, size: formatSize(m.bytes ?? 0), maxFiles: FOLDER_MAX_FILES, maxMb: FOLDER_MAX_TOTAL_MB }));
-      } else setErr(t("attachFailed"));
+      const m = e as Error & { count?: number; bytes?: number };
+      if (m?.name === "FolderTooLargeError") tooLarge(m.count ?? 0, m.bytes ?? 0);
+      else toast.error(tf("attachFailed"));
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
 
-  // Same two repairs as the chips: re-grant a lapsed permission, or point at the
-  // folder again when this browser has no handle for it. Never fail silently.
-  const reconnect = async (id: string, name: string) => {
-    if (!folders) return;
-    const r = await folders.reconnect(id);
-    if (r === "wrong-folder") toast(t("wrongFolder", { name }));
-    else if (r === "failed") toast(t("reconnectFailed"));
-  };
+  const back = (title: string) => (
+    <Row onClick={() => setView("main")} className="text-muted-foreground">
+      <ChevronLeft />
+      {title}
+    </Row>
+  );
 
-  const item = "flex min-h-10 w-full items-center gap-3 rounded-row px-3 py-2.5 pointer-coarse:min-h-11 text-left text-meta leading-5 text-foreground transition-colors hover:bg-fill disabled:opacity-60";
-  const icon = "size-5 shrink-0 text-muted-foreground";
+  const body =
+    view === "capabilities" ? (
+      <>
+        {back(t("menu.capabilities"))}
+        {[["/settings/skills", "skills"], ["/settings/connectors", "connectors"], ["/settings/marketplace", "plugins"]].map(([href, key]) => (
+          <Row key={key} render={<Link href={href} onClick={close} />}>
+            <span className="flex-1">{t(`menu.${key}`)}</span>
+            <ChevronRight className="size-4 text-faint" />
+          </Row>
+        ))}
+      </>
+    ) : view === "model" && model ? (
+      <>
+        {back(tm("selectModel"))}
+        <ModelList
+          state={model.state}
+          currentRef={model.currentRef}
+          missing={model.missing}
+          onSelect={(m) => { model.onSelect(m); close(); }}
+          className="max-h-96 pt-1.5 pointer-coarse:max-h-none"
+        />
+      </>
+    ) : view === "depth" && model ? (
+      <>
+        {back(tt("label"))}
+        <div className="p-1.5">
+          <ThinkingPicker
+            value={model.think}
+            onChange={(v) => { model.onThinkChange(v); close(); }}
+            provider={model.provider}
+            reasoning={model.reasoning}
+            efforts={model.efforts}
+          />
+        </div>
+      </>
+    ) : (
+      <>
+        <Row onClick={go(onUpload)}>
+          <FileUp />
+          {t("menu.files")}
+        </Row>
+        {folders?.canAttach && (
+          <Row onClick={addFolder} disabled={busy}>
+            {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <FolderPlus />}
+            {t("menu.folder")}
+          </Row>
+        )}
+        {onOpenSecrets && (
+          <Row onClick={go(onOpenSecrets)}>
+            <KeyRound />
+            {t("menu.key")}
+          </Row>
+        )}
+        {onMoveToProject && (
+          <Row size={projectName ? "tall" : "default"} onClick={go(onMoveToProject)}>
+            <FolderInput />
+            <RowText title={tc("moveToProject")} sub={projectName} />
+          </Row>
+        )}
+        {model?.isAdmin && (
+          <Row size="tall" onClick={() => setView("model")}>
+            <Cpu />
+            <RowText title={t("menu.model")} sub={model.currentName || tm("placeholder")} />
+            <ChevronRight className="size-4 text-faint" />
+          </Row>
+        )}
+        {model?.depthLabel && (
+          <Row size="tall" onClick={() => setView("depth")}>
+            <Brain />
+            <RowText title={tt("label")} sub={model.depthLabel} />
+            <ChevronRight className="size-4 text-faint" />
+          </Row>
+        )}
+        <Row onClick={() => setView("capabilities")}>
+          <Sparkles />
+          <span className="flex-1">{t("menu.capabilities")}</span>
+          <ChevronRight className="size-4 text-faint" />
+        </Row>
+      </>
+    );
 
   return (
-    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setView("main"); }}>
-      <PopoverTrigger aria-label={tInput("add")} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">{children}</PopoverTrigger>
-      <PopoverContent side="top" align="start" sideOffset={8} className="w-64 p-2">
-        {view === "capabilities" ? (
-          <>
-            <button type="button" className={`${item} font-medium`} onClick={() => setView("main")}>
-              <ChevronLeft className={icon} />
-              {tMenu("capabilities")}
-            </button>
-            <CapabilityLinks onNavigate={() => setOpen(false)} />
-          </>
-        ) : (
-          <>
-        <button type="button" className={item} onClick={() => { onUpload(); setOpen(false); }}>
-          <FileUp className={icon} />
-          {t("uploadFiles")}
-        </button>
-
-        {folders?.canAttach && (
-          folders.supported ? (
-            <>
-              <button type="button" className={item} onClick={connect} disabled={busy}>
-                {busy ? <Loader2 className="size-5 shrink-0 animate-spin" /> : <FolderPlus className={icon} />}
-                {t("connect")}
-              </button>
-
-              {folders.folders.map((f) => {
-                const lapsed = folders.needReconnect.includes(f.id);
-                return (
-                  <div key={f.id} className="flex items-center gap-3 px-3 py-1 text-meta">
-                    <Folder className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="flex-1 truncate">{f.name}</span>
-                    {lapsed && (
-                      <button type="button" onClick={() => reconnect(f.id, f.name)} className="inline-flex items-center gap-0.5 text-caption text-state-need hover:underline">
-                        {folders.reconnectKind[f.id] === "gone" ? (
-                          <>
-                            <FolderOpen className="size-3" />
-                            {t("chooseAgain")}
-                          </>
-                        ) : (
-                          <>
-                            <RefreshCw className="size-3" />
-                            {t("reconnect")}
-                          </>
-                        )}
-                      </button>
-                    )}
-                    <button type="button" onClick={() => folders.remove(f.id)} aria-label={t("disconnect")} className="text-muted-foreground transition-colors hover:text-foreground">
-                      <X className="size-3.5" />
-                    </button>
-                  </div>
-                );
-              })}
-
-              {/* Also while the FIRST folder is copying: there is no chip yet to carry
-                  the state, and that first sync is the longest one a person sits through. */}
-              {(folders.folders.length > 0 || folders.phase === "syncing") && (
-                <div className="px-3 pt-1 text-caption text-muted-foreground">
-                  {folders.phase === "syncing" ? (
-                    <>
-                      <span>{folders.progress ? t(`progress.${folders.progress.phase}`, { done: folders.progress.done, total: folders.progress.total }) : t("syncing")}</span>
-                      {folders.progress && folders.progress.total > 0 && (
-                        <span className="mt-1 block h-0.5 w-full overflow-hidden rounded-full bg-fill">
-                          <span className="block h-full bg-primary transition-[width]" style={{ width: `${Math.round((folders.progress.done / folders.progress.total) * 100)}%` }} />
-                        </span>
-                      )}
-                    </>
-                  ) : folders.phase === "error" ? (
-                    <span className="text-state-err">{t("syncFailed")}</span>
-                  ) : folders.phase === "busy-elsewhere" ? (
-                    t("busyElsewhere")
-                  ) : folders.needReconnect.length > 0 ? (
-                    // Honest before flattering: a folder waiting to be reconnected did
-                    // not sync, so the last-synced time must not stand in for it.
-                    <span className="text-state-need">{t("reconnectNeeded", { n: folders.needReconnect.length })}</span>
-                  ) : folders.lastSyncedAt ? t("syncedAgo", { ago: rel(folders.lastSyncedAt, locale, t) }) : ""}
-                  {folders.conflicts > 0 && <span className="text-state-need"> · {t("conflicts", { n: folders.conflicts })}</span>}
-                  {folders.phase !== "syncing" && folders.skipped > 0 && <span className="block text-muted-foreground">{t("skipped", { n: folders.skipped })}</span>}
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              <button type="button" className={item} onClick={importFolder} disabled={busy}>
-                {busy ? <Loader2 className="size-5 shrink-0 animate-spin" /> : <FolderUp className={icon} />}
-                {t("importFolder")}
-              </button>
-              {imported && (imported.count > 0 ? (
-                <div className="px-3 pt-1 text-caption text-muted-foreground">
-                  {t("imported", { n: imported.count, name: imported.name })}{" "}
-                  <a
-                    href={`/api/sandbox/files/download-all?${targetQuery(folders.target)}&paths=${encodeURIComponent(imported.name)}`}
-                    className="inline-flex items-center gap-1 text-foreground hover:underline"
-                  >
-                    <Download className="size-3" />
-                    {t("downloadZip")}
-                  </a>
-                </div>
-              ) : (
-                // Nothing survived the filter (all skipped/oversized) — no folder was
-                // created, so don't offer a zip link to a path that doesn't exist.
-                <div className="px-3 pt-1 text-caption text-muted-foreground">{t("nothingImported")}</div>
-              ))}
-              <div className="px-3 pt-1 text-caption text-muted-foreground">{t("unsupportedBrowser")}</div>
-            </>
-          )
-        )}
-
-        {onOpenSecrets && (
-          <button type="button" className={item} onClick={() => { setOpen(false); onOpenSecrets(); }}>
-            <KeyRound className={icon} />
-            {tMenu("secrets")}
-          </button>
-        )}
-
-        {err && <div className="px-3 pt-1 text-caption text-state-err">{err}</div>}
-
-        <div className="my-1.5 border-t border-border" />
-
-        {onMoveToProject && (
-          <button type="button" className={item} onClick={() => { setOpen(false); onMoveToProject(); }}>
-            <FolderInput className={icon} />
-            <span className="flex-1">{tChat("moveToProject")}</span>
-            {projectName && <span className="max-w-24 truncate text-caption text-muted-foreground">{projectName}</span>}
-          </button>
-        )}
-        <button type="button" className={item} onClick={() => setView("capabilities")}>
-          <Sparkles className={icon} />
-          <span className="flex-1">{tMenu("capabilities")}</span>
-          <ChevronRight className="size-3.5 text-muted-foreground/60" />
-        </button>
-          </>
-        )}
-      </PopoverContent>
-    </Popover>
+    <FloatingPanel
+      open={open}
+      onOpenChange={(o) => { setOpen(o); if (!o) setView("main"); }}
+      title={t("add")}
+      titleHidden
+      className={view === "model" ? "w-96" : undefined}
+      trigger={
+        <Button variant="fill" size="icon" aria-label={t("add")}>
+          <Plus />
+        </Button>
+      }
+    >
+      {body}
+    </FloatingPanel>
   );
 }
 
-/** Doors, not actions: each opens the settings page that owns the thing. */
-export function CapabilityLinks({ onNavigate }: { onNavigate?: () => void }) {
-  const tMenu = useTranslations("chat.input.menu");
-  const item = "flex min-h-10 w-full items-center gap-3 rounded-row px-3 py-2.5 pointer-coarse:min-h-11 text-left text-meta leading-5 text-foreground transition-colors hover:bg-fill";
-  const icon = "size-5 shrink-0 text-muted-foreground";
-  return [
-    { href: "/settings/skills", icon: <BookOpen className={icon} />, label: tMenu("skills") },
-    { href: "/settings/connectors", icon: <Blocks className={icon} />, label: tMenu("connectors") },
-    { href: "/settings/marketplace", icon: <Puzzle className={icon} />, label: tMenu("plugins") },
-  ].map((l) => (
-    <Link key={l.href} href={l.href} className={item} onClick={onNavigate}>
-      {l.icon}
-      <span className="flex-1">{l.label}</span>
-      <ChevronRight className="size-3.5 text-muted-foreground/60" />
-    </Link>
-  ));
-}

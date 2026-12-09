@@ -1,0 +1,27 @@
+import type { State } from "@/components/ui/status-pill";
+import { branchState, type BranchItem } from "@/hooks/use-branch-list";
+
+/** The groups a branch list shows, in display order. */
+export const BRANCH_GROUPS = ["needs_you", "failed", "working", "done"] as const;
+export type BranchGroup = (typeof BRANCH_GROUPS)[number];
+
+/** Where a branch is listed. A failure is its own group whether or not it has been
+ *  seen yet: an unseen one used to sit under "needs you", which read as a question
+ *  waiting when there was nothing to answer. */
+export function branchGroup(chat: BranchItem): BranchGroup {
+  const s = branchState(chat);
+  if (s === "needs_you") return chat.attention?.kind === "failed" ? "failed" : "needs_you";
+  if (s === "done" && chat.failed) return "failed";
+  return s;
+}
+
+/** Per group: the `StateGlyph` state, the i18n leaf (under `branches.groups` and
+ *  `branches.status`), and the ink and tint of its round badge. */
+export const GROUP_TONE: Record<BranchGroup, { state: State; key: string; text: string; surface: string }> = {
+  needs_you: { state: "need", key: "needsYou", text: "text-state-need", surface: "bg-state-need-surface" },
+  failed: { state: "err", key: "failed", text: "text-state-err", surface: "bg-fill" },
+  working: { state: "work", key: "working", text: "text-state-work", surface: "bg-state-work-surface" },
+  done: { state: "done", key: "done", text: "text-state-done", surface: "bg-state-done-surface" },
+};
+
+export const branchTone = (chat: BranchItem) => GROUP_TONE[branchGroup(chat)];

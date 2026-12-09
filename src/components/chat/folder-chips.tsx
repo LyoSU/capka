@@ -2,43 +2,34 @@
 
 import { useTranslations, useLocale } from "next-intl";
 import { toast } from "sonner";
-import { Folder, FolderOpen, RefreshCw, X, Loader2, AlertCircle } from "lucide-react";
-import { Hint } from "@/components/ui/tooltip";
+import { Folder, X, Loader2, AlertCircle } from "lucide-react";
+import { Button, IconButton } from "@/components/ui/button";
 import type { useFolderSync } from "@/components/chat/use-folder-sync";
+import { cn } from "@/lib/utils";
 
 type FolderSync = ReturnType<typeof useFolderSync>;
 
 /**
- * The folders connected to this chat, as chips above the composer — beside the
- * attached files, because to the person they are the same kind of thing: "what
- * the assistant can see of mine". Hidden entirely when nothing is connected, so
- * the composer stays clean; once a folder is on, its name, its sync state and the
- * way to disconnect it are in plain sight rather than two clicks into a menu.
- * The menu keeps "connect a folder" — this row only shows what is already there.
+ * The folders connected to this chat, as fill pills above the composer: name,
+ * one honest status line, the repair when one lapsed, and the way to disconnect.
+ * Nothing at all when no folder is connected; "+" is where one is added.
  */
 export function FolderChips({ folders }: { folders: FolderSync }) {
   const t = useTranslations("chat.folders");
   const locale = useLocale();
   if (folders.folders.length === 0) return null;
 
-  // One honest line, in the order that matters to the person: what is happening now,
-  // then what is stopping a sync, and only then "everything is up to date". A folder
-  // waiting to be reconnected outranks the last-synced time — that time is about the
-  // folders that DID sync, and reading it as "all done" is exactly the wrong idea.
-  const status = (() => {
-    if (folders.phase === "syncing") {
-      return folders.progress
-        ? t(`progress.${folders.progress.phase}`, { done: folders.progress.done, total: folders.progress.total })
-        : t("syncing");
-    }
-    if (folders.phase === "error") return t("syncFailed");
-    if (folders.phase === "busy-elsewhere") return t("busyElsewhere");
-    if (folders.needReconnect.length > 0) return t("reconnectNeeded", { n: folders.needReconnect.length });
-    return folders.lastSyncedAt ? t("syncedAgo", { ago: rel(folders.lastSyncedAt, locale, t) }) : "";
-  })();
+  // What is happening now, then what stops a sync, and only then "up to date":
+  // a folder waiting to be reconnected did not sync, whatever the last time says.
+  const status =
+    folders.phase === "syncing"
+      ? folders.progress ? t(`progress.${folders.progress.phase}`, { done: folders.progress.done, total: folders.progress.total }) : t("syncing")
+      : folders.phase === "error" ? t("syncFailed")
+      : folders.phase === "busy-elsewhere" ? t("busyElsewhere")
+      : folders.needReconnect.length > 0 ? t("reconnectNeeded", { n: folders.needReconnect.length })
+      : folders.lastSyncedAt ? t("syncedAgo", { ago: rel(folders.lastSyncedAt, locale, t) }) : "";
 
-  // The button says what it will do, and says something when it can't do it — a
-  // "Reconnect" that silently does nothing is how this looked broken before.
+  // Says something when it cannot fix it — a silent "Reconnect" is how this looked broken.
   const reconnect = async (id: string, name: string) => {
     const r = await folders.reconnect(id);
     if (r === "wrong-folder") toast(t("wrongFolder", { name }));
@@ -46,70 +37,36 @@ export function FolderChips({ folders }: { folders: FolderSync }) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 px-1 pb-2">
+    <ul className="flex flex-wrap items-center gap-2 pb-2">
       {folders.folders.map((f) => {
         const lapsed = folders.needReconnect.includes(f.id);
+        const Icon = lapsed ? AlertCircle : folders.phase === "syncing" ? Loader2 : Folder;
         return (
-          <div
+          <li
             key={f.id}
-            className={`group/folder flex h-8 max-w-full items-center gap-1.5 rounded-inner border pl-2 pr-1 text-meta ${
-              lapsed ? "border-transparent bg-state-need-surface" : "border-border bg-fill/40"
-            }`}
+            className={cn("glass flex h-dense max-w-full min-w-0 items-center gap-2 rounded-full pr-0.5 pl-3 text-meta pointer-coarse:h-control", lapsed && "text-state-need")}
           >
-            {folders.phase === "syncing" && !lapsed ? (
-              <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden />
-            ) : lapsed ? (
-              <AlertCircle className="size-3.5 shrink-0 text-state-need" aria-hidden />
-            ) : (
-              <Folder className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            )}
-            <span className="truncate">{f.name}</span>
+            <Icon className={cn("size-4 shrink-0", folders.phase === "syncing" && !lapsed && "animate-spin motion-reduce:animate-none")} aria-hidden />
+            <span className="truncate font-medium text-foreground" title={f.name}>{f.name}</span>
             {lapsed ? (
-              // Disconnected: the chip says so and offers the action that fixes it, in
-              // the same amber the menu uses. Which action depends on why — a lapsed
-              // permission is one click, a folder this browser has never seen needs
-              // the person to point at it again.
-              <button
-                type="button"
-                onClick={() => reconnect(f.id, f.name)}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-chip px-1 text-caption text-state-need hover:underline"
-              >
-                {folders.reconnectKind[f.id] === "gone" ? (
-                  <>
-                    <FolderOpen className="size-3" aria-hidden />
-                    {t("chooseAgain")}
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw className="size-3" aria-hidden />
-                    {t("reconnect")}
-                  </>
-                )}
-              </button>
+              <Button variant="ghost" size="dense" onClick={() => reconnect(f.id, f.name)} className="text-state-need">
+                {folders.reconnectKind[f.id] === "gone" ? t("chooseAgain") : t("reconnect")}
+              </Button>
             ) : (
-              status && <span className="hidden shrink-0 text-caption text-muted-foreground sm:inline">· {status}</span>
+              status && <span className="hidden shrink-0 text-muted-foreground sm:inline">{status}</span>
             )}
-            <Hint label={t("disconnect")}>
-              <button
-                type="button"
-                onClick={() => folders.remove(f.id)}
-                aria-label={t("disconnect")}
-                className="inline-flex size-6 shrink-0 items-center justify-center rounded-chip text-muted-foreground transition-colors hover:bg-fill hover:text-foreground"
-              >
-                <X className="size-3.5" />
-              </button>
-            </Hint>
-          </div>
+            <IconButton size="icon-dense" label={t("disconnect")} onClick={() => folders.remove(f.id)}>
+              <X />
+            </IconButton>
+          </li>
         );
       })}
-      {folders.conflicts > 0 && (
-        <span className="text-caption text-state-need">{t("conflicts", { n: folders.conflicts })}</span>
-      )}
-    </div>
+      {folders.conflicts > 0 && <li className="text-meta text-state-need">{t("conflicts", { n: folders.conflicts })}</li>}
+    </ul>
   );
 }
 
-/** "3 min ago"-style relative time, localized — shared with the composer menu's sync footer. */
+/** "3 min ago"-style relative time, localized. */
 export function rel(ts: number, locale: string, t: ReturnType<typeof useTranslations>): string {
   const secs = Math.max(0, Math.round((Date.now() - ts) / 1000));
   if (secs < 45) return t("justNow");

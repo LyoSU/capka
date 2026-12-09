@@ -30,15 +30,15 @@ export function ChatImage({ src, alt }: { src?: string; alt?: string }) {
   if (!src) return null;
   if (state === "error") {
     return (
-      <span className="my-3 inline-flex max-w-full items-center gap-1.5 rounded-chip bg-fill/40 px-2.5 py-1.5 text-caption text-muted-foreground">
-        <ImageOff className="size-3.5 shrink-0" aria-hidden="true" />
+      <span className="my-3 inline-flex min-h-dense max-w-full items-center gap-1.5 rounded-full bg-fill px-3 text-meta text-muted-foreground">
+        <ImageOff className="size-4 shrink-0" aria-hidden="true" />
         <span className="truncate">{alt || t("imageUnavailable")}</span>
       </span>
     );
   }
   const loading = state === "loading";
   return (
-    <span className={`my-3 block overflow-hidden rounded-inner ${loading ? "aspect-[3/2] w-full max-w-sm animate-pulse-fast bg-fill/40" : "w-fit max-w-full"}`}>
+    <span className={`my-3 block overflow-hidden rounded-inner ${loading ? "aspect-[3/2] w-full max-w-sm animate-pulse-fast bg-fill" : "w-fit max-w-full"}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- remote or workspace image named in markdown, not a static asset */}
       <img
         ref={ref}

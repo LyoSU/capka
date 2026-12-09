@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { branchGroup } from "../state";
+import type { BranchItem } from "@/hooks/use-branch-list";
+
+const row = (over: Partial<BranchItem>): BranchItem => ({
+  id: "b", title: "t", projectId: null, pinned: false, archived: false, updatedAt: null,
+  source: null, visibility: null, shareToken: null, ...over,
+});
+const since = "2026-01-01T00:00:00Z";
+
+describe("branchGroup", () => {
+  it("an unseen failure is failed, never needs-you", () => {
+    expect(branchGroup(row({ attention: { kind: "failed", since } }))).toBe("failed");
+  });
+  it("a seen failure is failed, not done", () => {
+    expect(branchGroup(row({ failed: true }))).toBe("failed");
+  });
+  it("a question or approval needs you", () => {
+    expect(branchGroup(row({ attention: { kind: "ask", since } }))).toBe("needs_you");
+    expect(branchGroup(row({ attention: { kind: "approval", since } }))).toBe("needs_you");
+  });
+  it("running wins over a stale attention", () => {
+    expect(branchGroup(row({ running: true, attention: { kind: "ask", since } }))).toBe("working");
+  });
+  it("otherwise done", () => {
+    expect(branchGroup(row({}))).toBe("done");
+  });
+});

@@ -2,38 +2,29 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
 /**
- * The model picker's panel must escape its ancestors, not negotiate with them.
+ * The model list must never be clipped by an overflow ancestor.
  *
- * An `absolute` panel is still clipped by the nearest ancestor whose overflow
- * isn't `visible`. The `field` variant sits inside a settings `Group`, whose
- * `overflow-hidden` chopped a 480px panel down to what was left of a 66px card
- * row — the project Settings tab showed a sliver with no way to pick a model.
- * The fix (portal to <body> + position:fixed) is invisible to types and lint,
- * and the tempting wrong fix — measure ancestor clip rects and shrink the panel
- * to fit — reads as deliberate care while still rendering into a hard clip.
- * So the invariant is checked here instead.
+ * The `field` picker sits inside a settings group whose `overflow-hidden` once
+ * chopped a 480px panel down to a 66px sliver. The fix is invisible to types and
+ * lint: the list has to leave its ancestors through a portal. It now does so
+ * through the primitives (Popover / Sheet), never a hand-rolled portal or an
+ * in-flow `absolute` panel — so that is what is checked here.
  */
-const SRC = "src/components/chat/model-picker.tsx";
+const read = (p: string) => readFileSync(`src/components/${p}`, "utf8");
 
-describe("model picker panel", () => {
-  const src = readFileSync(SRC, "utf8");
-
-  it("is never positioned in the normal flow, where an overflow ancestor clips it", () => {
-    const inFlow = [...src.matchAll(/className={?[`"]([^`"]*\bbg-popover\b[^`"]*)/g)]
-      .map(([, classes]) => classes)
-      .filter((classes) => /\babsolute\b/.test(classes));
-    expect(inFlow).toEqual([]);
+describe("model list surface", () => {
+  it("the picker renders its list through the shared floating panel, with no surface of its own", () => {
+    const src = read("chat/model-picker.tsx");
+    expect(src).toContain("<FloatingPanel");
+    expect(src).not.toMatch(/createPortal|bg-popover/);
   });
 
-  it("is portaled out, and excluded from the outside-click check that would eat its own clicks", () => {
-    // `bg-popover shadow-float` is the panel surface itself — plain `bg-popover`
-    // also matches the sticky group header rendered inside its list.
-    const panel = src.indexOf("bg-popover shadow-float");
-    expect(panel).toBeGreaterThan(-1);
-    // The panel is no longer a DOM descendant of containerRef, so a click on a
-    // model row counts as "outside" unless popoverRef marks the portaled subtree.
-    const portal = src.lastIndexOf("createPortal(", panel);
-    expect(portal).toBeGreaterThan(-1);
-    expect(src.slice(portal, panel)).toContain("ref={popoverRef}");
+  it("the floating panel is a Popover or a Sheet, and both primitives portal out", () => {
+    const panel = read("chat/composer/floating-panel.tsx");
+    expect(panel).toContain("<PopoverContent");
+    expect(panel).toContain("<SheetContent");
+    expect(panel).not.toMatch(/createPortal|\babsolute\b/);
+    expect(read("ui/popover.tsx")).toContain("<PopoverPrimitive.Portal>");
+    expect(read("ui/sheet.tsx")).toContain("<SheetPrimitive.Portal>");
   });
 });

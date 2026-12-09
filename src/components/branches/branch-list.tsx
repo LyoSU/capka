@@ -1,63 +1,79 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronRight, Pin, Plus, Rows2, Search } from "lucide-react";
-import { BranchStateBadge, STATE, branchGroup } from "./branch-card";
+import { Archive, ChevronLeft, ChevronRight, MoreVertical, Pin, Rows2 } from "lucide-react";
 import { useBranchList, type BranchItem } from "@/hooks/use-branch-list";
 import { useLongPress } from "@/hooks/use-long-press";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { ChatContextMenu } from "@/components/chat/chat-context-menu";
+import { Row, RowText } from "@/components/ui/row";
+import { Card, Glass } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button, IconButton, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StateGlyph } from "@/components/ui/status-pill";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { ChannelMark } from "@/components/projects/channel";
+import { useProjects } from "@/components/projects/use-projects";
+import { BRANCH_GROUPS, GROUP_TONE, branchGroup, branchTone } from "./state";
+import { useArchivedBranches, useBranches } from "./use-branches";
 
-/** One branch. The row a chat had in the sidebar, moved here: long-press opens the
- *  menu on touch, double-click or F2 renames in place, ⋮ on hover. */
-function BranchRow({ chat, showProject, onUpdate }: { chat: BranchItem; showProject: boolean; onUpdate: () => void }) {
+type Variant = "panel" | "page";
+
+/** The one line under a branch's title: why it stopped, that it is working, or when
+ *  it was last touched. */
+function useStatusLine() {
   const t = useTranslations("branches");
   const tn = useTranslations("nav");
   const locale = useLocale();
+  const when = (iso: string) => {
+    const at = new Date(iso);
+    const today = at.toDateString() === new Date().toDateString();
+    return new Intl.DateTimeFormat(locale, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }).format(at);
+  };
+  return (c: BranchItem) =>
+    c.attention ? tn(`attention.${c.attention.kind}`, { when: when(c.attention.since) })
+    : c.running ? t("status.working")
+    : c.updatedAt ? when(c.updatedAt) : undefined;
+}
+
+/**
+ * One branch: a flat row with its state badge, one-line title and one-line status.
+ * Its actions sit behind a ⋮ on hover (long-press on touch); double-click or F2
+ * renames it in place.
+ */
+function BranchRow({ chat, variant, showProject, onUpdate }: { chat: BranchItem; variant: Variant; showProject?: boolean; onUpdate: () => void }) {
+  const t = useTranslations("branches");
+  const tn = useTranslations("nav");
+  const tc = useTranslations("chat");
+  const status = useStatusLine();
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   // The click the finger-lift fires after a long-press is swallowed, so the row
   // does not navigate while its menu opens.
-  const firedRef = useRef(false);
+  const fired = useRef(false);
   const longPress = useLongPress(() => {
-    firedRef.current = true;
+    fired.current = true;
     setMenuOpen(true);
     haptic("tap");
   });
-
-  const when = (iso: string) => {
-    const at = new Date(iso);
-    const sameDay = at.toDateString() === new Date().toDateString();
-    return new Intl.DateTimeFormat(
-      locale,
-      sameDay ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
-    ).format(at);
-  };
-  const status = chat.attention
-    ? tn(`attention.${chat.attention.kind}`, { when: when(chat.attention.since) })
-    : chat.running
-      ? t("status.working")
-      : chat.updatedAt && when(chat.updatedAt);
+  const tone = branchTone(chat);
+  const page = variant === "page";
 
   return (
     <li
-      className="group/menu-item relative pointer-coarse:select-none [-webkit-touch-callout:none]"
+      className="group/branch relative pointer-coarse:select-none [-webkit-touch-callout:none]"
       {...longPress}
-      onTouchStart={(e) => { firedRef.current = false; longPress.onTouchStart(e); }}
+      onTouchStart={(e) => { fired.current = false; longPress.onTouchStart(e); }}
       onClickCapture={(e) => {
-        if (firedRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          firedRef.current = false;
-        }
+        if (!fired.current) return;
+        e.preventDefault();
+        e.stopPropagation();
+        fired.current = false;
       }}
       onDoubleClick={(e) => {
         if ((e.target as HTMLElement).closest("button, input")) return;
@@ -76,210 +92,203 @@ function BranchRow({ chat, showProject, onUpdate }: { chat: BranchItem; showProj
         onUpdate={onUpdate}
         open={menuOpen}
         onOpenChange={setMenuOpen}
+        showTrigger={false}
         inlineRename={editing}
         onInlineRenameDone={() => setEditing(false)}
       >
-        {/* pr-14 keeps the 44px ⋮ (absolute, right) off the text at all times. */}
-        <Link
-          href={`/chat/${chat.id}`}
-          className="flex min-h-16 items-center gap-3 rounded-menu py-2.5 pl-3 pr-14 outline-hidden transition-colors hover:bg-fill focus-visible:ring-2 focus-visible:ring-ring active:bg-fill-strong motion-reduce:transition-none"
+        <Row
+          size="tall"
+          render={<Link href={`/chat/${chat.id}`} />}
+          className={cn(page ? "min-h-16" : "items-start py-2.5 pr-12")}
         >
-          <BranchStateBadge chat={chat} className="size-11" />
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2">
-              <span className="text-body font-semibold text-foreground [overflow-wrap:anywhere]">{chat.title || tn("newBranch")}</span>
-              {/* Pinned rows lead their group; this says why. */}
-              {chat.pinned && <Pin role="img" aria-label={t("pinned")} className="size-3.5 shrink-0 text-muted-foreground" />}
-              {chat.unread && !chat.attention && (
-                <span role="img" aria-label={tn("unreadReply")} className="size-2 shrink-0 rounded-full bg-state-work" />
-              )}
-            </span>
-            {/* Wraps rather than truncating: on a phone the project and the status
-                share the line below the title instead of squeezing it. */}
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted-foreground">
-              {showProject && chat.projectName && (
-                <span className="rounded-full bg-fill px-2.5 py-0.5 text-caption">{chat.projectName}</span>
-              )}
-              {chat.parentChatId && <span className="rounded-full bg-fill px-2.5 py-0.5 text-caption">{t("fromConversation")}</span>}
-              {status && <span>{status}</span>}
-            </span>
+          <span
+            role="img"
+            aria-label={t(`status.${tone.key}`)}
+            className={cn("grid shrink-0 place-items-center rounded-full", tone.surface, tone.text, page ? "size-11" : "size-8")}
+          >
+            <StateGlyph state={tone.state} className={tone.state === "need" ? "size-2.5" : undefined} />
           </span>
-        </Link>
+          <RowText
+            title={
+              <span className={page ? "text-body" : undefined}>
+                {chat.title || tn("newBranch")}
+                {chat.pinned && <Pin role="img" aria-label={t("pinned")} className="ml-1.5 inline size-3.5! text-faint" />}
+                {chat.unread && !chat.attention && (
+                  <span role="img" aria-label={tn("unreadReply")} className="ml-2 inline-block size-2 rounded-full bg-state-work align-middle" />
+                )}
+              </span>
+            }
+            sub={status(chat)}
+          />
+          {page && showProject && chat.projectName && chat.projectId && (
+            <Badge className="max-w-40 gap-1.5 max-sm:hidden">
+              <ChannelMark projectId={chat.projectId} className="size-2.5 rounded-full" />
+              <span className="truncate">{chat.projectName}</span>
+            </Badge>
+          )}
+          {page && <ChevronRight className="text-faint transition-opacity sm:group-hover/branch:opacity-0" />}
+        </Row>
       </ChatContextMenu>
+      {/* The menu's visible door on a mouse; touch opens it by long-press. */}
+      <IconButton
+        label={tc("menu.options")}
+        size="icon-dense"
+        hint={false}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen(true)}
+        className={cn(
+          "absolute right-2 pointer-coarse:hidden",
+          page ? "top-1/2 -translate-y-1/2" : "top-2",
+          !menuOpen && "sm:opacity-0 sm:group-hover/branch:opacity-100 sm:focus-visible:opacity-100",
+        )}
+      >
+        <MoreVertical />
+      </IconButton>
     </li>
   );
 }
 
-/** Branches grouped by state (a seen failure in a group of its own, after what needs
- *  you); an empty group is not shown. `doneLimit` caps the done group (the panel
- *  beside a main shows three). */
-export function BranchGroups({ chats, showProject, doneLimit }: { chats: BranchItem[]; showProject: boolean; doneLimit?: number }) {
+/** Branches grouped by state, an empty group not shown. `doneLimit` keeps the
+ *  latest few done (the panel beside a conversation shows three). */
+function BranchGroups({ chats, variant, showProject, doneLimit }: { chats: BranchItem[]; variant: Variant; showProject?: boolean; doneLimit?: number }) {
   const t = useTranslations("branches.groups");
   const { reload } = useBranchList();
-  return (["needs_you", "failed", "working", "done"] as const).map((s) => {
-    const rows = chats.filter((c) => branchGroup(c) === s);
-    // The panel's "latest done" are the latest, not old pinned ones.
-    const shown = s === "done" && doneLimit !== undefined
-      ? [...rows].sort((a, b) => Date.parse(b.updatedAt ?? "0") - Date.parse(a.updatedAt ?? "0")).slice(0, doneLimit)
-      : rows;
-    if (shown.length === 0) return null;
+  return BRANCH_GROUPS.map((g) => {
+    let rows = chats.filter((c) => branchGroup(c) === g);
+    if (g === "done" && doneLimit !== undefined) {
+      rows = rows.sort((a, b) => Date.parse(b.updatedAt ?? "0") - Date.parse(a.updatedAt ?? "0")).slice(0, doneLimit);
+    }
+    if (rows.length === 0) return null;
+    const list = (
+      <ul>
+        {rows.map((c) => <BranchRow key={c.id} chat={c} variant={variant} showProject={showProject} onUpdate={reload} />)}
+      </ul>
+    );
     return (
-      <section key={s} aria-labelledby={`branches-${s}`} className="space-y-2">
-        <h2 id={`branches-${s}`} className={cn("px-3 text-meta font-medium", STATE[s].text)}>
-          {t(STATE[s].key)}
+      <section key={g} aria-labelledby={`branches-${variant}-${g}`} className={variant === "page" ? "flex flex-col gap-2" : undefined}>
+        <h2
+          id={`branches-${variant}-${g}`}
+          className={cn("px-3 font-medium", GROUP_TONE[g].text, variant === "page" ? "text-meta" : "pt-3 pb-0.5 text-caption")}
+        >
+          {t(GROUP_TONE[g].key)}
         </h2>
-        <ul className="rounded-card bg-card p-1.5 shadow-paper">
-          {shown.map((c) => (
-            <BranchRow key={c.id} chat={c} showProject={showProject} onUpdate={reload} />
-          ))}
-        </ul>
+        {variant === "page" ? <Card className="p-1.5">{list}</Card> : list}
       </section>
     );
   });
 }
 
-function RowsSkeleton() {
-  return (
-    <div aria-hidden className="space-y-1 rounded-card bg-card p-1.5 shadow-paper">
-      {[72, 56, 64].map((w) => (
-        <div key={w} className="flex items-center gap-3 px-3 py-2.5">
-          <Skeleton className="size-11 rounded-full" />
-          <Skeleton className="h-4" style={{ width: `${w}%` }} />
-        </div>
-      ))}
+function RowsSkeleton({ page }: { page?: boolean }) {
+  const rows = [72, 56, 64].map((w) => (
+    <div key={w} className={cn("flex items-center gap-3 px-3", page ? "min-h-16" : "py-2.5")}>
+      <Skeleton className={cn("shrink-0 rounded-full", page ? "size-11" : "size-8")} />
+      <Skeleton className="h-4 rounded-row" style={{ width: `${w}%` }} />
     </div>
-  );
+  ));
+  return <div aria-hidden>{page ? <Card className="p-1.5">{rows}</Card> : rows}</div>;
 }
 
-/** The /branches page: every branch, grouped by state, with a title search. */
-export function BranchList() {
+/** The /branches page (Cases): every branch grouped by state; `project` narrows it
+ *  to one channel, `archive` shows the archived ones with restore and delete. */
+export function BranchList({ project, archive }: { project?: string; archive?: boolean }) {
   const t = useTranslations("branches");
   const tn = useTranslations("nav");
-  const tp = useTranslations("commandPalette");
-  const { chats, loaded, nextCursor, loadingMore, loadMore } = useBranchList();
-  const [query, setQuery] = useState("");
-  // Title matches for the typed query, and the query they answer — so a stale
-  // answer never shows under a newer query. Re-read whenever the global list moves
-  // too, or a rename/pin/archive/delete made on a search hit never shows on it.
-  const [found, setFound] = useState<{ q: string; rows: BranchItem[] } | null>(null);
-  const q = query.trim();
-
-  useEffect(() => {
-    if (!q) return;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => {
-      fetch(`/api/chats?search=${encodeURIComponent(q)}`, { signal: ctrl.signal })
-        .then((r) => (r.ok ? r.json() : []))
-        .then((rows: BranchItem[]) => setFound({ q, rows }))
-        .catch(() => {});
-    }, 200);
-    return () => {
-      clearTimeout(timer);
-      ctrl.abort();
-    };
-  }, [q, chats]);
-
-  const results = q ? (found?.q === q ? found.rows : null) : chats;
+  const tch = useTranslations("chat.archived");
+  const tc = useTranslations("common");
+  const { nextCursor, loadingMore, loadMore } = useBranchList();
+  const live = useBranches(project);
+  const archived = useArchivedBranches(!!archive);
+  const projectName = useProjects()?.find((p) => p.id === project)?.name;
+  const rows = archive ? archived.rows : live;
 
   return (
-    <div className="h-full overflow-y-auto [scrollbar-gutter:stable]">
-      <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 md:py-10">
-        <div className="flex flex-wrap items-center gap-3">
-          <SidebarTrigger className="-ml-1 shrink-0 md:hidden" />
-          <h1 className="mr-auto text-page font-semibold md:text-page">{t("title")}</h1>
-          <Link href="/chat" className={buttonVariants({ size: "default" })}>
-            <Plus />
-            {tn("newBranch")}
-          </Link>
-        </div>
-
-        <div className="relative">
-          <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            aria-label={t("search")}
-            placeholder={t("search")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="h-11 rounded-full bg-card pl-11 text-body md:text-body"
-          />
-        </div>
-
-        {!loaded || results === null ? (
-          <RowsSkeleton />
-        ) : results.length === 0 ? (
-          q ? (
-            <p role="status" className="px-3 text-muted-foreground">{tp("noResults")}</p>
-          ) : (
-            <EmptyState icon={Rows2} title={t("empty.title")} hint={t("empty.body")} className="min-h-0 rounded-card bg-card py-12 shadow-paper">
-              <Link href="/chat" className={buttonVariants({ size: "default" })}>
-                {t("empty.cta")}
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-6 pb-16 md:px-6 md:pt-10">
+        <header className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <SidebarTrigger className="-ml-2 md:hidden" />
+            {archive && (
+              <IconButton label={t("back")} render={<Link href="/branches" />} nativeButton={false} className="-ml-3">
+                <ChevronLeft />
+              </IconButton>
+            )}
+            <h1 className="text-page font-semibold md:text-display">{archive ? tch("title") : t("title")}</h1>
+          </div>
+          {project && (
+            <p className="flex items-center gap-2 text-ui text-muted-foreground">
+              <ChannelMark projectId={project} />
+              <span className="truncate">{projectName}</span>
+              <Link href="/branches" className="ml-1 inline-flex min-h-control items-center underline underline-offset-3 hover:text-foreground">
+                {t("all")}
               </Link>
+            </p>
+          )}
+        </header>
+
+        {archive && archived.error ? (
+          <EmptyState card icon={Archive} title={tch("loadError")} hint={tch("loadErrorHint")}>
+            <Button variant="fill" onClick={archived.reload}>{tc("retry")}</Button>
+          </EmptyState>
+        ) : rows === null ? (
+          <RowsSkeleton page />
+        ) : rows.length === 0 ? (
+          archive ? (
+            <EmptyState card icon={Archive} title={tch("empty")} hint={tch("emptyHint")} />
+          ) : (
+            <EmptyState card icon={Rows2} title={t("empty.title")} hint={project ? t("projectEmpty") : t("empty.body")}>
+              <Link href={project ? `/projects/${project}` : "/"} className={buttonVariants()}>{t("empty.toConversation")}</Link>
             </EmptyState>
           )
+        ) : archive ? (
+          <Card className="p-1.5">
+            <ul>{rows.map((c) => <BranchRow key={c.id} chat={c} variant="page" showProject onUpdate={archived.reload} />)}</ul>
+          </Card>
         ) : (
-          <BranchGroups chats={results} showProject />
+          <BranchGroups chats={rows} variant="page" showProject={!project} />
         )}
 
-        {!q && nextCursor && (
-          <div className="flex justify-center">
-            <Button variant="ghost" size="default" onClick={loadMore} disabled={loadingMore}>
-              {t("showMore")}
-            </Button>
-          </div>
+        {!archive && !project && nextCursor && (
+          <Button variant="ghost" className="self-center" onClick={loadMore} disabled={loadingMore}>
+            {t("showMore")}
+          </Button>
+        )}
+        {!archive && (
+          <Link href="/branches?view=archive" className={buttonVariants({ variant: "ghost", className: "self-center text-muted-foreground" })}>
+            <Archive />
+            {tn("archived")}
+          </Link>
         )}
       </div>
     </div>
   );
 }
 
-/** Beside a main conversation on wide screens: what needs you, what is in flight,
- *  and the three latest done — of this project's branches, or of all of them. */
+/** Beside a main conversation on wide screens (Main, Project): what needs you, what
+ *  failed, what is in flight, and the three latest done — of this project's
+ *  branches, or of all of them. Flat rows on the glass, no cards inside it. */
 export function BranchesPanel({ projectId }: { projectId?: string }) {
   const t = useTranslations("branches");
-  const tn = useTranslations("nav");
-  const { chats, loaded } = useBranchList();
-  // A project's branches can sit pages down the global list, so they are asked for by
-  // project (as the hub does), re-read whenever the global list moves — its event
-  // stream is what keeps both live. Rows the global list already holds (the "needs
-  // you" bucket) are kept, so one stopped far back still shows.
-  const [own, setOwn] = useState<BranchItem[] | null>(null);
-  useEffect(() => {
-    if (!projectId) return;
-    const ctrl = new AbortController();
-    fetch(`/api/chats?projectId=${encodeURIComponent(projectId)}`, { signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : []))
-      .then(setOwn)
-      .catch(() => {});
-    return () => ctrl.abort();
-  }, [projectId, chats]);
-  const mine = projectId
-    ? [...new Map([...(own ?? []), ...chats.filter((c) => c.projectId === projectId)].map((c) => [c.id, c])).values()]
-    : chats;
+  const rows = useBranches(projectId);
   return (
-    <aside aria-labelledby="branches-panel" className="glass my-3 mr-3 hidden w-80 shrink-0 flex-col overflow-y-auto rounded-panel p-2 xl:flex">
-      <div className="flex items-center gap-1 pl-3">
-        <h2 id="branches-panel" className="mr-auto text-read font-semibold">{t("title")}</h2>
-        <Link
-          href={projectId ? `/chat?projectId=${projectId}` : "/chat"}
-          aria-label={tn("newBranch")}
-          className={buttonVariants({ variant: "ghost", size: "icon-dense" })}
-        >
-          <Plus className="size-5" />
-        </Link>
-        <Link href="/branches" aria-label={t("all")} className={buttonVariants({ variant: "ghost", size: "icon-dense" })}>
-          <ChevronRight className="size-5" />
-        </Link>
+    <Glass
+      shape="panel"
+      render={<aside aria-labelledby="branches-panel" />}
+      className="my-3 mr-3 hidden w-80 shrink-0 overflow-y-auto px-2 xl:flex"
+    >
+      <div className="flex items-center gap-2 pl-3">
+        <h2 id="branches-panel" className="flex-1 text-read font-semibold">{t("title")}</h2>
+        <IconButton label={t("all")} render={<Link href={projectId ? `/branches?project=${projectId}` : "/branches"} />} nativeButton={false}>
+          <ChevronRight className="text-faint" />
+        </IconButton>
       </div>
-      <div className="mt-2 space-y-4">
-        {!loaded || (projectId && own === null) ? (
-          <RowsSkeleton />
-        ) : mine.length === 0 ? (
-          <p className="px-3 py-2 text-meta text-muted-foreground">{projectId ? t("projectEmpty") : t("empty.body")}</p>
-        ) : (
-          <BranchGroups chats={mine} showProject={!projectId} doneLimit={3} />
-        )}
-      </div>
-    </aside>
+      {rows === null ? (
+        <RowsSkeleton />
+      ) : rows.length === 0 ? (
+        <p className="px-3 py-2 text-meta text-muted-foreground">{projectId ? t("projectEmpty") : t("empty.body")}</p>
+      ) : (
+        <BranchGroups chats={rows} variant="panel" doneLimit={3} />
+      )}
+    </Glass>
   );
 }

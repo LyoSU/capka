@@ -124,7 +124,7 @@ export function PluginInstallDialog({ target, scope, onInstalled, onClose }: {
 
   return (
     <AlertDialog open={!!target} onOpenChange={(o) => { if (!o && !applying) onClose(); }}>
-      <AlertDialogContent>
+      <AlertDialogContent className="overflow-y-auto">
         {target && (
           <>
             <AlertDialogHeader>
@@ -152,7 +152,7 @@ export function PluginInstallDialog({ target, scope, onInstalled, onClose }: {
                 disabled={!payload || payload.review.gate === "cannot_apply" || applying}
                 onClick={(e) => { e.preventDefault(); void apply(); }}
               >
-                {applying ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : null}
+                {applying && <Loader2 className="animate-spin" />}
                 {t("install")}
               </AlertDialogAction>
             </AlertDialogFooter>

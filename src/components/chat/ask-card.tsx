@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, useLayoutEffect, useRef } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { CircleQuestionMark, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { Choice } from "@/components/ui/choice";
+import { Bubble } from "@/components/ui/bubble";
 import { haptic } from "@/lib/haptics";
 import { readDecisionReply } from "./manage-cards";
 import type { AskForm, AskField, AskAnswer } from "@/lib/ask/types";
@@ -60,14 +63,11 @@ export function AskCard({
     set(id, cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]);
   };
 
-  // One question per screen, but only once a form is big enough for the wall of
-  // fields to be the problem. At one or two, a pager is pure ceremony: it hides
-  // half of a form the user could have read at a glance and charges a click for
-  // it. Three is where "how much more of this is there?" starts being asked, and
-  // where the dots start answering it.
-  const paged = form.fields.length >= PAGER_MIN_FIELDS;
-  const shown = paged ? [form.fields[Math.min(page, form.fields.length - 1)]] : form.fields;
-  const onLastPage = !paged || page >= form.fields.length - 1;
+  // One question at a time (Components: "Одне запитання"), with "1 of 2" and a bar
+  // saying how much is left. No auto-advance on a tap: a mis-tap must stay correctable.
+  const total = form.fields.length;
+  const field = form.fields[Math.min(page, total - 1)];
+  const onLastPage = page >= total - 1;
 
   const complete = form.fields.filter((f) => !f.optional).every((f) => {
     const v = values[f.id];
@@ -105,233 +105,76 @@ export function AskCard({
   };
 
   return (
-    // Framing is STATE-DEPENDENT, and that's the whole point. While we're awaiting
-    // an answer the run is suspended and the composer is blocked, so a user who
-    // scrolls past this question is left typing into a dead box wondering why
-    // nothing happens — this is the one moment the interface is obliged to
-    // interrupt. It therefore sits on a raised surface with its state named in
-    // words. Once answered it drops back to frameless prose, which is the calm,
-    // woven-into-the-conversation treatment PRODUCT.md asks for. Calm is about not
-    // shouting; it was never about hiding a question that blocks the work.
-    <div
-      className={
-        awaiting
-          ? "animate-blur-rise my-3 space-y-3 rounded-menu bg-card p-4 shadow-float"
-          : "animate-blur-rise my-3 space-y-3"
-      }
-    >
-      {awaiting && (
-        <div className="flex items-center gap-2 text-meta font-medium text-foreground">
-          <CircleQuestionMark className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          {/* Name the state. "Waiting on your decision" is the fact the user needs
-              and cannot infer: that the agent has stopped, and that it stops until
-              they act. The model's own title, if any, follows as the question. */}
-          {t("waiting")}
-        </div>
-      )}
-      {form.title && (
-        <div className={awaiting ? "text-meta text-foreground" : "text-meta font-medium text-foreground"}>
-          {form.title}
-        </div>
-      )}
-
+    // While it waits, the run is suspended and the composer blocked: the one moment
+    // the interface must interrupt, so it is a paper card. Answered, it drops back to
+    // the question and the answer as a bubble, woven into the conversation.
+    <Card className="animate-blur-rise my-2 w-full max-w-md p-4">
+      {form.title && <p className="mb-2 text-meta text-muted-foreground">{form.title}</p>}
       {awaiting ? (
         <>
-          <div className="space-y-3">
-            {shown.map((f) => (
-              <Field
-                key={f.id}
-                field={f}
-                value={values[f.id]}
-                onSet={set}
-                onToggle={toggle}
-                // Enter in a text/number field moves the form forward the way it
-                // does in the composer right above — to the next question while
-                // there is one, and to submit on the last. Without it the
-                // one-question case forces a reach for the mouse mid-sentence.
-                onEnter={() => {
-                  if (submitting) return;
-                  if (!onLastPage) setPage((p) => p + 1);
-                  else if (complete) void send("submit");
-                }}
-              />
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {paged && <Pager page={page} total={form.fields.length} onGo={setPage} disabled={submitting} />}
+          {total > 1 && <p className="text-caption text-faint">{t("progress", { current: page + 1, total })}</p>}
+          <Field
+            key={field.id}
+            field={field}
+            value={values[field.id]}
+            onSet={set}
+            onToggle={toggle}
+            // Enter moves forward the way it does in the composer: next, then submit.
+            onEnter={() => {
+              if (submitting) return;
+              if (!onLastPage) setPage((p) => p + 1);
+              else if (complete) void send("submit");
+            }}
+          />
+          {total > 1 && (
+            <div aria-hidden className="mt-3 h-1 overflow-hidden rounded-full bg-fill">
+              <div className="h-full rounded-full bg-state-work transition-[width] duration-300 ease-out" style={{ width: `${((page + 1) / total) * 100}%` }} />
+            </div>
+          )}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {page > 0 && <Button variant="fill" onClick={() => setPage((p) => p - 1)} disabled={submitting}>{t("prev")}</Button>}
             {onLastPage ? (
-              <Button size="default" onClick={() => send("submit")} disabled={submitting || !complete}>
-                {/* The spinner lives INSIDE the button that caused it, not beside the
-                    row: one locus of feedback for one action. A question that is no
-                    longer current has nothing left in progress, so no spinner. */}
+              <Button onClick={() => send("submit")} disabled={submitting || !complete}>
+                {/* The spinner lives inside the button that caused it. */}
                 {submitting && note !== "gone" && <Loader2 className="animate-spin" aria-hidden="true" />}
                 {t("submit")}
               </Button>
             ) : (
-              // Paging is not committing, so this is never disabled: a user is
-              // allowed to read ahead, and an optional question they skipped past
-              // is still answerable on the way back.
-              <Button size="default" onClick={() => setPage((p) => p + 1)} disabled={submitting}>{t("next")}</Button>
+              <Button onClick={() => setPage((p) => p + 1)} disabled={submitting}>{t("next")}</Button>
             )}
-            <Button size="default" variant="ghost" onClick={() => send("skip")} disabled={submitting}>{t("skip")}</Button>
-            {/* Never disable a primary action without saying why — a dead button
-                with no explanation reads as a broken interface, not as a rule. */}
-            {onLastPage && !complete && !submitting && (
-              <span className="text-caption text-muted-foreground">{t("needsAnswer")}</span>
-            )}
-            {/* "gone" is not a failure, just a question that has passed: a quiet note by
-                the buttons. Mounted empty and filled later, since a status inserted
-                already filled is often not announced; inside the row, so the empty
-                element adds no space under the card. */}
+            <Button variant="ghost" onClick={() => send("skip")} disabled={submitting}>{t("skip")}</Button>
+            {/* Never disable a primary action without saying why. */}
+            {onLastPage && !complete && !submitting && <span className="text-caption text-muted-foreground">{t("needsAnswer")}</span>}
+            {/* Mounted empty and filled later, so the note is announced. */}
             <span role="status" className="text-caption text-muted-foreground">{note === "gone" ? refusal : null}</span>
           </div>
-          {refusal && note !== "gone" && <div role="alert" className="text-caption text-state-err">{refusal}</div>}
+          {refusal && note !== "gone" && <p role="alert" className="mt-2 text-caption text-state-err">{refusal}</p>}
         </>
       ) : (
-        // Settled: each question reads as a quiet label and its answer as a
-        // right-aligned bubble — like the user's own reply woven into the chat. The
-        // questions stay on the record (persisted forever).
         <div className="space-y-3">
           {form.fields.map((f) => (
             <div key={f.id} className="space-y-1.5">
-              <div className="text-meta text-muted-foreground">{f.label}</div>
+              <p className="text-ui font-semibold text-foreground">{f.label}</p>
               {value?.action === "submit" && (
                 <div className="flex justify-end">
-                  <div className="inline-block max-w-[85%] whitespace-pre-wrap break-words rounded-menu bg-card px-4 py-2 text-meta text-foreground shadow-paper">
-                    {display(f, value.values[f.id])}
-                  </div>
+                  <Bubble from="me" className="whitespace-pre-wrap break-words">{display(f, value.values[f.id])}</Bubble>
                 </div>
               )}
             </div>
           ))}
-          {value?.action === "skip" && <div className="text-meta text-muted-foreground">{t("skipped")}</div>}
-          {/* Settled answers alone would read as the turn carrying on. `stopped` holds
-              across a reload; the reply's own note covers the moment before it. */}
-          {(stopped || note === "stopped") && <div role="alert" className="text-caption text-state-err">{t("stopped")}</div>}
+          {value?.action === "skip" && <p className="text-meta text-muted-foreground">{t("skipped")}</p>}
+          {(stopped || note === "stopped") && <p role="alert" className="text-caption text-state-err">{t("stopped")}</p>}
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
-/** Below this a pager costs more than it saves — see the note at its call site. */
-const PAGER_MIN_FIELDS = 3;
+/** Option colours, in order: the state hues, so a dot never reads as an error. */
+const DOTS = ["var(--state-work)", "var(--state-done)", "var(--state-need)", "var(--faint)"];
 
-/**
- * Progress through a multi-question ask: how many are left, which one you're on,
- * and a way back.
- *
- * The dots are the load-bearing part. A six-field form used to arrive as a wall
- * with no indication of its size; one question at a time is only an improvement
- * if the user can see the end of it, otherwise it just trades a visible wall for
- * an invisible one. Filled = answered-and-passed, ringed = here, hollow = ahead.
- *
- * There is deliberately no auto-advance on single-choice, which is where the
- * reference this borrows from goes next. A screen that moves on its own 480ms
- * after a tap gives a mis-tap no chance to be corrected, and for a screen reader
- * it relocates focus with no user action behind it — on the one interaction in
- * the product that has stopped an agent mid-run and is waiting on a decision.
- */
-function Pager({ page, total, onGo, disabled }: {
-  page: number; total: number; onGo: (i: number) => void; disabled?: boolean;
-}) {
-  const t = useTranslations("chat.ask");
-  const arrow = "flex size-11 items-center justify-center rounded-full text-muted-foreground transition-micro enabled:hover:bg-fill enabled:hover:text-foreground disabled:opacity-35";
-  return (
-    <div className="flex items-center gap-1.5" role="group" aria-label={t("progress", { current: page + 1, total })}>
-      <button type="button" aria-label={t("prev")} disabled={disabled || page === 0} onClick={() => onGo(page - 1)} className={arrow}>
-        <ChevronLeft className="size-3.5" aria-hidden="true" />
-      </button>
-      <span className="flex items-center gap-1">
-        {Array.from({ length: total }, (_, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-label={t("goTo", { number: i + 1 })}
-            aria-current={i === page ? "step" : undefined}
-            disabled={disabled}
-            onClick={() => onGo(i)}
-            // Size and fill carry the state, not colour alone — the three states
-            // must stay distinguishable without relying on hue.
-            //
-            // /70, not the /50–/60 this started at. These dots are the only thing
-            // saying how much of the form is left, which makes them a UI component
-            // conveying state, not decoration — so WCAG 1.4.11 wants 3:1 against
-            // the page. Measured on the real tokens: /50 gives 2.23:1 light and
-            // 2.49:1 dark (fails both), /70 gives 3.32:1 and 3.34:1.
-            className={`rounded-full transition-all duration-300 ${
-              i === page
-                ? "size-[9px] ring-[2.5px] ring-foreground ring-inset"
-                : i < page
-                  ? "size-[7px] bg-muted-foreground/70"
-                  : "size-[7px] ring-[1.5px] ring-muted-foreground/70 ring-inset"
-            }`}
-          />
-        ))}
-      </span>
-      <button type="button" aria-label={t("next")} disabled={disabled || page >= total - 1} onClick={() => onGo(page + 1)} className={arrow}>
-        <ChevronRight className="size-3.5" aria-hidden="true" />
-      </button>
-    </div>
-  );
-}
-
-/**
- * A chip in the ask form. Two things here are deliberate and shared by both the
- * choice and yes/no cases:
- *
- *  - The selected state is a SOLID fill, not the 10% wash it used to be. This is a
- *    blocking decision that resumes suspended work, so "did my tap register?" must
- *    have no ambiguity; a faint tint on a pale surface leaves room for doubt.
- *  - `min-h-11`: the single most consequential tap in the product gets the app's
- *    44px rung everywhere, not a 26px chip that merely clears the WCAG floor.
- */
-const chipClass = (active: boolean, filled: boolean) =>
-  [
-    "relative inline-flex min-h-11 items-center rounded-full px-3.5 text-meta transition-micro",
-    active
-      ? // A multi-select fills each chip itself (bg-primary): several can be on at
-        // once, and one glider cannot mark three. A single choice leaves the chip
-        // transparent and lets the glider below be the fill.
-        `font-medium text-primary-foreground ${filled ? "bg-primary" : "bg-transparent"}`
-      : "bg-background text-muted-foreground shadow-paper hover:bg-fill hover:text-foreground",
-  ].join(" ");
-
-/**
- * The single-choice fill, as one pill that glides between options.
- *
- * Marking the chosen option by moving the same shape to it says "your choice
- * moved", where a fill switching off on one chip and on on another reads as two
- * events. Positioned from the active chip's own offset box inside the `relative`
- * chip row — chips wrap, so this is a 2D move — and re-measured when the row
- * resizes. Mounts with the tile pop the first time something is chosen (there is
- * nowhere to glide from), then transitions. Reduced motion collapses both through
- * the global reset.
- */
-function ChoiceGlider({ row, active }: { row: React.RefObject<HTMLDivElement | null>; active: string | undefined }) {
-  const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
-  useLayoutEffect(() => {
-    const measure = () => {
-      const el = active == null ? null : row.current?.querySelector<HTMLElement>(`[data-value="${CSS.escape(active)}"]`);
-      setBox(el ? { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight } : null);
-    };
-    measure();
-    if (!row.current) return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(row.current);
-    return () => ro.disconnect();
-  }, [row, active]);
-  if (!box) return null;
-  return (
-    <span
-      aria-hidden
-      className="animate-pop-in pointer-events-none absolute rounded-full bg-primary transition-[left,top,width,height] duration-200 ease-strong"
-      style={box}
-    />
-  );
-}
-
-/** One field: a choice (single/multi chips), free text, a number, or a yes/no. */
+/** One question: options as full-width rows with a coloured dot (single choice and
+ *  yes/no through `Choice`, several-of as toggled rows), or a text field. */
 function Field({ field, value, onSet, onToggle, onEnter }: {
   field: AskField;
   value: string | string[] | undefined;
@@ -340,50 +183,35 @@ function Field({ field, value, onSet, onToggle, onEnter }: {
   onEnter?: () => void;
 }) {
   const t = useTranslations("chat.ask");
-  const rowRef = useRef<HTMLDivElement>(null);
-  const single = typeof value === "string" ? value : undefined;
+  const options = field.kind === "boolean"
+    ? [{ value: "true", label: t("yes") }, { value: "false", label: t("no") }]
+    : field.kind === "choice" ? field.options ?? [] : null;
   return (
-    <div>
-      <div className="text-meta text-foreground">{field.label}</div>
-      {field.kind === "choice" && field.options ? (
-        <div ref={rowRef} className="relative mt-2 flex flex-wrap gap-2">
-          {!field.multi && <ChoiceGlider row={rowRef} active={single} />}
-          {field.options.map((op) => {
-            const active = field.multi ? Array.isArray(value) && value.includes(op.value) : value === op.value;
+    <div className="mt-1">
+      <p className="mb-3 text-ui font-semibold text-foreground">{field.label}</p>
+      {options && field.multi ? (
+        <div role="group" aria-label={field.label} className="flex flex-col gap-1.5">
+          {options.map((op, i) => {
+            const on = Array.isArray(value) && value.includes(op.value);
             return (
-              <button
-                key={op.value}
-                type="button"
-                data-value={op.value}
-                aria-pressed={active}
-                onClick={() => { haptic("tap"); if (field.multi) onToggle(field.id, op.value); else onSet(field.id, op.value); }}
-                className={chipClass(active, !!field.multi)}
-              >
+              <Button key={op.value} variant={on ? "solid" : "fill"} aria-pressed={on} className="w-full justify-start rounded-tile px-4" onClick={() => { haptic("tap"); onToggle(field.id, op.value); }}>
+                <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: on ? "currentColor" : DOTS[i % DOTS.length] }} />
                 {op.label}
-              </button>
+              </Button>
             );
           })}
         </div>
-      ) : field.kind === "boolean" ? (
-        <div ref={rowRef} className="relative mt-2 flex gap-2">
-          <ChoiceGlider row={rowRef} active={single} />
-          {[["true", t("yes")], ["false", t("no")]].map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              data-value={v}
-              aria-pressed={value === v}
-              onClick={() => { haptic("tap"); onSet(field.id, v); }}
-              className={chipClass(value === v, false)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      ) : options ? (
+        <Choice
+          label={field.label}
+          value={typeof value === "string" ? value : null}
+          onChange={(v) => { haptic("tap"); onSet(field.id, v); }}
+          options={options.map((op, i) => ({ key: op.value, label: op.label, dot: DOTS[i % DOTS.length] }))}
+        />
       ) : (
         <Input
-          type={field.kind === "number" ? "number" : "text"}
-          className="mt-2"
+          aria-label={field.label}
+          inputMode={field.kind === "number" ? "decimal" : undefined}
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onSet(field.id, e.target.value)}
           onKeyDown={(e) => {

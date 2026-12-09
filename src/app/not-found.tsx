@@ -1,28 +1,18 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { Compass, Home } from "lucide-react";
-import { EmptyState } from "@/components/ui/empty-state";
+import { Compass } from "lucide-react";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { buttonVariants } from "@/components/ui/button-variants";
 
-/**
- * Root 404. Catches `notFound()` calls and any unmatched URL across the app.
- * Renders inside the root layout, so theme and i18n apply.
- */
+/** Root 404: every `notFound()` and any unmatched URL. Inside the root layout, so
+ *  theme and i18n apply; the same sheet as the other stops outside the app. */
 export default async function NotFound() {
   const t = await getTranslations("errors.notFound");
-
   return (
-    <EmptyState
-      as="h1"
-      icon={Compass}
-      title={t("title")}
-      hint={t("message")}
-      className="min-h-[100dvh]"
-    >
-      <Link href="/" className={buttonVariants({ variant: "fill", size: "default" })}>
-        <Home />
+    <AuthShell icon={Compass} title={t("title")} description={t("message")}>
+      <Link href="/" className={buttonVariants({ className: "w-full" })}>
         {t("home")}
       </Link>
-    </EmptyState>
+    </AuthShell>
   );
 }

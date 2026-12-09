@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
  * checked structurally (this suite has no DOM — `environment: node`), and each
  * guard exists because the property it protects was broken once already.
  */
-const VIEWER = readFileSync("src/components/chat/file-preview.tsx", "utf8");
+const VIEWER = readFileSync("src/components/chat/reader/image-viewer.tsx", "utf8");
 
 describe("one writer", () => {
   it("nothing but `apply` moves the image", () => {

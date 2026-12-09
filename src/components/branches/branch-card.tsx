@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, ChevronRight } from "lucide-react";
+import { StateGlyph } from "@/components/ui/status-pill";
 import type { BranchState } from "@/lib/branches/types";
 import { cn } from "@/lib/utils";
 import { branchState, useBranchListIfAny, type BranchItem } from "@/hooks/use-branch-list";
@@ -72,11 +73,15 @@ export function branchCardStatus(chat: BranchItem | null): string {
   return chat.attention?.kind === "approval" ? "card.approval" : "status.needsYou";
 }
 
+const TONE = { needs_you: "need", failed: "err", working: "work", done: "done" } as const;
+const INK = { need: "text-state-need", err: "text-state-err", work: "text-state-work", done: "text-state-done" } as const;
+
 /**
- * What a `start_branch` call leaves in the main conversation: the branch's live state
- * and the way into it. Live through the list's event stream (`started`); a branch no
- * list holds is gone (deleted), unless this card appeared after the last read began —
- * then it was started a moment ago and is working.
+ * What a `start_branch` call leaves in a conversation: one inline line, "◌ Name ›"
+ * (Main mockup) — the branch's state as its glyph, the way into it. No card and no
+ * progress: those live in the branches panel and the branch's own header. Live through
+ * the list's event stream (`started`); a branch no list holds is gone (deleted), unless
+ * the line appeared after the last read began — then it was started a moment ago.
  */
 export function BranchCard({ branchId, title, live }: { branchId: string; title: string; live?: boolean }) {
   const t = useTranslations("branches");
@@ -87,28 +92,22 @@ export function BranchCard({ branchId, title, live }: { branchId: string; title:
   const gone = !row && !!started && started.at >= since;
   const chat = row ?? (gone ? null : ({ id: branchId, title, running: true } as BranchItem));
   const name = row?.title || title;
-
+  const tone = chat ? TONE[failed(chat) ? "failed" : branchState(chat)] : null;
   const body = (
     <>
-      {/* The line below says the state in words; the badge would only repeat it. */}
-      {chat && <span aria-hidden className="contents"><BranchStateBadge chat={chat} className="size-10" /></span>}
-      <span className="min-w-0 flex-1">
-        <span className="block text-body font-semibold text-foreground [overflow-wrap:anywhere]">{name}</span>
-        {list && <span className="mt-0.5 block text-meta text-muted-foreground">{t(branchCardStatus(chat))}</span>}
-      </span>
+      {list && tone && <StateGlyph state={tone} className="size-3.5" />}
+      <span className="min-w-0 truncate">{name}</span>
+      {/* The glyph says the state by shape and colour; this says it in words. */}
+      {list && <span className="sr-only"> — {t(branchCardStatus(chat))}</span>}
     </>
   );
-  const shape = "my-2 flex min-h-14 items-center gap-3 rounded-menu bg-card px-3 py-2.5 shadow-paper";
-  // A published conversation has no list (and no access to the branch); a deleted one
-  // has nowhere to go.
-  if (!list || !chat) return <div className={shape}>{body}</div>;
+  const shape = "my-1 flex min-h-11 max-w-full items-center gap-1.5 text-meta font-semibold";
+  // A published conversation has no list (and no access); a deleted branch has nowhere to go.
+  if (!list || !chat || !tone) return <p className={cn(shape, "text-muted-foreground")}>{body}</p>;
   return (
-    <Link
-      href={`/chat/${branchId}`}
-      className={`${shape} outline-hidden transition-colors hover:bg-fill focus-visible:ring-2 focus-visible:ring-ring active:bg-fill-strong motion-reduce:transition-none`}
-    >
+    <Link href={`/chat/${branchId}`} className={cn(shape, "w-fit rounded-chip outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring", INK[tone])}>
       {body}
-      <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      <ChevronRight aria-hidden className="size-4 shrink-0 opacity-70" />
     </Link>
   );
 }

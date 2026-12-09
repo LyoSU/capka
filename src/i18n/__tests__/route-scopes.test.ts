@@ -98,6 +98,8 @@ const ROUTES: Array<{ name: string; dirs: string[]; skip?: string; scope: string
     scope: DASHBOARD_SCOPE,
   },
   { name: "settings", dirs: ["src/app/(dashboard)/settings"], scope: SETTINGS_SCOPE },
+  // The admin window is its own route group, and carries the same settings scope.
+  { name: "admin", dirs: ["src/app/(admin)"], scope: SETTINGS_SCOPE },
   { name: "setup", dirs: ["src/app/(setup)"], scope: SETUP_SCOPE },
   { name: "share", dirs: ["src/app/share"], scope: SHARE_SCOPE },
   { name: "dev", dirs: ["src/app/dev"], scope: DEV_SCOPE },
