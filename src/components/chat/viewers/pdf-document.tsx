@@ -298,7 +298,7 @@ export default function PdfDocument({ data, selectionBar }: {
     <div className="relative h-full">
       {/* Page and zoom float over the pages, like the image viewer's: a strip
           across the top would be a second header under the reader's bar. */}
-      <div className="glass absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full p-1">
+      <div className="glass absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full p-1">
         {total > 0 && (
           <span className="px-3 text-xs tabular-nums whitespace-nowrap text-muted-foreground" aria-label={t("pdfPage", { current, total })}>
             {current} / {total}

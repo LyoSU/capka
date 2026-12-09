@@ -2,7 +2,7 @@
 
 import { memo, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, Download, Loader2, MessageCircleQuestion, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, Loader2, MessageCircleQuestion, Rows3, Search } from "lucide-react";
 import type { SheetCell, SheetModel } from "@/lib/sheet-model";
 import { colLetter, columnNames, isNumericColumn, rowFields, rowPrompt, viewRows, type SheetSort } from "@/lib/sheet-view";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -20,7 +20,8 @@ import { cn } from "@/lib/utils";
  * bundle that does not open a spreadsheet.
  *
  * Rows are windowed by hand rather than with a virtualizer library: every row is
- * one fixed height (cells do not wrap), which reduces windowing to two divisions
+ * one fixed height (a cell shows at most two lines; the whole value is its tooltip
+ * and the row sheet, which a desktop reaches too), which reduces windowing to two divisions
  * and a spacer row above and below — the only wrinkle, a merged block whose
  * origin scrolled out of the window, is handled by starting the window there.
  * Merges are drawn only in the sheet's own order: searched or sorted, a block's
@@ -30,11 +31,13 @@ import { cn } from "@/lib/utils";
 const ROW_H = 44;
 const OVERSCAN = 8;
 // The px per character a column was sized with (sheet-model.ts): a cell whose text
-// may not fit gets its full value as a tooltip.
+// may not fit its two lines gets its full value as a tooltip.
 const CHAR_PX = 9;
 // A parse that is still running after this is a file too big (or too hostile) to
 // preview; the worker is terminated and Download offered instead.
 const PARSE_TIMEOUT_MS = 20_000;
+const PILL =
+  "glass pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-medium text-foreground transition-micro active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:active:scale-100";
 
 type Parsed = { state: "loading" } | { state: "ok"; sheets: SheetModel[] } | { state: "error" | "slow" };
 
@@ -170,12 +173,18 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
   const names = useMemo(() => columnNames(sheet), [sheet]);
   const numeric = useMemo(() => sheet.widths.map((_, c) => isNumericColumn(sheet.rows, c)), [sheet]);
   const header = !!sheet.header;
+  // A header column is at least as wide as its longest word plus the sort arrow, so
+  // a label wraps between words and never mid-word (up to a sensible 320px).
+  const widths = useMemo(
+    () => sheet.widths.map((w, c) => (header ? Math.max(w, Math.min(320, 42 + CHAR_PX * Math.max(...names[c].split(/\s+/).map((x) => x.length)))) : w)),
+    [sheet, header, names],
+  );
   const numW = header ? 0 : 24 + 8 * String(sheet.rows.length).length;
-  const tableW = numW + sheet.widths.reduce((a, b) => a + b, 0);
+  const tableW = numW + widths.reduce((a, b) => a + b, 0);
   const n = order.length;
   const pos = sel === null ? -1 : order.indexOf(sel);
   // Only while the selected row is among the rows shown: a search can hide it.
-  const asking = !isMobile && !!onAskRow && pos >= 0;
+  const rowBar = !isMobile && pos >= 0;
 
   useEffect(() => {
     const el = scrollerRef.current;
@@ -218,7 +227,7 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
     if (!el) return;
     const headH = headRef.current?.offsetHeight ?? ROW_H;
     const y = p * ROW_H;
-    const bottom = el.clientHeight - headH - (onAskRow && !isMobile ? 76 : 0);
+    const bottom = el.clientHeight - headH - (isMobile ? 0 : 76);
     if (y < el.scrollTop) el.scrollTop = y;
     else if (y + ROW_H > el.scrollTop + bottom) el.scrollTop = y + ROW_H - bottom;
   };
@@ -230,9 +239,14 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
       const p = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : Math.min(n - 1, Math.max(0, pos < 0 ? 0 : pos + step!));
       setSel(order[p]);
       reveal(p);
-    } else if (e.key === "Enter" || e.key === " ") {
+    } else if (e.key === " ") {
       e.preventDefault();
       activate(order[Math.max(pos, 0)]);
+    } else if (e.key === "Enter") {
+      // The whole row, every value in full, on any screen.
+      e.preventDefault();
+      setSel(order[Math.max(pos, 0)]);
+      setRowOpen(true);
     }
   };
   const cycleSort = (c: number) => {
@@ -304,7 +318,7 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
           >
             <colgroup>
               {!header && <col style={{ width: numW }} />}
-              {sheet.widths.map((w, c) => <col key={c} style={{ width: w }} />)}
+              {widths.map((w, c) => <col key={c} style={{ width: w }} />)}
             </colgroup>
             <thead ref={headRef}>
               <tr aria-rowindex={1}>
@@ -354,7 +368,7 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
                     r={r}
                     p={p}
                     row={row}
-                    widths={sheet.widths}
+                    widths={widths}
                     header={header}
                     plain={plain}
                     selected={sel === r}
@@ -370,20 +384,22 @@ function Grid({ sheet, fileName, notice, selectionBar, onAskRow }: {
         )}
         {selectionBar}
       </div>
-      {asking && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-[4] flex justify-center px-3">
-          <button
-            type="button"
-            onClick={() => sel !== null && ask(sel)}
-            className="glass pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-medium text-foreground transition-micro active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:active:scale-100"
-          >
-            <MessageCircleQuestion className="size-4" aria-hidden />
-            {t("askRow")}
+      {rowBar && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-[4] flex flex-wrap justify-center gap-2 px-3">
+          <button type="button" onClick={() => setRowOpen(true)} className={PILL}>
+            <Rows3 className="size-4" aria-hidden />
+            {t("showRow")}
           </button>
+          {onAskRow && (
+            <button type="button" onClick={() => sel !== null && ask(sel)} className={PILL}>
+              <MessageCircleQuestion className="size-4" aria-hidden />
+              {t("askRow")}
+            </button>
+          )}
         </div>
       )}
       <Sheet open={rowOpen} onOpenChange={setRowOpen}>
-        <SheetContent side="bottom" className="max-h-[85dvh] gap-0 rounded-t-[28px] p-0 pb-[max(env(safe-area-inset-bottom),1rem)]">
+        <SheetContent side="bottom" className="max-h-[85dvh] gap-0 rounded-t-[28px] p-0 pb-[max(env(safe-area-inset-bottom),1rem)] sm:mx-auto sm:max-w-lg">
           <div className="flex justify-center pb-1 pt-2.5" aria-hidden>
             <div className="h-[5px] w-9 rounded-full bg-muted-foreground/30" />
           </div>
@@ -453,9 +469,9 @@ const Row = memo(function Row({ id, r, p, row, widths, header, plain, selected, 
             key={c}
             colSpan={cs}
             rowSpan={rs}
-            title={o.v.length * CHAR_PX + 24 > widths[c] * (cs ?? 1) ? o.v : undefined}
+            title={o.v.length * CHAR_PX + 24 > 2 * widths[c] * (cs ?? 1) ? o.v : undefined}
             className={cn(
-              "overflow-hidden text-ellipsis whitespace-nowrap border-b border-r border-border/60 bg-card bg-[image:linear-gradient(var(--tint,transparent),var(--tint,transparent))] px-3",
+              "border-b border-r border-border/60 bg-card bg-[image:linear-gradient(var(--tint,transparent),var(--tint,transparent))] px-3",
               header && c === 0 && !(cs && cs > 1) && "sticky left-0 z-[1] border-r-border",
               o.n !== undefined && "text-right tabular-nums",
               o.formula && "text-muted-foreground",
@@ -463,7 +479,7 @@ const Row = memo(function Row({ id, r, p, row, widths, header, plain, selected, 
               ring && "group-focus-visible/grid:shadow-[inset_0_2px_0_var(--ring),inset_0_-2px_0_var(--ring)]",
             )}
           >
-            {o.v}
+            <div className="line-clamp-2 [overflow-wrap:anywhere]">{o.v}</div>
           </td>
         );
       })}

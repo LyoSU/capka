@@ -576,7 +576,7 @@ describe("extractFacts — rules and supersede against what is already saved", (
     existing({ id: "secret-id-1", spaceId: USER_SPACE, sourceClass: "user_direct", rule: true });
     const generate = generateReturning("[]");
     await extractFacts({ ...baseArgs, generate });
-    expect(listMemoryToolRows).toHaveBeenCalledWith([USER_SPACE], {});
+    expect(listMemoryToolRows).toHaveBeenCalledWith([USER_SPACE], { limit: 40 });
     const prompt = generate.mock.calls[0][0].prompt as string;
     expect(prompt).toContain("<existing>\n[1] «text of secret-id-1» (rule)\n</existing>");
     expect(prompt.replace("text of secret-id-1", "")).not.toContain("secret-id-1");

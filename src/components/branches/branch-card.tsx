@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 import { branchState, useBranchListIfAny, type BranchItem } from "@/hooks/use-branch-list";
 
 /** Per state: the i18n leaf, the tint of the round badge and its glyph — a ring that
- *  turns while working, a dot that waits for you, a check once done. `failed` is not
- *  a group of its own: a failed reply waits in "needs you", only its badge differs. */
+ *  turns while working, a dot that waits for you, a check once done. A failed reply
+ *  waits in "needs you" until it is seen, then is listed under its own `failed`. */
 export const STATE = {
   needs_you: {
     key: "needsYou",
@@ -41,6 +41,14 @@ export const STATE = {
 /** A failure waiting to be seen, or one already seen: it never turns into "done". */
 const failed = (chat: BranchItem, s = branchState(chat)) =>
   s === "needs_you" ? chat.attention?.kind === "failed" : s === "done" && !!chat.failed;
+
+/** The group a branch is listed under: a failure already seen no longer needs you,
+ *  but it is not done either, so it gets a group of its own rather than sitting under
+ *  "Done" with a failed badge. */
+export const branchGroup = (chat: BranchItem) => {
+  const s = branchState(chat);
+  return s === "done" && failed(chat, s) ? "failed" : s;
+};
 
 /** The round state badge; `className` sizes it (44px in a row, 20px in the palette). */
 export function BranchStateBadge({ chat, className }: { chat: BranchItem; className?: string }) {

@@ -295,13 +295,12 @@ export async function extractFacts(args: {
   // What this person already has, newest 40, so a correction replaces instead of piling
   // up. The tool channel's own mint; the ordinals the model answers with resolve HERE.
   const existing = (
-    await listMemoryToolRows(args.projectSpaceId ? [args.userSpaceId, args.projectSpaceId] : [args.userSpaceId], {}).catch(
+    await listMemoryToolRows(args.projectSpaceId ? [args.userSpaceId, args.projectSpaceId] : [args.userSpaceId], { limit: 40 }).catch(
       // Without the list the pass still creates; `failureShape`, never the message (it carries the rows).
       (e) => (log.error("vault fact extraction: existing facts unreadable", failureShape(e)), { rows: [] }),
     )
   ).rows
-    .flatMap((r) => (r.kind === "claim" ? [r] : []))
-    .slice(0, 40);
+    .flatMap((r) => (r.kind === "claim" ? [r] : []));
   const outcome = await extractFromTurn({
     ...args,
     existing: existing.map((r) => ({ statement: r.excerpt, rule: r.rule })),

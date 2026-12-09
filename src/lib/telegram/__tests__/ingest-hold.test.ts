@@ -49,8 +49,9 @@ vi.mock("@/lib/tasks/events", () => ({ publishTaskEvent: vi.fn(async () => {}) }
 // link (joined to its account's status and role), the pinned chat, and the "is
 // another turn running" probe.
 const state: { messageInsert?: Error; runningProbe?: Error; role: string } = { role: "user" };
-const chatRow: { id: string; userId: string; title: string; model: null; projectId: null; activeLeafId: string | null } =
-  { id: "chat1", userId: "u1", title: "Hi", model: null, projectId: null, activeLeafId: null };
+// The link's pin is the person's main: only a main is ever pinned (`resolveActiveChat`).
+const chatRow: { id: string; userId: string; title: string; kind: "main"; model: null; projectId: null; activeLeafId: string | null } =
+  { id: "chat1", userId: "u1", title: "Hi", kind: "main", model: null, projectId: null, activeLeafId: null };
 // Every write the message makes, in order, with the handle it went through.
 const writes: { what: string; via: unknown }[] = [];
 const rowsFor = (table: unknown) => {

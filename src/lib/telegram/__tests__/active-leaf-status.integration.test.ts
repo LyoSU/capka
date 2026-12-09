@@ -6,7 +6,7 @@ import { resolveActiveChat } from "../bot";
 const run = process.env.RUN_INTEGRATION ? describe : describe.skip;
 
 // Which chat a Telegram message lands in, against the real tables: the link's pinned
-// chat while it exists, else the person's main conversation, pinned on first use.
+// main, else the person's main conversation, pinned on first use.
 const U = "tg-leaf-user";
 const TG = 990_100_001;
 const LINK = "tg-leaf-link";
@@ -40,9 +40,15 @@ run("resolveActiveChat", () => {
     await pool.query(`DELETE FROM "user" WHERE id = $1`, [U]);
   });
 
-  it("resolves the pinned chat while it exists", async () => {
-    expect(await resolveActiveChat(link(chat("done")))).toMatchObject({ id: chat("done"), activeLeafId: "tg-leaf-msg-done" });
-    expect(await resolveActiveChat(link(chat("empty")))).toMatchObject({ id: chat("empty"), activeLeafId: null });
+  it("moves a pin left on a branch (an archived, shared or project chat 0083 could not convert) to the main", async () => {
+    await pool.query(`UPDATE chats SET archived = true WHERE id = $1`, [chat("done")]);
+    const main = await resolveActiveChat(link(chat("done")));
+    expect(main).toMatchObject({ kind: "main", projectId: null });
+    const [pinned] = (await pool.query(`SELECT active_chat_id FROM telegram_links WHERE id = $1`, [LINK])).rows;
+    expect(pinned.active_chat_id).toBe(main.id);
+    // The branch keeps its history; nothing more is written into it.
+    expect((await pool.query(`SELECT archived FROM chats WHERE id = $1`, [chat("done")])).rows[0].archived).toBe(true);
+    expect((await resolveActiveChat(link(chat("empty")))).id).toBe(main.id);
   });
 
   it("falls back to the main conversation and pins it", async () => {

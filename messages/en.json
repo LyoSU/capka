@@ -621,6 +621,7 @@
       "showAllRows": "Show all rows",
       "sortBy": "Sort by {column}",
       "askRow": "Ask about this row",
+      "showRow": "Whole row",
       "rowSheet": "Table row",
       "rowPromptLead": "About this row of {name}:",
       "noPreview": "This format can't be shown here",
@@ -975,6 +976,7 @@
     "groups": {
       "needsYou": "Waiting for you",
       "working": "Working on it",
+      "failed": "Didn't go through",
       "done": "Done"
     },
     "status": {

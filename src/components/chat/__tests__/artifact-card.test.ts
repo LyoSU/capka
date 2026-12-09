@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { artifactSubtitleKey } from "../artifact-card";
+import { previewKind } from "@/lib/file-kinds";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const card = read("../artifact-card.tsx");
@@ -53,5 +54,16 @@ describe("tier one is cards, tier two keeps its tiles", () => {
   it("reads the dock without registering as its host", () => {
     expect(card).toContain("usePreviewDock()");
     expect(card).toContain('aria-current={beside ? "true" : undefined}');
+  });
+
+  it("every card in a reply pages through the same set: documents and tables as well as text", () => {
+    for (const name of ["звіт.docx", "продажі.xlsx", "звіт.md", "deck.pptx", "дані.csv"]) expect(previewKind(name)).not.toBeNull();
+    expect(block(message, "WorkspaceLinks")).toMatch(/\.filter\(\(p\) => previewKind\(p\.split\("\/"\)\.pop\(\) \|\| p\) !== null\)/);
+    expect(card).toContain("open(at >= 0 ? viewable : [file], Math.max(at, 0))");
+  });
+
+  it("prewarms a project's file by its project, and focuses the first card \"N more\" reveals", () => {
+    expect(card).toContain("file.projectId ? `projectId=");
+    expect(card).toMatch(/children\[3\]\?\.querySelector<HTMLElement>\("button"\)\?\.focus\(\)/);
   });
 });

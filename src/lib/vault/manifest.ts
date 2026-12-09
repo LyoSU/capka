@@ -33,6 +33,14 @@ async function recentFacts(spaceId: string): Promise<ManifestText[]> {
  *  on the writers themselves, and the projection re-applies it for rows that
  *  predate it — so this fence may keep assuming one bounded line.
  */
+function quoted(s: ManifestText): string {
+  // `fitStatement` collapses \r and \n; Unicode's own line and paragraph separators
+  // end a line too, and a guillemet inside would close the fence early. Both are
+  // neutralised here, the one place a fact or a rule is fenced, not in the stored text
+  // (a person's «…» stays theirs on the memory page).
+  return `«${s.replace(/\s*[\u2028\u2029\u0085]+\s*/g, " ").replace(/«/g, "‹").replace(/»/g, "›")}»`;
+}
+
 function spaceBlock(
   header: string,
   topics: { title: ManifestText; count: number }[],
@@ -52,7 +60,7 @@ function spaceBlock(
   if (!facts.length && !topics.length) return null;
   const lines = [header];
   if (topics.length) lines.push("", "Topics:", ...topics.map((t) => `- ${t.title} (${t.count})`));
-  if (facts.length) lines.push("", "Recent facts:", ...facts.map((s) => `- «${s}»`));
+  if (facts.length) lines.push("", "Recent facts:", ...facts.map((s) => `- ${quoted(s)}`));
   return lines.join("\n");
 }
 
@@ -63,7 +71,7 @@ function rulesBlock(header: string, rules: ManifestText[]): string | null {
   return [
     header,
     "Follow these in every reply, within the organization's and project's instructions, unless the person says otherwise in this message.",
-    ...rules.map((s) => `- «${s}»`),
+    ...rules.map((s) => `- ${quoted(s)}`),
   ].join("\n");
 }
 

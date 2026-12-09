@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronRight, Pin, Plus, Rows2, Search } from "lucide-react";
-import { BRANCH_STATES } from "@/lib/branches/types";
-import { BranchStateBadge, STATE } from "./branch-card";
-import { branchState, useBranchList, type BranchItem } from "@/hooks/use-branch-list";
+import { BranchStateBadge, STATE, branchGroup } from "./branch-card";
+import { useBranchList, type BranchItem } from "@/hooks/use-branch-list";
 import { useLongPress } from "@/hooks/use-long-press";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -111,13 +110,14 @@ function BranchRow({ chat, showProject, onUpdate }: { chat: BranchItem; showProj
   );
 }
 
-/** Branches grouped by state, in BRANCH_STATES order; an empty group is not shown.
- *  `doneLimit` caps the done group (the panel beside a main shows three). */
+/** Branches grouped by state (a seen failure in a group of its own, after what needs
+ *  you); an empty group is not shown. `doneLimit` caps the done group (the panel
+ *  beside a main shows three). */
 export function BranchGroups({ chats, showProject, doneLimit }: { chats: BranchItem[]; showProject: boolean; doneLimit?: number }) {
   const t = useTranslations("branches.groups");
   const { reload } = useBranchList();
-  return BRANCH_STATES.map((s) => {
-    const rows = chats.filter((c) => branchState(c) === s);
+  return (["needs_you", "failed", "working", "done"] as const).map((s) => {
+    const rows = chats.filter((c) => branchGroup(c) === s);
     // The panel's "latest done" are the latest, not old pinned ones.
     const shown = s === "done" && doneLimit !== undefined
       ? [...rows].sort((a, b) => Date.parse(b.updatedAt ?? "0") - Date.parse(a.updatedAt ?? "0")).slice(0, doneLimit)

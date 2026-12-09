@@ -6,22 +6,19 @@ All notable changes to Capka are documented here. Format follows
 
 ## [Unreleased]
 
-> **⚠ Breaking — stop the old platform container before starting this release (no rolling or side-by-side deploy): an old container on the same database can rename or delete a main conversation.**
+> **⚠ Breaking — stop the old platform container before starting this release (no rolling or side-by-side deploy): after migrations `0083`–`0085` an old container on the same database can rename or delete a main conversation.**
 
 ### Added
+- Each person and each project now gets one main conversation, created by migration `0083_main_conversation` at boot; existing chats become branches, except a Telegram-linked user's active private chat, which becomes their main and loses its pin (an archived, shared or project one stays a branch and Telegram moves to a new empty main). A main can't be renamed, shared, archived, moved or deleted (409 `main_conversation_locked`).
 - The agent in a main conversation can start a branch that works on its own and reports back into the main when it finishes (`start_branch`); migration `0084_branch_parent` adds `chats.parent_chat_id` at boot. `BRANCH_MAX_OPEN` (default 3) caps the branches one main may have working at once.
 - Memory keeps the person's standing instructions as rules, sent every turn (up to 25 per person and per project) and editable on the memory page; a correction in the person's own words replaces the old fact even after the conversation read a file. Migration `0085_vault_claim_rule` adds a `vault_claims.kind` CHECK at boot.
 - The memory page marks an inferred fact unused for 90 days, which the assistant no longer relies on; "Still true" keeps it for good.
 
 ### Changed
 - Redesigned interface throughout: new palette in both themes, floating glass sidebar and composer, message bubbles, and the same shapes on every screen including sign-in, setup, settings and the public share page. No action needed.
-- The bundled Lora font is no longer shipped.
 - Viewers (read-only role) can no longer create, edit or run automations, or add, edit or remove MCP connectors.
-- `POST /api/extensions`, `/api/extensions/install` and `/api/admin/marketplaces/install` are removed (405/404); installs go through the review flow only.
-- The sandbox-controller `/health` response no longer includes `sessions`.
 - `sandbox-controller` dependencies updated within their existing semver ranges.
-- Each person and each project now gets one main conversation, created by migration `0083_main_conversation` at boot; existing chats become branches. A main can't be renamed, shared, archived, moved or deleted (409 `main_conversation_locked`).
-- Telegram messages now go to each person's main conversation (shown at `/`), which can also be answered from the web; a linked user's current Telegram chat becomes their main. `/new` returns to it instead of opening a new chat.
+- Telegram messages now go to each person's main conversation (shown at `/`), which can also be answered from the web. `/new` returns to it instead of opening a new chat.
 - `/` opens the main conversation; `/branches` lists branches by state; the sidebar no longer lists chats.
 - A conversation opens on its latest 40 messages, with "Show earlier messages" above them; `GET /api/chat` takes `before=` and `around=<messageId>`.
 - An approval or question raised by a web turn in a main conversation is also sent to the person's linked Telegram chat and can be answered from either side; finished web replies are not sent to Telegram.
@@ -62,6 +59,12 @@ All notable changes to Capka are documented here. Format follows
 - Changes to instance settings are written to the audit log (`settings.update`).
 - Price-per-token meters in the model picker are shown to admins only.
 - Text in an automation run (including a webhook body) and forwarded Telegram messages no longer count as the person's own words for memory, so they cannot set a rule or replace a fact.
+- A saved fact or rule containing a Unicode line separator or a guillemet can no longer break out of its quotes in the prompt.
+
+### Removed
+- The bundled Lora font is no longer shipped.
+- `POST /api/extensions`, `/api/extensions/install` and `/api/admin/marketplaces/install` are removed (405/404); installs go through the review flow only.
+- The sandbox-controller `/health` response no longer includes `sessions`.
 
 ## [0.47.1] - 2026-11-10
 

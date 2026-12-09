@@ -1318,6 +1318,26 @@
 [data-streamdown="mermaid-block-actions"] > button:hover {
   background: var(--hover);
 }
+/* On touch the 22–24px squares (code, diagram and table controls, in a reply and in
+   the reader) keep their look but take a 44px hit area, centred on the glyph. */
+@media (pointer: coarse) {
+  [data-streamdown="code-block-actions"] > button,
+  [data-streamdown="mermaid-block-actions"] > button,
+  [data-streamdown="table-wrapper"] > :first-child:not(:last-child) button {
+    position: relative;
+  }
+  [data-streamdown="code-block-actions"] > button::after,
+  [data-streamdown="mermaid-block-actions"] > button::after,
+  [data-streamdown="table-wrapper"] > :first-child:not(:last-child) button::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
 
 /* Streamdown — flatten table wrapper */
 [data-streamdown="table-wrapper"] {

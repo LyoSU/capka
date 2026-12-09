@@ -24,7 +24,7 @@ vi.mock("@/lib/event-stream", () => ({
   subscribeEvents: (l: { onMessage: (e: unknown) => void }) => { events.emit = l.onMessage; return () => {}; },
 }));
 
-import { BranchCard, branchCardStatus } from "../branch-card";
+import { BranchCard, branchCardStatus, branchGroup } from "../branch-card";
 import { BranchListProvider, useBranchList, type BranchItem } from "@/hooks/use-branch-list";
 import { ChatMessage } from "@/components/chat/message";
 import { toUIMessages } from "@/lib/chat/presenter";
@@ -47,6 +47,15 @@ describe("branchCardStatus", () => {
     // An approved continuation runs before its row stops reading awaiting_*.
     expect(branchCardStatus(item({ running: true, attention: { kind: "approval", since: "" } }))).toBe("status.working");
     expect(branchCardStatus(null)).toBe("card.gone");
+  });
+});
+
+describe("branchGroup", () => {
+  it("lists a seen failure on its own, never under Done", () => {
+    expect(branchGroup(item({ failed: true }))).toBe("failed");
+    expect(branchGroup(item({ attention: { kind: "failed", since: "" } }))).toBe("needs_you");
+    expect(branchGroup(item({ failed: true, running: true }))).toBe("working");
+    expect(branchGroup(item({}))).toBe("done");
   });
 });
 

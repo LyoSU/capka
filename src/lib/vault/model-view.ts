@@ -220,6 +220,9 @@ async function topicRows(spaceId: string, ex: Ex): Promise<{ title: string; coun
         or(isNull(vaultClaims.expiresAt), gt(vaultClaims.expiresAt, sql`now()`)),
         eq(vaultClaims.sensitive, false),
         eq(vaultClaims.promptAccess, "manifest"),
+        // A topic's count is its facts, as the memory page counts them: rules are listed
+        // in their own block above, not under a topic.
+        ne(vaultClaims.kind, "rule"),
       ),
     )
     .where(and(
@@ -659,7 +662,7 @@ export async function listMemoryToolRows(
   );
 
   if (!opts?.queries?.length) {
-    const rows = await ex
+    const all = ex
       .select(memoryToolColumns)
       .from(vaultClaims)
       .innerJoin(vaultNodes, eq(vaultNodes.id, vaultClaims.id))
@@ -667,6 +670,9 @@ export async function listMemoryToolRows(
       // The second order key is not decorative: `recorded_at` is identical across every
       // claim one transaction wrote.
       .orderBy(desc(vaultClaims.recordedAt), asc(vaultClaims.id));
+    // Every eligible claim unless a caller asks for the newest N: the dedup needs the
+    // whole set, extraction only the newest few, bounded in SQL rather than after it.
+    const rows = await (opts?.limit ? all.limit(opts.limit) : all);
     // No stamp. See the query branch below for why.
     return { omitted: 0, rows: rows.map(asClaimRow) };
   }

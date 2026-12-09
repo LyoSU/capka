@@ -473,7 +473,7 @@ function ReaderBar({ file, index, count, go, back, title: Title = "p", children 
 }) {
   const t = useTranslations("chat.preview");
   const sections = useReaderSections();
-  // The middle gives way, never the extension: "Звіт за листоп…ад.docx" still
+  // The middle gives way, never the extension: "November sales rep…ort.docx" still
   // says what kind of file it is. The full name is the tooltip, and the card in
   // the conversation carries it wrapped.
   const { head, tail } = splitFileName(file.name);

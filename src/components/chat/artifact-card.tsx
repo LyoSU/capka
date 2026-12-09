@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -47,17 +47,19 @@ export function ArtifactCard({ file, viewable, live, meta }: { file: PreviewFile
   const kind = fileKind(file.name);
   const office = previewKind(file.name) === "office";
 
+  // A chat's file or a project's: the route resolves either to its workspace.
+  const where = file.projectId ? `projectId=${encodeURIComponent(file.projectId)}` : file.chatId && `chatId=${encodeURIComponent(file.chatId)}`;
   useEffect(() => {
-    const key = `${file.chatId}\0${file.path}`;
-    if (live || status !== "ok" || !office || !file.chatId || prewarmed.has(key)) return;
+    const key = `${where}\0${file.path}`;
+    if (live || status !== "ok" || !office || !where || prewarmed.has(key)) return;
     prewarmed.add(key);
     void takeThumbSlot().then(() =>
-      fetch(`/api/sandbox/files/pdf?chatId=${encodeURIComponent(file.chatId!)}&path=${encodeURIComponent(file.path)}`)
+      fetch(`/api/sandbox/files/pdf?${where}&path=${encodeURIComponent(file.path)}`)
         .then((r) => r.body?.cancel())
         .catch(() => {})
         .finally(giveThumbSlot),
     );
-  }, [live, status, office, file.chatId, file.path]);
+  }, [live, status, office, where, file.path]);
 
   if (status === "gone") return null;
 
@@ -101,9 +103,14 @@ export function ArtifactCard({ file, viewable, live, meta }: { file: PreviewFile
 export function ArtifactCards({ paths, chatId, viewable, live, meta }: { paths: string[]; chatId: string; viewable: PreviewFile[]; live?: boolean; meta: (path: string) => ReactNode }) {
   const t = useTranslations("chat.artifact");
   const [all, setAll] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  // The button that expanded the list is gone, so focus lands on the first card it revealed.
+  useEffect(() => {
+    if (all) list.current?.children[3]?.querySelector<HTMLElement>("button")?.focus();
+  }, [all]);
   const shown = all ? paths : paths.slice(0, 3);
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={list} className="flex flex-col gap-2">
       {shown.map((p, i) => (
         // Staggered pop, capped at four steps: past ~240ms the last card is just late.
         <div key={p} className="animate-pop-in" style={{ animationDelay: `${Math.min(i, 4) * 60}ms` }}>

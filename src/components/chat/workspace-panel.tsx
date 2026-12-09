@@ -184,12 +184,18 @@ export function WorkspacePanel({
 
   // No reading width left beside the conversation's floor (a tablet, a narrow
   // window with the nav open): the file opens full-window rather than crushing
-  // the chat. Checked as each file opens, not again after "smaller" — that one
-  // is the person's own choice of a cramped column.
+  // the chat. Checked as each file opens and as the window narrows, not again after
+  // "smaller" — that one is the person's own choice of a cramped column.
   const opened = preview?.files[preview.index]?.path;
   const maximize = dock?.maximize;
   useEffect(() => {
-    if (opened && room(false) < READER_MIN) maximize?.();
+    if (!opened) return;
+    const check = () => {
+      if (room(false) < READER_MIN) maximize?.();
+    };
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
   }, [opened, maximize]);
 
   // Always mounted so open/close can animate. On mobile it's a fixed overlay that

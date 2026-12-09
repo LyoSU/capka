@@ -78,6 +78,12 @@ export function userWordsFromAnswer(metadata: unknown): string {
   return out.join("\n");
 }
 
+/** What a turn's user-role row says in the person's own words: nothing for a row nobody
+ *  typed — a job notice, a branch's brief, an automation's run (which may carry a webhook
+ *  body) — whose words would otherwise verify as theirs. */
+export const personsOwnText = (row: { platform?: string | null; content?: string | null } | null | undefined): string =>
+  ["job", "branch", "automation"].includes(row?.platform ?? "") ? "" : (row?.content ?? "");
+
 /**
  * Everything the SUSPENDED half of a turn left on its own row, in ONE read.
  *
@@ -239,7 +245,7 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
   // written by the main conversation's agent) are user-ROLE rows nobody typed, so
   // neither may count as what the person stated. Nor may an automation's run: it can carry a
   // webhook body, whose words would otherwise verify as the person's — a rule, or a supersede.
-  const userTurnText = (["job", "branch", "automation"].includes(turnMessage?.platform ?? "") ? "" : turnMessage?.content) || answeredAsk;
+  const userTurnText = personsOwnText(turnMessage) || answeredAsk;
 
   // THE TURN'S THREE PER-TURN OBJECTS, constructed once, here, because the tool factory
   // below is called exactly once per turn and all three have exactly its lifetime: the

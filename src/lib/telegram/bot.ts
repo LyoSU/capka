@@ -85,7 +85,7 @@ const escapeCode = (s: string) => s.replace(/`/g, "ʼ");
 
 /** A forwarded message is someone else's words: quoted with `> `, so memory never takes
  *  them as what the person said (`QUOTED` in `vault/quote-match.ts`) — a rule above all. */
-const forwardedAsQuote = (m: { forward_origin?: unknown }, text: string) =>
+export const forwardedAsQuote = (m: { forward_origin?: unknown }, text: string) =>
   m.forward_origin && text ? text.replace(/^/gm, "> ") : text;
 
 /** A localized URL button. `label` is a catalog key (so the button text follows
@@ -690,15 +690,17 @@ async function buildBot(): Promise<Bot | null> {
 }
 
 /**
- * Resolve the chat Telegram messages belong to: the link's pinned chat if it still
- * exists, otherwise the person's main conversation, which is then pinned. No lock:
+ * Resolve the chat Telegram messages belong to: the link's pinned main conversation,
+ * otherwise the person's main, which is then pinned. Only a main is ever pinned now; a
+ * pin on a branch is one migration 0083 could not convert (an archived, shared or project
+ * chat), so it moves to the main rather than writing on into that branch. No lock:
  * `ensureMainConversation` is race-safe, so two back-to-back messages pin the same row.
  */
 export async function resolveActiveChat(link: { id: string; userId: string; activeChatId: string | null }) {
   const load = async (id: string) =>
     (await db.select().from(chats).where(and(eq(chats.id, id), eq(chats.userId, link.userId))).limit(1))[0];
   const pinned = link.activeChatId ? await load(link.activeChatId) : undefined;
-  if (pinned) return pinned;
+  if (pinned?.kind === "main") return pinned;
   const main = await ensureMainConversation(link.userId, null);
   await db.update(telegramLinks).set({ activeChatId: main!.id }).where(eq(telegramLinks.id, link.id));
   return (await load(main!.id))!;

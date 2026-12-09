@@ -1544,7 +1544,10 @@ function CompactionDivider({ summary, createdAt }: { summary: string; createdAt?
       </div>
       <CollapsibleContent className="mt-2 rounded-[20px] bg-card px-4 py-3 text-sm text-muted-foreground shadow-hairline">
         {date && <p className="mb-2 font-medium text-foreground">{t("compactedHeader", { date })}</p>}
-        <Markdown>{summary}</Markdown>
+        {/* An aside, like a thought: `reasoning-prose` sets its headings at body size. */}
+        <div className="reasoning-prose">
+          <Markdown>{summary}</Markdown>
+        </div>
         <p className="mt-2">{t("compactedKeeps")}</p>
       </CollapsibleContent>
     </Collapsible>
