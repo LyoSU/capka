@@ -5,6 +5,7 @@ const STATE = {
   working: "working on it",
   needs_you: "waiting for the person (an approval or a question)",
   failed: "failed",
+  stopped: "stopped by the person before it finished",
   done: "finished",
 } as const;
 
@@ -14,7 +15,7 @@ export function formatBranchStatus(rows: { title: string | null; running: boolea
   const lines = rows.map((r) => {
     const state = r.running ? "working"
       : r.leaf === "awaiting_approval" || r.leaf === "awaiting_answer" ? "needs_you"
-        : r.leaf === "failed" ? "failed" : "done";
+        : r.leaf === "failed" ? "failed" : r.leaf === "cancelled" ? "stopped" : "done";
     // Quoted: a title is the person's to rename, so it is data in this list.
     return `- ${JSON.stringify((r.title ?? "Untitled").slice(0, 80))}: ${STATE[state]}`;
   });

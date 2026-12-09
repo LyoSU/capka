@@ -73,7 +73,8 @@ export function DeleteProjectDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent inMain>
+      {/* A destructive confirm, announced as one. */}
+      <DialogContent inMain role="alertdialog">
         <DialogHeader>
           <DialogTitle>{t("title", { name: project.name })}</DialogTitle>
           <DialogDescription>{t("intro")}</DialogDescription>

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { Button, IconButton, buttonVariants } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
+import { useEdgeFade } from "@/components/ui/use-edge-fade";
 import { cn } from "@/lib/utils";
 import { ReaderSectionsProvider, useReaderSections, type ReaderSections } from "../reader-sections";
 import { downloadUrl, type PreviewFile } from "../files/file-status";
@@ -167,20 +168,7 @@ function Bar({ file, index, count, go, onClose, closeLabel, extra, phone, title:
  *  cut hard against the controls. */
 function Chips({ labels, current, go, className }: ReaderSections & { className?: string }) {
   const t = useTranslations("chat.preview");
-  const nav = useRef<HTMLElement>(null);
-  const [edges, setEdges] = useState({ start: false, end: false });
-  const measure = useCallback(() => {
-    const el = nav.current;
-    if (el) setEdges({ start: el.scrollLeft > 1, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 });
-  }, []);
-  useEffect(() => {
-    const el = nav.current;
-    if (!el) return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    measure();
-    return () => ro.disconnect();
-  }, [measure, labels]);
+  const { ref: nav, onScroll, style } = useEdgeFade<HTMLElement>(labels);
   useEffect(() => {
     const el = nav.current;
     const chip = el?.children[current] as HTMLElement | undefined;
@@ -188,15 +176,14 @@ function Chips({ labels, current, go, className }: ReaderSections & { className?
     const right = chip.offsetLeft + chip.offsetWidth + 24 - el.clientWidth;
     if (chip.offsetLeft < el.scrollLeft || right > chip.offsetLeft) el.scrollLeft = chip.offsetLeft;
     else if (right > el.scrollLeft) el.scrollLeft = right;
-  }, [current]);
+  }, [current, nav]);
   return (
     <nav
       ref={nav}
       aria-label={t("contents")}
-      onScroll={measure}
+      onScroll={onScroll}
       className={cn("flex min-w-0 gap-0.5 overflow-x-auto [scrollbar-width:none]", className)}
-      // The fade clears fully half a rem short of the edge, so no sliver of a label stands against the controls.
-      style={edges.start || edges.end ? { maskImage: `linear-gradient(to right, ${edges.start ? "transparent 0.5rem, #000 3.5rem" : "#000"}, ${edges.end ? "#000 calc(100% - 3.5rem), transparent calc(100% - 0.5rem)" : "#000"})` } : undefined}
+      style={style}
     >
       {labels.map((label, i) => (
         <Button

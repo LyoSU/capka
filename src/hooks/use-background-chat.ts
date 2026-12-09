@@ -206,6 +206,26 @@ export function useBackgroundChat({
   // applied delta advances it. Lets us tell covered/next/gapped deltas apart and
   // reconcile from the DB when there's a gap. See classifyStreamEvent.
   const appliedSeqRef = useRef<Map<string, number>>(new Map());
+  // Turns the user stopped, by task and by reply row. The cancel reaches the worker
+  // a beat after the click, and what it streams in that beat still arrives: none of
+  // it is drawn, and none of it adopts the turn again, until the turn's task:finish
+  // settles the row to the server's snapshot (the truth a reload shows, and never
+  // shorter than what streamed — the runner persists every part it published).
+  // One entry per Stop click, for the life of this mount. `clicks` lets a send whose
+  // POST was still out at the click cancel the task it learns of only afterwards.
+  const stoppedRef = useRef({ tasks: new Set<string>(), messages: new Set<string>(), clicks: 0 });
+  // Freeze every reply streaming now (each is the one being stopped) and go idle.
+  const freezeStopped = useCallback((id: string | null) => {
+    if (id) stoppedRef.current.tasks.add(id);
+    for (const m of appliedSeqRef.current.keys()) stoppedRef.current.messages.add(m);
+    goIdle();
+  }, [goIdle]);
+  // The send's POST answered with its task: adopt it, unless Stop came first.
+  const adoptSent = useCallback((id: string, clicks: number) => {
+    if (stoppedRef.current.clicks === clicks) return setTaskId(id);
+    freezeStopped(id);
+    void fetch(`/api/tasks/${id}/cancel`, { method: "POST" }).catch(() => {});
+  }, [freezeStopped]);
 
   const [error, setError] = useState<string | null>(null);
   // Has the initial history fetch resolved at least once? Guards the send/drain
@@ -237,7 +257,12 @@ export function useBackgroundChat({
           // The first load usually answers exactly what the page already drew;
           // keep that array then, rather than re-render every message for nothing.
           setMessages((prev) => {
-            const next = mergePendingMessages(spliceTail(prev, history), pendingRef.current);
+            // A stopped reply the worker has not finalized yet keeps its frozen frame.
+            const frozen = history.map((m) =>
+              stoppedRef.current.messages.has(m.id) && (m.metadata as { taskStatus?: string } | undefined)?.taskStatus === "running"
+                ? prev.find((p) => p.id === m.id) ?? m
+                : m);
+            const next = mergePendingMessages(spliceTail(prev, frozen), pendingRef.current);
             return preload && prev === preload.messages && JSON.stringify(next) === (preload.json ??= JSON.stringify(prev)) ? prev : next;
           });
         }
@@ -247,7 +272,8 @@ export function useBackgroundChat({
         // normally the last message, but a just-queued user follow-up can sit
         // after it — so scan from the end rather than assuming `last`.
         const running = [...history].reverse().find(
-          (m) => (m.metadata as { taskStatus?: string } | undefined)?.taskStatus === "running",
+          (m) => (m.metadata as { taskStatus?: string } | undefined)?.taskStatus === "running"
+            && !stoppedRef.current.messages.has(m.id),
         );
         if (running) {
           setStatus("running");
@@ -386,6 +412,12 @@ export function useBackgroundChat({
     // applied, so the caller holds it for the reconcile path instead of letting
     // it vanish.
     const applyEvent = (data: TaskEvent): boolean => {
+      // A stopped turn's late events are dropped, not held: holding would replay them.
+      // Its task:finish still lands, to settle the row.
+      if (data.type !== "task:finish" && (
+        ("taskId" in data && stoppedRef.current.tasks.has(data.taskId as string))
+        || ("messageId" in data && stoppedRef.current.messages.has(data.messageId as string))
+      )) return true;
       // Every handler below bails out (`idx === -1`) when the reply row isn't in
       // our copy — and the seq cursor has ALREADY counted the event as applied by
       // then, so the loss would be invisible to the gap detector and the text
@@ -618,7 +650,9 @@ export function useBackgroundChat({
         }
 
         case "task:finish": {
-          goIdle();
+          // A stopped turn went idle at the click; its finish can land after the
+          // next turn started, and must not idle that one.
+          if (!stoppedRef.current.tasks.has(data.taskId)) goIdle();
           // Stop tracking this reply's seq — the turn is done; the reload
           // below brings back the final, authoritative content. Drop anything still
           // held for this reply too: with its cursor gone, a later drain would
@@ -882,6 +916,7 @@ export function useBackgroundChat({
       // Preserve this message across any reload until it's durably persisted —
       // a prior turn finishing mid-POST would otherwise reload it away.
       pendingRef.current = [...pendingRef.current, userMsg];
+      const clicks = stoppedRef.current.clicks;
 
       try {
         const res = await fetch("/api/chat", {
@@ -901,7 +936,7 @@ export function useBackgroundChat({
         if (!res.ok) throw await refusal(res, t);
 
         const { taskId: newTaskId } = await res.json();
-        setTaskId(newTaskId);
+        adoptSent(newTaskId, clicks);
       } catch (e) {
         pendingRef.current = pendingRef.current.filter((m) => m.id !== userMsg.id);
         setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
@@ -913,7 +948,7 @@ export function useBackgroundChat({
         throw e instanceof TypeError ? new Error(t("offline")) : e;
       }
     },
-    [chatId, projectId, t, startWaiting, goIdle],
+    [chatId, projectId, t, startWaiting, goIdle, adoptSent],
   );
 
   // ── Re-run the tail (regenerate / edit) ────────────────────
@@ -934,6 +969,7 @@ export function useBackgroundChat({
       setMessages(history);
       setStatus("running");
       startWaiting();
+      const clicks = stoppedRef.current.clicks;
       try {
         const res = await fetch("/api/chat", {
           method: "POST",
@@ -953,7 +989,7 @@ export function useBackgroundChat({
         // An edit sends a message; only a regenerate (no userMessage) does not.
         if (!res.ok) throw await refusal(res, t, userMessage ? "requestFailed" : "rerunFailed");
         const { taskId: newTaskId } = await res.json();
-        setTaskId(newTaskId);
+        adoptSent(newTaskId, clicks);
       } catch (e) {
         goIdle();
         loadHistory(); // the DB and UI may now disagree — resync from source
@@ -961,7 +997,7 @@ export function useBackgroundChat({
         throw e instanceof TypeError ? new Error(t("offline")) : e;
       }
     },
-    [chatId, projectId, t, loadHistory, startWaiting, goIdle],
+    [chatId, projectId, t, loadHistory, startWaiting, goIdle, adoptSent],
   );
 
   // Regenerate: drop the latest assistant reply and re-run the same prompt.
@@ -1045,6 +1081,8 @@ export function useBackgroundChat({
 
   // ── Stop / Cancel ──────────────────────────────────────────
   const stop = useCallback(async () => {
+    stoppedRef.current.clicks++;
+    freezeStopped(taskId);
     // The taskId may be unknown to this client even while it shows "running":
     // a turn started elsewhere (Telegram, another tab) or via an SSE task:start
     // we adopted without a local POST, or a reconnect that found a running
@@ -1061,10 +1099,10 @@ export function useBackgroundChat({
     // The cancel endpoint handles both: a running turn is flagged, a queued one
     // is removed outright (cancelQueuedTurn).
     if (id) {
+      stoppedRef.current.tasks.add(id);
       await fetch(`/api/tasks/${id}/cancel`, { method: "POST" }).catch(() => {});
     }
-    goIdle();
-  }, [taskId, chatId, goIdle]);
+  }, [taskId, chatId, freezeStopped]);
 
   // A tool call is suspended awaiting the user — a `manage` approval OR an `ask`
   // question. The composer blocks (like Claude Code) so the card is the only next

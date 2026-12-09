@@ -52,6 +52,7 @@ import type { StoredPart, MessageMeta, AuxRecord, Steer, ConsumedSteer, WrapUpRe
 import { sourcesFromOutput, type NumberedSource } from "@/lib/mcp/search-normalize";
 import { citedSources } from "@/lib/chat/citations";
 import { log } from "@/lib/log";
+import { realtime } from "@/lib/realtime";
 import { injectNativeFiles, collectReferencedFiles } from "./run-attachments";
 import { foldAssembledRows, untrustedOutputOf } from "./turn-taint";
 import { prepareRun, replyParentOf } from "./run-context";
@@ -591,6 +592,11 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       } catch { /* transient DB hiccup; next tick retries */ }
     })();
   }, 5000);
+  // The fast path: `requestCancel` NOTIFYs, so Stop aborts the provider stream now.
+  // The heartbeat above stays the fallback for a NOTIFY that never arrives.
+  const unlistenCancel = await realtime.subscribe("task_cancel", (d) => {
+    if ((d as { id?: string }).id === taskId) ac.abort();
+  }).catch(() => () => {});
 
   try {
     // Cancelled while still queued — don't spin anything up.
@@ -3414,6 +3420,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
   } finally {
     clearTimeout(deadline);
     clearInterval(monitor);
+    unlistenCancel();
     // A turn that stood down (lease lost) never reached sink.finish().
     sink.dispose?.();
     // Self-heal the budget hold: a turn that produced real spend (completed, or a

@@ -428,12 +428,21 @@ export async function commitTurnOutcome(input: {
   }
 }
 
-/** Request cooperative cancellation (cross-process: a flag the runner polls). */
+/** Request cooperative cancellation: a durable flag the runner's heartbeat polls,
+ *  plus a NOTIFY that reaches the running turn now instead of up to 5 s later —
+ *  every word the model writes in between is one the person already said no to.
+ *  The wake is best-effort: the flag is committed, so a lost NOTIFY costs only the
+ *  heartbeat's latency, and throwing here would report a recorded cancel as failed. */
 export async function requestCancel(id: string): Promise<void> {
   await pool.query(
     `UPDATE tasks SET cancel_requested = true, updated_at = now() WHERE id = $1`,
     [id],
   );
+  try {
+    await realtime.publish("task_cancel", { id });
+  } catch (err) {
+    log.warn("task cancel wake-up failed; the heartbeat will pick the flag up", { id, err: String(err) });
+  }
 }
 
 /**

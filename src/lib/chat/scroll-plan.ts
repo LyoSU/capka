@@ -116,7 +116,9 @@ export interface ScrollSnapshot {
    * holding the reading line (the correct default at any other time) would faithfully
    * hold a position that is no longer the end, and the reader would open a long chat
    * to somewhere in its middle. While restoring, `tail` stays valid without a turn
-   * streaming, so we keep re-landing until the layout goes quiet.
+   * streaming, so we keep re-landing until something else takes the position — the
+   * reader first of all. Not until the layout goes quiet: a card that arrives after
+   * a quiet spell under load is as late as any other, and it left the view short.
    */
   restoring: boolean;
   /** Previous value, for the hysteresis in `endVisible`. */

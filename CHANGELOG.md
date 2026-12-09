@@ -17,6 +17,8 @@ All notable changes to Capka are documented here. Format follows
 - Adding a connector offers one-click Notion, Atlassian and Linear, each signed in with the person's own account; any other server still takes a pasted address.
 
 ### Changed
+- A branch the person stopped reads "Stopped" (its own group in the branch list) instead of "Done"; a running branch has a Stop button in its header.
+- A finished plan stays in the reply as one line ("Plan · N steps") that expands to the checklist.
 - Interface rebuilt throughout: new palette in both themes, floating glass sidebar and composer, message bubbles, and the same shapes on every screen including sign-in, setup, settings and the public share page. No action needed.
 - Settings are split into personal `/settings` and administration `/admin`; old `/settings/*`, `/projects`, `/chat` and `/chat/archived` URLs redirect to their new homes.
 - Model choice moved out of the composer into its "+" menu, for admins only; a member whose model was removed continues on the default model.
@@ -40,6 +42,7 @@ All notable changes to Capka are documented here. Format follows
 - Approval cards show the old and new value in full; a Telegram approval message shows a long new value once, in full, below a shortened change line.
 
 ### Fixed
+- Stop ends a running reply within a fraction of a second (Postgres `NOTIFY task_cancel`) instead of on the 5 s heartbeat; the stopped reply no longer keeps growing or shows Stop again.
 - A malformed JSON request body is answered with 400 instead of a logged 500.
 - Two messages sent to one conversation at the same moment (web and Telegram, or two tabs) are chained instead of one being hidden as a second version.
 - A message sent just as a reply started could get a second, duplicate reply (web and Telegram).

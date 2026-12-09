@@ -49,16 +49,6 @@ const TELEPORT_VIEWPORTS = 2;
  *  finger is up — see `touchActive`. */
 const MOMENTUM_IDLE_MS = 140;
 
-/** How long the layout must stay quiet before a freshly opened chat is considered
- *  assembled. Two frames is not enough — a decoding image or the syntax-highlight
- *  chunk lands whole frames later — and much more than this would keep overruling a
- *  reader who arrived and immediately scrolled. */
-const RESTORE_QUIET_MS = 250;
-
-/** Hard cap on that window, so a message containing a perpetual animation can't
- *  hold the end of the transcript indefinitely. */
-const RESTORE_MAX_MS = 3000;
-
 /** What the jump pill is saying. */
 export type JumpTone = "idle" | "live" | "new";
 
@@ -219,6 +209,10 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     /** The element being held, and its offset from the container's top. */
     anchorEl: null as HTMLElement | null,
     anchorOffset: 0,
+    /** Where the newest question sat after our last write, so a height change above
+     *  it in the middle of a send's ease (a waiting card folding) is undone in the
+     *  same frame instead of being read as the ease's own progress. */
+    pinOffset: 0,
     /** Which anchor candidates currently sit in the region below the reading line,
      *  so the held element and the nav's active turn both come from observer
      *  callbacks instead of measuring every message on every scroll event. */
@@ -245,11 +239,10 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     kbApplied: 0,
     vvRaf: 0,
     /** While true, `tail` stays valid without a streaming turn — see `restoring`
-     *  in the snapshot. Extended by every height change and cancelled the instant
-     *  the reader touches anything. */
+     *  in the snapshot. Set when a chat opens at its end; it lasts exactly as long
+     *  as `tail` does, so the first thing that takes the position from the end — the
+     *  reader scrolling, a send, a disclosure, a jump — ends it (`setOwner`). */
     restoring: false,
-    restoreTimer: null as ReturnType<typeof setTimeout> | null,
-    restoreDeadline: 0,
     reserve: 0,
     line: 0,
     reduceMotion: false,
@@ -260,6 +253,10 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     s.current.source = source;
     if (s.current.owner === next) return;
     s.current.owner = next;
+    // Content arriving late — history, the "while you were away" card, a decoding
+    // image — keeps an untouched view at the end, however late it lands. No quiet
+    // window: a timer lost to a slow load, landing the view short of the end.
+    if (next !== "tail") s.current.restoring = false;
     if (next === "tail") setHasUnseen(false);
   }, []);
 
@@ -267,9 +264,13 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
    *  measured against it. One rect read, one element. */
   const captureAnchor = useCallback(() => {
     const el = scrollRef.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    const pin = pinRef.current;
+    if (pin) s.current.pinOffset = pin.getBoundingClientRect().top - top;
     const a = s.current.anchorEl;
-    if (!el || !a?.isConnected) return;
-    s.current.anchorOffset = a.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    if (!a?.isConnected) return;
+    s.current.anchorOffset = a.getBoundingClientRect().top - top;
   }, []);
 
   /** Single writer. Every path that moves the transcript goes through here, so the
@@ -412,38 +413,6 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
 
 
   /**
-   * Hold the end of a freshly opened chat while it finishes assembling.
-   *
-   * The window is extended by every height change rather than being a fixed
-   * duration, because what we are waiting for is not a deadline but quiet: history
-   * arriving, images decoding, the shiki/mermaid chunk re-laying-out the whole
-   * transcript. A hard cap stops a perpetually animating message from holding the
-   * end forever, and the reader touching anything ends it immediately — from that
-   * moment they are the one who decides where the view sits.
-   *
-   * One function taking an action rather than an extend/end pair: the two halves
-   * would otherwise have to reference each other, which is both a forward reference
-   * and a way for them to drift apart.
-   */
-  const restore = useCallback((action: "extend" | "end") => {
-    const st = s.current;
-    if (!st.restoring) return;
-    if (st.restoreTimer) { clearTimeout(st.restoreTimer); st.restoreTimer = null; }
-    const finish = () => {
-      st.restoring = false;
-      st.restoreTimer = null;
-      // Hand over to whoever should have it now: a streaming turn keeps being
-      // followed, an idle chat becomes the reader's.
-      if (st.owner === "tail" && !st.streaming) setOwner("reader", "restored");
-    };
-    if (action === "extend" && performance.now() <= st.restoreDeadline) {
-      st.restoreTimer = setTimeout(finish, RESTORE_QUIET_MS);
-      return;
-    }
-    finish();
-  }, [setOwner]);
-
-  /**
    * Lift the reading line clear of the on-screen keyboard.
    *
    * iOS overlays the keyboard without resizing layout, so `--kb` only adds room
@@ -509,8 +478,12 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     if (plan.target != null) {
       correction = plan.target - m.el.scrollTop;
       if (s.current.animTo != null) {
+        // Under a send's ease the question is what moves: content changing above it
+        // (or the clamp of a shrink below it) shifted it, so put it back, unseen.
+        const drift = plan.owner === "pin" && m.snap.pinTop != null ? m.snap.pinTop - s.current.pinOffset : 0;
+        if (Math.abs(drift) >= 1) write(m.el, m.el.scrollTop + drift);
         // Clamped under a running ease: back first, unseen.
-        if (clampedFrom != null) write(m.el, clampedFrom);
+        else if (clampedFrom != null) write(m.el, clampedFrom);
         s.current.animTo = plan.target;
       } else if (plan.motion === "ease") animateTo(plan.target);
       else write(m.el, plan.target);
@@ -522,7 +495,6 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     }
 
     s.current.atRest = plan.atRest;
-    restore("extend");
     if (plan.endVisible !== s.current.endVisible) {
       s.current.endVisible = plan.endVisible;
       setEndVisible(plan.endVisible);
@@ -550,7 +522,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
         writes: s.current.writeCount,
       };
     }
-  }, [measure, setOwner, write, animateTo, captureAnchor, restore]);
+  }, [measure, setOwner, write, animateTo, captureAnchor]);
 
   // NOTE ON STABILITY. Everything below subscribes with `settle` in its dependency
   // array rather than through a ref assigned during render (which React forbids) or
@@ -639,9 +611,8 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     if (Math.abs(el.scrollTop - s.current.written) > 1) {
       s.current.readerActive = true;
       stopAnim();
-      // Their first touch ends any restore in progress: from here the position is
-      // theirs, and re-landing at the end would be us overruling them.
-      restore("end");
+      // Their first touch ends any restore in progress (`setOwner`): from here the
+      // position is theirs, and re-landing at the end would be us overruling them.
       setOwner("reader", s.current.touchActive ? "touch" : "pointer-or-key");
     }
     s.current.written = el.scrollTop;
@@ -649,7 +620,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     // even if the content has stopped moving, and declaring it over there is what
     // let a streamed delta jolt the transcript under a resting thumb.
     if (s.current.readerActive && !s.current.touchActive) armIdle();
-  }, [stopAnim, setOwner, restore, armIdle]);
+  }, [stopAnim, setOwner, armIdle]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -851,7 +822,6 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled }: O
     if (!s.current.settled) {
       s.current.settled = true;
       s.current.restoring = true;
-      s.current.restoreDeadline = performance.now() + RESTORE_MAX_MS;
       setOwner("tail", "first-paint");
       settle();
       const m = measure();

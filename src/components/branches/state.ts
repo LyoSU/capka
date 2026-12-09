@@ -2,7 +2,7 @@ import type { State } from "@/components/ui/status-pill";
 import { branchState, type BranchItem } from "@/hooks/use-branch-list";
 
 /** The groups a branch list shows, in display order. */
-export const BRANCH_GROUPS = ["needs_you", "failed", "working", "done"] as const;
+export const BRANCH_GROUPS = ["needs_you", "failed", "working", "stopped", "done"] as const;
 export type BranchGroup = (typeof BRANCH_GROUPS)[number];
 
 /** Where a branch is listed. A failure is its own group whether or not it has been
@@ -12,6 +12,7 @@ export function branchGroup(chat: BranchItem): BranchGroup {
   const s = branchState(chat);
   if (s === "needs_you") return chat.attention?.kind === "failed" ? "failed" : "needs_you";
   if (s === "done" && chat.failed) return "failed";
+  if (s === "done" && chat.stopped) return "stopped";
   return s;
 }
 
@@ -21,6 +22,8 @@ export const GROUP_TONE: Record<BranchGroup, { state: State; key: string; text: 
   needs_you: { state: "need", key: "needsYou", text: "text-state-need", surface: "bg-state-need-surface" },
   failed: { state: "err", key: "failed", text: "text-state-err", surface: "bg-fill" },
   working: { state: "work", key: "working", text: "text-state-work", surface: "bg-state-work-surface" },
+  // The person's own decision: neutral ink, not a state that asks for anything.
+  stopped: { state: "stop", key: "stopped", text: "text-muted-foreground", surface: "bg-fill" },
   done: { state: "done", key: "done", text: "text-state-done", surface: "bg-state-done-surface" },
 };
 

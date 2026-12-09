@@ -38,6 +38,8 @@ export type BranchItem = {
   attention?: Attention | null;
   // The last reply failed, even once seen (then `attention` is gone): the card still says so.
   failed?: boolean;
+  // The person stopped the last reply: the card says so rather than "Done".
+  stopped?: boolean;
 };
 
 /** The state a row shows, read from `running`/`attention`, which SSE flips in place
@@ -298,7 +300,7 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
           refresh();
         } else if (d.type === "task:start" && d.chatId) {
           // A started task also means the person answered whatever was waiting.
-          patch(d.chatId, { running: true, attention: null });
+          patch(d.chatId, { running: true, attention: null, stopped: false });
           refresh();
         } else if (d.type === "task:finish" && d.chatId) {
           const cid = d.chatId;
@@ -308,6 +310,7 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
             running: false,
             // Set and cleared here too, or a retry that succeeds reads "failed" until the next refetch.
             failed: d.status === "failed",
+            stopped: d.status === "cancelled",
             ...(d.status === "failed" && cid !== activeChatIdRef.current
               ? { attention: { kind: "failed" as const, since: new Date().toISOString() } }
               : {}),

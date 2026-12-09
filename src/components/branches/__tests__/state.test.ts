@@ -22,6 +22,10 @@ describe("branchGroup", () => {
   it("running wins over a stale attention", () => {
     expect(branchGroup(row({ running: true, attention: { kind: "ask", since } }))).toBe("working");
   });
+  it("a reply the person stopped is stopped, never done; a new turn is working again", () => {
+    expect(branchGroup(row({ stopped: true }))).toBe("stopped");
+    expect(branchGroup(row({ stopped: true, running: true }))).toBe("working");
+  });
   it("otherwise done", () => {
     expect(branchGroup(row({}))).toBe("done");
   });

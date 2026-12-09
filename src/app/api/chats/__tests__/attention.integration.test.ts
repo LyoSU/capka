@@ -136,6 +136,17 @@ run("GET /api/chats attention", () => {
     expect((await list("?attention=true")).map((r) => r.id).sort()).toEqual(["att-approval-seen", "att-failed-unseen"]);
   });
 
+  it("a reply the person stopped reads stopped, never failed nor waiting", async () => {
+    await chat("att-stopped", { minutesAgo: 1 });
+    await chat("att-completed", { minutesAgo: 2 });
+    await message("m-stopped", "att-stopped", "assistant", "cancelled", 30);
+    await message("m-completed", "att-completed", "assistant", "completed", 30);
+    const byId = new Map(((await list()) as (Row & { stopped: boolean; failed: boolean })[]).map((r) => [r.id, r]));
+    expect(byId.get("att-stopped")).toMatchObject({ stopped: true, failed: false, attention: null });
+    expect(byId.get("att-completed")).toMatchObject({ stopped: false });
+    expect(await list("?attention=true")).toEqual([]);
+  });
+
   it("attention=true returns only waiting chats, archived ones excluded", async () => {
     await chat("att-waiting", { minutesAgo: 1 });
     await chat("att-calm", { minutesAgo: 2 });

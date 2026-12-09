@@ -84,6 +84,7 @@ export const GET = apiHandler(async (req: Request) => {
           end
         end`.as("attention_kind"),
       attentionSince: messages.createdAt,
+      stopped: sql<boolean>`${messages.role} = 'assistant' and ${messages.metadata}->>'status' = 'cancelled'`.as("stopped"),
     })
     .from(messages)
     .where(eq(messages.chatId, chats.id))
@@ -189,6 +190,8 @@ export const GET = apiHandler(async (req: Request) => {
       // Whether the last reply failed, seen or not: `attention` lets a seen failure go,
       // but a branch's card must keep saying it failed rather than "Done".
       failed: sql<boolean>`coalesce(${lastMessage.attentionKind} = 'failed', false)`,
+      // The last reply was stopped by the person: said as such, never "Done".
+      stopped: sql<boolean>`coalesce(${lastMessage.stopped}, false)`,
       // Folded into the `attention` object below.
       attentionKind,
       attentionSince: lastMessage.attentionSince,

@@ -48,6 +48,7 @@ describe("branchCardStatus", () => {
     expect(branchCardStatus(item({ failed: true, running: true }))).toBe("status.working");
     // An approved continuation runs before its row stops reading awaiting_*.
     expect(branchCardStatus(item({ running: true, attention: { kind: "approval", since: "" } }))).toBe("status.working");
+    expect(branchCardStatus(item({ stopped: true }))).toBe("status.stopped");
     expect(branchCardStatus(null)).toBe("card.gone");
   });
 });

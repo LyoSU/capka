@@ -69,7 +69,7 @@ export function PhoneBar({ projectId, projectName, view }: {
  * personal main has no name to show on a wide screen, only its files. On a phone a
  * main swaps the bar for `PhoneBar`.
  */
-export function ConvHeader({ chatId, title, projectId, projectName, main, branch, state, folderSync }: {
+export function ConvHeader({ chatId, title, projectId, projectName, main, branch, state, onStop, folderSync }: {
   chatId: string;
   title?: string | null;
   projectId?: string;
@@ -79,10 +79,13 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
   branch?: string;
   /** A branch's state, said in its header. */
   state?: State | null;
+  /** Stops a working branch's turn (Chat mockup: "Зупинити" beside its state). */
+  onStop?: () => void;
   folderSync: ReturnType<typeof useFolderSync>;
 }) {
   const t = useTranslations("conversation.header");
   const tStatus = useTranslations("branches.status");
+  const tInput = useTranslations("chat.input");
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
   const files = <FilesButton chatId={chatId} projectId={projectId} folderSync={folderSync} />;
@@ -144,8 +147,14 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
       <div className="flex min-w-0 flex-1"><ChatMenuButton chatId={chatId} initialTitle={title} /></div>
       {state && (
         <StatusPill state={state} className="max-sm:px-2.5">
-          <span className="max-sm:sr-only">{tStatus(state === "need" ? "needsYou" : state === "err" ? "failed" : state === "work" ? "working" : "done")}</span>
+          <span className="max-sm:sr-only">{tStatus(state === "need" ? "needsYou" : state === "err" ? "failed" : state === "work" ? "working" : state === "stop" ? "stopped" : "done")}</span>
         </StatusPill>
+      )}
+      {state === "work" && onStop && (
+        <Button variant="fill" size="dense" aria-label={tInput("stop")} className="max-sm:w-dense max-sm:px-0 max-sm:pointer-coarse:w-control" onClick={onStop}>
+          <span aria-hidden className="size-2.5 rounded-[3px] bg-current" />
+          <span className="max-sm:sr-only">{tInput("stop")}</span>
+        </Button>
       )}
       {files}
     </div>

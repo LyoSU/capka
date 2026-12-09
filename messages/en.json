@@ -658,6 +658,7 @@
       "compactedKeeps": "Your rules and what I remember still apply.",
       "imageUnavailable": "Image unavailable",
       "plan": "Plan",
+      "planSteps": "{count, plural, one {# step} other {# steps}}",
       "planStep": {
         "done": "Done: {title}",
         "current": "In progress: {title}",
@@ -822,6 +823,7 @@
     "groups": {
       "needsYou": "Waiting for you",
       "working": "Working on it",
+      "stopped": "Stopped",
       "failed": "Didn't go through",
       "done": "Done"
     },
@@ -829,6 +831,7 @@
       "needsYou": "Waiting for your answer",
       "failed": "The reply failed",
       "working": "Working on it",
+      "stopped": "Stopped",
       "done": "Done"
     },
     "empty": {
@@ -848,6 +851,7 @@
   "conversation": {
     "main": "Main conversation",
     "placeholderProject": "Write in {name}",
+    "placeholderBranch": "Write in this branch",
     "empty": {
       "title": "What shall we do?",
       "project": "Files, branches and notes of “{name}” gather here.",

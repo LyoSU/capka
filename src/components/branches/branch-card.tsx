@@ -7,23 +7,17 @@ import { ChevronRight } from "lucide-react";
 import { StateGlyph } from "@/components/ui/status-pill";
 import { cn } from "@/lib/utils";
 import { branchState, useBranchListIfAny, type BranchItem } from "@/hooks/use-branch-list";
-
-/** A failure waiting to be seen, or one already seen: it never turns into "done". */
-const failed = (chat: BranchItem, s = branchState(chat)) =>
-  s === "needs_you" ? chat.attention?.kind === "failed" : s === "done" && !!chat.failed;
+import { GROUP_TONE, branchGroup } from "./state";
 
 /** The card's one status line, as an i18n key under `branches`. */
 export function branchCardStatus(chat: BranchItem | null): string {
   if (!chat) return "card.gone";
-  const s = branchState(chat);
-  if (s === "working") return "status.working";
-  if (failed(chat, s)) return "status.failed";
-  if (s === "done") return "status.done";
-  return chat.attention?.kind === "approval" ? "card.approval" : "status.needsYou";
+  const g = branchGroup(chat);
+  return g === "needs_you" && chat.attention?.kind === "approval" ? "card.approval" : `status.${GROUP_TONE[g].key}`;
 }
 
-const TONE = { needs_you: "need", failed: "err", working: "work", done: "done" } as const;
-const INK = { need: "text-state-need", err: "text-state-err", work: "text-state-work", done: "text-state-done" } as const;
+// A report names only how the branch ended.
+const REPORTED = { done: GROUP_TONE.done, failed: GROUP_TONE.failed };
 
 /**
  * What a `start_branch` call or a branch's report leaves in a conversation: one inline
@@ -50,10 +44,10 @@ export function BranchCard({ branchId, title, live, state }: { branchId?: string
   // not a failure still waiting: said quietly. Archived in any other state — a failure
   // nobody has seen yet included — reads as itself.
   const cancelled = !!row?.archived && branchState(row) === "done" && !!row.failed;
-  const tone = cancelled ? null : chat ? TONE[failed(chat) ? "failed" : branchState(chat)] : chat === undefined && state ? TONE[state] : null;
+  const tone = cancelled ? null : chat ? GROUP_TONE[branchGroup(chat)] : chat === undefined && state ? REPORTED[state] : null;
   const body = (
     <>
-      {tone && <StateGlyph state={tone} className="size-3.5" />}
+      {tone && <StateGlyph state={tone.state} className="size-3.5" />}
       <span className="min-w-0 truncate">{name}</span>
       {cancelled && <span className="shrink-0 font-normal">· {tc("branchCancelled")}</span>}
       {/* The glyph says the state by shape and colour; this says it in words. */}
@@ -64,7 +58,7 @@ export function BranchCard({ branchId, title, live, state }: { branchId?: string
   // A published conversation has no list (and no access); a deleted branch has nowhere to go.
   if (!list || !branchId || chat === null) return <p className={cn(shape, "text-muted-foreground")}>{body}</p>;
   return (
-    <Link href={`/chat/${branchId}`} className={cn(shape, "w-fit rounded-chip outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring", tone ? INK[tone] : cancelled ? "text-muted-foreground" : "text-foreground")}>
+    <Link href={`/chat/${branchId}`} className={cn(shape, "w-fit rounded-chip outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring", tone ? tone.text : cancelled ? "text-muted-foreground" : "text-foreground")}>
       {body}
       <ChevronRight aria-hidden className="size-4 shrink-0 opacity-70" />
     </Link>

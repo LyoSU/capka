@@ -353,12 +353,14 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
 
   // A failed reply shows its own card; the bottom pill stays for load errors.
   const lastMsg = messages[messages.length - 1];
-  const lastFailed = (lastMsg?.metadata as { taskStatus?: string } | undefined)?.taskStatus === "failed";
+  const lastStatus = (lastMsg?.metadata as { taskStatus?: string } | undefined)?.taskStatus;
+  const lastFailed = lastStatus === "failed";
   // A branch's state, said in its header — from what this transcript knows.
   const branchState: State | null = !parentChatId ? null
     : awaitingInput ? "need"
     : isLoading ? "work"
     : lastFailed ? "err"
+    : lastStatus === "cancelled" ? "stop"
     : messages.length ? "done" : null;
 
   const inputEl = (
@@ -396,7 +398,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
       }
       sendBlocked={modelGone}
       onOpenSecrets={() => setSecretsOpen(true)}
-      placeholder={awaitingInput ? t("panel.orWriteOwn") : projectName ? tConv("placeholderProject", { name: projectName }) : undefined}
+      placeholder={awaitingInput ? t("panel.orWriteOwn") : !main ? tConv("placeholderBranch") : projectName ? tConv("placeholderProject", { name: projectName }) : undefined}
     />
   );
 
@@ -619,6 +621,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               main={main}
               branch={parentChatId ? (projectId ? `/projects/${projectId}` : "/") : undefined}
               state={branchState}
+              onStop={() => { void stop(); }}
               folderSync={folderSync}
             />
           </div>

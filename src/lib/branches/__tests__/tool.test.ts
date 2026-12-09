@@ -27,11 +27,13 @@ describe("formatBranchStatus", () => {
       { title: "Draft the letter", running: false, leaf: "awaiting_answer" },
       { title: "Check prices", running: false, leaf: "failed" },
       { title: null, running: false, leaf: "completed" },
+      { title: "Long analysis", running: false, leaf: "cancelled" },
     ]);
     expect(text).toContain('- "Compare suppliers": working on it');
     expect(text).toContain('- "Draft the letter": waiting for the person');
     expect(text).toContain('- "Check prices": failed');
     expect(text).toContain('- "Untitled": finished');
+    expect(text).toContain('- "Long analysis": stopped by the person before it finished');
   });
 
   it("quotes and clamps a title, which the person can rename to anything", () => {

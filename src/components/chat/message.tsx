@@ -38,8 +38,8 @@ import type { TurnWrite } from "@/lib/vault/turn-writes";
 import type { AuxRecord, MessageMeta, WrapUpReason } from "@/lib/chat/contracts";
 import { edited, undoRequest } from "@/lib/chat/memory-notice";
 import { AskCard } from "./ask-card";
-import { PlanChecklist } from "./plan-checklist";
-import { PLAN_TOOL, latestPlan, type PlanStep } from "@/lib/chat/plan";
+import { PlanTrace } from "./plan-checklist";
+import { PLAN_TOOL, latestPlan } from "@/lib/chat/plan";
 import { ManageCard, ApprovalCard, isManageCard, manageStepLabel } from "./manage-cards";
 import { BranchCard } from "@/components/branches/branch-card";
 import { useBranchListIfAny } from "@/hooks/use-branch-list";
@@ -617,7 +617,7 @@ function ActivityRail({ items, writes = [], onUndone, isStreaming, chatId, isAdm
  *  `timing` is present on the ONE group that owns the turn's measured span (see
  *  the call site); every other group shows its action count and no duration,
  *  because no honest number exists for it. */
-function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sandboxPending, plan }: { items: ActivityItem[]; writes?: TurnWrite[]; isStreaming?: boolean; timing?: { measuredMs?: number; startedMsAgo?: number }; chatId?: string; isAdmin?: boolean; sandboxPending?: boolean; plan?: PlanStep[] }) {
+function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sandboxPending }: { items: ActivityItem[]; writes?: TurnWrite[]; isStreaming?: boolean; timing?: { measuredMs?: number; startedMsAgo?: number }; chatId?: string; isAdmin?: boolean; sandboxPending?: boolean }) {
   const t = useTranslations("chat.message");
   const tDuration = useTranslations("chat.duration");
   const anchorDisclosure = useDisclosureAnchor();
@@ -765,7 +765,6 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="mt-0.5">
-          {plan && <div className="pb-1.5"><PlanChecklist steps={plan} /></div>}
           <ActivityRail items={items} writes={shown} onUndone={(id) => setGone((g) => [...g, id])} isStreaming={isStreaming} chatId={chatId} isAdmin={isAdmin} sandboxPending={sandboxPending} quiet={firstRender.current} />
         </div>
       </CollapsibleContent>
@@ -1484,13 +1483,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
 
   const body = (
     <CitationOrdinals.Provider value={ordinals}>
-      {/* While the turn runs the plan sits above what it produces; when it ends it
-          folds shut and lives on inside the first "Worked for" spoiler. */}
-      {plan && sawLive && (
-        <div className="reveal" data-shut={isStreaming ? undefined : ""} inert={!isStreaming}>
-          <div><div className="pb-2"><PlanChecklist steps={plan} live /></div></div>
-        </div>
-      )}
+      {plan && <PlanTrace steps={plan} running={!!isStreaming} live={sawLive} />}
       {groups.map((g, gi) => {
         if (g.kind === "text") {
           return (
@@ -1531,7 +1524,6 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
               // answer token); later runs show their own count.
               timing={gi === firstActivityIdx ? { measuredMs: metadata?.reasoningMs, startedMsAgo: metadata?.runningMs } : undefined}
               writes={gi === lastActivityIdx ? memoryWrites : undefined}
-              plan={gi === firstActivityIdx && !isStreaming ? plan ?? undefined : undefined}
               chatId={chatId}
               isAdmin={isAdmin}
               sandboxPending={sandboxPending}

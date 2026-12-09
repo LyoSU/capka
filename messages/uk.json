@@ -658,6 +658,7 @@
       "compactedKeeps": "Ваші правила й усе, що я пам'ятаю, і далі діють.",
       "imageUnavailable": "Зображення недоступне",
       "plan": "План",
+      "planSteps": "{count, plural, one {# крок} few {# кроки} many {# кроків} other {# кроку}}",
       "planStep": {
         "done": "Виконано: {title}",
         "current": "Виконується: {title}",
@@ -822,6 +823,7 @@
     "groups": {
       "needsYou": "Чекають на вас",
       "working": "Працюю",
+      "stopped": "Зупинені",
       "failed": "Не вдалися",
       "done": "Готово"
     },
@@ -829,6 +831,7 @@
       "needsYou": "Чекає на вашу відповідь",
       "failed": "Відповідь не вдалася",
       "working": "Працюю над цим",
+      "stopped": "Зупинено",
       "done": "Готово"
     },
     "empty": {
@@ -848,6 +851,7 @@
   "conversation": {
     "main": "Головна розмова",
     "placeholderProject": "Напишіть у {name}",
+    "placeholderBranch": "Напишіть у гілку",
     "empty": {
       "title": "Що зробити?",
       "project": "Файли, гілки й нотатки «{name}» збиратимуться тут.",

@@ -5,6 +5,7 @@ import { Toggle } from "@base-ui/react/toggle"
 import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group"
 
 import { cn } from "@/lib/utils"
+import { useEdgeFade } from "@/components/ui/use-edge-fade"
 
 /** One look for every segmented control: a fill track with a paper knob
  *  (`glass`: a glass track with a solid knob, for navigation tabs over content). */
@@ -50,12 +51,14 @@ function Segmented<K extends string>({
   readout?: string
   className?: string
 }) {
+  // A row too wide for its screen scrolls sideways; the fade says there is more.
+  const fade = useEdgeFade<HTMLDivElement>(options.length)
   if (options.length < 2) return null
   const tabs = as === "tablist"
   const cell = cn(segment[variant], height[size][variant])
   const state = (on: boolean) => (tabs ? { "aria-selected": on } : { "aria-checked": on })
   return (
-    <div role={as} aria-label={label} className={cn(track[variant], className)}>
+    <div ref={fade.ref} onScroll={fade.onScroll} style={fade.style} role={as} aria-label={label} className={cn(track[variant], className)}>
       {options.map((o) => {
         const on = value === o.key
         return (

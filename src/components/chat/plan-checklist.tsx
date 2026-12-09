@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 
 import type { PlanStep } from "@/lib/chat/plan";
 import { cn } from "@/lib/utils";
+import { useDisclosureAnchor } from "./use-chat-scroll";
 
 /** The turn's plan as a checklist: ✓ done, a spinning ring on the current step,
  *  a hollow circle for what is next. Rows that arrive while it is on screen rise
@@ -49,5 +50,41 @@ export function PlanChecklist({ steps, live }: { steps: PlanStep[]; live?: boole
         </li>
       ))}
     </ol>
+  );
+}
+
+/** A turn's plan where its reply sits. While the turn runs the checklist stands open
+ *  above what it produces; when the turn ends it folds, and in the same motion one
+ *  quiet line unfolds in its place — "Plan · 3 steps" — which opens back onto the
+ *  ticked list. The same line after a reload: the plan is the latest `update_plan`
+ *  call in the parts, so nothing more is stored. One change of shape, at turn end. */
+export function PlanTrace({ steps, running, live }: { steps: PlanStep[]; running: boolean; live: boolean }) {
+  const t = useTranslations("chat.message");
+  const anchor = useDisclosureAnchor();
+  const [open, setOpen] = useState(false);
+  const shown = running || open;
+  return (
+    <div>
+      <div className="reveal" data-shut={running ? "" : undefined} inert={running}>
+        <div>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={(e) => {
+              // Before the height changes: the pressed line holds still while the list opens.
+              anchor({ reason: "trigger-press", trigger: e.currentTarget });
+              setOpen((o) => !o);
+            }}
+            className="group/plan inline-flex max-w-full items-center gap-1.5 py-1 text-left text-meta text-muted-foreground transition-micro hover:text-foreground"
+          >
+            <span className="min-w-0 truncate">{t("plan")} · {t("planSteps", { count: steps.length })}</span>
+            <ChevronDown aria-hidden className={cn("size-4 shrink-0 opacity-60 transition-[opacity,transform] duration-200 group-hover/plan:opacity-100", open && "rotate-180")} />
+          </button>
+        </div>
+      </div>
+      <div className="reveal" data-shut={shown ? undefined : ""} inert={!shown}>
+        <div><div className="pb-2"><PlanChecklist steps={steps} live={live} /></div></div>
+      </div>
+    </div>
   );
 }

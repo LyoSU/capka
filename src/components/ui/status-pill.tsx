@@ -2,11 +2,12 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-type State = "work" | "need" | "done" | "err" | "wait" | "watch" | "neutral"
+type State = "work" | "need" | "done" | "err" | "stop" | "wait" | "watch" | "neutral"
 
 /** A state's glyph. Shape tells states apart without colour: a turning ring
- *  (working), a bouncing dot (waiting on you), a check (done), "!" (stopped), a
- *  clock (scheduled), a breathing eye-dot (watching). Inherits the ink colour. */
+ *  (working), a bouncing dot (waiting on you), a check (done), "!" (failed), a
+ *  rounded square (stopped by the person — the Stop button's own mark), a clock
+ *  (scheduled), a breathing eye-dot (watching). Inherits the ink colour. */
 function StateGlyph({ state, className }: { state: State; className?: string }) {
   const c = cn("inline-block size-4 shrink-0", className)
   switch (state) {
@@ -31,6 +32,12 @@ function StateGlyph({ state, className }: { state: State; className?: string }) 
           <path d="M8 4.5v4M8 11.2v.3" />
         </svg>
       )
+    case "stop":
+      return (
+        <span aria-hidden className={cn(c, "grid place-items-center")}>
+          <span className="size-2.5 rounded-[3px] bg-current" />
+        </span>
+      )
     case "wait":
       return (
         <svg aria-hidden viewBox="0 0 16 16" className={c} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
@@ -54,6 +61,7 @@ const tone: Record<State, string> = {
   need: "bg-state-need-surface text-state-need",
   done: "bg-state-done-surface text-state-done",
   err: "bg-fill text-state-err",
+  stop: "bg-fill text-muted-foreground",
   wait: "bg-fill text-muted-foreground",
   watch: "bg-fill text-muted-foreground",
   neutral: "bg-fill text-muted-foreground",

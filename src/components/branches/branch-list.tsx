@@ -38,7 +38,7 @@ function useStatusLine() {
   return (c: BranchItem) =>
     c.attention ? tn(`attention.${c.attention.kind}`, { when: when(c.attention.since) })
     : c.running ? t("status.working")
-    : [t(c.failed ? "status.failed" : "status.done"), c.updatedAt && when(c.updatedAt)].filter(Boolean).join(" · ");
+    : [t(`status.${GROUP_TONE[branchGroup(c)].key}`), c.updatedAt && when(c.updatedAt)].filter(Boolean).join(" · ");
 }
 
 /**
@@ -151,13 +151,13 @@ function BranchRow({ chat, variant, showProject, onUpdate }: { chat: BranchItem;
 }
 
 /** Branches grouped by state, an empty group not shown. `doneLimit` keeps the
- *  latest few done (the panel beside a conversation shows three). */
+ *  latest few done, and of stopped (the panel beside a conversation shows three). */
 function BranchGroups({ chats, variant, showProject, doneLimit }: { chats: BranchItem[]; variant: Variant; showProject?: boolean; doneLimit?: number }) {
   const t = useTranslations("branches.groups");
   const { reload } = useBranchList();
   return BRANCH_GROUPS.map((g) => {
     let rows = chats.filter((c) => branchGroup(c) === g);
-    if (g === "done" && doneLimit !== undefined) {
+    if ((g === "done" || g === "stopped") && doneLimit !== undefined) {
       rows = rows.sort((a, b) => Date.parse(b.updatedAt ?? "0") - Date.parse(a.updatedAt ?? "0")).slice(0, doneLimit);
     }
     if (rows.length === 0) return null;
