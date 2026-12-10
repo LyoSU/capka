@@ -47,7 +47,7 @@ export function TelegramSignIn({ callbackURL = "/" }: { callbackURL?: string }) 
         {t("telegram.signIn")}
       </Button>
       {error && (
-        <p role="alert" className="text-ui text-state-err">
+        <p role="alert" className="text-meta text-state-err">
           {error}
         </p>
       )}

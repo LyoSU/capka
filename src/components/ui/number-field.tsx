@@ -29,7 +29,7 @@ function NumberField({
           id={id}
           aria-label={ariaLabel}
           placeholder={placeholder}
-          className="h-full min-w-0 flex-1 bg-transparent text-center text-body tabular-nums outline-none placeholder:text-faint"
+          className="h-full min-w-0 flex-1 bg-transparent text-center text-field tabular-nums outline-none placeholder:text-faint"
         />
         <NumberFieldPrimitive.Increment aria-label={tc("increase")} className={step}>
           <PlusIcon />

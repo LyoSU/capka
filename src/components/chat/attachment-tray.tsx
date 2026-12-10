@@ -59,8 +59,8 @@ export function AttachmentTray({
           </span>
         );
         return (
-          <li key={af.id} className="flex h-14 max-w-full min-w-0 animate-pop-in items-center gap-1 rounded-tile bg-fill p-1.5 sm:max-w-72">
-            <span className="relative size-11 shrink-0 overflow-hidden rounded-inner bg-card">
+          <li key={af.id} className="flex h-14 max-w-full min-w-0 animate-pop-in items-center gap-1 rounded-menu bg-fill p-1.5 sm:max-w-72">
+            <span className="relative size-11 shrink-0 overflow-hidden rounded-row bg-card">
               <ChipThumb af={af} file={pf} />
               {af.status === "uploading" && (
                 <span aria-hidden className="absolute inset-0 grid place-items-center bg-card/60">

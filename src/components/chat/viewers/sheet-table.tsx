@@ -322,7 +322,7 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
               }}
               aria-label={t("searchTable")}
               placeholder={t("searchTable")}
-              className="h-control w-full rounded-full bg-fill pl-10 pr-4 text-body outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-control w-full rounded-full bg-fill pl-10 pr-4 text-field outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
         )}
@@ -481,7 +481,7 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
       {/* The picked row, and what to do with it — in its own room under the table, so
           no row and not the totals ever sit beneath it. */}
       {picked && sel !== null && (
-        <div className="glass mx-3.5 mb-3.5 mt-2 flex shrink-0 flex-wrap items-center gap-2 rounded-bar p-1.5">
+        <div className="glass mx-3.5 mb-3.5 mt-2 flex shrink-0 flex-wrap items-center gap-2 rounded-menu p-1.5">
           <Button variant="fill" className="min-w-0 max-w-xs bg-state-work-surface text-state-work hover:bg-state-work-surface" onClick={() => setSel(null)} aria-label={t("unpickRow")}>
             <span className="truncate">{rowName(sel)}</span>
             <X className="size-4" />
@@ -499,17 +499,17 @@ function Grid({ sheet, fileName, downloadHref, selectionBar, onAsk }: {
         <SheetContent side="bottom" showCloseButton className="gap-3 px-4 sm:mx-auto sm:max-w-lg">
           <SheetTitle className="px-1">{sel !== null ? rowName(sel) : t("rowSheet")}</SheetTitle>
           {sel !== null && (
-            <dl className="min-h-0 flex-1 overflow-y-auto rounded-card bg-card px-3.5 shadow-paper">
+            <dl className="min-h-0 flex-1 overflow-y-auto rounded-menu bg-card px-3.5 shadow-paper">
               {rowFields(names, sheet.rows[sel], show).map(([k, v], i) => (
                 <div key={i} className="flex min-h-control items-baseline justify-between gap-4 border-b border-border py-2.5 last:border-b-0">
-                  <dt className="max-w-[45%] shrink-0 text-body text-muted-foreground [overflow-wrap:anywhere]">{k}</dt>
-                  <dd className="text-right text-body font-medium tabular-nums [overflow-wrap:anywhere]">{v}</dd>
+                  <dt className="max-w-[45%] shrink-0 text-ui text-muted-foreground [overflow-wrap:anywhere]">{k}</dt>
+                  <dd className="text-right text-ui font-medium tabular-nums [overflow-wrap:anywhere]">{v}</dd>
                 </div>
               ))}
             </dl>
           )}
           {onAsk && sel !== null && (
-            <Button className="h-bar w-full text-body" onClick={() => askRow(sel)}>
+            <Button className="h-bar w-full" onClick={() => askRow(sel)}>
               {t("askRow")}
             </Button>
           )}

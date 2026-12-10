@@ -53,12 +53,11 @@ function Block({ title, children, className }: { title: string; children: React.
 const SWATCHES = ["background", "card", "popover", "foreground", "muted-foreground", "faint", "fill", "fill-strong", "border", "primary", "ring", "bubble", "state-work", "state-work-surface", "state-need", "state-need-surface", "state-done", "state-done-surface", "state-err"];
 // Literal class names, so Tailwind's scanner sees every step.
 const TYPE = [
-  ["display", "text-display"],
   ["page", "text-page"],
   ["heading", "text-heading"],
   ["title", "text-title"],
   ["read", "text-read"],
-  ["body", "text-body"],
+  ["field", "text-field"],
   ["ui", "text-ui"],
   ["meta", "text-meta"],
   ["caption", "text-caption"],
@@ -339,11 +338,11 @@ export function SystemHarness() {
               <StatusPill state="need">Waiting for you</StatusPill>
             </Glass>
             <Card className="p-5">
-              <p className="text-body font-semibold">Paper card</p>
+              <p className="text-ui font-semibold">Paper card</p>
               <p className="text-meta text-muted-foreground">What a person reads sits on paper.</p>
             </Card>
             <Card variant="fill" className="p-5">
-              <p className="text-body font-semibold">Fill well</p>
+              <p className="text-ui font-semibold">Fill well</p>
             </Card>
             <Card className="p-1.5">
               <ul>
@@ -386,7 +385,7 @@ export function SystemHarness() {
           <div className="[&>div]:min-h-0 [&>div]:p-0">
             <ErrorState error={sampleError} retry={() => {}} />
           </div>
-          <div className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-paper">
+          <div className="flex flex-col gap-3 rounded-menu bg-card p-4 shadow-paper">
             <Skeleton className="h-5 w-1/2" />
             <Skeleton className="h-4 w-3/4" />
             <Skeleton className="h-control w-full" />

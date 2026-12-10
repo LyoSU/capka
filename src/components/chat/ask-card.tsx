@@ -156,11 +156,11 @@ export function AskCard({
             )}
             <Button variant="ghost" onClick={() => send("skip")} disabled={submitting}>{t("skip")}</Button>
             {/* Never disable a primary action without saying why. */}
-            {onLastPage && !complete && !submitting && <span className="text-caption text-muted-foreground">{t("needsAnswer")}</span>}
+            {onLastPage && !complete && !submitting && <span className="text-meta text-muted-foreground">{t("needsAnswer")}</span>}
             {/* Mounted empty and filled later, so the note is announced. */}
-            <span role="status" className="text-caption text-muted-foreground">{note === "gone" ? refusal : null}</span>
+            <span role="status" className="text-meta text-muted-foreground">{note === "gone" ? refusal : null}</span>
           </div>
-          {refusal && note !== "gone" && <p role="alert" className="mt-2 text-caption text-state-err">{refusal}</p>}
+          {refusal && note !== "gone" && <p role="alert" className="mt-2 text-meta text-state-err">{refusal}</p>}
         </>
       ) : (
         <div className="space-y-3">
@@ -175,7 +175,7 @@ export function AskCard({
             </div>
           ))}
           {value?.action === "skip" && <p className="text-meta text-muted-foreground">{t(value.movedPast ? "notAnswered" : "skipped")}</p>}
-          {(stopped || note === "stopped") && <p role="alert" className="text-caption text-state-err">{t("stopped")}</p>}
+          {(stopped || note === "stopped") && <p role="alert" className="text-meta text-state-err">{t("stopped")}</p>}
         </div>
       )}
     </Card>
@@ -206,7 +206,7 @@ function Field({ field, value, onSet, onToggle, onEnter }: {
           {options.map((op, i) => {
             const on = Array.isArray(value) && value.includes(op.value);
             return (
-              <Button key={op.value} variant={on ? "solid" : "fill"} aria-pressed={on} className="w-full justify-start rounded-tile px-4" onClick={() => { haptic("tap"); onToggle(field.id, op.value); }}>
+              <Button key={op.value} variant={on ? "solid" : "fill"} aria-pressed={on} className="w-full justify-start rounded-row px-4" onClick={() => { haptic("tap"); onToggle(field.id, op.value); }}>
                 <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: on ? "currentColor" : DOTS[i % DOTS.length] }} />
                 {op.label}
               </Button>

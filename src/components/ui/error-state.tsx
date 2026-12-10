@@ -24,13 +24,13 @@ function ErrorState({ error, retry }: { error: Error & { digest?: string }; retr
 
   return (
     <div className="flex min-h-[60dvh] w-full items-center justify-center p-6">
-      <div role="alert" className="flex w-full max-w-sm flex-col gap-3 rounded-card bg-card p-4 shadow-paper">
+      <div role="alert" className="flex w-full max-w-sm flex-col gap-3 rounded-menu bg-card p-4 shadow-paper">
         <div className="flex items-center gap-3">
           <span aria-hidden className="grid size-control shrink-0 place-items-center rounded-row bg-state-need-surface text-state-err">
             <TriangleAlert className="size-5" strokeWidth={1.7} />
           </span>
           <span className="min-w-0 flex-1">
-            <h1 className="truncate text-body font-semibold">{t("title")}</h1>
+            <h1 className="truncate text-ui font-semibold">{t("title")}</h1>
             <p className="text-meta text-muted-foreground">{t("message")}</p>
           </span>
         </div>

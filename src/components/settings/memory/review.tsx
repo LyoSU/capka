@@ -38,7 +38,7 @@ function StaleCard({ fact, onChanged }: { fact: FactView; onChanged: () => void 
       <div className="flex items-start gap-2.5 px-1 pt-1">
         <StateGlyph state="need" className="mt-1 size-2.5 text-state-need" />
         <div className="min-w-0 flex-1 break-words">
-          <Statement value={fact.statement} reveal={reveal} className="text-body font-semibold" />
+          <Statement value={fact.statement} reveal={reveal} className="text-ui font-semibold" />
           <p className="text-caption text-muted-foreground">{t("staleAsk")}</p>
         </div>
       </div>
@@ -135,7 +135,7 @@ function Suggestion({ item, onChanged }: { item: ArchivedView; onChanged: () => 
     <div className="py-3">
       <Statement value={item.statement} reveal={reveal}>
         {item.state === "conflict" && (
-          <div className="mt-1 rounded-inner bg-state-need-surface px-3 py-2 text-meta text-state-need">
+          <div className="mt-1 rounded-row bg-state-need-surface px-3 py-2 text-meta text-state-need">
             {item.conflictsWith ? (
               <>
                 <p>{t("conflictReplacesOn", { date: formatDay(item.conflictsWith.at, locale) })}</p>

@@ -265,7 +265,7 @@ export function ChatContextMenu({
               done(false, "");
             }
           }}
-          className="h-6 px-1.5 text-body md:text-meta"
+          className="h-6 px-1.5 text-field md:text-meta"
           autoFocus
         />
       </form>

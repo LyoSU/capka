@@ -84,7 +84,7 @@ function OfficeViewer({ file, selectionBar }: { file: PreviewFile; selectionBar?
   if (bytes.state === "loading")
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-        <BinaryFileThumb name={file.name} className="paper-sheen size-24 rounded-tile" />
+        <BinaryFileThumb name={file.name} className="paper-sheen size-24 rounded-menu" />
         <p className="text-ui text-muted-foreground" role="status">{t("preparing")}</p>
       </div>
     );
@@ -167,7 +167,7 @@ function Fallback({ file, text, note, children }: { file: PreviewFile; text: str
   const t = useTranslations("chat.preview");
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-      <BinaryFileThumb name={file.name} className="size-24 rounded-tile" />
+      <BinaryFileThumb name={file.name} className="size-24 rounded-menu" />
       <p className="max-w-sm text-ui font-medium">{text}</p>
       {note && <p className="max-w-sm text-meta text-muted-foreground">{note}</p>}
       <div className="mt-1 flex flex-wrap items-center justify-center gap-2">

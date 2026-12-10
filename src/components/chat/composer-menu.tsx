@@ -188,6 +188,7 @@ export function ComposerMenu({
       onOpenChange={(o) => { setOpen(o); if (!o) setView("main"); }}
       title={t("add")}
       titleHidden
+      hint={t("add")}
       className={view === "model" ? "w-96" : undefined}
       trigger={
         <Button variant="fill" size="icon" aria-label={t("add")}>

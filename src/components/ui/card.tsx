@@ -21,8 +21,7 @@ function Card({
     props: mergeProps<"div">(
       {
         className: cn(
-          variant === "paper" ? "rounded-card bg-card shadow-paper" : "rounded-tile bg-fill",
-          render && "transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 motion-reduce:hover:translate-y-0",
+          variant === "paper" ? "rounded-menu bg-card shadow-paper" : "rounded-row bg-fill",
           className
         ),
       },
@@ -46,7 +45,7 @@ function Glass({
       {
         className: cn(
           "glass",
-          shape === "bar" ? "flex min-h-bar items-center gap-1 rounded-bar p-1" : "flex flex-col gap-0.5 rounded-panel p-2.5",
+          shape === "bar" ? "flex min-h-bar items-center gap-1 rounded-full p-1" : "flex flex-col gap-0.5 rounded-panel p-2.5",
           className
         ),
       },

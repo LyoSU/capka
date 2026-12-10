@@ -40,7 +40,7 @@ function EmptyState({
       className={cn(
         "flex w-full flex-col items-center gap-2.5 text-center",
         page ? "min-h-[60dvh] justify-center p-6" : "px-6 py-8",
-        card && "rounded-card bg-card shadow-paper",
+        card && "rounded-menu bg-card shadow-paper",
         className
       )}
     >

@@ -41,7 +41,7 @@ export function ShowMore({ shown, total, onMore }: { shown: number; total: numbe
       <button
         type="button"
         onClick={onMore}
-        className="h-9 rounded-inner px-3 text-meta shadow-paper transition-micro hover:bg-fill active:scale-[0.98]"
+        className="h-9 rounded-full px-3 text-meta shadow-paper transition-micro hover:bg-fill active:scale-[0.98]"
       >
         {t("showMore")}
       </button>

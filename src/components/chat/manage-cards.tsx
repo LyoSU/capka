@@ -185,7 +185,7 @@ function PickFolderButton({ chatId, action, onPicked }: { chatId?: string; actio
         {busy ? <Loader2 className="animate-spin" /> : <FolderPlus />}
         {action.label}
       </Button>
-      {err && <div className="mt-1.5 text-caption text-state-err">{err}</div>}
+      {err && <div className="mt-1.5 text-meta text-state-err">{err}</div>}
     </div>
   );
 }
@@ -215,7 +215,7 @@ const blank = (v: string) => /^\s*[-–—]?\s*$/.test(v);
  *  struck item alone. Short values sit on one line; longer ones stack, the arrow
  *  pointing down, and stop at three lines (the full text rides in `body`). */
 function Diff({ before, after }: { before: string; after: string }) {
-  const chip = "line-clamp-3 max-w-full whitespace-pre-line break-words rounded-inner px-3 py-1.5 text-body";
+  const chip = "line-clamp-3 max-w-full whitespace-pre-line break-words rounded-row px-3 py-1.5 text-ui";
   const old = !blank(before) && before !== after;
   const stack = old && before.length + after.length > 36;
   const Arrow = stack ? ArrowDown : ArrowRight;
@@ -238,7 +238,7 @@ function CardShell({ children }: { children: React.ReactNode }) {
 function Head({ icon: Icon, title, live }: { icon: LucideIcon; title: React.ReactNode; live?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className={`flex size-9 shrink-0 items-center justify-center rounded-inner ${live ? "bg-state-work-surface text-state-work" : "bg-fill text-muted-foreground"}`}>
+      <span className={`flex size-9 shrink-0 items-center justify-center rounded-row ${live ? "bg-state-work-surface text-state-work" : "bg-fill text-muted-foreground"}`}>
         <Icon className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1 break-words text-ui font-semibold text-foreground">{title}</span>
@@ -270,7 +270,7 @@ function PreviewBody({ p, t }: { p: Preview; t: T }) {
       {p.body && (
         <details className="text-meta">
           <summary className="flex min-h-control cursor-pointer items-center text-muted-foreground hover:text-foreground">{t("viewInstructions")}</summary>
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-inner bg-fill p-3 font-sans text-meta text-muted-foreground">{p.body}</pre>
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-row bg-fill p-3 font-sans text-meta text-muted-foreground">{p.body}</pre>
         </details>
       )}
       {p.impact && (
@@ -425,7 +425,7 @@ function GatedArgsFold({ input, label }: { input: unknown; label: string }) {
     <details className="text-meta" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary className="flex min-h-control cursor-pointer items-center text-muted-foreground hover:text-foreground">{label}</summary>
       {open && args && (
-        <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-inner bg-fill p-3 text-caption text-muted-foreground">{args}</pre>
+        <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-row bg-fill p-3 text-caption text-muted-foreground">{args}</pre>
       )}
     </details>
   );
@@ -459,7 +459,7 @@ function CallContent({ c }: { c: ReadableCall }) {
   if (c.subject) rows.push([ta("field.subject"), c.subject]);
   if (c.start || c.end) rows.push([ta("field.when"), [c.start, c.end].filter(Boolean).join(" – ")]);
   return (
-    <div className="flex flex-col gap-2 rounded-inner bg-fill p-3 text-meta">
+    <div className="flex flex-col gap-2 rounded-row bg-fill p-3 text-meta">
       {rows.length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
           {rows.map(([k, v]) => (
@@ -682,8 +682,8 @@ export function ApprovalCard({
           {/* "gone" is not a failure, just a request that has passed: a quiet line.
               The status region is mounted empty and filled later: one inserted
               already filled is often not announced. */}
-          <div role="status" className={note === "gone" ? "mt-1.5 text-caption text-muted-foreground" : undefined}>{note === "gone" ? refusal : null}</div>
-          {refusal && note !== "gone" && <div role="alert" className="mt-1.5 text-caption text-state-err">{refusal}</div>}
+          <div role="status" className={note === "gone" ? "mt-1.5 text-meta text-muted-foreground" : undefined}>{note === "gone" ? refusal : null}</div>
+          {refusal && note !== "gone" && <div role="alert" className="mt-1.5 text-meta text-state-err">{refusal}</div>}
         </div>
       )}
 

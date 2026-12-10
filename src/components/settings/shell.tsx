@@ -24,7 +24,7 @@ export function SettingsPage({
     <div className={cn("space-y-10", wide ? "max-w-5xl" : "max-w-2xl")}>
       <div className="space-y-1.5">
         <h1 className="text-page font-semibold">{title}</h1>
-        {description && <p className="text-body text-muted-foreground">{description}</p>}
+        {description && <p className="text-ui text-muted-foreground">{description}</p>}
       </div>
       {children}
     </div>
@@ -64,7 +64,7 @@ export function SettingsSkeleton({ rows = 3, wide, header = true }: { rows?: num
  *  because a page that failed to load has to keep saying so. */
 export function SettingsError({ message, action }: { message: string; action?: React.ReactNode }) {
   return (
-    <div role="alert" className="flex items-center gap-3 rounded-card bg-card p-3 pl-4 shadow-paper">
+    <div role="alert" className="flex items-center gap-3 rounded-menu bg-card p-3 pl-4 shadow-paper">
       <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-state-err" />
       <p className="min-w-0 flex-1 text-ui">{message}</p>
       {action}
@@ -75,7 +75,7 @@ export function SettingsError({ message, action }: { message: string; action?: R
 /** A quiet aside — context, not a control. Recessed into a fill well. */
 export function SettingsNote({ icon: Icon, children, className }: { icon?: LucideIcon; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex items-start gap-2.5 rounded-tile bg-fill px-4 py-3 text-meta", className)}>
+    <div className={cn("flex items-start gap-2.5 rounded-row bg-fill px-4 py-3 text-meta", className)}>
       {Icon && <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />}
       <div className="min-w-0 flex-1">{children}</div>
     </div>

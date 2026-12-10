@@ -72,7 +72,7 @@ export function FileTile({
     </>
   );
   const control = cn(
-    "flex w-full flex-col overflow-hidden rounded-inner bg-card text-left shadow-paper outline-none",
+    "flex w-full flex-col overflow-hidden rounded-row bg-card text-left shadow-paper outline-none",
     "transition-[translate,scale,box-shadow] duration-140 ease-strong focus-visible:ring-2 focus-visible:ring-ring",
     (href || onClick) && "cursor-pointer hover:-translate-y-px hover:shadow-float active:scale-[0.98]",
   );

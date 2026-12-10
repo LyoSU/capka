@@ -33,7 +33,7 @@ function SheetContent({
           "fixed z-50 flex flex-col text-foreground outline-none transition-transform duration-300 ease-out",
           glass ? "glass" : "bg-popover shadow-float",
           side === "bottom" &&
-            "inset-x-2 bottom-2 max-h-[85dvh] rounded-dialog pb-[max(env(safe-area-inset-bottom),0.5rem)] data-starting-style:translate-y-[110%] data-ending-style:translate-y-[110%]",
+            "inset-x-2 bottom-2 max-h-[85dvh] rounded-panel pb-[max(env(safe-area-inset-bottom),0.5rem)] data-starting-style:translate-y-[110%] data-ending-style:translate-y-[110%]",
           side === "left" && "inset-y-2 left-2 w-[min(20rem,calc(100dvw-1rem))] rounded-panel data-starting-style:-translate-x-[110%] data-ending-style:-translate-x-[110%]",
           side === "right" && "inset-y-2 right-2 w-[min(28rem,calc(100dvw-1rem))] rounded-panel data-starting-style:translate-x-[110%] data-ending-style:translate-x-[110%]",
           className
@@ -57,7 +57,7 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
 }
 
 function SheetDescription({ className, ...props }: SheetPrimitive.Description.Props) {
-  return <SheetPrimitive.Description data-slot="sheet-description" className={cn("text-meta text-muted-foreground", className)} {...props} />
+  return <SheetPrimitive.Description data-slot="sheet-description" className={cn("text-ui text-muted-foreground", className)} {...props} />
 }
 
 export { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetDescription }

@@ -74,7 +74,7 @@ export function FileDropZone({
 
   return (
     <div className="animate-in fade-in pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-scrim p-6 duration-150">
-      <div className="flex flex-col items-center gap-3 rounded-dialog bg-popover px-10 py-8 text-center shadow-dialog">
+      <div className="flex flex-col items-center gap-3 rounded-panel bg-popover px-10 py-8 text-center shadow-dialog">
         <span className="grid size-14 place-items-center rounded-full bg-state-work-surface text-state-work">
           <Upload className="size-6" />
         </span>

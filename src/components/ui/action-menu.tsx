@@ -183,7 +183,7 @@ function ActionSheet({
                   it.onSelect();
                 }}
                 className={cn(
-                  "flex min-h-bar items-center gap-3 rounded-row px-3 text-body font-medium outline-none transition-micro focus-visible:bg-fill active:bg-fill-strong disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:stroke-[1.7]",
+                  "flex min-h-bar items-center gap-3 rounded-row px-3 text-ui font-medium outline-none transition-micro focus-visible:bg-fill active:bg-fill-strong disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:stroke-[1.7]",
                   it.variant === "destructive" ? "text-state-err" : "text-foreground [&_svg]:text-muted-foreground",
                 )}
               >

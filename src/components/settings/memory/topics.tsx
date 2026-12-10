@@ -44,7 +44,7 @@ export function useReveal(value: StatementView): { shown: boolean; toggle: () =>
 export function Statement({
   value,
   reveal,
-  className = "text-body",
+  className = "text-ui",
   control = true,
   as: Text = "p",
   children,
@@ -177,7 +177,7 @@ export function FactItem({ fact, onChanged }: { fact: FactView; onChanged: () =>
                 {t("showHistory")}
               </Button>
               {history && (
-                <div id={panelId} className="mb-1 rounded-inner bg-fill px-3 py-2 text-meta text-muted-foreground">
+                <div id={panelId} className="mb-1 rounded-row bg-fill px-3 py-2 text-meta text-muted-foreground">
                   <p className="text-caption">{t("replacedOn", { date: formatDay(fact.previous.at, locale) })}</p>
                   <Statement value={fact.previous.statement} className="text-meta line-through decoration-faint" />
                 </div>
@@ -426,7 +426,7 @@ export function MemoryTopicDetail({ topic: raw, onBack, onChanged }: { topic: To
         <Button variant="fill" size="dense" disabled={busy} onClick={remove}>{t("detailDelete")}</Button>
       </div>
       {topic.body.text ? (
-        <Card className="px-5 py-4 text-body">
+        <Card className="px-5 py-4 text-ui">
           {reveal.shown ? (
             <Markdown>{topic.body.text}</Markdown>
           ) : (

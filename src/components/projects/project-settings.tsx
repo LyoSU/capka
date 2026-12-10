@@ -174,7 +174,7 @@ function ProjectSettingsDialog({ projectId, onClose }: { projectId: string; onCl
           {!form ? (
             <div aria-hidden className="grid gap-x-8 gap-y-3 md:grid-cols-2">
               <Skeleton className="h-control rounded-row" />
-              <Skeleton className="h-15 rounded-card" />
+              <Skeleton className="h-15 rounded-menu" />
               <Skeleton className="h-32 rounded-row" />
             </div>
           ) : (

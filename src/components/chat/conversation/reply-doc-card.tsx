@@ -31,7 +31,7 @@ export function ReplyDocCard({ text, title, words, chatId, live }: { text: strin
       render={live ? undefined : <button type="button" onClick={() => open([file], 0)} />}
       className={cn("mt-1 flex w-full max-w-md items-center gap-3 p-3 text-left", beside && "ring-2 ring-state-work")}
     >
-      <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-tile bg-state-work-surface text-state-work">
+      <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-row bg-state-work-surface text-state-work">
         <FileText className="size-5" />
       </span>
       <span className="min-w-0 flex-1">

@@ -118,7 +118,7 @@ function BranchRow({ chat, variant, showProject, grouped, onUpdate }: { chat: Br
           </span>
           <RowText
             title={
-              <span className={page ? "text-body" : undefined}>
+              <span>
                 {chat.title || tn("newBranch")}
                 {chat.pinned && <Pin role="img" aria-label={t("pinned")} className="ml-1.5 inline size-3.5! text-faint" />}
                 {/* Under "ready to review" the heading already says it. */}
@@ -272,7 +272,7 @@ export function BranchList({ project, archive }: { project?: string; archive?: b
                 <ChevronLeft />
               </IconButton>
             )}
-            <h1 className="text-page font-semibold md:text-display">{archive ? tch("title") : t("title")}</h1>
+            <h1 className="text-page font-semibold">{archive ? tch("title") : t("title")}</h1>
           </div>
           {project && (
             <p className="flex items-center gap-2 text-ui text-muted-foreground">
@@ -307,12 +307,13 @@ export function BranchList({ project, archive }: { project?: string; archive?: b
           <BranchGroups chats={rows} variant="page" showProject={!project} />
         )}
 
-        {!archive && !project && nextCursor && (
+        {/* Under the rows, so not before them: drawn over the skeleton they would jump. */}
+        {rows !== null && !archive && !project && nextCursor && (
           <Button variant="ghost" className="self-center" onClick={loadMore} disabled={loadingMore}>
             {t("showMore")}
           </Button>
         )}
-        {!archive && (
+        {rows !== null && !archive && (
           <Link href="/branches?view=archive" className={buttonVariants({ variant: "ghost", className: "self-center text-muted-foreground" })}>
             <Archive />
             {tn("archived")}

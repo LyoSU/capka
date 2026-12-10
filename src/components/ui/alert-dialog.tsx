@@ -44,7 +44,7 @@ function AlertDialogTitle({ className, ...props }: AlertDialogPrimitive.Title.Pr
 }
 
 function AlertDialogDescription({ className, ...props }: AlertDialogPrimitive.Description.Props) {
-  return <AlertDialogPrimitive.Description data-slot="alert-dialog-description" className={cn("text-body text-pretty text-muted-foreground", className)} {...props} />
+  return <AlertDialogPrimitive.Description data-slot="alert-dialog-description" className={cn("text-ui text-pretty text-muted-foreground", className)} {...props} />
 }
 
 function AlertDialogAction(props: React.ComponentProps<typeof Button>) {

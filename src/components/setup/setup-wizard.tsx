@@ -34,8 +34,8 @@ function Blocked() {
   const t = useTranslations("setup.blocked");
   return (
     <AuthShell icon={ShieldAlert} tone="need" title={t("title")} description={t("subtitle")}>
-      <p className="text-body text-pretty text-muted-foreground">{t("why")}</p>
-      <ol className="flex list-decimal flex-col gap-2 pl-5 text-body">
+      <p className="text-ui text-pretty text-muted-foreground">{t("why")}</p>
+      <ol className="flex list-decimal flex-col gap-2 pl-5 text-ui">
         <li>{t("step1")}</li>
         <li>{t("step2")}</li>
         <li>{t("step3")}</li>

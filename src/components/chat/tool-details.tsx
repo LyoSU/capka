@@ -275,7 +275,7 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
       <section>
         <BlockLabel action={<CopyButton text={full} />}>{t("result")}</BlockLabel>
         {extras}
-        <div className="rounded-inner bg-fill/50 px-2.5 py-1.5">
+        <div className="rounded-row bg-fill/50 px-2.5 py-1.5">
           <FieldsGrid fields={fields} />
         </div>
       </section>
@@ -298,7 +298,7 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
         {extras}
         <div
           tabIndex={0}
-          className="reasoning-prose max-h-72 overflow-auto rounded-inner bg-fill/50 px-3 py-2 text-meta leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring [&_img]:max-h-40 [&_img]:rounded-chip"
+          className="reasoning-prose max-h-72 overflow-auto rounded-row bg-fill/50 px-3 py-2 text-meta leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring [&_img]:max-h-40 [&_img]:rounded-chip"
         >
           <Markdown isStreaming={over && !showAll}>{body}</Markdown>
         </div>
@@ -333,7 +333,7 @@ export function ToolDetails({ category, output, errorText, chatId }: { category:
           shade and leaves the text in its own colour: a stack trace set entirely
           in red was the loudest thing in the transcript, on a surface that is
           usually just "grep found nothing". */}
-      <div className={`rounded-inner px-2.5 py-1.5 ${isError ? "bg-state-err/5" : "bg-fill/50"}`}>
+      <div className={`rounded-row px-2.5 py-1.5 ${isError ? "bg-state-err/5" : "bg-fill/50"}`}>
         {/* tabIndex on a scrollable region: without it a keyboard user cannot reach
             the part of a long output that is scrolled out of view (WCAG 2.1 AA). */}
         {/* A tool that answered in a sentence gets the body face at reading size,
@@ -376,7 +376,7 @@ function RecordList({ records }: { records: TextRecord[] }) {
     return (
       <div
         tabIndex={0}
-        className="max-h-72 overflow-auto rounded-inner bg-fill/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="max-h-72 overflow-auto rounded-row bg-fill/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
         <table className="min-w-full text-caption">
           <thead>
@@ -416,7 +416,7 @@ function RecordList({ records }: { records: TextRecord[] }) {
   return (
     <div
       tabIndex={0}
-      className="max-h-72 overflow-auto rounded-inner bg-fill/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className="max-h-72 overflow-auto rounded-row bg-fill/50 px-3 py-2 outline-none focus-visible:ring-1 focus-visible:ring-ring"
     >
       <ol className="space-y-3">
         {shown.map((r, i) => {
@@ -647,7 +647,7 @@ function TechDetails({ json }: { json: string }) {
             <div className="absolute right-1 top-1"><CopyButton text={json} /></div>
             <pre
               tabIndex={0}
-              className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-inner bg-fill/50 px-2.5 py-1.5 font-mono text-caption leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-row bg-fill/50 px-2.5 py-1.5 font-mono text-caption leading-relaxed text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               {body}
             </pre>
@@ -665,7 +665,7 @@ function TechDetails({ json }: { json: string }) {
  *  chips point into: number, linked title, domain, clamped snippet. */
 function SourceList({ sources }: { sources: NumberedSource[] }) {
   return (
-    <ol className="space-y-1.5 rounded-inner bg-fill/50 px-3 py-2">
+    <ol className="space-y-1.5 rounded-row bg-fill/50 px-3 py-2">
       {sources.map((s) => (
         <li key={s.n} className="flex min-w-0 items-baseline gap-2 text-meta">
           {/* bg-background inverts against the panel's muted/50 so the number is

@@ -18,6 +18,7 @@ import { ChannelMark } from "./channel";
 import { channelStatus, type ChannelStatus } from "./channel-status";
 import { openNewProject } from "./project-settings";
 import { useProjects } from "./use-projects";
+import { Hint } from "@/components/ui/tooltip";
 
 /** A small mark at the end of a nav row: the dot when something waits for the
  *  person, the turning ring while something works. */
@@ -97,9 +98,11 @@ export function ProjectsNav() {
             );
           })}
           <SidebarMenuItem>
-            <SidebarMenuButton aria-label={t("new")} onClick={openNewProject}>
-              <Plus />
-            </SidebarMenuButton>
+            <Hint label={t("new")} side="right">
+              <SidebarMenuButton onClick={openNewProject}>
+                <Plus />
+              </SidebarMenuButton>
+            </Hint>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarGroupContent>

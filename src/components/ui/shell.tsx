@@ -26,7 +26,7 @@ function ShellNav({
     <nav
       aria-label={label}
       className={cn(
-        "glass flex shrink-0 gap-0.5 rounded-card p-2 max-md:overflow-x-auto md:w-60 md:flex-col md:py-2.5",
+        "glass flex shrink-0 gap-0.5 rounded-menu p-2 max-md:overflow-x-auto md:w-60 md:flex-col md:py-2.5",
         className
       )}
     >

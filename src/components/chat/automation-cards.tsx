@@ -122,7 +122,7 @@ export function ScheduleCard({
     return (
       <Card data-edge="" className="animate-blur-rise my-2 flex w-md max-w-full flex-col gap-3 p-4">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-state-work-surface text-state-work">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-row bg-state-work-surface text-state-work">
             <CalendarClock className="size-5" aria-hidden />
           </span>
           <span className="min-w-0 flex-1 break-words text-ui font-semibold text-foreground">{t("card.title", { name: title })}</span>
@@ -133,7 +133,7 @@ export function ScheduleCard({
         ) : (
           <details className="text-meta">
             <summary className="flex min-h-11 cursor-pointer items-center text-muted-foreground hover:text-foreground">{t("card.showInstruction")}</summary>
-            <p className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-inner bg-fill p-3">{prompt}</p>
+            <p className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-row bg-fill p-3">{prompt}</p>
           </details>
         )}
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-meta">

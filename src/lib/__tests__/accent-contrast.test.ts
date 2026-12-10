@@ -4,8 +4,8 @@ import { ACCENTS } from "../accent";
 
 /**
  * Every accent preset, in both themes, keeps each pair it colours at WCAG AA
- * (4.5:1): the label on a primary button, the accent as link text on the page and
- * on a card, and the person's own bubble text. Values are read out of globals.css,
+ * (4.5:1): the label on a primary button, the accent as link text on the page, on a
+ * card and on Capka's reply bubble, and the person's own bubble text. Values are read out of globals.css,
  * so a colour edited there is checked here — not a copy of it.
  */
 const css = readFileSync("src/app/globals.css", "utf8");
@@ -34,8 +34,8 @@ function percent(re: RegExp): number {
   return Number(m[1]) / 100;
 }
 
-const light = { page: token(":root", "--background"), card: token(":root", "--card"), fg: token(":root", "--foreground"), label: token(":root", "--primary-foreground") };
-const dark = { page: token(".dark", "--background"), card: token(".dark", "--card"), fg: token(".dark", "--foreground"), label: token(".dark", "--primary-foreground") };
+const light = { page: token(":root", "--background"), card: token(":root", "--card"), reply: token(":root", "--reply"), fg: token(":root", "--foreground"), label: token(":root", "--primary-foreground") };
+const dark = { page: token(".dark", "--background"), card: token(".dark", "--card"), reply: token(".dark", "--reply"), fg: token(".dark", "--foreground"), label: token(".dark", "--primary-foreground") };
 const lightBubble = percent(/--bubble: color-mix\(in srgb, var\(--accent\) (\d+)%, #fff\)/);
 const darkBubble = percent(/--bubble: color-mix\(in srgb, var\(--accent\) (\d+)%, var\(--card\)\)/);
 const WHITE: RGB = [255, 255, 255];
@@ -51,6 +51,7 @@ describe("accent presets", () => {
       expect(contrast(light.label, l)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(l, light.page)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(l, light.card)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(l, light.reply)).toBeGreaterThanOrEqual(4.5);
       const bubble = coloured ? contrast(light.fg, mix(l, WHITE, lightBubble)) : contrast(token(":root", "--bubble-foreground"), token(":root", "--bubble"));
       expect(bubble).toBeGreaterThanOrEqual(4.5);
     });
@@ -59,6 +60,7 @@ describe("accent presets", () => {
       expect(contrast(dark.label, d)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(d, dark.page)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(d, dark.card)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(d, dark.reply)).toBeGreaterThanOrEqual(4.5);
       const bubble = coloured ? contrast(WHITE, mix(d, dark.card, darkBubble)) : contrast(token(".dark", "--bubble-foreground"), token(".dark", "--bubble"));
       expect(bubble).toBeGreaterThanOrEqual(4.5);
     });

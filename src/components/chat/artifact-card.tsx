@@ -112,7 +112,7 @@ export function ArtifactCard({ file, viewable, live, meta, updated }: { file: Pr
         a.beside && "ring-2 ring-state-work",
       )}
     >
-      <span aria-hidden className={cn("flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-tile", a.kind.bg)}>
+      <span aria-hidden className={cn("flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-row", a.kind.bg)}>
         {a.kind.labelKey === "image" ? <FileThumb file={file} className="size-full" /> : <a.kind.Icon className={cn("size-7", a.kind.color)} />}
       </span>
       <span className="min-w-0 flex-1">

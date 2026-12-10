@@ -29,7 +29,7 @@ function Section({
         // under both, so a long one never squeezes into a column beside the button.
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4">
           {title && <h3 className="truncate text-meta font-semibold">{title}</h3>}
-          {description && <p className={cn("text-caption text-muted-foreground", title && "col-span-2 row-start-2")}>{description}</p>}
+          {description && <p className={cn("text-meta text-muted-foreground", title && "col-span-2 row-start-2")}>{description}</p>}
           {action && <div className="col-start-2 row-start-1 py-1">{action}</div>}
         </div>
       )}
@@ -45,7 +45,7 @@ const RowTitleId = React.createContext<string | undefined>(undefined)
 
 /** One paper card of rows separated by hairlines, inset 16px. */
 function Group({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("divide-y overflow-hidden rounded-card bg-card px-4 shadow-paper", className)} {...props} />
+  return <div className={cn("divide-y overflow-hidden rounded-menu bg-card px-4 shadow-paper", className)} {...props} />
 }
 
 /**
@@ -97,12 +97,12 @@ function SettingRow({
           onClick={onLabelClick && !disabled ? onLabelClick : undefined}
         >
           {labelFor ? (
-            <label htmlFor={labelFor} className={cn("block text-body", disabled && "opacity-60")}>{title}</label>
+            <label htmlFor={labelFor} className={cn("block text-ui", disabled && "opacity-60")}>{title}</label>
           ) : (
-            <p id={titleId} className={cn("text-body", disabled && "opacity-60")}>{title}</p>
+            <p id={titleId} className={cn("text-ui", disabled && "opacity-60")}>{title}</p>
           )}
-          {hint && <p className={cn("text-caption text-muted-foreground", disabled && "opacity-60")}>{hint}</p>}
-          {warning && <p className="text-caption font-medium text-state-need">{warning}</p>}
+          {hint && <p className={cn("text-meta text-muted-foreground", disabled && "opacity-60")}>{hint}</p>}
+          {warning && <p className="text-meta font-medium text-state-need">{warning}</p>}
         </div>
         {control && <div className={cn("shrink-0", disabled && "opacity-60")}><RowTitleId value={labelFor ? undefined : titleId}>{control}</RowTitleId></div>}
       </div>

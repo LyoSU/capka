@@ -148,7 +148,7 @@ export function CitedSourcesFooter({ list }: { list: NumberedSource[] }) {
           {/* The hairline is a box-shadow drawn OUTSIDE the box, and the wrapper above
               clips to its own edge — without the 1px margins the outline survived only
               on the top edge, where the gap left it room. */}
-          <ul className="mx-px mb-px mt-1.5 flex list-none flex-col gap-px rounded-inner bg-fill/40 p-1 shadow-paper">
+          <ul className="mx-px mb-px mt-1.5 flex list-none flex-col gap-px rounded-row bg-fill/40 p-1.5 shadow-paper">
             {rows.map(({ source: s }, i) => {
               const host = hostOf(s.url);
               return (

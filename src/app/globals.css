@@ -38,6 +38,7 @@
   --color-ring: var(--ring);
   --color-scrim: var(--scrim);
   --color-bubble: var(--bubble);
+  --color-reply: var(--reply);
   --color-bubble-foreground: var(--bubble-foreground);
   --color-state-work: var(--state-work);
   --color-state-work-surface: var(--state-work-surface);
@@ -59,25 +60,29 @@
 }
 
 @theme {
-  /* Corners. Concentric: a row (14) sits in a menu (20) with 6px around it, a
-     44px control is a full capsule. */
+  /* Corners: four steps and the capsule. Concentric: a row (14) sits in a menu
+     (20) with 6px around it; a panel or dialog (28) holds cards (20) at 8px; a
+     control or bar of fixed height is `rounded-full`. `mark` (6) is only a bubble's
+     tail and glyphs of 20px and less; the composer keeps its own 30. */
   --radius-mark: 6px;
   --radius-chip: 8px;
-  --radius-inner: 12px;
   --radius-row: 14px;
-  --radius-tile: 16px;
   --radius-menu: 20px;
-  --radius-card: 24px;
-  --radius-bar: 26px;
   --radius-panel: 28px;
-  --radius-dialog: 32px;
+
+  /* The reading measure: the widest a reply's prose (and the person's bubble) runs,
+     ~60 characters of Onest at 17px. The one number to change for a longer line;
+     code, diagrams and tables ignore it and take the column. */
+  --container-measure: 36rem;
 
   /* Control heights: dense is the explicit opt-in, a floating bar the tallest. */
   --spacing-dense: 36px;
   --spacing-control: 44px;
   --spacing-bar: 52px;
 
-  /* Type. 13 is the floor. Streamdown's compiled `text-xs` is lifted onto it. */
+  /* Type. Four sizes with roles — read 17 (what is read), ui 15 (controls, rows,
+     descriptions), meta 14 (the secondary line), caption 13 (the floor: counts,
+     labels) — and three headings. Streamdown's compiled `text-xs` is lifted onto 13. */
   --text-xs: 13px;
   --text-xs--line-height: 18px;
   --text-caption: 13px;
@@ -86,8 +91,9 @@
   --text-meta--line-height: 20px;
   --text-ui: 15px;
   --text-ui--line-height: 20px;
-  --text-body: 16px;
-  --text-body--line-height: 24px;
+  /* Only what a person types (an input under 16px makes iOS zoom the page). */
+  --text-field: 16px;
+  --text-field--line-height: 24px;
   --text-read: 17px;
   --text-read--line-height: 25px;
   --text-title: 20px;
@@ -99,9 +105,6 @@
   --text-page: 30px;
   --text-page--line-height: 36px;
   --text-page--letter-spacing: -0.02em;
-  --text-display: 44px;
-  --text-display--line-height: 48px;
-  --text-display--letter-spacing: -0.03em;
 
   /* Motion. `--ease-out` for entrances, `--ease-strong` for hover/press. */
   --ease-out: cubic-bezier(0.2, 0.9, 0.25, 1);
@@ -135,6 +138,9 @@
   --scrim: rgb(10 12 20 / 0.28);
   --bubble: #D3E4FF;
   --bubble-foreground: #0E1B33;
+  /* Capka's bubble: a quiet step below the page, no edge. Opaque, so every accent
+     still clears 4.5:1 as link text on it (--fill would leave rose at 4.49). */
+  --reply: #E8EAED;
 
   /* A state is never colour alone: each pairs with a glyph (ring, dot, check, !). */
   --state-work: #2459E6;
@@ -191,6 +197,8 @@
   --scrim: rgb(0 0 0 / 0.55);
   --bubble: #27468F;
   --bubble-foreground: #FFFFFF;
+  /* A step above the ground, as light as --fill makes it: dark needs the bigger step. */
+  --reply: #292A2F;
 
   --state-work: #8FB0FF;
   --state-work-surface: rgb(110 150 255 / 0.18);
@@ -735,23 +743,6 @@
   }
 }
 
-/* Reading measure for assistant answers. Long prose past ~70ch tires the eye on
-   the line return, so cap only the flowing-text blocks. Code blocks, tables,
-   and images are intentionally excluded — they keep the full column width and
-   scroll internally. ch is relative to the element's own font ('0' width). */
-.chat-prose > p,
-.chat-prose > ul,
-.chat-prose > ol,
-.chat-prose > h1,
-.chat-prose > h2,
-.chat-prose > h3,
-.chat-prose > h4,
-.chat-prose > h5,
-.chat-prose > h6,
-.chat-prose > blockquote {
-  max-width: 70ch;
-}
-
 /* The line breaker may look a few lines ahead in flowing text, so a paragraph
    does not end on a one-word line and the ragged edge stays even. Prose only:
    headings already balance, and code/tables never wrap here. */
@@ -1011,13 +1002,15 @@
   gap: 0;
   overflow: hidden;
   border: none;
-  border-radius: var(--radius-tile);
+  border-radius: var(--radius-row);
   background: var(--fill);
   box-shadow: none;
   /* Streamdown sets `content-visibility: auto` with a 200px placeholder inline: a block
      mounting mid-stream paints one frame at the placeholder's height, then snaps. */
   content-visibility: visible !important;
 }
+/* In Capka's grey bubble a code block is the paper inside it, not a deeper grey. */
+[data-from="agent"] [data-streamdown="code-block"] { background: var(--card); }
 /* Like the number tiles of Dense: the caption at the well's top, the code right under it. */
 [data-streamdown="code-block-header"] {
   height: 2.25rem;
@@ -1292,12 +1285,14 @@
   text-wrap: balance;
   scroll-margin-top: 5rem;
 }
-.chat-prose h1 { font-size: 1.5rem; letter-spacing: -0.015em; }
-.chat-prose h2 { font-size: 1.25rem; letter-spacing: -0.01em; }
-.chat-prose h3 { font-size: 1.125rem; }
-.chat-prose h4 { font-size: 1rem; }
+/* h3 and below at the text's own size, set apart by weight: a heading smaller than
+   the paragraph under it reads as a caption. */
+.chat-prose h1 { font-size: var(--text-heading); letter-spacing: -0.015em; }
+.chat-prose h2 { font-size: var(--text-title); letter-spacing: -0.01em; }
+.chat-prose h3,
+.chat-prose h4 { font-size: 1em; }
 .chat-prose h5,
-.chat-prose h6 { font-size: 0.9375rem; color: var(--muted-foreground); }
+.chat-prose h6 { font-size: 1em; color: var(--muted-foreground); }
 
 /* Lists: markers outside for a clean hanging indent (wrapped lines align to the
    text, not under the bullet), with quiet, muted markers. */
@@ -1318,7 +1313,7 @@
    Cyrillic is avoided). */
 .chat-prose blockquote {
   border-left: none;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-chip);
   padding: 0.5rem 0.875rem;
   background: var(--fill);
   color: var(--muted-foreground);
@@ -1380,7 +1375,7 @@
   margin: 0;
   padding: 1rem 1.25rem;
   background: transparent !important;
-  font-size: 0.75rem;
+  font-size: var(--text-caption);
   line-height: 1.6;
   min-width: max-content;
 }

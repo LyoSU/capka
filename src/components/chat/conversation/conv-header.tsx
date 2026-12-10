@@ -121,7 +121,7 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
   const files = <FilesButton chatId={chatId} projectId={projectId} folderSync={folderSync} />;
-  const bar = "glass pointer-events-auto flex min-h-bar min-w-0 items-center gap-1 rounded-bar px-1.5";
+  const bar = "glass pointer-events-auto flex min-h-bar min-w-0 items-center gap-1 rounded-full px-1.5";
   const exportButton = (
     <IconButton variant="ghost" label={t("export")} onClick={() => window.open(`/api/chats/${chatId}/export?format=markdown`, "_blank")}>
       <Download />

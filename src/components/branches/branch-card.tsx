@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronRight } from "lucide-react";
+import { Rows2 } from "lucide-react";
 import { StateGlyph } from "@/components/ui/status-pill";
 import { cn } from "@/lib/utils";
 import { branchState, useBranchListIfAny, type BranchItem } from "@/hooks/use-branch-list";
@@ -21,9 +21,9 @@ export function branchCardStatus(chat: BranchItem | null): string {
 const REPORTED = { done: GROUP_TONE.done, failed: GROUP_TONE.failed };
 
 /**
- * What a `start_branch` call or a branch's report leaves in a conversation: one inline
- * line, "◌ Name ›" (Main mockup) — the branch's state as its glyph, the way into it —
- * over one quiet line: the step it is on while it runs, then how it ended.
+ * What a `start_branch` call or a branch's report leaves in a conversation: one light
+ * line under the reply, "╰ ◌ Name · state" — the branch's state as its mark, the way
+ * into it, then the step it is on while it runs, or how it ended.
  * Live through the list's event stream (`started`). Until a list holds the branch the
  * line says only what the row itself knows — `state` from a report, working for a call
  * on screen right now — so the first paint never shows a state the list then takes
@@ -50,7 +50,7 @@ export function BranchCard({ branchId, title, live, state }: { branchId?: string
   // Stopped by the person is said in words too: the glyph alone, beside a reply whose
   // first line says the work is written, read as finished.
   const note = cancelled ? tc("branchCancelled") : group === "stopped" ? tc("branchStopped") : null;
-  // Under the name, always one line, so the card keeps its height from working to
+  // After the name, always one line, so the line keeps its height from working to
   // done: the step it is on while it runs (the typing line's words), then how it ended.
   const step = useBranchStep(branchId, group === "working");
   const status = note
@@ -60,20 +60,28 @@ export function BranchCard({ branchId, title, live, state }: { branchId?: string
     : null);
   // A published conversation has no list (and no access); a deleted branch has nowhere to go.
   const linked = !!list && !!branchId && chat !== null;
+  // One light line hung off the reply that started it: the connector, the state's mark,
+  // the name (wrapping, never cut), "· state". The name's column is sized without the
+  // state (which keeps at least 6rem and is the one part that changes), so a step
+  // arriving or the branch finishing never re-wraps the name: the height holds from
+  // working to done. 12px above and below a 20px line keep the whole line a 44px target.
   const body = (
     <>
-      <span className="flex min-w-0 items-center gap-1.5">
-        {tone && <StateGlyph state={tone.state} className="size-3.5" />}
-        <span className="min-w-0 truncate">{name}</span>
-        {linked && <ChevronRight aria-hidden className="size-4 shrink-0 opacity-70" />}
+      <svg aria-hidden viewBox="0 0 12 28" className="absolute top-[-6px] left-1 h-7 w-3 overflow-visible text-muted-foreground/35" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
+        {/* Down from the reply above, then into the mark at the first line's middle (22px). */}
+        <path d="M1 0V20Q1 28 11 28" />
+      </svg>
+      <span className={cn("grid size-5 place-items-center", tone?.text)}>
+        {tone ? <StateGlyph state={tone.state} className="size-3.5" /> : <Rows2 aria-hidden className="size-3.5 opacity-70" />}
       </span>
-      <span className="block min-w-0 truncate text-caption font-normal text-muted-foreground">{status ?? "\u00a0"}</span>
+      <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{name}</span>
+      <span data-status="" className="min-w-0 truncate text-muted-foreground" title={status ?? undefined}>{status ? `· ${status}` : "\u00a0"}</span>
     </>
   );
-  const shape = cn("my-1 flex min-h-11 max-w-full flex-col justify-center text-meta font-semibold transition-opacity duration-200", list && !list.loaded && !tone && "opacity-0");
+  const shape = cn("relative my-0.5 grid max-w-full grid-cols-[auto_minmax(0,max-content)_minmax(6rem,1fr)] items-start gap-x-1.5 py-3 pl-5 text-meta transition-opacity duration-200", list && !list.loaded && !tone && "opacity-0");
   if (!linked) return <p className={cn(shape, "text-muted-foreground")}>{body}</p>;
   return (
-    <Link href={`/chat/${branchId}`} className={cn(shape, "w-fit rounded-chip outline-hidden hover:underline active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring", tone ? tone.text : cancelled ? "text-muted-foreground" : "text-foreground")}>
+    <Link href={`/chat/${branchId}`} className={cn(shape, "w-fit rounded-chip outline-hidden hover:[&>span:nth-of-type(2)]:underline active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring", cancelled ? "text-muted-foreground" : "text-foreground")}>
       {body}
     </Link>
   );

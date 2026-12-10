@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useCoarsePointer } from "@/components/ui/action-menu";
 import { cn } from "@/lib/utils";
+import { Hint } from "@/components/ui/tooltip";
 
 /**
  * Everything that opens from the composer (and the model field in settings):
@@ -15,11 +16,13 @@ import { cn } from "@/lib/utils";
  * `anchor` (the mic's long-press).
  */
 export function FloatingPanel({
-  open, onOpenChange, trigger, anchor, title, titleHidden, side = "top", align = "start", className, children,
+  open, onOpenChange, trigger, hint, anchor, title, titleHidden, side = "top", align = "start", className, children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger?: ReactElement<{ onClick?: () => void }>;
+  /** The hover name of an icon-only trigger (desktop; touch never sees it). */
+  hint?: string;
   anchor?: RefObject<HTMLElement | null>;
   /** Names the surface; shown as the sheet's heading unless `titleHidden`. */
   title: string;
@@ -45,7 +48,7 @@ export function FloatingPanel({
   }
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      {trigger && <PopoverTrigger render={trigger} />}
+      {trigger && <Hint label={hint}><PopoverTrigger render={trigger} /></Hint>}
       <PopoverContent
         anchor={anchor}
         finalFocus={anchor}

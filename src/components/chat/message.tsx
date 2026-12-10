@@ -250,7 +250,7 @@ function ReasoningRow({ text, isStreaming, live, stagger }: { text: string; isSt
             aria-expanded={open}
             aria-label={open ? t("hideReasoning") : t("showReasoning")}
             onClick={() => setOpen((o) => !o)}
-            className="absolute -inset-x-2 inset-y-0 z-0 rounded-inner focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute -inset-x-2 inset-y-0 z-0 rounded-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         )}
         {/* A thought reads as prose in the answer's column, unboxed, but one step
@@ -408,7 +408,7 @@ function StepRow({ part, chatId, isAdmin, connect, stagger }: { part: ToolPart; 
           // foreground (see `has-[button:hover]` on the row) plus the chevron
           // appearing — the same hover the group header above has. The ring
           // bleeds 8px so keyboard focus frames the words with a margin.
-          className="absolute -inset-x-2 inset-y-0 z-0 rounded-inner focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute -inset-x-2 inset-y-0 z-0 rounded-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       )}
       <span className="pointer-events-none relative z-10 flex size-5 shrink-0 items-center justify-center">
@@ -473,7 +473,7 @@ function StepRow({ part, chatId, isAdmin, connect, stagger }: { part: ToolPart; 
       <div className="group/step">{row}</div>
       {expandable && <CollapsibleContent>
         {/* Sent, then returned, in that order — the order they happened in. */}
-        <div className="mb-2 ml-[30px] mt-1 space-y-2.5 rounded-inner border border-border bg-card px-3 py-2.5">
+        <div className="mb-2 ml-[30px] mt-1 space-y-2.5 rounded-row border border-border bg-card px-3 py-2.5">
           {inv && <Invocation inv={inv} />}
           {/* The raw error is a provider's or connector's own wording — for an
               admin only; anyone else gets one calm sentence. */}
@@ -807,7 +807,7 @@ function TextContent({ text, isStreaming, held, chatId, touched, files, names, s
             data-copy=""
             // A bubble born mid-stream fades in with its first word, or its shell shows
             // empty for the frames that word is still transparent.
-            className={`chat-prose-flush w-fit min-w-0 max-w-full break-words has-[pre,[data-streamdown=mermaid-block]]:w-full ${tail && !doc && i === last ? "rounded-bl-mark" : ""} ${isStreaming ? "animate-in fade-in duration-200" : ""}`}
+            className={`chat-prose-flush w-fit min-w-0 max-w-[min(100%,var(--container-measure))] break-words has-[pre,[data-streamdown=mermaid-block]]:w-full has-[pre,[data-streamdown=mermaid-block]]:max-w-full ${tail && !doc && i === last ? "rounded-bl-mark" : ""} ${isStreaming ? "animate-in fade-in duration-200" : ""}`}
           >
             <Markdown reply isStreaming={isStreaming && !doc && i === last} held={held && !doc && i === last} chatId={chatId} sources={sources} files={names}>{s.text}</Markdown>
           </Bubble>
@@ -869,7 +869,7 @@ export function ErrorNotice({ message, detail, isAdmin, ownsResource, partial, c
           </CollapsibleTrigger>
           <CollapsibleContent>
             <p className="mb-1.5 text-caption text-muted-foreground">{t("providerSaid")}</p>
-            <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-inner bg-fill p-3 font-mono text-caption text-muted-foreground">{detail}</pre>
+            <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-row bg-fill p-3 font-mono text-caption text-muted-foreground">{detail}</pre>
           </CollapsibleContent>
         </Collapsible>
       )}
@@ -1057,7 +1057,7 @@ export function OwnBubble({ text, replyTo, delivery, onRetry, chatId, files }: {
       {hasFiles && <MessageAttachments chatId={chatId!} files={files!} />}
       {(text || !hasFiles) && (
         <div className="flex max-w-full">
-          <Bubble from="me" data-edge="" className={`chat-prose relative min-w-0 max-w-full break-words text-left ${TICKS_ROOM}`}>
+          <Bubble from="me" data-edge="" className={`chat-prose relative min-w-0 max-w-[min(100%,var(--container-measure))] break-words text-left ${TICKS_ROOM}`}>
             {delivery !== "failed" && <Ticks delivery={delivery} />}
             {replyTo && <ReplyQuote replyTo={replyTo} />}
             <div className="chat-prose-flush"><Markdown>{withHardBreaks(text || "…")}</Markdown></div>
@@ -1139,7 +1139,7 @@ function UserBubble({
   if (editing) {
     return (
       <div className="flex justify-end px-4 py-3 md:px-6">
-        <div className="w-full max-w-[86%]">
+        <div className="w-full max-w-[min(86%,var(--container-measure))]">
           <MessageEditor
             chatId={chatId ?? ""}
             initialText={text}
@@ -1173,7 +1173,7 @@ function UserBubble({
           {hasFiles && <MessageAttachments chatId={chatId!} files={attachedFiles!} />}
           {(text || !hasFiles) && (
             <div className="flex max-w-full">
-            <Bubble from="me" data-edge="" className={`chat-prose relative min-w-0 max-w-full break-words text-left ${delivery ? TICKS_ROOM : ""}`}>
+            <Bubble from="me" data-edge="" className={`chat-prose relative min-w-0 max-w-[min(100%,var(--container-measure))] break-words text-left ${delivery ? TICKS_ROOM : ""}`}>
               {delivery && delivery !== "failed" && <Ticks delivery={delivery} />}
               {replyTo && <ReplyQuote replyTo={replyTo} />}
               {/* The same renderer as a reply, so typed Markdown reads as meant; hard

@@ -236,7 +236,7 @@ export function WorkspaceBrowser({
           className="py-1 pr-14 font-normal"
           onClick={() => (e.isDirectory ? setPath(e.path) : openAt(i - folders.length))}
         >
-          <span aria-hidden className={cn("flex size-9 shrink-0 items-center justify-center rounded-inner", kind.bg)}>
+          <span aria-hidden className={cn("flex size-9 shrink-0 items-center justify-center rounded-row", kind.bg)}>
             <kind.Icon className={cn("size-5", kind.color)} />
           </span>
           <span className="min-w-0 flex-1">
@@ -297,7 +297,7 @@ export function WorkspaceBrowser({
       }}
     >
       {dropping && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed border-ring bg-card text-center">
+        <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-menu border-2 border-dashed border-ring bg-card text-center">
           <Upload className="size-6 text-state-work" aria-hidden />
           <p className="text-ui font-medium">{t("dropHere")}</p>
         </div>
@@ -349,7 +349,7 @@ export function WorkspaceBrowser({
           {!shared && path === "." && (
             <li>
               <Row className="py-1 font-normal" onClick={() => enterScope("shared")}>
-                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-fill">
+                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-row bg-fill">
                   <FolderSymlink className="text-muted-foreground" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -366,7 +366,7 @@ export function WorkspaceBrowser({
           <div aria-hidden className="flex flex-col gap-1 px-3 pt-1">
             {Array.from({ length: 4 }, (_, i) => (
               <div key={i} className="flex h-control items-center gap-3">
-                <Skeleton className="size-9 shrink-0 rounded-inner" />
+                <Skeleton className="size-9 shrink-0 rounded-row" />
                 <Skeleton className="h-4 w-1/2" />
               </div>
             ))}

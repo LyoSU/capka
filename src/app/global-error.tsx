@@ -35,10 +35,10 @@ export default function GlobalError({
     <html lang={lang}>
       <body style={{ background: "#F3F5F8", color: "#16161A" }} className="bg-background font-sans text-foreground">
         <main className="flex min-h-dvh items-center justify-center p-4">
-          <div role="alert" className="flex w-full max-w-md flex-col gap-6 rounded-dialog bg-card p-6 shadow-paper sm:p-8" style={{ background: "#FFF" }}>
+          <div role="alert" className="flex w-full max-w-md flex-col gap-6 rounded-panel bg-card p-6 shadow-paper sm:p-8" style={{ background: "#FFF" }}>
             <div className="flex flex-col gap-1.5">
               <h1 className="text-page font-semibold">{t.title}</h1>
-              <p className="text-body text-muted-foreground" style={{ color: "#55555E" }}>
+              <p className="text-ui text-muted-foreground" style={{ color: "#55555E" }}>
                 {t.message}
               </p>
             </div>

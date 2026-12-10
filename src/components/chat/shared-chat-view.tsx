@@ -56,7 +56,7 @@ export function SharedChatView({
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="glass sticky top-3 z-10 mx-3 flex min-h-[52px] items-center gap-2 rounded-bar px-2">
+      <header className="glass sticky top-3 z-10 mx-3 flex min-h-[52px] items-center gap-2 rounded-full px-2">
         <Link href="/" aria-label="Capka" className="flex size-11 shrink-0 items-center justify-center rounded-full text-foreground">
           <ClawMark className="size-6" />
         </Link>

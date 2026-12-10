@@ -35,6 +35,7 @@ All notable changes to Capka are documented here. Format follows
 - Settings › Connectors lists, per connected app, what the agent may do in plain verbs (read, draft, send, change, delete, other) — allowed, asks every time, or turned off by the admin — read from the existing policies (`GET /api/me/abilities`); a person can only take back their own "don't ask again".
 
 ### Changed
+- Calmer look: replies capped at about 60 characters a line (`--container-measure` in `globals.css`) in a borderless grey bubble, four text sizes and four corner radii, dialog titles at 20px, a started branch shown as one light line, and the conversation and `/branches` no longer jump while loading.
 - A reply's text appears whole when the turn ends; while it runs, the words show in the one-line status above the composer, and the sentences a model writes between tool calls are no longer kept in the reply.
 - File names a reply mentions become clickable file chips when they match a file that turn created or changed.
 - The jump-to-end button sits beside the transcript instead of over it and counts messages that arrived meanwhile; the composer lines up with the transcript column; delivery ticks sit inside the bubble.

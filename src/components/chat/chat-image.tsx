@@ -38,7 +38,7 @@ export function ChatImage({ src, alt }: { src?: string; alt?: string }) {
   }
   const loading = state === "loading";
   return (
-    <span className={`my-3 block overflow-hidden rounded-inner ${loading ? "aspect-[3/2] w-full max-w-sm animate-pulse-fast bg-fill" : "w-fit max-w-full"}`}>
+    <span className={`my-3 block overflow-hidden rounded-row ${loading ? "aspect-[3/2] w-full max-w-sm animate-pulse-fast bg-fill" : "w-fit max-w-full"}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- remote or workspace image named in markdown, not a static asset */}
       <img
         ref={ref}

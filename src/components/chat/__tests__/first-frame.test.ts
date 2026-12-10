@@ -17,8 +17,8 @@ const PANEL = "src/components/chat/chat-panel.tsx";
 describe("first frame of an existing chat", () => {
   const panel = readFileSync(PANEL, "utf8");
 
-  it("shows a transcript skeleton only while known history has not arrived", () => {
-    expect(panel).toMatch(/const showSkeleton = initialHasHistory && !historyLoaded && messages\.length === 0/);
+  it("shows a transcript skeleton only while known history (and, in a main, its branch list) has not arrived", () => {
+    expect(panel).toMatch(/const showSkeleton = initialHasHistory && \(\(!historyLoaded && messages\.length === 0\) \|\| holdForList\)/);
     expect(panel).toMatch(/\{showSkeleton && <TranscriptSkeleton \/>\}/);
   });
 

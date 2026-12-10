@@ -356,10 +356,10 @@ export function ChatInput({
                   onPaste={handlePaste}
                   aria-label={placeholder}
                   rows={1}
-                  className="block max-h-52 w-full resize-none overflow-y-hidden bg-transparent px-2 py-2.5 text-body text-foreground outline-none scrollbar-thin focus-visible:outline-none disabled:opacity-60"
+                  className="block max-h-52 w-full resize-none overflow-y-hidden bg-transparent px-2 py-2.5 text-read/6 text-foreground outline-none scrollbar-thin focus-visible:outline-none disabled:opacity-60"
                 />
                 {/* One truncating line: a native placeholder wraps on a narrow screen. */}
-                {!value && <span aria-hidden className="pointer-events-none absolute inset-x-2 top-2.5 truncate text-body text-muted-glass">{placeholder}</span>}
+                {!value && <span aria-hidden className="pointer-events-none absolute inset-x-2 top-2.5 truncate text-read/6 text-muted-glass">{placeholder}</span>}
               </div>
               {contextUsage && <ContextMeter used={contextUsage.used} window={contextUsage.window} />}
               {dictation.canUndo && (

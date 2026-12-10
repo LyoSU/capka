@@ -173,7 +173,7 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
   // one writes a message, which bumps it onto the first page where the head refresh
   // is authoritative — and the SSE task:start below clears it the same second.
   const refreshAttention = useCallback(() => {
-    fetch("/api/chats?attention=true&mains=all")
+    return fetch("/api/chats?attention=true&mains=all")
       .then((r) => (r.ok ? r.json() : []))
       .then((rows: BranchItem[]) => {
         // Every main comes back each time, so they replace the last answer.
@@ -191,10 +191,11 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
       })
       .catch(() => {})
       .finally(() => {
-        setLoaded(true);
         // After the reset, not before: a reset REPLACES the list, so a bucket
-        // response that arrived first would be discarded by it.
-        refreshAttention();
+        // response that arrived first would be discarded by it. Loaded once the
+        // bucket has answered too, so a branch waiting for the person is in the
+        // list's first paint rather than pushing every group down a moment later.
+        void refreshAttention().finally(() => setLoaded(true));
       });
   }, [reconcileReads, refreshAttention]);
 
@@ -203,8 +204,8 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
   const refreshHead = useCallback(() => {
     page()
       .then(({ rows }) => setChats((prev) => mergeChats(prev, reconcileReads(rows))))
-      .catch(() => {})
-      .finally(() => setLoaded(true));
+      .catch(() => {});
+    // Not `loaded`: the mount's reload says that, once the waiting bucket is in too.
   }, [reconcileReads]);
 
   const loadMore = useCallback(() => {

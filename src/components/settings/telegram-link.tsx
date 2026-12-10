@@ -114,7 +114,7 @@ export function TelegramLink() {
                     {t("link.openBot", { username: bot ?? "" })}
                   </a>
                   <div className="flex items-center gap-3">
-                    <div className="rounded-inner bg-white p-2">
+                    <div className="rounded-row bg-white p-2">
                       <QRCodeSVG value={deepLink} size={120} marginSize={1} />
                     </div>
                     <p className="text-meta text-muted-foreground">{t("link.scanQr")}</p>

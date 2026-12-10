@@ -81,10 +81,10 @@ export function PinnedBar({ pins, onJump, onUnpin }: { pins: Pin[]; onJump: (id:
   const label = pin.text || t(pin.kind ?? "message");
   const many = pins.length > 1;
   return (
-    <div className="glass pointer-events-auto mx-auto flex h-control w-full min-w-0 max-w-3xl items-center rounded-bar lg:max-w-4xl">
+    <div className="glass pointer-events-auto mx-auto flex h-control w-full min-w-0 max-w-3xl items-center rounded-full lg:max-w-4xl">
       <button
         type="button"
-        className="press flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-bar pl-4 pr-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className="press flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-full pl-4 pr-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
         aria-label={many ? t("goMany", { snippet: label, index: i + 1, count: pins.length }) : t("go", { snippet: label })}
         onClick={() => {
           onJump(pin.id);

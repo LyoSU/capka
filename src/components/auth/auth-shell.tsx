@@ -45,7 +45,7 @@ export function AuthShell({
         </span>
         Capka
       </p>
-      <section className="flex w-full max-w-md flex-col gap-6 rounded-dialog bg-card p-6 shadow-paper sm:p-8">
+      <section className="flex w-full max-w-md flex-col gap-6 rounded-panel bg-card p-6 shadow-paper sm:p-8">
         <header className="flex flex-col gap-1.5">
           {Icon && (
             <span aria-hidden className={cn("mb-2.5 grid size-control place-items-center rounded-row", TONE[tone])}>
@@ -53,7 +53,7 @@ export function AuthShell({
             </span>
           )}
           <h1 className="text-page font-semibold text-balance">{title}</h1>
-          {description && <p className="text-body text-pretty text-muted-foreground">{description}</p>}
+          {description && <p className="text-ui text-pretty text-muted-foreground">{description}</p>}
         </header>
         {children}
       </section>
@@ -86,7 +86,7 @@ export function AuthField({ id, label, hint, children }: { id?: string; label: s
  *  next try, never a toast that fades while the person is still reading the fields. */
 export function AuthError({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <p id={id} role="alert" className="text-ui text-state-err">
+    <p id={id} role="alert" className="text-meta text-state-err">
       {children}
     </p>
   );

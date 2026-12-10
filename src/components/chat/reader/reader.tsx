@@ -100,7 +100,7 @@ function Bar({ file, index, count, go, onClose, closeLabel, extra, phone, title:
   // without the extension, cut at the end; the full file name is the tooltip.
   const dot = file.name.lastIndexOf(".");
   const name = (
-    <Title className="min-w-0 flex-1 truncate px-3 text-ui font-semibold" title={file.name}>
+    <Title className="min-w-0 flex-1 truncate px-3 text-read font-semibold" title={file.name}>
       {dot > 0 ? file.name.slice(0, dot) : file.name}
     </Title>
   );
@@ -140,12 +140,12 @@ function Bar({ file, index, count, go, onClose, closeLabel, extra, phone, title:
           )}
           {download}
         </div>
-        {sections && paging && <Chips {...sections} className="rounded-bar bg-popover p-1 shadow-float" />}
+        {sections && paging && <Chips {...sections} className="rounded-full bg-popover p-1 shadow-float" />}
       </div>
     );
 
   return (
-    <div className="glass flex min-h-bar items-center gap-0.5 rounded-bar p-1">
+    <div className="glass flex min-h-bar items-center gap-0.5 rounded-full p-1">
       {sections ? (
         <>
           <Title className="sr-only">{file.name}</Title>

@@ -209,7 +209,7 @@ export function UserSheet({
 
           <Section title={t("usageTitle")} footnote={t("spendHint")}>
             {loading && !detail ? (
-              <Skeleton className="h-40 rounded-card" />
+              <Skeleton className="h-40 rounded-menu" />
             ) : detail ? (
               <Group>
                 {detail.windows.map((w) => (

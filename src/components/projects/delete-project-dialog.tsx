@@ -80,7 +80,7 @@ export function DeleteProjectDialog({
           <DialogDescription>{t("intro")}</DialogDescription>
         </DialogHeader>
         {lines ? (
-          <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-muted-foreground marker:text-faint">
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-ui text-muted-foreground marker:text-faint">
             {lines.map((l) => <li key={l}>{l}</li>)}
           </ul>
         ) : (

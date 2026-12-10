@@ -87,7 +87,7 @@ function TranscriptSkeleton() {
       {widths.map((lines, i) => (
         <div key={i} className="space-y-5">
           <div className="flex justify-end">
-            <Skeleton className={`h-11 rounded-card ${i % 2 ? "w-36" : "w-52"}`} />
+            <Skeleton className={`h-11 rounded-menu ${i % 2 ? "w-36" : "w-52"}`} />
           </div>
           <div className="space-y-2.5">
             {lines.map((w) => <Skeleton key={w} className="h-4" style={{ width: w }} />)}
@@ -200,7 +200,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   }, [chat.isLoading, isLoading]);
   const { messages, error, historyLoaded, regenerate, editMessage, switchBranch, hasEarlier, loadEarlier, seekMessage, forkChat, stop, ensureChat, reload, awaitingInput, taskInfo } = chat;
   const [loadingEarlier, setLoadingEarlier] = useState(false);
-  const { setOpenMain } = useBranchList();
+  const { setOpenMain, started } = useBranchList();
   useEffect(() => {
     if (!main) return;
     setOpenMain({ id: chatId, running: isLoading });
@@ -249,7 +249,18 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   // tells an empty chat from one mid-load); a queued ghost ends it too.
   const empty = !initialHasHistory && messages.length === 0 && outbox.length === 0;
   // The mirror case: history exists and has not arrived — a skeleton, not an empty pane.
-  const showSkeleton = initialHasHistory && !historyLoaded && messages.length === 0;
+  // A main's digest of unseen branches is placed from its branch list and the loaded
+  // history (not the page's preload), which can answer after the messages are drawn:
+  // the transcript waits for both (a moment, never past 1.5s), so the digest is in the
+  // first paint instead of pushing every message down when it lands.
+  const [listWaited, setListWaited] = useState(false);
+  useEffect(() => {
+    if (!main || (started && historyLoaded)) return;
+    const timer = setTimeout(() => setListWaited(true), 1500);
+    return () => clearTimeout(timer);
+  }, [main, started, historyLoaded]);
+  const holdForList = main && initialHasHistory && (!started || !historyLoaded) && !listWaited;
+  const showSkeleton = initialHasHistory && ((!historyLoaded && messages.length === 0) || holdForList);
 
   // Everything about scrolling this transcript: the pin, following the tail, holding
   // the reader's place, the reading-line anchor and the jump pill.
@@ -513,14 +524,14 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               <div aria-hidden className="h-(--pins-inset,0px)" />
               {importedFrom && !hasEarlier && (
                 <div className="flex justify-center pb-2 pt-1">
-                  <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-fill px-3 text-caption text-muted-foreground">
+                  <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-fill px-3 text-meta text-muted-foreground">
                     <SourceGlyph source={importedFrom} size={12} />
                     {t("panel.importedFrom", { service: sourceLabel(importedFrom) })}
                   </span>
                 </div>
               )}
               {showSkeleton && <TranscriptSkeleton />}
-              {hasEarlier && (
+              {hasEarlier && !holdForList && (
                 <div className="flex justify-center px-4 pb-2 md:px-6">
                   <Button
                     variant="fill"
@@ -538,7 +549,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   </Button>
                 </div>
               )}
-              {(() => {
+              {!holdForList && (() => {
                 const row = (message: TranscriptMessage, i: number) => {
                   const isLast = i === messages.length - 1;
                   const isStreamingMsg = isLoading && isLast && message.role === "assistant";
@@ -659,7 +670,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   an ancestor's opacity/filter cuts their backdrop blur for the whole 0.5s. */}
               <section className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-6 md:px-8">
                 <h1 className="animate-blur-rise text-page font-semibold text-foreground">{tConv("empty.title")}</h1>
-                {projectName && <p className="animate-blur-rise text-body text-muted-foreground">{tConv("empty.project", { name: projectName })}</p>}
+                {projectName && <p className="animate-blur-rise text-ui text-muted-foreground">{tConv("empty.project", { name: projectName })}</p>}
                 <div className="flex flex-wrap gap-2 pt-1">
                   {[
                     [tConv("empty.doc"), tConv("empty.docPrompt")],
@@ -686,7 +697,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               {/* A load failure: a calm sentence with the way out beside it. */}
               {error && !lastFailed && (
                 <div className="mx-auto flex max-w-3xl justify-center px-4 pb-2 md:px-6 lg:max-w-4xl">
-                  <div role="alert" className="glass animate-pop-in flex max-w-full items-center gap-2 rounded-bar py-1 pl-4 pr-1 text-meta text-foreground">
+                  <div role="alert" className="glass animate-pop-in flex max-w-full items-center gap-2 rounded-menu py-1 pl-4 pr-1 text-meta text-foreground">
                     <AlertCircle className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="min-w-0 py-1.5">{error}</span>
                     <Button variant="ghost" onClick={reload}>
