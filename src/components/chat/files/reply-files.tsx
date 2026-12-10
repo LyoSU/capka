@@ -83,8 +83,9 @@ export function ReplyFiles({ text, chatId, live, touched, stats, updated }: { te
         <>
           <FilesCard paths={paths} chatId={chatId} viewable={viewable} live={live} updated={again.size ? again : undefined} />
           {/* Tall enough for the button that joins it at the end (a control's height on
-              touch), so the row does not grow under the finished reply. */}
-          <div className="flex min-h-9 items-center gap-1 pl-1 text-meta text-muted-foreground pointer-coarse:min-h-control">
+              touch), so the row does not grow under the finished reply. The turn's last
+              edge: its actions line up on this row, under the reply, not beside the card. */}
+          <div data-edge="" className="flex min-h-9 w-fit items-center gap-1 pl-1 text-meta text-muted-foreground pointer-coarse:min-h-control">
             <span>{tw("count", { count: paths.length })}</span>
             {!live && !allGone && (
               <Button variant="ghost" size="dense" className="text-muted-foreground" onClick={downloadAll}>

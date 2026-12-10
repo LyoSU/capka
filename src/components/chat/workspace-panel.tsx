@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { MOBILE_BREAKPOINT, useIsMobile } from "@/hooks/use-mobile";
 import { RESIZE_HANDLE_CLASS, useResizableWidth } from "@/hooks/use-resizable-width";
+import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { clearPreviewPath, readChatLayout, writeChatLayout } from "@/hooks/use-chat-layout";
 import { previewKind } from "@/lib/file-kinds";
 import { cn } from "@/lib/utils";
@@ -11,8 +12,10 @@ import { DockedPreview, probeFile, usePreview, usePreviewDock } from "./file-pre
 import { PreviewSelectionActions } from "./selection-actions";
 import type { useFolderSync } from "./use-folder-sync";
 
-/** What the conversation keeps for itself beside the reader, in px. */
-const CHAT_FLOOR = 400;
+/** What the conversation keeps for itself beside the reader, in px: a reply still
+ *  reads at 45+ characters a line, and the header keeps its name. Below this plus
+ *  the reader's own minimum the file covers the conversation instead. */
+const CHAT_FLOOR = 560;
 /** The narrowest column a document is read in. */
 const READER_MIN = 420;
 
@@ -117,21 +120,27 @@ export function WorkspacePanel({
   // No reading width beside the conversation's floor (a tablet, a narrow window):
   // the file opens full-window rather than crushing the chat.
   const maximize = dock?.maximize;
+  const maximized = !!dock?.maximized;
+  const reading = !!file;
   useEffect(() => {
-    if (!previewPath) return;
+    if (!reading) return;
     const check = () => {
-      if (room() < READER_MIN) maximize?.();
+      if (!maximized && room() < READER_MIN) maximize?.();
     };
     check();
     window.addEventListener("resize", check);
     return () => window.removeEventListener("resize", check);
-  }, [previewPath, maximize]);
+  }, [reading, maximized, maximize]);
 
-  const shown = open && !!preview && !isMobile;
+  // Full-window, the column gives its width back: the conversation under the
+  // dialog is not left squeezed for when it closes.
+  const shown = open && !!preview && !isMobile && !maximized;
+  // Back closes the file, beside or full-window, rather than leaving the conversation.
+  useBackDismiss(open && !!preview && !isMobile, onClose);
   return (
     <aside
       ref={ref}
-      data-reading={open && preview && !isMobile ? "" : undefined}
+      data-reading={shown ? "" : undefined}
       aria-hidden={!shown}
       inert={!shown}
       style={{ "--reader-w": wide ? `${Math.max(READER_MIN, room())}px` : `${reader.width}px` } as React.CSSProperties}

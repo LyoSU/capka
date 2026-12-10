@@ -9,9 +9,9 @@ type Tree = Record<string, unknown>;
  * carries is what a visitor downloads — all 97KB of it, on a sign-in form that
  * renders nine strings. These lists cut that per route.
  *
- * `manage` and `telegram` appear in no list at all: the manage tool's card labels
- * and the Telegram bot's replies are read only by server code, so a browser has
- * never had a use for either.
+ * `telegram` appears in no list at all, and of `manage` only the setting and
+ * collection names: the manage tool's card labels and the Telegram bot's replies are
+ * read only by server code, the names also by a conversation's header.
  *
  * Nesting a second provider REPLACES the messages rather than merging them
  * (`NextIntlClientProvider` is `use-intl`'s `IntlProvider`, which falls back to
@@ -57,6 +57,9 @@ export const DASHBOARD_SCOPE = [
   "commandPalette",
   // The project hub shows the memory switches inline.
   "settings.memory",
+  // A conversation's header names the setting an approval waits on (conv-header.tsx).
+  "manage.control",
+  "manage.collection",
   ...SETTINGS_DIRECTORY.flatMap((e) => [e.label, e.page, ...(e.keywordsKey ? [e.keywordsKey] : [])]),
 ];
 
@@ -106,14 +109,16 @@ export function pickMessages(all: Tree, paths: string[]): Tree {
     let src = all;
     let dst = out;
     for (const key of parts.slice(0, -1)) {
-      src = src[key] as Tree;
+      // A branch one locale lacks (English keeps the manage names in code) is skipped.
+      src = (src[key] ?? {}) as Tree;
       // Copy instead of descending into the catalog's own objects: `getMessages`
       // hands back the imported JSON module, so writing a narrower path into a
       // node we borrowed from it would edit the catalog for the whole process.
       const held = dst[key];
       dst = dst[key] = (held && typeof held === "object" ? { ...held } : {}) as Tree;
     }
-    dst[parts[parts.length - 1]] = src[parts[parts.length - 1]];
+    const leaf = src[parts[parts.length - 1]];
+    if (leaf !== undefined) dst[parts[parts.length - 1]] = leaf;
   }
 
   return out;

@@ -36,7 +36,7 @@ export function PhoneBar({ projectId, projectName, view, convState, need }: {
   need?: ConvNeed | null;
 }) {
   const t = useTranslations("conversation.header");
-  const ta = useTranslations("chat.approval");
+  const stateText = useStateText();
   const tNav = useTranslations("nav");
   const tStatus = useTranslations("branches.status");
   const router = useRouter();
@@ -52,9 +52,11 @@ export function PhoneBar({ projectId, projectName, view, convState, need }: {
           The tabs tighten below 380px so a nine-letter name stays whole at 360px, "Home" at 320px. */}
       <Button variant="glass" className="min-w-16 shrink gap-1.5 pr-3 pl-2.5 max-[340px]:gap-1 max-[340px]:pr-2.5" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
         {projectId ? <ChannelMark projectId={projectId} className="size-3.5 shrink-0 rounded-mark" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-foreground" />}
-        {projectId ? <span className="truncate">{projectName}</span> : convState && (
-          <span className="truncate text-muted-foreground" title={need ? stateText(t, ta, convState, need) : undefined}>
-            {need ? stateText(t, ta, convState, need) : t(`state.${convState === "work" ? "work" : "waiting"}`)}
+        {/* On /branches across every channel, the pill says so: a bare dot and chevron
+            read as a control with its label missing. */}
+        {projectId ? <span className="truncate">{projectName}</span> : view === "branches" ? <span className="truncate">{t("allChannels")}</span> : convState && (
+          <span className="truncate text-muted-foreground" title={need ? stateText(convState, need) : undefined}>
+            {need ? stateText(convState, need) : t(`state.${convState === "work" ? "work" : "waiting"}`)}
           </span>
         )}
         <ChevronDown className="size-3.5 shrink-0 text-muted-glass" />
@@ -80,12 +82,31 @@ export function PhoneBar({ projectId, projectName, view, convState, need }: {
 
 /** The state said in words: "Working…", or what a waiting card asks for when it
  *  names it ("Question: Which format?", the approval card's "wants to send this
- *  through «Mail»"), else that it waits. */
-function stateText(t: ReturnType<typeof useTranslations<"conversation.header">>, ta: ReturnType<typeof useTranslations<"chat.approval">>, state: NonNullable<ConvState>, need?: ConvNeed | null) {
-  if (!need || state === "work") return t(`state.${state}`);
-  if ("ask" in need) return t("state.askFor", { what: need.ask });
-  if ("verb" in need) return ta(`act.${need.verb}`, { app: need.app });
-  return t("state.approvalFor", { what: need.skill });
+ *  through «Mail»", "Permission to change «Instructions for everyone»"), else that it
+ *  waits. */
+function useStateText() {
+  const t = useTranslations("conversation.header");
+  const ta = useTranslations("chat.approval");
+  // The manage catalog's setting and collection names (DASHBOARD_SCOPE carries only
+  // those two branches of it); read by path, as a locale may lack them.
+  const tm = useTranslations() as unknown as { (key: string): string; has(key: string): boolean };
+  return (state: NonNullable<ConvState>, need?: ConvNeed | null) => {
+    if (!need || state === "work") return t(`state.${state}`);
+    if ("ask" in need) return t("state.askFor", { what: need.ask });
+    if ("verb" in need) return ta(`act.${need.verb}`, { app: need.app });
+    if ("skill" in need) return t("state.approvalFor", { what: need.skill });
+    // A setting by its title, a collection by its name. English has no catalog of
+    // them (the controls' own literals are server code): a setting's key reads well
+    // enough said plainly; anything else is said without a name.
+    const { action, target } = need.manage;
+    const control = `manage.control.${target.replace(/\./g, "_")}.title`;
+    const collection = `manage.collection.${target}`;
+    const what = tm.has(control) ? tm(control)
+      : tm.has(collection) ? tm(collection)
+      : action === "set" && /^(org|user)\.\w+$/.test(target) ? target.slice(target.indexOf(".") + 1).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())
+      : null;
+    return what ? t("state.manageFor", { action, what }) : t("state.manage", { action });
+  };
 }
 
 /**
@@ -117,7 +138,7 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
   const tStatus = useTranslations("branches.status");
   const tInput = useTranslations("chat.input");
   const tMsg = useTranslations("chat.message");
-  const ta = useTranslations("chat.approval");
+  const stateText = useStateText();
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
   const files = <FilesButton chatId={chatId} projectId={projectId} folderSync={folderSync} />;
@@ -131,7 +152,7 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
   // Quiet, after the name: what the person would otherwise have to scroll to find.
   // A card's question can be long: one line, cut, whole in the tooltip — and capped,
   // so the bar never grows past its row.
-  const said = convState && stateText(t, ta, convState, need);
+  const said = convState && stateText(convState, need);
   const stateLine = said && (
     <span title={need ? said : undefined} className="ml-1 min-w-0 max-w-80 shrink-[4] truncate whitespace-nowrap text-meta font-normal text-muted-foreground">· {said}</span>
   );

@@ -35,6 +35,7 @@ import { PreviewProvider } from "@/components/chat/file-preview";
 import { SelectionActions } from "@/components/chat/selection-actions";
 import { useBackgroundChat, type TranscriptMessage } from "@/hooks/use-background-chat";
 import { useChatScroll, ChatScrollProvider, useDisclosureAnchor, useUnreadOnce } from "@/components/chat/use-chat-scroll";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { JumpPill } from "@/components/chat/jump-pill";
 import { chatTarget } from "@/lib/workspace-target";
 import { useConvSend } from "@/components/chat/conversation/use-conv-send";
@@ -203,6 +204,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   const { messages, error, historyLoaded, regenerate, editMessage, switchBranch, hasEarlier, loadEarlier, seekMessage, forkChat, stop, ensureChat, reload, awaitingInput, taskInfo } = chat;
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const { setOpenMain, started } = useBranchList();
+  const isMobile = useIsMobile();
   // The branches a reply may link inline: this main's own, and whether each waits on the person.
   const tBranches = useTranslations("branches");
   const branchLinks = useMemo(() => started && main ? {
@@ -281,7 +283,10 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     return initialMessages?.find((m) => m.role === "assistant" && Date.parse((m.metadata as { createdAt?: string | null } | undefined)?.createdAt ?? "") > since)?.id ?? null;
   });
   const scroll = useChatScroll({
-    turnKey: lastUserId, isStreaming: isLoading, messageCount: messages.length, enabled: !empty,
+    // Nothing drawn while the rows are held back for the branch list: the first
+    // positioning must find the saved row (or it lands at the end and stays there),
+    // and the reading-line observer must be built over the rows, or no place is kept.
+    turnKey: holdForList ? undefined : lastUserId, isStreaming: isLoading, messageCount: holdForList ? 0 : messages.length, enabled: !empty,
     chatKey: chatId, openAtId: unreadId, needsYou: awaitingInput,
   });
   const scrollActions = scroll.actions;
@@ -471,7 +476,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
       }
       sendBlocked={modelGone}
       onOpenSecrets={() => setSecretsOpen(true)}
-      placeholder={awaitingInput ? t("panel.orWriteOwn") : !main ? tConv("placeholderBranch") : projectName ? tConv("placeholderProject", { name: projectName }) : undefined}
+      // A project's name does not fit a phone's composer: the short generic one there.
+      placeholder={awaitingInput ? t("panel.orWriteOwn") : !main ? tConv("placeholderBranch") : projectName && !isMobile ? tConv("placeholderProject", { name: projectName }) : undefined}
     />
   );
 

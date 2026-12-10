@@ -793,8 +793,13 @@ function MemoryRow({ item, connect, stagger, onUndone }: { item: TurnWrite; conn
 function TextContent({ text, isStreaming, held, chatId, touched, files, names, sources, editStats, tail, updated }: { text: string; isStreaming?: boolean; held?: boolean; chatId?: string; touched?: string[]; files?: string; names?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat> ; tail?: boolean; updated?: { paths: string; at: string } }) {
   const { segments, doc } = useMemo(() => replyLayout(text, { live: !!isStreaming || !!held, files: !!chatId }), [text, isStreaming, held, chatId]);
   const last = segments.length - 1;
+  // A reply with a wide block (a table, code, a diagram) is one column: every bubble of
+  // it takes the column's width, so the blocks share both edges and read as one reply,
+  // while its prose still wraps at the measure inside them. The column is the turn's
+  // whole allowance (86% of the row, see TurnActions), not what the prose would take.
+  const wide = segments.some((s) => s.kind === "table" || /^ {0,3}(`{3,}|~{3,})/m.test(s.text));
   return (
-    <div className="chat-prose flex flex-col items-start gap-1.5 text-read" data-answer="" data-doc={doc ? "" : undefined}>
+    <div className={`chat-prose flex flex-col items-start gap-1.5 text-read ${wide ? "w-[86cqw] max-w-full max-sm:w-[100cqw]" : ""}`} data-answer="" data-doc={doc ? "" : undefined}>
       {segments.map((s, i) =>
         s.kind === "table" ? (
           <div key={i} data-copy="" className={`w-full ${isStreaming ? "animate-in fade-in duration-200" : ""}`}>
@@ -808,7 +813,7 @@ function TextContent({ text, isStreaming, held, chatId, touched, files, names, s
             data-copy=""
             // A bubble born mid-stream fades in with its first word, or its shell shows
             // empty for the frames that word is still transparent.
-            className={`chat-prose-flush w-fit min-w-0 max-w-[min(100%,var(--container-measure))] break-words has-[pre,[data-streamdown=mermaid-block]]:w-full has-[pre,[data-streamdown=mermaid-block]]:max-w-full ${tail && !doc && i === last ? "rounded-bl-mark" : ""} ${isStreaming ? "animate-in fade-in duration-200" : ""}`}
+            className={`chat-prose-flush min-w-0 break-words ${wide ? "w-full [&_:is(p,ul,ol,blockquote,h1,h2,h3,h4,h5,h6)]:max-w-(--container-measure)" : "w-fit max-w-[min(100%,var(--container-measure))] has-[pre,[data-streamdown=mermaid-block]]:w-full has-[pre,[data-streamdown=mermaid-block]]:max-w-full"} ${tail && !doc && i === last ? "rounded-bl-mark" : ""} ${isStreaming ? "animate-in fade-in duration-200" : ""}`}
           >
             <Markdown reply isStreaming={isStreaming && !doc && i === last} held={held && !doc && i === last} chatId={chatId} sources={sources} files={names}>{s.text}</Markdown>
           </Bubble>
@@ -1569,6 +1574,9 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
       <OwnBubble text={g.text} replyTo={g.replyTo} files={g.files} chatId={chatId} delivery={g.state} onRetry={onRetrySend ? () => onRetrySend(g.id) : undefined} />
     </div>
   );
+  // The first group this reply draws (a run of steps a main hides is not drawn).
+  const firstShown = groups.findIndex((g, gi) => g.kind === "steer" ? gi < waitingFrom
+    : g.kind !== "activity" || !(((main && !showReasoning) || !g.items.length) && !(gi === lastActivityIdx && memoryWrites)));
   const body = (
     <CitationOrdinals.Provider value={ordinals}>
       {plan && <PlanTrace steps={plan} live={sawLive} />}
@@ -1616,7 +1624,11 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
           return <AskCard key={gi} messageId={message.id} toolCallId={g.part.toolCallId} form={g.part.askForm!} value={g.part.askValue} state={g.part.state} kind={kind} stopped={stopped} onReload={onReload} />;
         }
         if (g.kind === "manage") return <ManageCard key={gi} output={g.output} onSend={onSend} chatId={chatId} />;
-        if (g.kind === "branch") return <BranchCard key={gi} branchId={g.branchId} title={g.title} live={isStreaming} />;
+        // Nothing of the reply drawn above it: it hangs from the person's message instead.
+        // The row's width (cqw), as a steer's: the person's side is the row's right edge.
+        if (g.kind === "branch") return !plan && gi === firstShown
+          ? <div key={gi} className="flex w-[100cqw] justify-end"><BranchCard branchId={g.branchId} title={g.title} live={isStreaming} fromOwn /></div>
+          : <BranchCard key={gi} branchId={g.branchId} title={g.title} live={isStreaming} />;
         // In the main conversation a run of steps is not shown — unless the person asked
         // to see the thinking, or it carries what the turn saved to memory, whose undo
         // must stay in sight.

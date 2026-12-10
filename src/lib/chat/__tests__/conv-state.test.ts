@@ -39,7 +39,10 @@ describe("convNeed", () => {
   it("names what an approval would do and where, as its card does", () => {
     expect(convNeed(reply({ type: "dynamic-tool", state: "approval-requested", toolName: "mcp__gmail__send_email" }))).toEqual({ verb: "send", app: "gmail" });
     expect(convNeed(reply({ type: "dynamic-tool", state: "approval-requested", toolName: "skill", input: { name: "pdf" } }))).toEqual({ skill: "pdf" });
-    // A settings change has no words of its own yet: the header keeps its plain state.
+    // A settings change lends its action and target from its own input, no fetch;
+    // without them it has nothing to lend and the header keeps its plain state.
+    expect(convNeed(reply({ type: "dynamic-tool", state: "approval-requested", toolName: "manage", input: { action: "set", target: "org.agent_instructions", value: "x" } })))
+      .toEqual({ manage: { action: "set", target: "org.agent_instructions" } });
     expect(convNeed(reply({ type: "dynamic-tool", state: "approval-requested", toolName: "manage" }))).toBeNull();
   });
 

@@ -87,16 +87,18 @@ describe("a file opened from the chat brings the column with it", () => {
     // The ceiling is the row minus the chat's floor; the file list no longer lives
     // in this column (it is the header's sheet), so there is one width, not two.
     expect(panel).toMatch(/return \(row\?\.width \?\? window\.innerWidth\) - CHAT_FLOOR - \d+;/);
-    expect(Number(/const CHAT_FLOOR = (\d+);/.exec(panel)?.[1])).toBeGreaterThanOrEqual(360);
+    expect(Number(/const CHAT_FLOOR = (\d+);/.exec(panel)?.[1])).toBeGreaterThanOrEqual(520);
     expect(panel).toMatch(/maxWidth: room,/);
     // A table takes all the room there is, and still only that room.
     expect(panel).toMatch(/"--reader-w": wide \? `\$\{Math\.max\(READER_MIN, room\(\)\)\}px`/);
     // No reading width left beside the floor: the file goes full-window instead of
     // squeezing the conversation, on open and on every resize.
-    expect(panel).toMatch(/if \(room\(\) < READER_MIN\) maximize\?\.\(\);/);
+    expect(panel).toMatch(/if \(!maximized && room\(\) < READER_MIN\) maximize\?\.\(\);/);
     expect(panel).toMatch(/window\.addEventListener\("resize", check\)/);
     // …which is honest only because the branches panel steps aside while reading.
-    expect(panel).toMatch(/data-reading=\{open && preview && !isMobile/);
+    expect(panel).toMatch(/data-reading=\{shown \? "" : undefined\}/);
+    // Browser Back closes the file (beside or full-window), not the conversation.
+    expect(panel).toMatch(/useBackDismiss\(open && !!preview && !isMobile, onClose\)/);
     expect(read("src/app/globals.css")).toMatch(/\[data-reading\] ~ aside \{ display: none; \}/);
   });
 

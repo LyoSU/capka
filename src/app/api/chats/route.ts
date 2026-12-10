@@ -5,6 +5,7 @@ import { requireSession, requireRole, apiHandler } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { chats, messages, tasks, projects } from "@/lib/db/schema";
 import { projectNotDeleted, requireLiveProject } from "@/lib/projects/live";
+import { shownReply } from "./shown-reply";
 
 const createChatSchema = z.object({
   id: z.string().optional(),
@@ -104,10 +105,21 @@ export const GET = apiHandler(async (req: Request) => {
   // reason it stored). Same correlated LATERAL as above on the (chat_id, role,
   // created_at) index, one row per listed chat; for a main `withMains` is a bound
   // parameter, so for every other caller the planner skips it outright.
+  //
+  // The text is shaped in JS below (`shownReply`), so the row carries only what that
+  // needs: the content's head, the status, and the parts slimmed to their types and
+  // texts (a tool's input/output can be megabytes and is never read here). A failure
+  // carries its category, never the stored English sentence: the client words it.
   const lastReply = db
     .select({
-      text: sql<string>`left(${messages.content}, 240)`.as("last_reply"),
-      error: sql<string | null>`left(${messages.metadata}->>'error', 240)`.as("last_error"),
+      text: sql<string>`left(${messages.content}, 2000)`.as("last_reply"),
+      status: sql<string | null>`${messages.metadata}->>'status'`.as("last_status"),
+      parts: sql<{ type: string; text?: string }[] | null>`case when jsonb_typeof(${messages.metadata}->'parts') = 'array' then (
+          select jsonb_agg(case when p->>'type' = 'text' then jsonb_build_object('type', 'text', 'text', left(p->>'text', 2000))
+                                else jsonb_build_object('type', p->>'type') end order by n)
+          from jsonb_array_elements(${messages.metadata}->'parts') with ordinality as e(p, n)) end`.as("last_parts"),
+      errorCategory: sql<string | null>`case when ${messages.metadata}->>'status' = 'failed'
+          then coalesce(${messages.metadata}->>'errorCategory', 'unknown') end`.as("last_error_category"),
     })
     .from(messages)
     .where(and(
@@ -226,7 +238,9 @@ export const GET = apiHandler(async (req: Request) => {
       attentionKind,
       attentionSince: lastMessage.attentionSince,
       lastReply: lastReply.text,
-      lastError: lastReply.error,
+      lastStatus: lastReply.status,
+      lastParts: lastReply.parts,
+      lastErrorCategory: lastReply.errorCategory,
       // Internal: the canonical updatedAt string the cursor is built from.
       // Stripped from the response body below — never shipped to the client.
       cursorTs: tsExpr,
@@ -253,11 +267,14 @@ export const GET = apiHandler(async (req: Request) => {
 
   // Drop the internal cursor field from each row before responding.
   const body = rows.map((row) => {
-    const { cursorTs, attentionKind, attentionSince, lastReply, lastError, ...rest } = row;
+    const { cursorTs, attentionKind, attentionSince, lastReply, lastStatus, lastParts, lastErrorCategory, ...rest } = row;
     void cursorTs; // internal pagination field — never shipped to the client
+    const shown = () => shownReply(lastReply, lastStatus, lastParts);
     return {
       ...rest,
-      ...(row.kind !== "main" ? { lastReply: row.failed ? lastError : lastReply } : withMains ? { lastReply } : {}),
+      ...(row.kind !== "main"
+        ? row.failed ? { lastReply: null, lastErrorCategory } : { lastReply: shown() }
+        : withMains ? { lastReply: shown() } : {}),
       attention:
         attentionKind && attentionSince
           ? { kind: attentionKind, since: attentionSince.toISOString() }

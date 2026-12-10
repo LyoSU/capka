@@ -49,18 +49,21 @@ describe("listGroup", () => {
 });
 
 describe("branchOutcome", () => {
+  const word = (c: string) => `<${c}>`;
   const reply = "## Звіт\n\n**Виручка** зросла на 12%.\n\n<replies>Так|Ні</replies>";
   it("a finished branch: the start of its last reply, plain, without the quick replies", () => {
-    expect(branchOutcome(row({ unread: true, lastReply: reply }))).toBe("Звіт Виручка зросла на 12%.");
-    expect(branchOutcome(row({ unread: false, lastReply: reply }))).toBe("Звіт Виручка зросла на 12%.");
+    expect(branchOutcome(row({ unread: true, lastReply: reply }), word)).toBe("Звіт Виручка зросла на 12%.");
+    expect(branchOutcome(row({ unread: false, lastReply: reply }), word)).toBe("Звіт Виручка зросла на 12%.");
   });
-  it("a failed one: its stored reason; a stopped one: what it had written", () => {
-    expect(branchOutcome(row({ failed: true, lastReply: "Не вдалося зв'язатися з моделлю." }))).toBe("Не вдалося зв'язатися з моделлю.");
-    expect(branchOutcome(row({ stopped: true, lastReply: "Почав *таблицю*" }))).toBe("Почав таблицю");
+  it("a failed one: its category, worded by the caller, never a stored sentence; a stopped one: what it had written", () => {
+    expect(branchOutcome(row({ failed: true, lastErrorCategory: "provider_unresponsive", lastReply: "The AI model stopped responding." }), word)).toBe("<provider_unresponsive>");
+    expect(branchOutcome(row({ attention: { kind: "failed", since }, lastErrorCategory: "network" }), word)).toBe("<network>");
+    expect(branchOutcome(row({ failed: true, lastReply: "The AI model stopped responding." }), word)).toBe("");
+    expect(branchOutcome(row({ stopped: true, lastReply: "Почав *таблицю*" }), word)).toBe("Почав таблицю");
   });
   it("nothing while it works or waits, or with nothing stored", () => {
-    expect(branchOutcome(row({ running: true, lastReply: reply }))).toBe("");
-    expect(branchOutcome(row({ attention: { kind: "ask", since: "2026-01-01T00:00:00Z" }, lastReply: reply }))).toBe("");
-    expect(branchOutcome(row({ lastReply: null }))).toBe("");
+    expect(branchOutcome(row({ running: true, lastReply: reply }), word)).toBe("");
+    expect(branchOutcome(row({ attention: { kind: "ask", since: "2026-01-01T00:00:00Z" }, lastReply: reply }), word)).toBe("");
+    expect(branchOutcome(row({ lastReply: null }), word)).toBe("");
   });
 });

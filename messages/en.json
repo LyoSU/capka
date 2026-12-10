@@ -908,7 +908,7 @@
     "projectEmpty": "This project's branches will appear here.",
     "showMore": "Show more",
     "markAllRead": "Mark all as reviewed",
-    "markedAllRead": "{count, plural, one {Marked # branch as reviewed} other {Marked # branches as reviewed}}",
+    "markedAllRead": "{count, plural, one {# branch reviewed} other {# branches reviewed}}",
     "markUndo": "Undo",
     "markFailed": "Couldn't mark them. Please try again.",
     "pinned": "Pinned",
@@ -944,14 +944,14 @@
     "header": {
       "home": "Conversation",
       "projectSettings": "{name} — project settings",
-      "switchChannel": "Switch channel",
+      "switchChannel": "Switch channel", "allChannels": "All channels",
       "views": "Views",
       "conversation": "Chat",
       "branches": "Branches",
       "export": "Download the conversation",
       "back": "Back to the conversation",
       "files": "Conversation files",
-      "state": { "work": "Working…", "ask": "Waiting for your answer", "approval": "Waiting for your approval", "waiting": "Waiting for you", "askFor": "Question: {what}", "approvalFor": "Permission for {what}" }
+      "state": { "work": "Working…", "ask": "Waiting for your answer", "approval": "Waiting for your approval", "waiting": "Waiting for you", "askFor": "Question: {what}", "approvalFor": "Permission for {what}", "manageFor": "{action, select, add {Permission to add to “{what}”} remove {Permission to remove from “{what}”} enable {Permission to turn on in “{what}”} other {Permission to change “{what}”}}", "manage": "{action, select, add {Permission to add a connector, skill or automation} remove {Permission to remove an item} enable {Permission to turn an item on} other {Permission to change a setting}}" }
     },
     "pins": {
       "go": "Pinned message: {snippet}",

@@ -80,6 +80,12 @@ All notable changes to Capka are documented here. Format follows
 - A person's "show thinking" switch set to the same value as the admin default follows that default again (`user.show_reasoning` returns to null).
 
 ### Fixed
+- Back to a main or project conversation, or reloading it, returns to the message being read instead of the end.
+- Opening a file beside the conversation keeps the conversation at least 560px wide (narrower windows open the file full-window), and browser Back closes the file instead of leaving the conversation.
+- A failed branch's outcome on `/branches` is the transcript's own localized, role-aware sentence (by error category), wrapping in full, instead of the stored English error cut off.
+- The nav's channel lines and the branch outcomes show a reply as the web draws it: the words after its last step, without tables, code or the quick-replies line.
+- A conversation header waiting on a settings-change approval names the setting ("Permission to change …") instead of only "Waiting for your approval".
+- On a phone, `/branches` labels its channel pill "All channels"; the mark-all-reviewed toast fits one line.
 - A question card that ends a long turn scrolls its buttons into view instead of leaving them under the composer.
 - Settings › Automations shows an automation's run condition ("only when: …") and today's daily-limit skips again.
 - Telegram's plain-text fallback splits a long reply at paragraph breaks instead of every 4000 characters mid-word.

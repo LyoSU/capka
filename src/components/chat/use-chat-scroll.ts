@@ -135,8 +135,8 @@ interface Options {
  * Only a position away from the end is kept — at the end, the end is where it
  * reopens. Bounded to the 30 most recent. Folded into the tab's sessionStorage as
  * the page goes — only the chats this page touched, so a page opened by a typed
- * address keeps the others' — and taken back only by a Back/Forward that reloaded
- * the document, so a reload still opens fresh.
+ * address keeps the others' — and taken back by a Back/Forward or a reload of the
+ * document (as the browser keeps a page's own scroll), never by a typed address.
  */
 const READING_KEY = "capka.reading";
 const POSITIONS_MAX = 30;
@@ -146,7 +146,7 @@ const POSITIONS_MAX = 30;
 type Reading = { id: string; offset: number; top?: boolean };
 const keptReading = (): [string, Reading][] => { try { return JSON.parse(sessionStorage.getItem(READING_KEY) ?? "[]"); } catch { return []; } };
 const positions = new Map<string, Reading>(
-  typeof window !== "undefined" && (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "back_forward"
+  typeof window !== "undefined" && /^(back_forward|reload)$/.test((performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type ?? "")
     ? keptReading() : [],
 );
 const touchedReading = new Set<string>();

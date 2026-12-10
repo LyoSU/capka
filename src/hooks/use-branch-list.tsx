@@ -44,6 +44,8 @@ export type BranchItem = {
   stopped?: boolean;
   // A main's rows only (`channels`): the start of its last reply, Markdown and all.
   lastReply?: string | null;
+  // A failed branch's error category (errors.llm.<key>), localized client-side; never the stored English sentence.
+  lastErrorCategory?: string | null;
 };
 
 /** The state a row shows, read from `running`/`attention`, which SSE flips in place

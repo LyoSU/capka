@@ -10,6 +10,8 @@ import { branchState, useBranchList, type BranchItem } from "@/hooks/use-branch-
 import { useSidebar } from "@/components/ui/sidebar";
 import { useLongPress } from "@/hooks/use-long-press";
 import { haptic } from "@/lib/haptics";
+import { useIsAdmin } from "@/hooks/use-is-admin";
+import { LLM_ERROR_CATEGORIES, type LLMErrorCategory } from "@/lib/errors/friendly";
 import { cn } from "@/lib/utils";
 import { ChatContextMenu } from "@/components/chat/chat-context-menu";
 import { Row, RowText } from "@/components/ui/row";
@@ -56,6 +58,9 @@ function BranchRow({ chat, variant, showProject, grouped, onUpdate }: { chat: Br
   const tn = useTranslations("nav");
   const tc = useTranslations("chat");
   const status = useStatusLine();
+  const tErr = useTranslations("errors.llm");
+  const tErrAdmin = useTranslations("errors.llmAdmin");
+  const isAdmin = useIsAdmin();
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   // The click the finger-lift fires after a long-press is swallowed, so the row
@@ -68,7 +73,12 @@ function BranchRow({ chat, variant, showProject, grouped, onUpdate }: { chat: Br
   });
   const group = listGroup(chat);
   const tone = LIST_TONE[group];
-  const outcome = branchOutcome(chat);
+  // A failure in the transcript's own words (message.tsx's ErrorNotice), by role.
+  const outcome = branchOutcome(chat, (c) => {
+    const key = (LLM_ERROR_CATEGORIES as readonly string[]).includes(c) ? (c as LLMErrorCategory) : "unknown";
+    return isAdmin && tErrAdmin.has(key) ? tErrAdmin(key) : tErr(key);
+  });
+  const failed = group === "failed";
   const page = variant === "page";
 
   return (
@@ -132,8 +142,18 @@ function BranchRow({ chat, variant, showProject, grouped, onUpdate }: { chat: Br
             // two branches of one title still tell apart.
             // A finished branch's outcome follows on the same line, truncated after the
             // time, so two of one title tell apart and the row keeps its height.
+            // A failure's reason is a whole sentence the person needs to read: it goes
+            // on its own line under the status and wraps, the row growing past 64px.
             sub={
-              outcome ? (
+              outcome && failed ? (
+                <>
+                  <span className="block whitespace-normal">
+                    {status(chat, grouped)}
+                    {page && showProject && chat.projectName && <span className="sm:hidden"> · {chat.projectName}</span>}
+                  </span>
+                  <span className="block whitespace-normal">{outcome}</span>
+                </>
+              ) : outcome ? (
                 <span className="flex min-w-0">
                   <span className="shrink-0">
                     {status(chat, grouped)}

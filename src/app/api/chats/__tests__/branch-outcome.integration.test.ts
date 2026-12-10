@@ -11,7 +11,7 @@ vi.mock("@/lib/auth", async (importOriginal) => {
   return { ...actual, requireSession, requireRole };
 });
 
-type Row = { id: string; unread: boolean; lastReply?: string | null };
+type Row = { id: string; unread: boolean; lastReply?: string | null; lastErrorCategory?: string | null };
 
 run("branch outcome line and mark-all-read", () => {
   const q = async (sql: string, args: unknown[] = []) => (await import("@/lib/db")).pool.query(sql, args);
@@ -43,16 +43,36 @@ run("branch outcome line and mark-all-read", () => {
     return POST(new Request("http://x/api/chats/read", { method: "POST", body: JSON.stringify(body) }));
   };
 
-  it("a branch carries its last non-empty reply; a failed one its stored reason", async () => {
+  it("a branch carries its last non-empty reply; a failed one its category, never the stored sentence", async () => {
     await chat("o-done");
     await msg("o-done-1", "o-done", "Перша", null, 30);
     await msg("o-done-2", "o-done", "Друга відповідь", null, 20);
     await msg("o-done-3", "o-done", "", null, 10);
     await chat("o-fail");
-    await msg("o-fail-1", "o-fail", "частково", { status: "failed", error: "Модель не відповіла." }, 5);
+    await msg("o-fail-1", "o-fail", "частково", { status: "failed", error: "The AI model stopped responding.", errorCategory: "provider_unresponsive" }, 5);
+    await chat("o-old");
+    await msg("o-old-1", "o-old", "", { status: "failed", error: "Something went wrong." }, 5);
     const rows = await list();
     expect(rows.find((r) => r.id === "o-done")?.lastReply).toBe("Друга відповідь");
-    expect(rows.find((r) => r.id === "o-fail")?.lastReply).toBe("Модель не відповіла.");
+    const failed = rows.find((r) => r.id === "o-fail");
+    expect(failed?.lastReply).toBeNull();
+    expect(failed?.lastErrorCategory).toBe("provider_unresponsive");
+    expect(JSON.stringify(rows)).not.toContain("stopped responding");
+    expect(rows.find((r) => r.id === "o-old")?.lastErrorCategory).toBe("unknown");
+  });
+
+  it("the outcome is the reply as drawn: after the last step, tables skipped", async () => {
+    await chat("o-steps");
+    await msg("o-steps-1", "o-steps", "Передаю це окремій гілці.\n\n| Канал | Виручка |\n|---|---|\n| Сайт | 1 |\n\nГотово: сайт попереду.", {
+      status: "completed",
+      parts: [
+        { type: "text", text: "Передаю це окремій гілці." },
+        { type: "tool-call", id: "c1", name: "start_branch", input: { big: "x".repeat(100000) } },
+        { type: "tool-result", id: "c1", name: "start_branch", output: "ok" },
+        { type: "text", text: "| Канал | Виручка |\n|---|---|\n| Сайт | 1 |\n\nГотово: сайт попереду.\n\n<replies>Так|Ні</replies>" },
+      ],
+    }, 5);
+    expect((await list()).find((r) => r.id === "o-steps")?.lastReply).toBe("Готово: сайт попереду.");
   });
 
   it("a main keeps its nav line only with mains=all", async () => {

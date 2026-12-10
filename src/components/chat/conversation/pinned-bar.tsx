@@ -81,7 +81,9 @@ export function PinnedBar({ pins, onJump, onUnpin }: { pins: Pin[]; onJump: (id:
   const label = pin.text || t(pin.kind ?? "message");
   const many = pins.length > 1;
   return (
-    <div className="glass pointer-events-auto mx-auto flex h-control w-full min-w-0 max-w-3xl items-center rounded-full lg:max-w-4xl">
+    // The transcript's text column, not its box: as wide as the bubbles and the composer
+    // (the column less the rows' own padding, which the header layer's is not).
+    <div className="glass pointer-events-auto mx-auto flex h-control w-[calc(100%-0.5rem)] min-w-0 max-w-[calc(var(--container-3xl)-2rem)] items-center rounded-full md:w-full md:max-w-[calc(var(--container-3xl)-3rem)] lg:max-w-[calc(var(--container-4xl)-3rem)]">
       <button
         type="button"
         className="press flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-full pl-4 pr-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"

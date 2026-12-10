@@ -26,12 +26,13 @@ export function convState(last: Last, running: boolean): ConvState {
 /** What a waiting card asks for: an ask's question, a connector call as what it would
  *  do in which app (the approval card's own "wants to send this through «app»"), or a
  *  skill's name. */
-export type ConvNeed = { ask: string } | { verb: Verb; app: string } | { skill: string };
+export type ConvNeed = { ask: string } | { verb: Verb; app: string } | { skill: string } | { manage: { action: string; target: string } };
 
 /**
  * What the waiting card asks for, in the card's own words, so the header can say it
- * without a scroll. Null when the card has no words of its own to lend (a settings
- * change, whose title is fetched).
+ * without a scroll. A settings change (`manage`) lends its action and the setting or
+ * collection it touches, from the call's own input: the card's title is fetched, the
+ * header does not wait for it. Null when the card has nothing to lend.
  */
 export function convNeed(last: Last): ConvNeed | null {
   if (last?.role !== "assistant") return null;
@@ -39,8 +40,11 @@ export function convNeed(last: Last): ConvNeed | null {
   if (approval) {
     const app = /^mcp__(.+?)__/.exec(approval.toolName ?? "")?.[1];
     if (app) return { verb: toolVerb(approval.toolName!), app };
-    const name = (approval.input as { name?: unknown } | undefined)?.name;
-    return approval.toolName === "skill" && typeof name === "string" ? { skill: name } : null;
+    const input = approval.input as { name?: unknown; action?: unknown; target?: unknown } | undefined;
+    if (approval.toolName === "manage" && typeof input?.action === "string" && typeof input.target === "string") {
+      return { manage: { action: input.action, target: input.target } };
+    }
+    return approval.toolName === "skill" && typeof input?.name === "string" ? { skill: input.name } : null;
   }
   const form = last.parts.find(waitingAsk)?.askForm as { title?: string; fields?: { label?: string }[] } | undefined;
   const ask = form?.fields?.[0]?.label?.trim() || form?.title?.trim();

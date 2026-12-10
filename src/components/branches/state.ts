@@ -54,11 +54,14 @@ export const LIST_TONE: Record<ListGroup, (typeof GROUP_TONE)[BranchGroup]> = {
   seen: { state: "done", key: "seen", text: "text-muted-foreground", surface: "bg-fill" },
 };
 
-/** A finished branch's outcome, one plain line under its title: the start of its last
- *  reply as drawn (no quick-replies line, no Markdown), or a failed one's stored reason
- *  (the server sends that in `lastReply`). Nothing while it works or waits: the status
- *  says that. */
-export function branchOutcome(chat: BranchItem): string {
-  if (!chat.lastReply || !["ready", "seen", "failed", "stopped"].includes(listGroup(chat))) return "";
+/** A finished branch's outcome under its title: the start of its last reply as drawn
+ *  (no quick-replies line, no Markdown), or for a failed one why, in the reader's
+ *  language: the server sends only the error's category (`lastErrorCategory`), which
+ *  `failure` words as the transcript's own notice does. Nothing while it works or
+ *  waits: the status says that. */
+export function branchOutcome(chat: BranchItem, failure: (category: string) => string): string {
+  const group = listGroup(chat);
+  if (group === "failed") return chat.lastErrorCategory ? failure(chat.lastErrorCategory) : "";
+  if (!chat.lastReply || !["ready", "seen", "stopped"].includes(group)) return "";
   return plainSnippet(withoutReplies(chat.lastReply));
 }

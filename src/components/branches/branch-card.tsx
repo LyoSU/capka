@@ -31,7 +31,10 @@ const REPORTED = { done: GROUP_TONE.done, failed: GROUP_TONE.failed };
  * its state, rather than painting plain and then popping a colour. Gone (deleted) only when the open main's own list of
  * branches, read after the line appeared, does not hold it.
  */
-export function BranchCard({ branchId, title, live, state }: { branchId?: string; title: string; live?: boolean; state?: "done" | "failed" }) {
+export function BranchCard({ branchId, title, live, state, fromOwn }: { branchId?: string; title: string; live?: boolean; state?: "done" | "failed";
+  /** The first thing in a reply, right under the person's message that started it: the
+   *  line hangs from THAT bubble — on its side, the connector leaving its bottom edge. */
+  fromOwn?: boolean }) {
   const t = useTranslations("branches");
   const tc = useTranslations("chat.tool");
   const list = useBranchListIfAny();
@@ -65,7 +68,24 @@ export function BranchCard({ branchId, title, live, state }: { branchId?: string
   // state (which keeps at least 6rem and is the one part that changes), so a step
   // arriving or the branch finishing never re-wraps the name: the height holds from
   // working to done. 12px above and below a 20px line keep the whole line a 44px target.
-  const body = (
+  const body = fromOwn ? (
+    <>
+      <span className={cn("grid size-5 place-items-center", tone?.text)}>
+        {tone ? <StateGlyph state={tone.state} className="size-3.5" /> : <Rows2 aria-hidden className="size-3.5 opacity-70" />}
+      </span>
+      <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{name}</span>
+      {/* The state's room (kept at 6rem, see above) is run through by the connector's
+          own stroke, so a short state leaves a line, not a hole, before the bubble. */}
+      <span data-status="" className="flex h-5 min-w-0 items-center gap-1.5 text-muted-foreground" title={status ?? undefined}>
+        <span className="min-w-0 truncate">{status ? `· ${status}` : "\u00a0"}</span>
+        <span aria-hidden className="h-0 min-w-2 flex-1 border-t-[1.5px] border-muted-foreground/35" />
+      </span>
+      <svg aria-hidden viewBox="0 0 16 30" className="absolute top-[-8px] right-4 h-7.5 w-4 overflow-visible text-muted-foreground/35" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
+        {/* Down from the bottom edge of the person's bubble, then into the line at its first line's middle. */}
+        <path d="M15 0V22Q15 30 7 30H-1" />
+      </svg>
+    </>
+  ) : (
     <>
       <svg aria-hidden viewBox="0 0 12 28" className="absolute top-[-6px] left-1 h-7 w-3 overflow-visible text-muted-foreground/35" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
         {/* Down from the reply above, then into the mark at the first line's middle (22px). */}
@@ -78,7 +98,9 @@ export function BranchCard({ branchId, title, live, state }: { branchId?: string
       <span data-status="" className="min-w-0 truncate text-muted-foreground" title={status ?? undefined}>{status ? `· ${status}` : "\u00a0"}</span>
     </>
   );
-  const shape = cn("relative my-0.5 grid max-w-full grid-cols-[auto_minmax(0,max-content)_minmax(6rem,1fr)] items-start gap-x-1.5 py-3 pl-5 text-meta transition-opacity duration-200", list && !list.loaded && !tone && "opacity-0");
+  // Under the person's bubble: 6px nearer it than a line under a reply, against its
+  // right edge, the connector's room on that side.
+  const shape = cn("relative grid max-w-full grid-cols-[auto_minmax(0,max-content)_minmax(6rem,1fr)] items-start gap-x-1.5 py-3 text-meta transition-opacity duration-200", fromOwn ? "-mt-1 mb-0.5 ml-auto pr-9" : "my-0.5 pl-5", list && !list.loaded && !tone && "opacity-0");
   if (!linked) return <p className={cn(shape, "text-muted-foreground")}>{body}</p>;
   return (
     <Link href={`/chat/${branchId}`} className={cn(shape, "w-fit rounded-chip outline-hidden hover:[&>span:nth-of-type(2)]:underline active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring", cancelled ? "text-muted-foreground" : "text-foreground")}>
