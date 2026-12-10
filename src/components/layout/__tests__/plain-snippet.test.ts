@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plainSnippet } from "../command-palette";
+import { plainSnippet } from "@/lib/plain-snippet";
 
 describe("plainSnippet", () => {
   it("drops Markdown marks and keeps the words", () => {

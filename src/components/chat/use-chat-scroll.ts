@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { planScroll, pinTarget, easeStep, type ScrollOwner, type ScrollSnapshot } from "@/lib/chat/scroll-plan";
+import { planScroll, pinTarget, easeStep, mergeReading, type ScrollOwner, type ScrollSnapshot } from "@/lib/chat/scroll-plan";
 import { publishedKeyboardInset } from "@/hooks/use-keyboard-inset";
 
 export type { ScrollOwner };
@@ -131,18 +131,27 @@ interface Options {
  * Where the person was reading each conversation, so switching away and back within
  * the session returns them there: the message on the reading line and its offset.
  * Only a position away from the end is kept — at the end, the end is where it
- * reopens. Bounded to the 50 most recent. Left in the tab's sessionStorage as the
- * page goes, and taken back only by a Back/Forward that reloaded the document, so a
- * reload still opens fresh.
+ * reopens. Bounded to the 30 most recent. Folded into the tab's sessionStorage as
+ * the page goes — only the chats this page touched, so a page opened by a typed
+ * address keeps the others' — and taken back only by a Back/Forward that reloaded
+ * the document, so a reload still opens fresh.
  */
 const READING_KEY = "capka.reading";
-const positions = new Map<string, { id: string; offset: number }>(
+const POSITIONS_MAX = 30;
+/** `top`: the reader was at the very top. Kept as that, not as an offset — the
+ *  offset of the first row moves as the page is torn down (measured on a phone: 8px),
+ *  and at the top nothing can scroll to hold it, so it would reopen a little down. */
+type Reading = { id: string; offset: number; top?: boolean };
+const keptReading = (): [string, Reading][] => { try { return JSON.parse(sessionStorage.getItem(READING_KEY) ?? "[]"); } catch { return []; } };
+const positions = new Map<string, Reading>(
   typeof window !== "undefined" && (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "back_forward"
-    ? (() => { try { return JSON.parse(sessionStorage.getItem(READING_KEY) ?? "[]"); } catch { return []; } })()
-    : [],
+    ? keptReading() : [],
 );
+const touchedReading = new Set<string>();
 if (typeof window !== "undefined") {
-  addEventListener("pagehide", () => { try { sessionStorage.setItem(READING_KEY, JSON.stringify([...positions])); } catch { /* not kept */ } });
+  addEventListener("pagehide", () => {
+    try { sessionStorage.setItem(READING_KEY, JSON.stringify(mergeReading(keptReading(), positions, touchedReading, POSITIONS_MAX))); } catch { /* not kept */ }
+  });
 }
 
 /** Where an anchor sits in the layout, without its own transform. A text block
@@ -153,7 +162,6 @@ function layoutTop(a: Element) {
   const t = getComputedStyle(a).transform;
   return a.getBoundingClientRect().top - (t && t !== "none" ? new DOMMatrixReadOnly(t).m42 : 0);
 }
-const POSITIONS_MAX = 50;
 
 /**
  * The "new since you were away" line, once per reply per session. History
@@ -588,8 +596,9 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
     if (s.current.settled && key) {
       const row = s.current.anchorEl?.closest<HTMLElement>("[data-msg-id]");
       positions.delete(key);
+      touchedReading.add(key);
       if (plan.owner === "reader" && !plan.endVisible && row?.dataset.msgId) {
-        positions.set(key, { id: row.dataset.msgId, offset: row.getBoundingClientRect().top - m.top });
+        positions.set(key, { id: row.dataset.msgId, offset: row.getBoundingClientRect().top - m.top, top: m.el.scrollTop <= 0 || undefined });
         if (positions.size > POSITIONS_MAX) positions.delete(positions.keys().next().value!);
       }
     }
@@ -913,13 +922,13 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
       // Otherwise the first message new since they last read it, on the reading line,
       // and failing that wherever they left it this session.
       const st = s.current;
-      const want = st.streaming || st.needsYou ? undefined
+      const want: { id: string; offset: number | null; top?: boolean } | undefined = st.streaming || st.needsYou ? undefined
         : st.openAtId ? { id: st.openAtId, offset: null }
         : st.chatKey ? positions.get(st.chatKey) : undefined;
       const el = scrollRef.current;
       const row = want && el?.querySelector<HTMLElement>(`[data-msg-id="${CSS.escape(want.id)}"]`);
       const at = row ? measure() : null;
-      const top = row && at ? at.el.scrollTop + row.getBoundingClientRect().top - at.top - (want.offset ?? at.snap.line) : null;
+      const top = row && at ? (want.top ? 0 : at.el.scrollTop + row.getBoundingClientRect().top - at.top - (want.offset ?? at.snap.line)) : null;
       // A place the transcript cannot scroll to is the end — opened as the end, so it
       // keeps being the end as the footer's room and late content arrive.
       if (at && top != null && top < at.snap.scrollMax - 1) {

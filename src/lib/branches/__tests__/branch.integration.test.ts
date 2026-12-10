@@ -219,6 +219,22 @@ run("branches started by the main conversation's agent", () => {
       expect(await reports(M)).toHaveLength(0);
     });
 
+    it("a brief the person stopped reports with the reply to their next message, once", async () => {
+      await answeredBranch("brt-b8", M);
+      await pool.query(`UPDATE tasks SET status = 'cancelled' WHERE id = 'brt-b8-t'`); // stopped: no report
+      await pool.query(`UPDATE messages SET metadata = '{"status":"cancelled"}' WHERE id = 'brt-b8-a'`);
+      const next = async (n: number) => {
+        await pool.query(`INSERT INTO messages (id, chat_id, parent_id, role, content, platform) VALUES ($1,'brt-b8',$2,'user','go on','web')`, [`brt-b8-u${n}`, n === 1 ? "brt-b8-a" : `brt-b8-a${n - 1}`]);
+        await pool.query(`INSERT INTO messages (id, chat_id, parent_id, role, content, metadata) VALUES ($1,'brt-b8',$2,'assistant','','{"status":"running"}')`, [`brt-b8-a${n}`, `brt-b8-u${n}`]);
+        await pool.query(`INSERT INTO tasks (id, chat_id, user_id, status, worker_id, lease_expires_at) VALUES ($1,'brt-b8',$2,'running','w',now() + interval '5 minutes')`, [`brt-b8-t${n}`, U]);
+        return commitTurnOutcome({ taskId: `brt-b8-t${n}`, workerId: "w", status: "completed", message: { id: `brt-b8-a${n}`, content: "Done.", metadata: { status: "completed" } }, report: { state: "done", summary: "Done.", chain: 0 } });
+      };
+      expect(await next(1)).toBe(true);
+      expect((await reports(M)).map((r) => [r.job_id, r.result.state])).toEqual([["brt-b8", "done"]]);
+      expect(await next(2)).toBe(true);
+      expect(await reports(M)).toHaveLength(1);
+    });
+
     it("does not report to a project main that was retired with its project", async () => {
       await answeredBranch("brt-b5", PM, { projectId: P });
       await retireProjectMain(P);

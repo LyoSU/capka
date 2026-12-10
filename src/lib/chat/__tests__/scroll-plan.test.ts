@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { planScroll, spacerHeight, atRest, endVisible, easeStep, type ScrollSnapshot } from "../scroll-plan";
+import { planScroll, spacerHeight, atRest, endVisible, easeStep, mergeReading, type ScrollSnapshot } from "../scroll-plan";
 
 /**
  * The transcript's scroll decisions, case by case.
@@ -433,5 +433,23 @@ describe("reopening at the very top", () => {
 
   it("a reopened position below the top is held while assembling, too", () => {
     expect(planScroll(snap({ ...back, scrollTop: 300, restoring: true })).target).toBe(536);
+  });
+});
+
+describe("mergeReading — reading positions kept across documents in one tab", () => {
+  it("a page that never loaded the kept positions leaves the others' alone", () => {
+    // A was read mid-way; B was opened by a typed address (nothing loaded) and read at its end.
+    expect(mergeReading([["A", 1]], new Map(), ["B"], 30)).toEqual([["A", 1]]);
+  });
+  it("replaces or drops only what this page touched, most recent last", () => {
+    expect(mergeReading([["A", 1], ["B", 2]], new Map([["A", 9]]), ["A"], 30)).toEqual([["B", 2], ["A", 9]]);
+    expect(mergeReading([["A", 1], ["B", 2]], new Map(), ["A"], 30)).toEqual([["B", 2]]);
+  });
+  it("is bounded, dropping the oldest", () => {
+    const kept = Array.from({ length: 30 }, (_, i): [string, number] => [`c${i}`, i]);
+    const out = mergeReading(kept, new Map([["new", 1]]), ["new"], 30);
+    expect(out).toHaveLength(30);
+    expect(out[0][0]).toBe("c1");
+    expect(out.at(-1)).toEqual(["new", 1]);
   });
 });

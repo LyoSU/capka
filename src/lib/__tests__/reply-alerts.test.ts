@@ -226,6 +226,24 @@ describe("what triggers", () => {
   });
 });
 
+describe("the title", () => {
+  const s = { home: "Головна", untitled: "Гілка без назви", fallback: "Capka" };
+  it("main: Home; project channel: the project; branch: its own title", () => {
+    expect(mod.alertTitle({ kind: "main", title: "Розмова", projectId: null }, s)).toBe("Головна");
+    expect(mod.alertTitle({ kind: "main", title: "Розмова", projectId: "p1", projectName: "Продажі" }, s)).toBe("Продажі");
+    expect(mod.alertTitle({ kind: "branch", title: "Звіт за квартал", projectId: "p1", projectName: "Продажі" }, s)).toBe("Звіт за квартал");
+    expect(mod.alertTitle({ kind: "branch", title: null, projectId: null }, s)).toBe("Гілка без назви");
+  });
+  it("unread: the app's name, never a wrong channel", () => {
+    expect(mod.alertTitle(null, s)).toBe("Capka");
+    expect(mod.alertTitle({ kind: "main", title: null, projectId: "p1", projectName: null }, s)).toBe("Capka");
+  });
+  it("an async title is awaited", async () => {
+    await mod.createReplyAlerts(() => ({ ...ctx()(), title: async () => "Продажі" })).handle(finish("completed"));
+    expect(FakeNotification.shown[0].title).toBe("Продажі");
+  });
+});
+
 describe("one tab announces", () => {
   async function twoTabs() {
     current = "A";

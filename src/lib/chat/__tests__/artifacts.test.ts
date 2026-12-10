@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   extractWorkspacePaths,
+  replyFiles,
   workspaceRelFromHref,
   freshWorkspacePathRe,
   SAFE_WORKSPACE_PATH_RE,
@@ -105,5 +106,23 @@ describe("workspaceRelFromHref", () => {
 
   it("rejects malformed percent-encoding rather than guessing", () => {
     expect(workspaceRelFromHref("/workspace/50%.pdf")).toBeNull();
+  });
+});
+
+describe("replyFiles — one list, card and count alike", () => {
+  it("named files in the reply's order, then the rest of the turn's files in the order made", () => {
+    // touchedFiles is newest first; a Haiku turn named 2 of its 6 files.
+    const text = "Готово: `/workspace/c6.csv` і `/workspace/c1.csv`.";
+    expect(replyFiles(text, ["c5.csv", "c4.csv", "c3.csv", "c2.csv"])).toEqual(["c6.csv", "c1.csv", "c2.csv", "c3.csv", "c4.csv", "c5.csv"]);
+  });
+
+  it("a file both named and touched is listed once, where the reply named it", () => {
+    expect(replyFiles("see /workspace/a.md", ["b.md", "a.md"])).toEqual(["a.md", "b.md"]);
+  });
+
+  it("live (nothing touched known yet) the list is what the text names, and only grows", () => {
+    const live = replyFiles("/workspace/a.md and /workspace/b.md");
+    const done = replyFiles("/workspace/a.md and /workspace/b.md", ["c.md"]);
+    expect(done.slice(0, live.length)).toEqual(live);
   });
 });

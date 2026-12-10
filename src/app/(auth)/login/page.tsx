@@ -15,7 +15,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <AuthShell
       title={t("login.title")}
-      description={t("login.description")}
       footer={
         options.emailSignup && (
           <>

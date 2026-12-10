@@ -7,7 +7,7 @@ import { type FileRef } from "@/lib/constants";
 import type { ReplyTo } from "@/lib/chat/contracts";
 import type { TaskEvent } from "@/lib/tasks/events";
 import { mergePendingMessages, pendingStillUnknown } from "@/lib/chat/optimistic";
-import { classifyStreamEvent } from "@/lib/chat/stream-reconcile";
+import { classifyStreamEvent, snapshotBehind } from "@/lib/chat/stream-reconcile";
 import { createStreamRecovery } from "@/lib/chat/stream-recovery";
 import { createDeltaPacer } from "@/lib/chat/delta-pacer";
 import { subscribeEvents } from "@/lib/event-stream";
@@ -269,6 +269,14 @@ export function useBackgroundChat({
         return r.json();
       })
       .then((history: Message[]) => {
+        // A running reply this tab has drawn PAST the snapshot keeps its drawn parts and
+        // its cursor: drawn words never go back. Decided here, not in the updater, which
+        // may run after the cursor below has moved.
+        const ahead = new Set(history.filter((m) => {
+          const meta = m.metadata as { taskStatus?: string; streamSeq?: number } | undefined;
+          return meta?.taskStatus === "running" && snapshotBehind(appliedSeqRef.current.get(m.id), meta.streamSeq)
+            && msgRef.current.some((d) => d.id === m.id);
+        }).map((m) => m.id));
         if (history.length > 0) {
           // The server now owns any pending message it returns — stop preserving
           // those, then keep re-appending the ones still mid-flight so a queued
@@ -279,7 +287,7 @@ export function useBackgroundChat({
           // The first load usually answers exactly what the page already drew;
           // keep that array then, rather than re-render every message for nothing.
           setMessages((prev) => {
-            const frozen = history.map((m) => holdStopped(stoppedRef.current.messages, prev, m));
+            const frozen = history.map((m) => holdStopped(stoppedRef.current.messages, prev, ahead.has(m.id) ? { ...m, parts: prev.find((d) => d.id === m.id)?.parts ?? m.parts } : m));
             const next = mergePendingMessages(spliceTail(prev, frozen), pendingRef.current);
             return preload && prev === preload.messages && JSON.stringify(next) === (preload.json ??= JSON.stringify(prev)) ? prev : next;
           });
@@ -314,7 +322,7 @@ export function useBackgroundChat({
           }
           // Seed the applied-seq from the snapshot we just loaded so resumed
           // deltas reconcile against it (this IS the gap-closing step on resume).
-          appliedSeqRef.current.set(running.id, meta?.streamSeq ?? 0);
+          if (!ahead.has(running.id)) appliedSeqRef.current.set(running.id, meta?.streamSeq ?? 0);
         }
         // No cleanup needed for finished turns: message ids are unique per reply,
         // so a stale cursor can never gate a future stream, and task:finish
@@ -824,7 +832,10 @@ export function useBackgroundChat({
         // never applied, so the events after it read as gapped and buffer
         // themselves until a snapshot covers the hole. (Big tool results are
         // already capped server-side, so this is a rare safety net.)
+        // Both recovery paths flush the pacer first: what it holds is already counted
+        // in the cursor, so the reload's snapshot is compared with what is DRAWN.
         if ((data as { _truncated?: boolean })._truncated) {
+          pacer.flush();
           recovery.reconcile((data as { messageId?: string }).messageId ?? "");
           return;
         }
@@ -840,7 +851,7 @@ export function useBackgroundChat({
           if (action === "ignore") return;
           // Past a gap: hold the event instead of dropping it, so the reload's
           // snapshot can be topped up with everything it doesn't cover.
-          if (action === "reconcile") { recovery.hold(data as GapEvent); return; }
+          if (action === "reconcile") { pacer.flush(); recovery.hold(data as GapEvent); return; }
           // action === "apply": advance the cursor, then run the handler below.
           // (The cursor advances at receive time even for buffered deltas —
           // classification is about arrival order, not paint time.)

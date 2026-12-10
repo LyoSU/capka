@@ -2,15 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronRight, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { previewKind } from "@/lib/file-kinds";
-import { extractWorkspacePaths, splitTouchedByMention } from "@/lib/chat/artifacts";
+import { replyFiles } from "@/lib/chat/artifacts";
 import { editKey, type EditStat } from "@/lib/chat/edit-stats";
-import { useDisclosureAnchor } from "@/components/chat/use-chat-scroll";
 import { ArtifactCard, FilesCard } from "@/components/chat/artifact-card";
-import { SandboxFileTile } from "./file-thumbs";
 import { probeFile, type PreviewFile } from "./file-status";
 
 const nameOf = (p: string) => p.split("/").pop() || p;
@@ -29,49 +26,19 @@ function EditStatMeta({ stat }: { stat?: EditStat }) {
   );
 }
 
-/** Tier two: everything the turn changed that its reply never mentioned, behind one
- *  quiet row — it answers "what else did it touch?", a question nobody asks on a good turn. */
-function AlsoChanged({ paths, chatId }: { paths: string[]; chatId: string }) {
-  const tw = useTranslations("chat.workspace");
-  const anchorDisclosure = useDisclosureAnchor();
-  const viewable = useMemo(() => viewableOf(paths, chatId), [paths, chatId]);
-  return (
-    <Collapsible defaultOpen={false} onOpenChange={(_, d) => anchorDisclosure(d)}>
-      <CollapsibleTrigger className="group/also mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-chip text-caption text-muted-foreground transition-micro hover:text-foreground pointer-coarse:min-h-control [&[data-panel-open]_.chevron]:rotate-90">
-        <ChevronRight className="chevron size-3.5 shrink-0 opacity-40 transition-transform group-hover/also:opacity-100" />
-        <span>{tw("alsoChanged", { count: paths.length })}</span>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <div className="mt-1.5 grid grid-cols-[repeat(auto-fill,minmax(min(148px,calc(50%-6px)),1fr))] gap-3">
-          {paths.map((p) => (
-            <SandboxFileTile key={p} file={{ path: p, name: nameOf(p), chatId }} viewable={viewable} className="w-full" />
-          ))}
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
 /**
- * The files a turn produced, in the two tiers `lib/chat/artifacts.ts` defines.
- *
- * Tier one is what the reply NAMES: one file is its own card (Components,
- * "Результат"); several are ONE compact card of names with "Ще N файлів" inside it and
- * the count under it (Dense, "Багато файлів"). A file the workspace no longer has keeps
- * its place as a calm "no longer available" line — a card silently vanishing left
- * "Here are the files:" pointing at nothing. Tier two (`touchedFiles` the reply never
- * named) folds behind one quiet row; when the reply names nothing at all it is promoted
- * to tier one, so a "Done!" whose script wrote the .xlsx still shows the file.
+ * The files a turn produced, as ONE list whose card and count agree: what the reply
+ * names, in its order (drawn as it is written), then everything else the turn created or
+ * changed, in the order it was made (`touchedFiles` is newest first). One file is its own
+ * card (Components, "Результат"); several are one compact card, four names and then
+ * "Ще N файлів" (Dense, "Багато файлів"). A file the workspace no longer has keeps its
+ * place as a calm "no longer available" line — a card silently vanishing left "Here are
+ * the files:" pointing at nothing. Live, `touchedFiles` is not known yet, so the list only
+ * grows when the turn ends.
  */
 export function ReplyFiles({ text, chatId, live, touched, stats }: { text: string; chatId: string; live?: boolean; touched?: string[]; stats?: Map<string, EditStat> }) {
   const tw = useTranslations("chat.workspace");
-  const { paths, folded } = useMemo(() => {
-    const named = extractWorkspacePaths(text);
-    const { mentioned, rest } = splitTouchedByMention(touched ?? [], text);
-    const tierOne = [...named, ...mentioned.filter((p) => !named.includes(p))];
-    if (tierOne.length === 0) return { paths: rest, folded: [] as string[] };
-    return { paths: tierOne, folded: rest };
-  }, [text, touched]);
+  const paths = useMemo(() => replyFiles(text, touched), [text, touched]);
   const viewable = useMemo(() => viewableOf(paths, chatId), [paths, chatId]);
   // Nothing to download once every file is gone (the rows ask the same shared probe).
   const [allGone, setAllGone] = useState(false);
@@ -120,7 +87,6 @@ export function ReplyFiles({ text, chatId, live, touched, stats }: { text: strin
           </div>
         </>
       )}
-      {folded.length > 0 && <AlsoChanged paths={folded} chatId={chatId} />}
     </div>
   );
 }

@@ -297,3 +297,20 @@ export function easeStep(remaining: number, dtMs: number, tauMs: number): number
   // eased back down to the end.
   return remaining * (1 - Math.exp(-Math.max(0, dtMs) / tauMs));
 }
+
+/**
+ * Fold one page's reading positions into what the tab already kept. Only the chats
+ * this page `touched` are replaced (or dropped, when it no longer holds one): a page
+ * that never loaded the kept positions — an address typed into the bar — must not
+ * wipe them, or Back to the chat before it opens at the end. Most recent last,
+ * bounded to `max`.
+ */
+export function mergeReading<T>(kept: [string, T][], mine: Map<string, T>, touched: Iterable<string>, max: number): [string, T][] {
+  const all = new Map(kept);
+  for (const k of touched) {
+    all.delete(k);
+    const p = mine.get(k);
+    if (p) all.set(k, p);
+  }
+  return [...all].slice(-max);
+}

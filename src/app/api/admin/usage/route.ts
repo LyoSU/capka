@@ -88,15 +88,13 @@ export const GET = apiHandler(async (req: Request) => {
   const am = alias(messages, "am");
   const um = alias(messages, "um");
   const turnStatus = sql<string>`${am.metadata}->>'status'`;
-  // A turn belongs to the shared or own-key view through its settled usage rows —
-  // otherwise the UI would divide scope-filtered spend by both scopes' turns and
-  // the turn KPIs would ignore the Shared/Own toggle entirely. A turn with no
-  // settled usage at all (failed before any provider call) is key-neutral and
-  // stays visible in both views: it matters for reliability, not for either bill.
-  const turnScope = sql`(
-    exists (select 1 from ${usage} u where u.task_id = ${am.metadata}->>'taskId' and u.pending = false and u.on_shared_key = ${scope === "shared"})
-    or not exists (select 1 from ${usage} u where u.task_id = ${am.metadata}->>'taskId' and u.pending = false)
-  )`;
+  // A turn belongs to the shared or own-key view through its settled usage rows, so
+  // the counts describe the same replies the money does. A turn with no settled
+  // usage (failed before any provider call, or a free model) is on neither bill: it
+  // used to be counted in BOTH views, so the shared view showed one person's own-key
+  // failures as the shared key's. Reliability across the instance is the attention
+  // block's job, which counts every turn.
+  const turnScope = sql`exists (select 1 from ${usage} u where u.task_id = ${am.metadata}->>'taskId' and u.pending = false and u.on_shared_key = ${scope === "shared"})`;
   const turnBase = and(
     eq(am.role, "assistant"),
     sql`${am.metadata}->>'status' in ('completed', 'failed', 'cancelled')`,

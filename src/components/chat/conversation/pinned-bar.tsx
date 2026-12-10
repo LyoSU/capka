@@ -15,6 +15,7 @@ import { PIN_LIMIT, pinSnippet, type Pin } from "@/lib/chat/pin-snippet";
  */
 export function usePins(chatId: string, order: string[]) {
   const t = useTranslations("conversation.pins");
+  const tHook = useTranslations("chat.hook");
   const [pins, setPins] = useState<Pin[] | null>(null);
   const key = order.join(",");
   // Read at the moment of a press, so the callback (handed to every row) stays the same.
@@ -36,7 +37,7 @@ export function usePins(chatId: string, order: string[]) {
       const rest = (cur ?? []).filter((p) => p.id !== m.id);
       if (!pinned) return rest;
       const at = (id: string) => orderRef.current.indexOf(id);
-      return [...rest, { id: m.id, ...pinSnippet(m.text, m.files) }].sort((a, b) => at(a.id) - at(b.id));
+      return [...rest, { id: m.id, ...pinSnippet(m.text, m.files, [tHook("processFiles")]) }].sort((a, b) => at(a.id) - at(b.id));
     });
     fetch(`/api/chats/${chatId}/pins`, {
       method: "PATCH",
@@ -52,7 +53,7 @@ export function usePins(chatId: string, order: string[]) {
         setPins(before);
         toast(e.message === "PIN_LIMIT" ? t("limit", { count: PIN_LIMIT }) : pinned ? t("pinFailed") : t("unpinFailed"));
       });
-  }, [chatId, t]);
+  }, [chatId, t, tHook]);
 
   return { pins, toggle };
 }

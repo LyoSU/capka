@@ -27,14 +27,13 @@ export function useJson<T>(url: string | null) {
   return { data: state.url === url ? state.data : undefined, reload, set: (data: T) => setState({ url, data }) };
 }
 
-/** Dollars in the reader's locale; sub-dollar amounts keep four places so small
- *  spend stays legible instead of rounding to $0.00. */
+/** Dollars in the reader's locale, two places everywhere, so a headline and the rows
+ *  under it agree; spend under a cent reads "< $0.01", never a $0.00 that says nothing
+ *  was spent. */
 export function useMoney() {
   const locale = useLocale();
-  return (n: number, precise = false) =>
-    new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: precise && n > 0 && n < 1 ? 4 : 2,
-    }).format(n || 0);
+  return (n: number) => {
+    const f = new Intl.NumberFormat(locale, { style: "currency", currency: "USD" });
+    return n > 0 && n < 0.01 ? `< ${f.format(0.01)}` : f.format(n || 0);
+  };
 }

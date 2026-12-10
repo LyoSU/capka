@@ -258,7 +258,7 @@ function Report() {
     a.type === "budget-overrun-projected"
       ? t("attn.budgetOverrun", { projected: money(a.projected), budget: money(a.budget) })
       : a.type === "member-near-budget"
-        ? t("attn.memberNearBudget", { name: a.name, used: money(a.used, true), cap: money(a.cap), pct: pct(a.pct) })
+        ? t("attn.memberNearBudget", { name: a.name, used: money(a.used), cap: money(a.cap), pct: pct(a.pct) })
         : a.type === "failure-spike"
           ? t("attn.failureSpike", { rate: pct(a.rate), prev: pct(a.prevRate), turns: a.turns })
           : t("attn.idleSeats", { count: a.count, names: a.names.join(", ") }),
@@ -269,7 +269,7 @@ function Report() {
   const share = (cost: number) => pct(total > 0 ? cost / total : 0);
   const line = (key: string, name: React.ReactNode, calls: number, cost: number) => ({
     key,
-    cells: [name, count(calls), share(cost), money(cost, true)],
+    cells: [name, count(calls), share(cost), money(cost)],
   });
   const table =
     dim === "recent"
@@ -283,7 +283,7 @@ function Report() {
                 {r.model}
               </span>,
               new Date(r.createdAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }),
-              money(r.cost, true),
+              money(r.cost),
             ],
           })),
         }
@@ -350,7 +350,7 @@ function Report() {
         <SettingRow
           title={t("costPerTurn")}
           hint={t("costPerTurnHint")}
-          control={<Value>{turns.completed ? money(total / turns.completed, true) : "—"}</Value>}
+          control={<Value>{turns.completed ? money(total / turns.completed) : "—"}</Value>}
         />
         <SettingRow
           title={t("totalTokens")}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classifyStreamEvent, planGapDrain } from "../stream-reconcile";
+import { classifyStreamEvent, planGapDrain, snapshotBehind } from "../stream-reconcile";
 
 describe("classifyStreamEvent", () => {
   it("applies an event from a legacy publisher that carries no seq", () => {
@@ -152,5 +152,21 @@ describe("resume reconciliation (runner streamSeq ⇄ client classify)", () => {
       { seq: 5, text: "e" },
     ]);
     expect(result).toBe("abcde");
+  });
+});
+
+describe("snapshotBehind — a reload never takes drawn words back", () => {
+  it("keeps the drawn reply when the snapshot predates what was applied", () => {
+    // #files: "Створюю файли зі звітом." drawn (seq 4), then a reload for a truncated
+    // tool-call payload returned the 1-5 s old snapshot "Створюю файли зі" (seq 2).
+    expect(snapshotBehind(4, 2)).toBe(true);
+    // A row saved before streamSeq existed counts as covering nothing.
+    expect(snapshotBehind(4, undefined)).toBe(true);
+  });
+
+  it("adopts a snapshot that covers everything applied, or a reply this tab is not streaming", () => {
+    expect(snapshotBehind(4, 4)).toBe(false);
+    expect(snapshotBehind(4, 9)).toBe(false);
+    expect(snapshotBehind(undefined, 2)).toBe(false);
   });
 });

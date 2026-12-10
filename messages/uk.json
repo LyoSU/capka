@@ -430,7 +430,6 @@
       "downloadAll": "Завантажити все",
       "archiveFallback": "Робоча тека",
       "archiveFiles": "файли",
-      "alsoChanged": "Також змінилось · {count}",
       "openFile": "Відкрити {name}",
       "openFileIn": "Відкрити {name} з папки «{folder}»",
       "notCreated": "Файл не створено",
@@ -855,7 +854,7 @@
     },
     "status": {
       "needsYou": "Чекає на вашу відповідь",
-      "failed": "Відповідь не вдалася",
+      "failed": "Не вдалося",
       "working": "Працюю над цим",
       "stopped": "Зупинено",
       "done": "Готово"
@@ -895,7 +894,6 @@
       "untitled": "Гілка без назви",
       "waiting": "{name} — чекає на вас",
       "failed": "{name} — не вдалося",
-      "stopped": "{name} — зупинено вами",
       "done": "{name} — готово"
     },
     "header": {
@@ -1091,8 +1089,8 @@
       "look": "Переглянути",
       "people": "Людей із доступом",
       "active": "Активних за 30 днів",
-      "answers": "Відповідей за 30 днів",
-      "spent": "Витрати за 30 днів",
+      "answers": "Відповідей на спільному ключі за 30 днів",
+      "spent": "Витрати спільного ключа за 30 днів",
       "ofBudget": "{spent} із {budget}",
       "sandbox": "Пісочниця",
       "running": "Працює",
@@ -1558,12 +1556,12 @@
         "automation": "Автоматизації"
       },
       "spend": "Витрати",
-      "completedTurns": "Завершені ходи",
+      "completedTurns": "Готові відповіді",
       "completedTurnsSub": "Не вдалися: {failed} ({rate})",
       "activeMembers": "Активні учасники",
       "ofWithAccess": "з {n} із доступом",
-      "costPerTurn": "Вартість / завершений хід",
-      "costPerTurnHint": "усі витрати ÷ завершені",
+      "costPerTurn": "Середня вартість відповіді",
+      "costPerTurnHint": "Усі витрати, поділені на кількість готових відповідей",
       "tab": {
         "overview": "Огляд",
         "models": "Моделі",
@@ -1590,8 +1588,8 @@
         "title": "Потребує уваги",
         "budgetOverrun": "За поточної динаміки місячні витрати прогнозуються на {projected} — понад бюджет {budget}.",
         "memberNearBudget": "{name}: використано {used} — {pct} місячного ліміту {cap}.",
-        "failureSpike": "Частка невдалих ходів зросла до {rate} (було {prev}) на {turns} ходах за період.",
-        "idleSeats": "{count, plural, one {# активний учасник без ходів понад два тижні} few {# активні учасники без ходів понад два тижні} many {# активних учасників без ходів понад два тижні} other {# активного учасника без ходів понад два тижні}}: {names}."
+        "failureSpike": "Не вдалося {rate} відповідей за період (було {prev}), усього відповідей: {turns}.",
+        "idleSeats": "{count, plural, one {# людина не користується Capka понад два тижні} few {# людини не користуються Capka понад два тижні} many {# людей не користуються Capka понад два тижні} other {# людини не користуються Capka понад два тижні}}: {names}."
       }
     },
     "skills": {
@@ -2467,8 +2465,7 @@
     "emailLabel": "Пошта",
     "passwordLabel": "Пароль",
     "login": {
-      "title": "Вхід",
-      "description": "Увійдіть у свій Capka",
+      "title": "Вхід до Capka",
       "submit": "Увійти",
       "submitting": "Входжу…",
       "invalidCredentials": "Неправильна пошта або пароль",

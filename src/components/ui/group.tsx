@@ -39,6 +39,10 @@ function Section({
   )
 }
 
+/** The id of the row title a control inside a SettingRow is named by (a Switch reads
+ *  it), so no control in a row is left without an accessible name. */
+const RowTitleId = React.createContext<string | undefined>(undefined)
+
 /** One paper card of rows separated by hairlines, inset 16px. */
 function Group({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("divide-y overflow-hidden rounded-card bg-card px-4 shadow-paper", className)} {...props} />
@@ -76,6 +80,7 @@ function SettingRow({
   children?: React.ReactNode
 }) {
   const { ref, highlighted } = useAnchorTarget(id)
+  const titleId = React.useId()
   return (
     <div
       id={id}
@@ -94,12 +99,12 @@ function SettingRow({
           {labelFor ? (
             <label htmlFor={labelFor} className={cn("block text-body", disabled && "opacity-60")}>{title}</label>
           ) : (
-            <p className={cn("text-body", disabled && "opacity-60")}>{title}</p>
+            <p id={titleId} className={cn("text-body", disabled && "opacity-60")}>{title}</p>
           )}
           {hint && <p className={cn("text-caption text-muted-foreground", disabled && "opacity-60")}>{hint}</p>}
           {warning && <p className="text-caption font-medium text-state-need">{warning}</p>}
         </div>
-        {control && <div className={cn("shrink-0", disabled && "opacity-60")}>{control}</div>}
+        {control && <div className={cn("shrink-0", disabled && "opacity-60")}><RowTitleId value={labelFor ? undefined : titleId}>{control}</RowTitleId></div>}
       </div>
       {children && <div className={cn("pb-4", disabled && "opacity-60")}>{children}</div>}
     </div>
@@ -144,4 +149,4 @@ function useAnchorTarget(id?: string) {
   return { ref, highlighted: on }
 }
 
-export { Section, Group, SettingRow, Value }
+export { Section, Group, SettingRow, Value, RowTitleId }

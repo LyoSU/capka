@@ -155,40 +155,11 @@ export function selectTouchedFiles(
     .map((e) => e.path);
 }
 
-/** Below this, a basename is too generic to be evidence: "a.c" appears in prose
- *  by accident, and a false promotion puts scratch files in the tier whose whole
- *  job is to contain only results. */
-const MIN_DISTINCTIVE_BASENAME = 5;
-
-/**
- * Split the turn's touched files by whether the reply mentions them at all.
- *
- * `extractWorkspacePaths` only sees a full `/workspace/…` path, which quietly
- * assumes a model disciplined enough to write one. Weaker models — and Capka lets
- * an admin point the product at whatever is cheap — say "saved it to report.xlsx"
- * or just "done". Matching on the BASENAME instead covers both: capable models
- * keep working exactly as before, and a bare mention now counts as naming the
- * file, so tier one stays the result and the scratch files stay folded.
- *
- * Without this, the weakest models fall all the way through to "the reply named
- * nothing", promoting every touched file — the undifferentiated list this design
- * exists to avoid, arriving precisely where the user is least equipped to read it.
- */
-export function splitTouchedByMention(
-  touched: string[],
-  text: string,
-): { mentioned: string[]; rest: string[] } {
-  // Case-insensitive: the filesystem is case-sensitive but a model retyping a
-  // name in a sentence is not, and this is a relevance hint, not an identity check.
-  const haystack = text.toLowerCase();
-  const mentioned: string[] = [];
-  const rest: string[] = [];
-  for (const path of touched) {
-    const base = (path.split("/").pop() || path).toLowerCase();
-    const named = base.length >= MIN_DISTINCTIVE_BASENAME && haystack.includes(base);
-    (named ? mentioned : rest).push(path);
-  }
-  return { mentioned, rest };
+/** The files a reply shows, card and count alike: what its text names, in the order
+ *  written (drawn live as it streams), then the rest of what the turn created or changed
+ *  (`touchedFiles`, known once it ends, newest first), in the order they were made. */
+export function replyFiles(text: string, touched: readonly string[] = []): string[] {
+  return [...new Set([...extractWorkspacePaths(text), ...[...touched].reverse()])];
 }
 
 /** The safe, decoded workspace-relative path for a `/workspace/…` href, or null

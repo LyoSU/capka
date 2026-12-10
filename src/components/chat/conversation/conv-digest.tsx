@@ -12,19 +12,20 @@ import { cn } from "@/lib/utils";
 type DigestRow = { c: BranchItem; g: ReturnType<typeof branchGroup> };
 
 /** The branches a main conversation's digest lists: those it started that wait for the
- *  person, or finished or stopped and have not been opened since — waiting first.
+ *  person, or finished and have not been opened since — waiting first. Not stopped
+ *  ones: stopping a branch means opening it, which marks it read.
  *  Read from the open main's own branch list (`started`). */
 export function useDigestRows(): DigestRow[] {
   return (useBranchListIfAny()?.started?.rows ?? [])
     .filter((c) => !c.archived)
     .map((c) => ({ c, g: branchGroup(c) }))
-    .filter(({ c, g }) => g === "needs_you" || (c.unread && (g === "done" || g === "failed" || g === "stopped")))
+    .filter(({ c, g }) => g === "needs_you" || (c.unread && (g === "done" || g === "failed")))
     .sort((a, b) => Number(b.g === "needs_you") - Number(a.g === "needs_you"))
     .slice(0, 4);
 }
 
 /** Where the digest goes: at the top of what arrived while the person was away — the
- *  first message from the moment the earliest unseen branch finished or stopped — and
+ *  first message from the moment the earliest unseen branch finished — and
  *  never below the person's last message, so it is read on arrival, not found under
  *  the composer. -1: nothing to show. */
 export function digestIndex(rows: DigestRow[], messages: { role: string; metadata?: unknown }[]): number {
@@ -54,7 +55,7 @@ export function ConvDigest({ rows }: { rows: DigestRow[] }) {
         <ul>
           {rows.map(({ c, g }) => {
             const need = g === "needs_you";
-            const state = need ? "need" : g === "failed" ? "err" : g === "stopped" ? "stop" : "done";
+            const state = need ? "need" : g === "failed" ? "err" : "done";
             const name = c.title || t("untitled");
             return (
               <li key={c.id}>
@@ -65,8 +66,8 @@ export function ConvDigest({ rows }: { rows: DigestRow[] }) {
                     need ? "bg-state-need-surface" : "hover:bg-fill",
                   )}
                 >
-                  <StateGlyph state={state} className={cn("size-3.5", need ? "text-state-need" : g === "failed" ? "text-state-err" : g === "stopped" ? "text-muted-foreground" : "text-state-done")} />
-                  <span className="min-w-0 flex-1 truncate">{t(need ? "waiting" : g === "failed" ? "failed" : g === "stopped" ? "stopped" : "done", { name })}</span>
+                  <StateGlyph state={state} className={cn("size-3.5", need ? "text-state-need" : g === "failed" ? "text-state-err" : "text-state-done")} />
+                  <span className="min-w-0 flex-1 truncate">{t(need ? "waiting" : g === "failed" ? "failed" : "done", { name })}</span>
                   <ChevronRight aria-hidden className={cn("size-5 shrink-0", need ? "text-state-need" : "text-muted-foreground")} />
                 </Link>
               </li>

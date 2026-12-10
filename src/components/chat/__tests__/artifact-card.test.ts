@@ -28,7 +28,7 @@ describe("artifactSubtitleKey — the format a card names", () => {
   });
 });
 
-describe("tier one is cards, tier two keeps its tiles", () => {
+describe("a reply's files are one card", () => {
   it("a reply's files are one card (or one per single file), not tiles", () => {
     const links = block(files, "ReplyFiles");
     expect(links).toContain("<FilesCard");
@@ -37,8 +37,15 @@ describe("tier one is cards, tier two keeps its tiles", () => {
     expect(links).toContain("downloadAll");
   });
 
-  it("AlsoChanged still renders tiles", () => {
-    expect(block(files, "AlsoChanged")).toContain("<SandboxFileTile");
+  it("card and count are one list: no second tier beside it", () => {
+    expect(files).not.toContain("AlsoChanged");
+    expect(block(files, "ReplyFiles")).toContain('tw("count", { count: paths.length })');
+  });
+
+  it("several files: four names, then \"more\" for the rest", () => {
+    const fc = block(card, "FilesCard");
+    expect(fc).toContain("paths.slice(0, 4)");
+    expect(fc).toContain("paths.length - 4");
   });
 
   it("a file the probe reports gone keeps its place as a calm line, asked once", () => {
@@ -66,6 +73,6 @@ describe("tier one is cards, tier two keeps its tiles", () => {
 
   it("prewarms a project's file by its project, and focuses the first card \"N more\" reveals", () => {
     expect(card).toContain("file.projectId ? `projectId=");
-    expect(card).toMatch(/querySelectorAll<HTMLElement>\("\[role=listitem\] button"\)\[3\]\?\.focus\(\)/);
+    expect(card).toMatch(/querySelectorAll<HTMLElement>\("\[role=listitem\] button"\)\[4\]\?\.focus\(\)/);
   });
 });

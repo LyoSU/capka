@@ -1,16 +1,22 @@
-import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { chats, messages } from "@/lib/db/schema";
 import { AppError, NotFoundError } from "@/lib/errors";
 import { activePath, loadSkeleton, messageText } from "./tree";
 import { PIN_LIMIT, pinSnippet, type Pin } from "./pin-snippet";
 import type { MessageMeta } from "./contracts";
+import en from "../../../messages/en.json";
+import uk from "../../../messages/uk.json";
+
+// What the composer sends for files alone, in whichever language it was sent from.
+const AUTO = [en.chat.hook.processFiles, uk.chat.hook.processFiles];
 
 /**
  * Messages pinned to the bar under a conversation's header. A pin is the row's own
  * `pinned_at`, so it follows the row: an edited or regenerated message leaves its pin
  * on the version it was set on (shown again when that version is), and a deleted row
- * takes its pin with it. Only the chat's owner reads or writes them (the route checks),
+ * takes its pin with it. The limit counts what the bar lists, the shown branch's pins,
+ * so the person is never told to unpin one they cannot see. Only the chat's owner reads or writes them (the route checks),
  * and they are the person's navigation only: no prompt ever reads them.
  */
 
@@ -25,7 +31,7 @@ export async function listPins(chatId: string, activeLeafId: string | null): Pro
   return rows
     .filter((r) => at.has(r.id))
     .sort((a, b) => at.get(a.id)! - at.get(b.id)!)
-    .map((r) => ({ id: r.id, ...pinSnippet(messageText(r), (r.metadata as MessageMeta | null)?.attachedFiles) }));
+    .map((r) => ({ id: r.id, ...pinSnippet(messageText(r), (r.metadata as MessageMeta | null)?.attachedFiles, AUTO) }));
 }
 
 /** Pin or unpin one message of a chat the caller has ALREADY checked is theirs. */
@@ -33,13 +39,9 @@ export async function setPin(chatId: string, messageId: string, pinned: boolean)
   await db.transaction(async (tx) => {
     // One pin at a time per chat, so two at once cannot both pass the bound. NO KEY
     // UPDATE, so a running turn's message inserts (KEY SHARE on the chat) never wait.
-    await tx.select({ id: chats.id }).from(chats).where(eq(chats.id, chatId)).for("no key update");
-    if (pinned) {
-      const [{ n }] = await tx
-        .select({ n: sql<number>`count(*)::int` })
-        .from(messages)
-        .where(and(eq(messages.chatId, chatId), isNotNull(messages.pinnedAt), ne(messages.id, messageId)));
-      if (n >= PIN_LIMIT) throw new AppError(`At most ${PIN_LIMIT} pinned messages per chat`, 409, "PIN_LIMIT");
+    const [chat] = await tx.select({ leaf: chats.activeLeafId }).from(chats).where(eq(chats.id, chatId)).for("no key update");
+    if (pinned && (await listPins(chatId, chat?.leaf ?? null)).filter((p) => p.id !== messageId).length >= PIN_LIMIT) {
+      throw new AppError(`At most ${PIN_LIMIT} pinned messages per chat`, 409, "PIN_LIMIT");
     }
     const done = await tx
       .update(messages)

@@ -49,6 +49,7 @@ import { formatValue, ToolDetails, Invocation } from "./tool-details";
 import { MessageDetails, hasDetails, type TurnDetails } from "./message-details";
 import { replyLayout } from "./conversation/reply-doc";
 import { ReplyDocCard } from "./conversation/reply-doc-card";
+import { plainSnippet } from "@/lib/plain-snippet";
 
 /** useLayoutEffect warns during SSR; these are client components still rendered on
  *  the server, so fall back there. Stable per render. */
@@ -565,7 +566,7 @@ function ActivityRail({ items, writes = [], onUndone, isStreaming, chatId, isAdm
  *  `timing` is present on the ONE group that owns the turn's measured span (see
  *  the call site); every other group shows its action count and no duration,
  *  because no honest number exists for it. */
-function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sandboxPending }: { items: ActivityItem[]; writes?: TurnWrite[]; isStreaming?: boolean; timing?: { measuredMs?: number; startedMsAgo?: number }; chatId?: string; isAdmin?: boolean; sandboxPending?: boolean }) {
+function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sandboxPending }: { items: ActivityItem[]; writes?: TurnWrite[]; isStreaming?: boolean; timing?: { measuredMs?: number; startedAt: number }; chatId?: string; isAdmin?: boolean; sandboxPending?: boolean }) {
   const t = useTranslations("chat.message");
   const tDuration = useTranslations("chat.duration");
   const anchorDisclosure = useDisclosureAnchor();
@@ -576,28 +577,25 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
   const [gone, setGone] = useState<string[]>([]);
   const shown = (writes ?? []).filter((w) => !gone.includes(w.id));
   const timed = timing != null;
-  const { measuredMs, startedMsAgo } = timing ?? {};
+  const { measuredMs, startedAt } = timing ?? {};
   const [open, setOpen] = useState(false);
   // True only for the rail mounted by this group's own first render (see
   // ActivityRail's `quiet`); a rail mounted by a later open is the reader's.
   const firstRender = useRef(true);
   useEffect(() => { firstRender.current = false; }, []);
 
-  // Live stopwatch for the turn in flight. It ticks from the run's REAL start,
-  // not from this component's first paint: `startedMsAgo` says how long the turn
-  // had already been going when the server built the snapshot we mounted from, so
-  // rejoining a live turn (tab reopened, reconnect) reads the true elapsed
-  // instead of restarting at zero.
-  const startRef = useRef<number | null>(null);
+  // Live stopwatch for the turn in flight, from the turn's start (`startedAt`, not this
+  // run's first paint: the model thinks before its first step), frozen on the moment the
+  // run ends — the same span the server stores as `reasoningMs`, so nothing jumps. A
+  // layout effect, so the frozen value replaces the last tick before that frame paints.
   const [elapsed, setElapsed] = useState<number | null>(null);
-  useEffect(() => {
-    if (!timed || !streaming) return;
-    if (startRef.current == null) startRef.current = Date.now() - (startedMsAgo ?? 0);
-    const tick = () => setElapsed(Date.now() - startRef.current!);
+  useLayoutEffect(() => {
+    if (startedAt == null || !streaming) return;
+    const tick = () => setElapsed(Date.now() - startedAt);
     tick();
     const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [timed, streaming, startedMsAgo]);
+    return () => { clearInterval(id); tick(); };
+  }, [startedAt, streaming]);
 
   // The server's own measurement wins the moment it exists — it timed the same
   // span in the one place that can see the whole run, whatever the client was
@@ -1030,11 +1028,11 @@ function ReplyQuote({ replyTo }: { replyTo: ReplyTo }) {
       type="button"
       onClick={go}
       data-reply-to={replyTo.messageId}
-      aria-label={t("replyQuoteGo", { quote: replyTo.quote.slice(0, 80) })}
+      aria-label={t("replyQuoteGo", { quote: plainSnippet(replyTo.quote).slice(0, 80) })}
       className="hit mb-1.5 block w-full rounded-sm border-l-2 border-bubble-foreground/40 pl-2 text-left text-caption text-bubble-foreground/80"
     >
       {/* Clamped inside, not on the button: the clamp's overflow would clip `hit`'s 44px. */}
-      <span className="line-clamp-2 [overflow-wrap:anywhere]">{replyTo.quote}</span>
+      <span className="line-clamp-2 [overflow-wrap:anywhere]">{plainSnippet(replyTo.quote)}</span>
     </button>
   );
 }
@@ -1317,6 +1315,9 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     | undefined;
 
   const [createdAt] = useState(() => metadata?.createdAt ?? new Date().toISOString());
+  // When the turn began, on this clock: the row's birth (task:start), or a running row's
+  // age as the server measured it. The span `reasoningMs` measures starts there too.
+  const [bornAt] = useState(() => Date.now() - (metadata?.runningMs ?? 0));
   const siblingIndex = metadata?.siblingIndex ?? 0;
   const siblingCount = metadata?.siblingCount ?? 1;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1452,20 +1453,15 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   for (const s of strandedSteers) pushSteer(s);
   for (const s of inbox) pushSteer(s, "saved");
   for (const s of liveSteers) pushSteer(s, s.state);
-  // The main conversation keeps only the answer: what the agent said on its way
-  // through tool calls ("let me check…") goes when an answer came after them.
-  if (main) {
-    const lastWork = groups.findLastIndex((g) => g.kind === "activity");
-    // Never across a bubble of the person's: what they answered stays above it.
-    const lastSteer = groups.findLastIndex((g) => g.kind === "steer");
-    if (groups.some((g, i) => g.kind === "text" && i > lastWork)) {
-      for (let i = lastWork - 1; i > lastSteer; i--) if (groups[i].kind === "text") groups.splice(i, 1);
-    }
-  }
+  // Every word the model wrote to the person is the reply, wherever it falls among the
+  // steps ("Створюю файли…" before them included): kept live and after reload alike, so
+  // a reply never takes back a sentence it showed. Only thinking and steps are hidden.
 
   const lastTextIdx = groups.reduce((acc, g, i) => g.kind === "text" ? i : acc, -1);
   const lastIdx = groups.length - 1;
-  const firstActivityIdx = groups.findIndex((g) => g.kind === "activity");
+  // The run the turn's measured span belongs to: start → first words (`reasoningMs`), so
+  // only a run with no words before it.
+  const timedIdx = groups.findIndex((g) => g.kind === "activity" || g.kind === "text");
   const lastActivityIdx = groups.reduce((acc, g, i) => g.kind === "activity" ? i : acc, -1);
   // What the turn wrote to memory, once it is over — listed on the LAST rail.
   const memoryWrites = !isStreaming && metadata?.memoryWrites?.length ? metadata.memoryWrites : undefined;
@@ -1594,9 +1590,9 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
             <ActivityGroup
               items={g.items}
               isStreaming={isStreaming && gi === lastIdx}
-              // Only the FIRST run gets a duration (`reasoningMs` is start → first
-              // answer token); later runs show their own count.
-              timing={gi === firstActivityIdx ? { measuredMs: metadata?.reasoningMs, startedMsAgo: metadata?.runningMs } : undefined}
+              // Only the run before the first words gets a duration; later runs show
+              // their own count.
+              timing={gi === timedIdx ? { measuredMs: metadata?.reasoningMs, startedAt: bornAt } : undefined}
               writes={gi === lastActivityIdx ? memoryWrites : undefined}
               chatId={chatId}
               isAdmin={isAdmin}

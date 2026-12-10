@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { subscribeEvents } from "@/lib/event-stream";
-import { createReplyAlerts, type AlertContext } from "@/lib/reply-alerts";
+import { alertTitle, createReplyAlerts, type AlertContext } from "@/lib/reply-alerts";
 import { resolveBranchState } from "@/lib/branches/state";
 import type { BranchState } from "@/lib/branches/types";
 import { deriveTabState } from "@/lib/tab-state";
@@ -354,14 +354,18 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
 
   // What a reply notification reads, live, from the subscription set up once above.
   const tn = useTranslations("branches.notify");
+  const tc = useTranslations("conversation");
   const router = useRouter();
   const alertRef = useRef<AlertContext | null>(null);
   useEffect(() => {
     alertRef.current = {
       activeChatId,
-      title: (id) => {
-        const row = tabRows.get(id) as BranchItem | undefined;
-        return row?.title || row?.projectName || tn("fallbackTitle");
+      // Read from the server: the loaded lists rarely hold a project's channel.
+      title: async (id) => {
+        const get = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        const chat = await get(`/api/chats/${encodeURIComponent(id)}`);
+        const project = chat?.kind === "main" && chat.projectId ? await get(`/api/projects/${encodeURIComponent(chat.projectId)}`) : null;
+        return alertTitle(chat && { ...chat, projectName: project?.name }, { home: tc("header.home"), untitled: tc("digest.untitled"), fallback: tn("fallbackTitle") });
       },
       strings: { done: tn("done"), failed: tn("failed"), ask: tn("ask"), approval: tn("approval") },
       open: (id, m) => router.push(`/chat/${id}${m ? `?m=${encodeURIComponent(m)}` : ""}`),

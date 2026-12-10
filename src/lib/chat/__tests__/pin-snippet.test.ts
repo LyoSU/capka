@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { pinSnippet } from "../pin-snippet";
 import { toUIMessages } from "../presenter";
+import en from "../../../../messages/en.json";
+import uk from "../../../../messages/uk.json";
 
 describe("pinSnippet", () => {
   it("strips markdown to one line of plain text", () => {
@@ -25,6 +27,15 @@ describe("pinSnippet", () => {
   it("names a files-only message by its first file", () => {
     expect(pinSnippet("", [{ name: "Звіт.xlsx" }, { name: "b.pdf" }])).toEqual({ text: "Звіт.xlsx" });
     expect(pinSnippet("See this", [{ name: "Звіт.xlsx" }])).toEqual({ text: "See this" });
+  });
+
+  it("names files sent alone by the first, past the words the composer put in for them", () => {
+    const auto = [en.chat.hook.processFiles, uk.chat.hook.processFiles];
+    expect(pinSnippet(uk.chat.hook.processFiles, [{ name: "Звіт.xlsx" }], auto)).toEqual({ text: "Звіт.xlsx" });
+    expect(pinSnippet(en.chat.hook.processFiles, [{ name: "Звіт.xlsx" }], auto)).toEqual({ text: "Звіт.xlsx" });
+    // Typed by the person, or with no file to name: the words stay.
+    expect(pinSnippet(`${uk.chat.hook.processFiles} швидко`, [{ name: "Звіт.xlsx" }], auto)).toEqual({ text: `${uk.chat.hook.processFiles} швидко` });
+    expect(pinSnippet(uk.chat.hook.processFiles, [], auto)).toEqual({ text: uk.chat.hook.processFiles });
   });
 });
 

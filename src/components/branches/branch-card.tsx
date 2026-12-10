@@ -53,7 +53,7 @@ export function BranchCard({ branchId, title, live, state }: { branchId?: string
     <>
       {tone && <StateGlyph state={tone.state} className="size-3.5" />}
       <span className="min-w-0 truncate">{name}</span>
-      {note && <span className="shrink-0 font-normal">· {note}</span>}
+      {note && <span className="shrink-0 font-normal">— {note}</span>}
       {/* The glyph says the state by shape and colour; this says it in words. */}
       {list && chat !== undefined && !note && <span className="sr-only"> — {t(branchCardStatus(chat))}</span>}
     </>

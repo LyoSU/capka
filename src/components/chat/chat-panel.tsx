@@ -267,6 +267,9 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   scrollBox.current = scrollActions;
   const jumpTo = useMessageJump({ scroll: scrollActions, historyLoaded, has: (id) => messages.some((m) => m.id === id), seekMessage });
   const { pins, toggle: togglePin } = usePins(chatId, messages.map((m) => m.id));
+  // Before the bar's first read, the rows say whether there are pins: the room for it
+  // is there in the first painted frame, not landing a moment later.
+  const hasPins = pins ? pins.length > 0 : messages.some((m) => (m.metadata as { pinned?: boolean } | undefined)?.pinned);
   useFoldOldMessages(scroll.scrollRef, messages.length, isLoading);
   // A reader resting at the end stays there when the pane's width changes (a reader
   // docking or closing beside it re-wraps everything): the engine holds the line being
@@ -497,10 +500,14 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               scrollPaddingBlockEnd: `calc(${scroll.bottomReserve}px + var(--kb, 0px))`,
               // The pinned bar (44px under the header, 8px apart) floats over the reading
               // line; a jump lands below it (use-chat-scroll `jumpToMessage`).
-              ...(pins?.length ? { "--pins-inset": "52px" } : {}),
+              ...(hasPins ? { "--pins-inset": "52px" } : {}),
             } as React.CSSProperties}
           >
             <div className="mx-auto max-w-3xl lg:max-w-4xl">
+              {/* Room for the bar at the top of the transcript, so its first row is not
+                  under it. Content, not padding: the engine holds what is being read
+                  when it comes or goes, in the same frame (a height change it observes). */}
+              <div aria-hidden className="h-(--pins-inset,0px)" />
               {importedFrom && !hasEarlier && (
                 <div className="flex justify-center pb-2 pt-1">
                   <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-fill px-3 text-caption text-muted-foreground">
@@ -614,6 +621,9 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               absolute layer, so neither the header's height nor the transcript moves. */}
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-wrap items-center gap-2 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-6">
             <div aria-hidden className="edge-fade-t -z-10" />
+            {/* Under a pinned bar, the same fade again one bar lower: the gap between it
+                and the header is covered, and the bar's edge dissolves as the header's does. */}
+            {hasPins && <div aria-hidden className="edge-fade-t -z-10 translate-y-13" />}
             <ConvHeader
               chatId={chatId}
               title={title}
@@ -625,7 +635,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               onStop={() => { void stop(); }}
               folderSync={folderSync}
             />
-            {!!pins?.length && <PinnedBar pins={pins} onJump={jumpTo} onUnpin={(id) => togglePin({ id, text: "" }, false)} />}
+            {pins && <PinnedBar pins={pins} onJump={jumpTo} onUnpin={(id) => togglePin({ id, text: "" }, false)} />}
           </div>
 
           {/* An empty channel (States "Перший запуск"): one calm question and three

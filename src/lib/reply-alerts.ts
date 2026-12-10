@@ -25,8 +25,8 @@ type Event = { type?: string; chatId?: string; messageId?: string; taskId?: stri
 export type AlertContext = {
   /** The conversation this tab shows. */
   activeChatId: string | null;
-  /** The conversation's (branch's, project's) name, in plain words. */
-  title: (chatId: string) => string;
+  /** The conversation's name, in plain words (`alertTitle`). */
+  title: (chatId: string) => string | Promise<string>;
   strings: Record<Kind, string>;
   open: (chatId: string, messageId?: string) => void;
 };
@@ -166,6 +166,17 @@ export function readTurn(rows: Row[], messageId: string): { skip: boolean; text:
   return { skip, text };
 }
 
+/** Who a conversation is to the person: a main is its channel (the project's name, or
+ *  "Home" for their own), a branch its own title. `chat` null: it could not be read. */
+export function alertTitle(
+  chat: { kind: string; title: string | null; projectId: string | null; projectName?: string | null } | null,
+  s: { home: string; untitled: string; fallback: string },
+): string {
+  if (!chat) return s.fallback;
+  if (chat.kind !== "main") return chat.title || s.untitled;
+  return chat.projectId ? chat.projectName || s.fallback : s.home;
+}
+
 // ---- One announcer per event, across tabs -----------------------------------------
 
 const focused = () => document.visibilityState === "visible" && document.hasFocus();
@@ -269,11 +280,12 @@ export function createReplyAlerts(get: () => AlertContext) {
         if (prefs.text) body = snippet(turn.text) || body;
       }
     }
+    const chatId = d.chatId;
+    const title = await ctx.title(chatId);
     if (focused()) return;
 
-    const chatId = d.chatId;
     try {
-      const n = new Notification(ctx.title(chatId), { body, tag: `capka:${chatId}`, icon: "/icon-192.png" });
+      const n = new Notification(title, { body, tag: `capka:${chatId}`, icon: "/icon-192.png" });
       n.onclick = () => {
         window.focus();
         ctx.open(chatId, d.messageId);

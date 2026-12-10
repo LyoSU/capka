@@ -93,6 +93,10 @@ All notable changes to Capka are documented here. Format follows
 - Keyboard focus no longer enters the closed navigation; a second tab shows a message sent from the first as the reply starts; Back after a full page load returns to the reading position.
 - Admin spending page: clearer cached-token and failed-turn wording; a branch stopped by the person reads as stopped, not done, in the main conversation and the digest.
 - A modal dialog now covers the whole window: the navigation can no longer be resized or toggled behind Settings, and is never half-dimmed.
+- Back after typing another conversation's address returns to where the person was reading instead of the end.
+- Admin spending: reply counts on the shared and own-key views now count only replies billed to that key, like the money; sums under a cent read "< $0.01", not $0.00, and the overview tiles say they show the shared key.
+- A branch the person stopped and then continued now reports its result to the main conversation (takes effect after a platform restart).
+- A streaming reply no longer takes back words when a mid-turn reload returns an older snapshot, and text the agent writes before a tool call stays in the reply; a turn's files are one list.
 
 ### Security
 - HTML file previews can no longer open network connections, submit forms, frame other pages or open popups.

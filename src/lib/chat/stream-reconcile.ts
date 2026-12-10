@@ -66,3 +66,16 @@ export function planGapDrain<E extends { messageId: string; seq?: number }>(
   }
   return { apply, keep: [] };
 }
+
+/**
+ * Whether a DB snapshot of a running reply is OLDER than what this client already
+ * applied. Such a snapshot must not replace the drawn reply: the runner persists every
+ * 1-5s, so a reload mid-stream (a gap, a truncated payload, a title landing) can return
+ * text the person already read, and adopting it took words back off the screen
+ * ("…зі звітом." → "…зі"). The drawn copy and its cursor stand; a later snapshot that
+ * covers them is adopted as usual. `appliedSeq` undefined: this tab is not streaming
+ * the reply, so the snapshot is all there is.
+ */
+export function snapshotBehind(appliedSeq: number | undefined, snapshotSeq: number | undefined): boolean {
+  return appliedSeq !== undefined && (snapshotSeq ?? 0) < appliedSeq;
+}

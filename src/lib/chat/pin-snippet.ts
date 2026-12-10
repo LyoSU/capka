@@ -1,6 +1,6 @@
 /** Pure, for the bar and the server alike (lib/chat/pins.ts). */
 
-/** Pins one chat may hold, counted over every version of every message. */
+/** Pins one chat may hold, counted on the branch shown (the bar's own list). */
 export const PIN_LIMIT = 20;
 const SNIPPET_MAX = 140;
 
@@ -12,9 +12,11 @@ const TABLE = /^\s*\|.*\|\s*$/;
 /**
  * One line of plain text for the bar: markdown stripped, cut with an ellipsis. A
  * message with no words left (only code or a table) says what it holds instead; one
- * with only files is named by its first file.
+ * with only files is named by its first file, as is one whose text is only the words
+ * the composer puts in for files sent alone (`auto`, chat.hook.processFiles).
  */
-export function pinSnippet(content: string, files?: { name: string }[]): Omit<Pin, "id"> {
+export function pinSnippet(content: string, files?: { name: string }[], auto: string[] = []): Omit<Pin, "id"> {
+  if (files?.length && auto.includes(content.trim())) return { text: files[0].name };
   let fenced = false, code = false, table = false;
   const words: string[] = [];
   for (const raw of content.split("\n")) {

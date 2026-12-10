@@ -361,7 +361,8 @@ export async function commitTurnOutcome(input: {
    * here, after the CAS, so only the run that owns the outcome reports, once. The
    * statement itself decides whether this turn reports at all: only when the reply
    * answers the branch's brief (`platform = 'branch'`, so not a message the person
-   * typed in the branch) and the parent is still a main conversation (a project's
+   * typed in the branch) — or, once, the first reply after a brief the person stopped
+   * before it reported — and the parent is still a main conversation (a project's
    * deleted main is retired, a deleted one is gone). Otherwise it inserts nothing.
    */
   report?: { state: "done" | "failed"; summary: string; chain: number; requestModel?: string; origin?: TaskOrigin };
@@ -422,10 +423,15 @@ export async function commitTurnOutcome(input: {
                 jsonb_strip_nulls(jsonb_build_object('requestModel', $4::text, 'projectId', m.project_id, 'origin', $6::jsonb)),
                 'finished', $5::jsonb, now()
            FROM messages r
-           JOIN messages u ON u.id = r.parent_id AND u.platform = 'branch'
+           JOIN messages u ON u.id = r.parent_id
            JOIN chats b ON b.id = r.chat_id
            JOIN chats m ON m.id = b.parent_chat_id AND m.kind = 'main' AND m.user_id = b.user_id
-          WHERE r.id = $2`,
+          WHERE r.id = $2
+            AND (u.platform = 'branch'
+              -- A brief the person stopped never reported; their next message picks the
+              -- work back up, so its reply is the one that reports.
+              OR (EXISTS (SELECT 1 FROM messages x WHERE x.chat_id = b.id AND x.platform = 'branch')
+                  AND NOT EXISTS (SELECT 1 FROM background_jobs j WHERE j.job_id = b.id)))`,
         [nanoid(), id, chain, requestModel ?? null, JSON.stringify({ outcome: "branch", state, summary }), origin ? JSON.stringify(origin) : null],
       );
     }
