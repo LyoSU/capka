@@ -150,12 +150,12 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
       )}
       {/* Stopped is a state the person caused, said in words as the Chat mockup says it
           ("Stopped by you"): no pill, no square, nothing that reads as the Stop button
-          it replaced. The name comes first: on a phone the words go under it rather
-          than leave it a letter. */}
-      <div className="flex min-w-0 flex-1 items-center max-sm:flex-col max-sm:items-start">
+          it replaced. On one line with the name at every width, as the pill and Stop it
+          replaces are, so the header keeps its height from working to stopped. */}
+      <div className="flex min-w-0 flex-1 items-center">
         <ChatMenuButton chatId={chatId} initialTitle={title} />
         {state === "stop" && (
-          <span className="px-3 text-meta font-medium text-muted-foreground max-sm:-mt-2 max-sm:pb-1 sm:ml-auto sm:shrink-0 sm:px-2 sm:whitespace-nowrap">{tMsg("cancelled")}</span>
+          <span className="ml-auto shrink-0 whitespace-nowrap px-2 text-meta font-medium text-muted-foreground">{tMsg("cancelled")}</span>
         )}
       </div>
       {state && state !== "stop" && (

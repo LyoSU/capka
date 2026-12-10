@@ -123,13 +123,24 @@ export type FactWriteStatus =
  * the user their chat "is not attached to a project" — true, irrelevant, and the wrong thing
  * to fix. The status stays (nothing was saved, and there is no project to save to); the
  * sentence says what would have worked: the user's own words.
+ *
+ * AND IN A PROJECT CHAT TOO. `refused_scope`'s own sentence says the fact was "learned from a
+ * document", and a live model that had quoted the person's own "remember this rule" — but
+ * written the statement in its own paraphrase, which clause 4 floors in a tainted turn — was
+ * told that, believed it, and told the person their rule could not be saved. The sentence
+ * names the rule, never the clause that failed (NEW-4): it is the same for every grounding.
  */
-export const TAINTED_USER_SPACE_SAID =
-  "This turn read outside content (a document, a web page or a connector result), so your own wording cannot go into the user's personal memory. Nothing was saved. Quote the user's own words from this turn in 'grounding' and it can; there is no project memory in this chat to hold it otherwise.";
+const TAINTED_CORE =
+  "This turn read outside content (a document, a web page or a connector result), so only the user's own words can go into their personal memory. Nothing was saved. To save it there, write the statement in the words the user typed in this turn and quote those words in 'grounding'.";
+export const TAINTED_USER_SPACE_SAID = `${TAINTED_CORE} There is no project memory in this chat to hold anything else.`;
+export const TAINTED_PROJECT_SAID = `${TAINTED_CORE} Anything taken from that content belongs in the project's memory instead.`;
 
-/** The user-space fence's sentence: the taint's when the taint is what floored the class,
- *  the status's own otherwise. */
-const noProjectSaid = (ctx: WriteCtx, said: string) => (ctx.taint.seen() ? TAINTED_USER_SPACE_SAID : said);
+/** The user-space fence's refusal, for all three writers: the taint's sentence when the taint
+ *  is what floored the class, the status's own otherwise. */
+const userSpaceRefusal = (ctx: WriteCtx, said: { refused_scope: string; refused_no_project: string }) =>
+  ctx.projectSpaceId
+    ? { status: "refused_scope" as const, said: ctx.taint.seen() ? TAINTED_PROJECT_SAID : said.refused_scope }
+    : { status: "refused_no_project" as const, said: ctx.taint.seen() ? TAINTED_USER_SPACE_SAID : said.refused_no_project };
 
 export const SAID: Record<FactWriteStatus, string> = {
   created: "Saved.",
@@ -444,9 +455,7 @@ export async function factWrite(a: {
       // for exactly this reason, and round 1 emitted it only when the model had literally
       // typed `scope: "project"` (review MED-3). The circumstance is the absent project, not
       // the word the model used to reach it.
-      return ctx.projectSpaceId
-        ? { status: "refused_scope", said: SAID.refused_scope }
-        : { status: "refused_no_project", said: noProjectSaid(ctx, SAID.refused_no_project) };
+      return userSpaceRefusal(ctx, SAID);
     }
 
     // STEP 4 — an exact `normalized_hash` duplicate in this space. Nothing is written, the
@@ -879,9 +888,7 @@ export async function noteWrite(a: {
 
     // STEP 3 — THE FENCE, above every step below it, on `create` and `update` alike.
     if (verdict.sourceClass === "untrusted_derived" && spaceId === ctx.userSpaceId) {
-      return ctx.projectSpaceId
-        ? { status: "refused_scope", said: NOTE_SAID.refused_scope }
-        : { status: "refused_no_project", said: noProjectSaid(ctx, NOTE_SAID.refused_no_project) };
+      return userSpaceRefusal(ctx, NOTE_SAID);
     }
 
     // STEP 5 — BOTH conditions, as refusals. See `NOTE_SAID` for why a note has no conflict
@@ -1304,9 +1311,7 @@ export async function noteEdit(a: {
 
     // STEP 3 — THE FENCE, above every step below it.
     if (verdict.sourceClass === "untrusted_derived" && spaceId === ctx.userSpaceId) {
-      return ctx.projectSpaceId
-        ? { status: "refused_scope", said: NOTE_SAID.refused_scope }
-        : { status: "refused_no_project", said: noProjectSaid(ctx, NOTE_SAID.refused_no_project) };
+      return userSpaceRefusal(ctx, NOTE_SAID);
     }
 
     // STEP 5 — BOTH conditions, as refusals, because an edit supersedes a head exactly as a

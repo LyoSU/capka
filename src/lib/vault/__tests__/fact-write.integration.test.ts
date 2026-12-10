@@ -19,12 +19,14 @@ import { makeHandleMap, type HandleMap } from "../handles";
 import {
   RULE_NOT_EARNED,
   SAID,
+  TAINTED_PROJECT_SAID,
   TAINTED_USER_SPACE_SAID,
   factWrite,
   mayOutrank,
   supersedeBlock,
   type WriteCtx,
 } from "../write-tools";
+import { readTurnWrites } from "../turn-writes";
 import { testServerClass } from "./fixtures";
 
 /** Every `SourceClass`, and exhaustive BY CONSTRUCTION rather than by care — written as the
@@ -254,6 +256,46 @@ run("memory_fact_write", () => {
       ctx: tainted(),
     });
     expect(withProject.status).toBe("refused_scope");
+  });
+
+  it("step 3 — in a tainted PROJECT chat the person's own words still reach personal memory, a paraphrase does not, and the turn's writes say which", async () => {
+    // The live case: "remember this rule: …" typed in a project chat whose earlier turn had
+    // read a connector result. The quote was verbatim; the statement was the model's
+    // paraphrase. A paraphrase is not the person's words, so it stays refused — but the
+    // sentence must say what would work, not that the fact came from a document.
+    const paraphrase = await factWrite({
+      op: { kind: "create", scope: "user" },
+      statement: "Olena wants all amounts converted into euros",
+      grounding: { kind: "current_user_quote", quote: "I prefer EUR for everything" },
+      ctx: tainted(),
+    });
+    expect(paraphrase).toEqual({ status: "refused_scope", said: TAINTED_PROJECT_SAID });
+    expect(await claimCount(US)).toBe(0);
+    expect(await readTurnWrites([`${P}msg`], `${P}u`)).toEqual({});
+
+    // The same request in the person's own words is THEIRS, taint or not.
+    const verbatim = await factWrite({
+      op: { kind: "create", scope: "user" },
+      statement: "I prefer EUR for everything",
+      grounding: { kind: "current_user_quote", quote: "I prefer EUR for everything" },
+      ctx: tainted(),
+    });
+    expect(verbatim).toMatchObject({ status: "created", sourceClass: "user_direct" });
+    // What the chip counts is exactly what was written.
+    expect(await claimCount(US)).toBe(1);
+    expect((await readTurnWrites([`${P}msg`], `${P}u`))[`${P}msg`]).toHaveLength(1);
+  });
+
+  it("step 3 — in a CLEAN turn a paraphrase of the person's words is saved to personal memory, as a conclusion", async () => {
+    const r = await factWrite({
+      op: { kind: "create", scope: "user" },
+      statement: "Olena wants all amounts converted into euros",
+      grounding: { kind: "current_user_quote", quote: "I prefer EUR for everything" },
+      ctx: clean(),
+    });
+    expect(r).toMatchObject({ status: "downgraded", sourceClass: "agent_inferred" });
+    expect(await claimCount(US)).toBe(1);
+    expect((await readTurnWrites([`${P}msg`], `${P}u`))[`${P}msg`]).toHaveLength(1);
   });
 
   it("step 4 — an exact normalized_hash duplicate writes nothing and returns the existing handle", async () => {

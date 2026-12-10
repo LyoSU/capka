@@ -106,10 +106,15 @@ function WorkspacePathChip({ rel, chatId }: { rel: string; chatId: string }) {
         <span className={cn(cls, "text-muted-foreground line-through")}>{inner}</span>
       </Hint>
     );
+  // Named for a person, never by the sandbox path: the chip already shows the file's name,
+  // so the hint only adds where it sits when that is a folder, and says nothing otherwise.
+  const folder = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : null;
+  const label = folder ? tw("openFileIn", { name, folder }) : tw("openFile", { name });
   return (
-    <Hint label={`/workspace/${rel}`}>
+    <Hint label={folder && label}>
       <button
         type="button"
+        aria-label={label}
         data-workspace-file={rel}
         onClick={(e) => {
           const set = replySet(e.currentTarget, file);

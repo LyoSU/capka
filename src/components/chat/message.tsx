@@ -1615,9 +1615,8 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
           </div>
         );
       })}
-      {/* A reply the person stopped says so, quietly, under whatever it got to say. */}
-      {!isStreaming && failure == null && (stoppedByYou || groups.length === 0) && (
-        <span className={`text-meta text-muted-foreground ${groups.length ? "mt-1.5 px-1" : ""}`}>{stoppedByYou ? t("cancelled") : "…"}</span>
+      {!isStreaming && failure == null && groups.length === 0 && (
+        <span className="text-meta text-muted-foreground">{stoppedByYou ? t("cancelled") : "…"}</span>
       )}
       {cited.length > 0 && !isStreaming && <CitedSourcesFooter list={cited} />}
       {failure != null && (
@@ -1648,6 +1647,15 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
       {/* Memory written with no rail to list it on still owes the visible half. */}
       {memoryWrites && lastActivityIdx < 0 && (
         <div className="mt-1.5"><ActivityGroup items={[]} writes={memoryWrites} chatId={chatId} /></div>
+      )}
+      {/* A reply the person stopped says so, quietly, under whatever it got to say — in
+          the 24px gap that already follows a reply (to the next row, or to a message of
+          theirs still waiting below), taking no height: it appears at the click and
+          stays through the settle, and nothing under it moves either time. */}
+      {!isStreaming && failure == null && stoppedByYou && groups.length > 0 && (
+        <div className="relative h-0">
+          <span className="absolute top-1 left-1 whitespace-nowrap text-meta leading-4 text-muted-foreground">{t("cancelled")}</span>
+        </div>
       )}
       {groups.map((g, gi) => (gi >= waitingFrom && g.kind === "steer" ? steerEl(g, gi) : null))}
     </CitationOrdinals.Provider>

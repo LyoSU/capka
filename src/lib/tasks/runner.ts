@@ -13,7 +13,7 @@ import { loadActivePath, replyText } from "@/lib/chat/tree";
 import { toUIMessages, expandSteers } from "@/lib/chat/presenter";
 import { showsReasoning } from "@/lib/chat/reasoning-visibility";
 import { sealOrphanToolCalls } from "@/lib/chat/tool-results";
-import { heartbeat, isCancelRequested, finalizeTask, commitTurnOutcome, absorbQueuedTasks, trackAux, readSteers, enqueueTask, sealUnrunApprovals, settleCancelledContinuation, settleMovedPast, type NotRunReason } from "@/lib/tasks/queue";
+import { heartbeat, isCancelRequested, finalizeTask, commitTurnOutcome, absorbQueuedTasks, trackAux, readSteers, enqueueTask, sealUnrunApprovals, settleCancelledContinuation, settleMovedPast, keepInbox, cutToShown, shownAtStop, type NotRunReason } from "@/lib/tasks/queue";
 import { buildRecoveryNote, effectsFromParts, mergeEffects, recordEffect, loadEffects, loadInheritedEffects, withEffectLedger, EffectLedgerError, type TurnEffect } from "@/lib/tasks/effect-ledger";
 import { workspaceSessionKey } from "@/lib/sandbox/workspace";
 import { telemetryFor, setTurnOutcome, type TurnStatus } from "@/lib/telemetry";
@@ -567,9 +567,21 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       // A continuation's row, though, still waits on this task with the user's
       // decision on it — settled here or its card spins on "Applying…" forever. In
       // the same transaction: once the outcome commits, nothing else would settle it.
+      // What the person sent meanwhile is kept as their own rows, as on every other
+      // ending (keepInbox): under the reply waiting on this turn, or under their message.
+      let carried: Steer[] = [];
+      if (resumeMessageId) {
+        const [row] = await db.select({ metadata: messages.metadata }).from(messages).where(eq(messages.id, resumeMessageId)).limit(1);
+        const meta = row?.metadata as MessageMeta | undefined;
+        if (meta?.taskId) carried = (await readSteers(meta.taskId)).slice((meta.steers ?? []).length);
+      }
+      const under = resumeMessageId ?? replyParentOf(payload);
       const owned = await db.transaction(async (tx) => {
         if (!(await finalizeTask(taskId, "cancelled", null, workerId, tx))) return false;
         if (resumeMessageId) await settleCancelledContinuation(resumeMessageId, tx);
+        // keepInbox speaks node-postgres ($1…); this transaction speaks drizzle.
+        const client = { query: (text: string, params: unknown[]) => tx.execute(sql.join(text.split(/\$(\d+)/).map((s, i) => (i % 2 ? sql.param(params[Number(s) - 1]) : sql.raw(s))))) };
+        if (under) await keepInbox(client, taskId, under, { chatId, platform: payload.origin?.platform ?? "web", carried, read: 0 });
         return true;
       });
       if (owned) {
@@ -2474,7 +2486,9 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // Asked only on a path that will actually form a verdict, because this line runs on
     // every turn; and a failed read answers TRUE, since "you may have work, continue" is
     // the recoverable mistake and "start over" duplicates writes that already landed.
-    if (partsAtAbort) parts.splice(0, parts.length, ...partsAtAbort);
+    // Cut to what the person's screen held at Stop (see ShownAt): a failed read keeps
+    // what was emitted, which is what a Stop with no screen (Telegram) keeps.
+    if (partsAtAbort) parts.splice(0, parts.length, ...cutToShown(partsAtAbort, await shownAtStop(taskId, msgId).catch(() => undefined)));
     const hadEffects = turnEffects.length > 0
       || ((deadlineHit || leaseLost || stalledOut)
           && await loadEffects(msgId).then((r) => r.length > 0, () => true));
@@ -3252,7 +3266,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // Whatever a stream throws once the turn was aborted is the abort's doing, not a fault.
     // A lost lease aborts by throwing — it must NOT read as a clean user cancel.
     const status = isAbort && !deadlineHit && !leaseLost ? "cancelled" : "failed";
-    if (partsAtAbort) parts.splice(0, parts.length, ...partsAtAbort);
+    if (partsAtAbort) parts.splice(0, parts.length, ...cutToShown(partsAtAbort, await shownAtStop(taskId, msgId).catch(() => undefined)));
     // Same two sources as the finalize path above, and the same reason: the tool that
     // was mid-flight when this threw is in the ledger and nowhere else. Kept eager-but-
     // guarded rather than folded into a shared helper, because the two paths do not

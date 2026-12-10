@@ -31,6 +31,7 @@ const running = (text: string, seq: number) => msg("a1", "assistant", text, { ta
 let branch: TranscriptMessage[] = [];
 let turn: TranscriptMessage[] = [];
 const cancels: string[] = [];
+const bodies: { shown: { messageId: string; text: number; reasoning: number }[] }[] = [];
 // Holds the send's POST open, so a Stop can land before it says which task it made.
 let sendGate: Promise<void> | null = null;
 // Holds the cancel request open, so the moment between the click and its answer is observable.
@@ -63,6 +64,7 @@ beforeAll(() => {
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (init?.method === "POST" && url.endsWith("/cancel")) {
       cancels.push(url);
+      bodies.push(JSON.parse(String(init.body)));
       if (cancelGate) await cancelGate;
       return Response.json({ ok: true });
     }
@@ -81,6 +83,7 @@ afterEach(async () => {
   if (root) await act(async () => root!.unmount());
   root = undefined;
   cancels.length = 0;
+  bodies.length = 0;
   cancelGate = null;
   sendGate = null;
 });
@@ -154,6 +157,31 @@ describe("Stop", () => {
     await act(async () => { await api.reload(); });
     await wait(10);
     expect(text()).toBe("Hello there ");
+  });
+
+  // A real model sends a few large deltas; the pacer shows them over seconds, so at the
+  // click much of what the server emitted is not on screen. The cancel says how much
+  // was, the server keeps the reply at that count, and a reload draws the same frame.
+  it("reports the drawn frame with the cancel, and a reload of the row cut to it draws the same text", async () => {
+    await mountRunning();
+    const big = Array.from({ length: 40 }, (_, i) => `${i + 1}. item number ${i + 1} of a long list`).join("\n");
+    await emit({ type: "task:text-delta", messageId: "a1", delta: big, seq: 3 });
+    await wait(120);
+    const drawn = text();
+    expect(drawn.length).toBeGreaterThan("Hello there ".length);
+    expect(drawn.length).toBeLessThan(("Hello there " + big).length);
+    await act(async () => { await api.stop(); });
+    await wait(300);
+    expect(text()).toBe(drawn);
+    expect(bodies[0].shown).toEqual([{ messageId: "a1", text: drawn.length, reasoning: 0 }]);
+    // The page reloaded: a fresh mount reads the row as the server stored it.
+    await act(async () => root!.unmount());
+    const stored = ("Hello there " + big).slice(0, bodies[0].shown[0].text);
+    branch = [msg("u1", "user"), msg("a1", "assistant", stored, { taskStatus: "cancelled" })];
+    root = createRoot(container as unknown as HTMLElement);
+    await act(async () => { root!.render(createElement(Probe)); });
+    await wait(10);
+    expect(text()).toBe(drawn);
   });
 
   it("marks the frozen reply stopped at the click, and a reload of the still-running row keeps it", async () => {

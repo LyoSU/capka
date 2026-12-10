@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { requireRole, apiHandler } from "@/lib/auth";
 import { tasks } from "@/lib/db/schema";
 import { requireOwned } from "@/lib/db/ownership";
@@ -19,7 +20,16 @@ import { requestCancel, cancelQueuedTurn } from "@/lib/tasks/queue";
  * dismissing the turn drops the reply, never the words — deleting them here would be
  * a silent edit of the conversation nobody asked for.
  */
-export const POST = apiHandler(async (_req, { params }) => {
+// What the stopping tab had drawn of each reply it froze (see ShownAt). Bounded here,
+// and again by the runner, which only ever shortens what it emitted. Anything else is
+// read as no position: the Stop itself must still go through.
+const shownSchema = z.array(z.object({
+  messageId: z.string().max(64),
+  text: z.number().int().min(0).max(10_000_000),
+  reasoning: z.number().int().min(0).max(10_000_000),
+})).max(8);
+
+export const POST = apiHandler(async (req, { params }) => {
   const { userId } = await requireRole("admin", "user");
   const { id } = await params;
 
@@ -29,14 +39,16 @@ export const POST = apiHandler(async (_req, { params }) => {
     return Response.json({ ok: true, status: task.status });
   }
 
+  const parsed = shownSchema.safeParse((await req.json().catch(() => null))?.shown);
+  const shown = parsed.success ? parsed.data : undefined;
   if (task.status === "queued") {
     // Falls back to the flag on its own when a worker claimed the row in between.
-    const outcome = await cancelQueuedTurn({ id, userId, chatId: task.chatId as string });
+    const outcome = await cancelQueuedTurn({ id, userId, chatId: task.chatId as string, shown });
     return Response.json({ ok: true, outcome });
   }
 
   // Cross-process cooperative cancel: flip a DB flag the running worker polls.
-  await requestCancel(id);
+  await requestCancel(id, shown);
 
   return Response.json({ ok: true });
 });

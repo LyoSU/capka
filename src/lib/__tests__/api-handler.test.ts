@@ -22,4 +22,16 @@ describe("apiHandler", () => {
     expect(await res.json()).toEqual({ error: "Internal server error" });
     error.mockRestore();
   });
+
+  // A body read cut short because the client left is not our failure, and nobody reads the answer.
+  it("does not log a request the client abandoned", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const gone = new AbortController();
+    gone.abort();
+    const handler = apiHandler(async (req: Request): Promise<Response> => { void req; throw Object.assign(new Error("aborted"), { code: "ECONNRESET" }); });
+    const res = await handler(new Request("http://x/api/t", { method: "PUT", body: "{}", signal: gone.signal }));
+    expect(res.status).toBe(499);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
 });

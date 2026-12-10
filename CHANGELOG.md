@@ -80,6 +80,10 @@ All notable changes to Capka are documented here. Format follows
 - Stop ends a reply at once: nothing streamed after the click is kept, and a stopped reply no longer grows when the turn settles.
 - A stopped turn whose provider stream never closes no longer stays `running` forever; a Stop not honoured within 30 s is finalized as cancelled by the reaper.
 - Rows, chips and toast buttons show a pressed state on touch screens; a cancelled touch no longer opens the message menu by itself.
+- A stopped reply is stored exactly as far as the person's screen had drawn it, so a reload no longer shows text that arrived after Stop; messages sent to a turn stopped before it started are kept.
+- "Remember this" in a chat that earlier read outside content now saves the person's own words to personal memory instead of saying it cannot be saved.
+- A client disconnecting mid-request no longer logs `uncaughtException: Error: aborted`; such requests answer 499.
+- File chips in replies no longer show the internal `/workspace/…` path.
 
 ### Security
 - HTML file previews can no longer open network connections, submit forms, frame other pages or open popups.

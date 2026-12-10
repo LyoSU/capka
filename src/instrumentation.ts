@@ -6,6 +6,10 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
+  // Before any request: a client hanging up mid-request is not an uncaught exception.
+  const { quietClientAborts } = await import("@/lib/client-abort");
+  quietClientAborts();
+
   // Audit the environment first and surface every misconfiguration as one loud
   // block — a malformed master key, a bad DATABASE_URL, a typo'd numeric knob.
   // Advisory only: we never crash here, because the setup page must still load.

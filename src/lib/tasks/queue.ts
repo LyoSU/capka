@@ -9,6 +9,7 @@ import type { TaskOrigin } from "./delivery";
 import { UNDECIDED_APPROVAL_REASON } from "@/lib/chat/tool-results";
 import { INTERRUPTED_ERROR, INTERRUPTED_PARTIAL_ERROR, type LLMErrorCategory } from "@/lib/errors/friendly";
 import { log } from "@/lib/log";
+import { replyText } from "@/lib/chat/tree";
 
 /**
  * Durable task queue on Postgres. Tasks are rows; a worker claims them
@@ -504,14 +505,18 @@ export async function keepInbox(
  *  every word the model writes in between is one the person already said no to.
  *  The wake is best-effort: the flag is committed, so a lost NOTIFY costs only the
  *  heartbeat's latency, and throwing here would report a recorded cancel as failed. */
-export async function requestCancel(id: string): Promise<void> {
+export async function requestCancel(id: string, shown?: ShownAt[]): Promise<void> {
   // `updated_at` keeps the FIRST Stop's time: it is the clock reconcileZombies reads
-  // (CANCEL_GRACE_SECONDS), and a second click must not restart it.
+  // (CANCEL_GRACE_SECONDS), and a second click must not restart it. The first Stop's
+  // screen is kept the same way, in the same statement, so it is on the row before the
+  // NOTIFY below wakes the runner.
   await pool.query(
     `UPDATE tasks SET updated_at = CASE WHEN cancel_requested THEN updated_at ELSE now() END,
+                      payload = CASE WHEN cancel_requested OR $2::jsonb IS NULL THEN payload
+                                     ELSE coalesce(payload, '{}'::jsonb) || jsonb_build_object('shownAtStop', $2::jsonb) END,
                       cancel_requested = true
       WHERE id = $1`,
-    [id],
+    [id, shown?.length ? JSON.stringify(shown) : null],
   );
   try {
     await realtime.publish("task_cancel", { id });
@@ -548,6 +553,7 @@ export async function cancelQueuedTurn(input: {
   id: string;
   userId: string;
   chatId: string;
+  shown?: ShownAt[];
 }): Promise<"removed" | "flagged"> {
   // An ordinary turn is one statement. A continuation leaves a row behind that waits
   // on this task, so its delete commits only together with settling that row: once
@@ -566,7 +572,7 @@ export async function cancelQueuedTurn(input: {
     });
   }
   if (!rows[0]) {
-    await requestCancel(input.id);
+    await requestCancel(input.id, input.shown);
     return "flagged";
   }
   await releaseHold(input.id);
@@ -750,6 +756,38 @@ export async function readSteers(taskId: string): Promise<Steer[]> {
   return rows[0]?.steers ?? [];
 }
 
+/**
+ * What a person's screen held of a reply when they pressed Stop: how many characters of
+ * its text, and of its reasoning, the client had drawn — each counted along that kind's
+ * parts in order, which the client's copy and the stored parts share (deltas append to
+ * the last part of their kind in both). The client draws less than the runner emitted
+ * (its pacer releases a large delta over seconds), and the stopped reply is kept at the
+ * client's count so a reload shows exactly the frozen frame.
+ */
+export type ShownAt = { messageId: string; text: number; reasoning: number };
+
+/**
+ * `parts` cut to what was shown: text and reasoning past their counts are dropped; tool
+ * parts all stay, since a call that ran had its effect whether or not its card was drawn.
+ * Only ever shortens, so a count past what was emitted keeps what was emitted.
+ */
+export function cutToShown(parts: StoredPart[], shown: ShownAt | undefined): StoredPart[] {
+  if (!shown) return parts;
+  const left = { text: shown.text, reasoning: shown.reasoning };
+  return parts.flatMap((p): StoredPart[] => {
+    if (p.type !== "text" && p.type !== "reasoning") return [p];
+    const text = p.text.slice(0, Math.max(0, left[p.type]));
+    left[p.type] -= p.text.length;
+    return text ? [{ ...p, text }] : [];
+  });
+}
+
+/** The first Stop's screen for `messageId`, if a client sent one (Telegram does not). */
+export async function shownAtStop(taskId: string, messageId: string): Promise<ShownAt | undefined> {
+  const { rows } = await pool.query<{ s: ShownAt[] | null }>(`SELECT payload->'shownAtStop' AS s FROM tasks WHERE id = $1`, [taskId]);
+  return rows[0]?.s?.find((s) => s.messageId === messageId);
+}
+
 export async function isCancelRequested(id: string): Promise<boolean> {
   const { rows } = await pool.query<{ cancel_requested: boolean }>(
     `SELECT cancel_requested FROM tasks WHERE id = $1`,
@@ -760,7 +798,7 @@ export async function isCancelRequested(id: string): Promise<boolean> {
 
 /** A task the reaper failed, plus whether its row still holds work worth keeping —
  *  the caller needs that to tell a live tab the same thing the reloaded row says. */
-export type ReconciledZombie = Pick<TaskRow, "id" | "user_id" | "chat_id"> & { status: "failed" | "cancelled"; partial: boolean };
+export type ReconciledZombie = Pick<TaskRow, "id" | "user_id" | "chat_id"> & { status: "failed" | "cancelled"; partial: boolean; shown?: ShownAt[] | null };
 
 /**
  * User-facing text for a task whose worker died mid-flight. Shared by the
@@ -960,11 +998,25 @@ export async function reconcileZombies(): Promise<ReconciledZombie[]> {
            AND u.created_at < now() - make_interval(secs => $3)
            AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = u.task_id)
      )
-     SELECT d.id, d.user_id, d.chat_id, d.status, COALESCE(rm.partial, rc.partial, false) AS partial
+     SELECT d.id, d.user_id, d.chat_id, d.status, COALESCE(rm.partial, rc.partial, false) AS partial,
+            CASE WHEN d.status = 'cancelled' THEN d.payload->'shownAtStop' END AS shown
        FROM dead d
        LEFT JOIN reconciled_messages rm ON rm.task_id = d.id
        LEFT JOIN reconciled_continuations rc ON rc.task_id = d.id`,
     [INTERRUPTED_MESSAGE, INTERRUPTED_PARTIAL_MESSAGE, ORPHAN_HOLD_AGE_MS / 1000, CANCEL_GRACE_SECONDS],
   );
+  // A reaped Stop keeps its last snapshot, cut to what the person's screen held (the
+  // runner's own cancel does the same). Before the caller announces the finish, so the
+  // reload it triggers already reads the cut row.
+  for (const { id, shown } of rows) {
+    for (const s of shown ?? []) {
+      const { rows: [m] } = await pool.query<{ metadata: MessageMeta }>(
+        `SELECT metadata FROM messages WHERE id = $1 AND metadata->>'taskId' = $2 AND metadata->>'status' = 'cancelled'`, [s.messageId, id]);
+      if (!m?.metadata.parts) continue;
+      const parts = cutToShown(m.metadata.parts, s);
+      await pool.query(`UPDATE messages SET content = $2, metadata = $3::jsonb WHERE id = $1 AND metadata = $4::jsonb`,
+        [s.messageId, replyText(parts), JSON.stringify({ ...m.metadata, parts }), JSON.stringify(m.metadata)]);
+    }
+  }
   return rows;
 }

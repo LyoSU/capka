@@ -430,6 +430,8 @@
       "archiveFallback": "Workspace",
       "archiveFiles": "files",
       "alsoChanged": "Also changed · {count}",
+      "openFile": "Open {name}",
+      "openFileIn": "Open {name} from the {folder} folder",
       "notCreated": "File wasn't created",
       "createHint": "Send a message to create the workspace",
       "loadError": "Failed to load files",

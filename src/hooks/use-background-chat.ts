@@ -43,6 +43,10 @@ function holdStopped(stopped: ReadonlySet<string>, prev: Message[], m: Message):
   return !seen ? m : status === "running" ? seen : { ...m, parts: seen.parts };
 }
 
+/** Stop a turn, saying how much of each frozen reply this tab had drawn (see freezeStopped). */
+const cancelTask = (id: string, shown: { messageId: string; text: number; reasoning: number }[]) =>
+  fetch(`/api/tasks/${id}/cancel`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shown }) });
+
 const noSubscribe = () => () => {};
 const NO_MESSAGES: Message[] = [];
 
@@ -226,18 +230,23 @@ export function useBackgroundChat({
   // under it — not from the worker's settle: a row task:start made carries no status,
   // and drawn as an ordinary finished reply it showed its unfinished table as raw
   // pipes until task:finish took them back.
+  // Frozen on the frame last DRAWN (`msgRef`), not on whatever a pacer release has queued
+  // since, and that frame is what the cancel reports (`shown`): the server keeps the
+  // reply at exactly these counts, so a reload draws the same thing (ShownAt in queue.ts).
   const freezeStopped = useCallback((id: string | null) => {
     if (id) stoppedRef.current.tasks.add(id);
     const frozen = [...appliedSeqRef.current.keys()];
     for (const m of frozen) stoppedRef.current.messages.add(m);
-    setMessages((prev) => prev.map((m) => frozen.includes(m.id) ? { ...m, metadata: { ...m.metadata, taskStatus: "cancelled" } } : m));
+    const drawn = new Map(msgRef.current.filter((m) => frozen.includes(m.id)).map((m) => [m.id, m.parts]));
+    setMessages((prev) => prev.map((m) => frozen.includes(m.id) ? { ...m, parts: drawn.get(m.id) ?? m.parts, metadata: { ...m.metadata, taskStatus: "cancelled" } } : m));
     goIdle();
+    const count = (parts: Part[], type: "text" | "reasoning") => parts.reduce((n, p) => n + (p.type === type ? p.text.length : 0), 0);
+    return [...drawn].map(([messageId, parts]) => ({ messageId, text: count(parts, "text"), reasoning: count(parts, "reasoning") }));
   }, [goIdle]);
   // The send's POST answered with its task: adopt it, unless Stop came first.
   const adoptSent = useCallback((id: string, clicks: number) => {
     if (stoppedRef.current.clicks === clicks) return setTaskId(id);
-    freezeStopped(id);
-    void fetch(`/api/tasks/${id}/cancel`, { method: "POST" }).catch(() => {});
+    void cancelTask(id, freezeStopped(id)).catch(() => {});
   }, [freezeStopped]);
 
   const [error, setError] = useState<string | null>(null);
@@ -1112,7 +1121,7 @@ export function useBackgroundChat({
   // ── Stop / Cancel ──────────────────────────────────────────
   const stop = useCallback(async () => {
     stoppedRef.current.clicks++;
-    freezeStopped(taskId);
+    const shown = freezeStopped(taskId);
     // The taskId may be unknown to this client even while it shows "running":
     // a turn started elsewhere (Telegram, another tab) or via an SSE task:start
     // we adopted without a local POST, or a reconnect that found a running
@@ -1130,7 +1139,7 @@ export function useBackgroundChat({
     // is removed outright (cancelQueuedTurn).
     if (id) {
       stoppedRef.current.tasks.add(id);
-      await fetch(`/api/tasks/${id}/cancel`, { method: "POST" }).catch(() => {});
+      await cancelTask(id, shown).catch(() => {});
     }
   }, [taskId, chatId, freezeStopped]);
 

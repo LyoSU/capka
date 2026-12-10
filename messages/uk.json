@@ -430,6 +430,8 @@
       "archiveFallback": "Робоча тека",
       "archiveFiles": "файли",
       "alsoChanged": "Також змінилось · {count}",
+      "openFile": "Відкрити {name}",
+      "openFileIn": "Відкрити {name} з папки «{folder}»",
       "notCreated": "Файл не створено",
       "createHint": "Напишіть повідомлення, щоб створити робочу теку",
       "loadError": "Не вдалося завантажити файли",

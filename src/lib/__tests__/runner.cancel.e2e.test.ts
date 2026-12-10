@@ -8,7 +8,7 @@ import { MockLanguageModelV3, simulateReadableStream } from "ai/test";
 // The provider each test streams from: a paced one, a fast one that keeps talking
 // after the abort, and one whose stream never settles once aborted (it ignores the
 // signal) — the shape that wedged a stopped turn on a real provider.
-const provider = vi.hoisted(() => ({ delay: 50, deltas: 100, hang: false }));
+const provider = vi.hoisted(() => ({ delay: 50, deltas: 100, hang: false, chunk: "" }));
 vi.mock("@/lib/providers/resolve", () => ({
   resolveUserModelInfo: async () => ({
     model: new MockLanguageModelV3({
@@ -17,7 +17,7 @@ vi.mock("@/lib/providers/resolve", () => ({
         const head: any[] = [
           { type: "stream-start", warnings: [] },
           { type: "text-start", id: "1" },
-          ...Array.from({ length: provider.deltas }, (_, i) => ({ type: "text-delta", id: "1", delta: `w${i} ` })),
+          ...Array.from({ length: provider.deltas }, (_, i) => ({ type: "text-delta", id: "1", delta: provider.chunk ? `${i + 1}. ${provider.chunk}\n` : `w${i} ` })),
         ];
         return {
           stream: provider.hang
@@ -50,7 +50,7 @@ vi.mock("@/lib/vault/extract", () => ({ extractFacts: async () => {} }));
 
 import { pool } from "../db";
 import { realtime } from "../realtime";
-import { requestCancel, type TaskRow } from "../tasks/queue";
+import { requestCancel, reconcileZombies, type TaskRow } from "../tasks/queue";
 import { runAgentTask } from "../tasks/runner";
 
 const run = process.env.RUN_INTEGRATION ? describe : describe.skip;
@@ -163,6 +163,72 @@ run("Stop reaches a running turn promptly", () => {
     const row = await reply(id);
     expect(row.metadata.status).toBe("cancelled");
     expect(row.content).toBe(published.join("").trim());
+  }, 30_000);
+
+  // A real model sends a few deltas of hundreds of characters, and the client's pacer
+  // shows them over seconds: at the click the screen holds far less than was emitted.
+  // The Stop carries the screen's count, and the stored reply is cut to it.
+  it("keeps a stopped reply at what the person's screen held, not at what was emitted", async () => {
+    Object.assign(provider, { delay: 40, deltas: 60, hang: false, chunk: "a long list item ".repeat(20) });
+    const id = "e2e-cancel-shown";
+    const published: string[] = [];
+    let messageId = "";
+    const unsub = await realtime.subscribe(`user:${U}`, (d) => {
+      const e = d as { type: string; taskId?: string; delta?: string; messageId?: string };
+      if (e.type !== "task:text-delta" || e.taskId !== id) return;
+      messageId = e.messageId!;
+      published.push(e.delta!);
+      // The screen is ~1.5 deltas behind what arrived.
+      if (published.length === 4) void requestCancel(id, [{ messageId, text: Math.floor(published.join("").length * 0.6), reasoning: 0 }, { messageId: "other", text: 1, reasoning: 0 }]);
+    });
+    try {
+      await runAgentTask(await start(id), "w-e2e");
+    } finally {
+      provider.chunk = "";
+      await new Promise((r) => setTimeout(r, 200));
+      unsub();
+    }
+    const emitted = published.join("");
+    const shown = (await pool.query(`SELECT payload->'shownAtStop'->0->>'text' AS n FROM tasks WHERE id=$1`, [id])).rows[0].n as string;
+    expect(Number(shown)).toBeLessThan(emitted.length - 300);
+    const row = await reply(id);
+    expect(row.metadata.status).toBe("cancelled");
+    expect(row.content).toBe(emitted.slice(0, Number(shown)).trim());
+    expect((row.metadata as unknown as { parts: { type: string; text: string }[] }).parts).toEqual([{ type: "text", text: emitted.slice(0, Number(shown)) }]);
+  }, 30_000);
+
+  // A Stop the runner never honoured is finished by the reaper from the last snapshot —
+  // cut the same way, so the reload after it shows the frozen frame too.
+  it("cuts a reaped Stop's snapshot to the screen it reported", async () => {
+    const id = "e2e-cancel-reaped";
+    await pool.query(
+      `INSERT INTO tasks (id, chat_id, user_id, status, payload, worker_id, lease_expires_at, heartbeat_at, attempts, cancel_requested, updated_at)
+       VALUES ($1, $2, $3, 'running', $4::jsonb, 'w-gone', now() + interval '5 minutes', now(), 1, true, now() - interval '1 hour')`,
+      [id, C, U, JSON.stringify({ replyParentId: "cm1", shownAtStop: [{ messageId: "rm1", text: 5, reasoning: 0 }] })],
+    );
+    await pool.query(
+      `INSERT INTO messages (id, chat_id, parent_id, role, content, metadata) VALUES ('rm1', $1, 'cm1', 'assistant', '', $2::jsonb)`,
+      [C, JSON.stringify({ taskId: id, status: "running", parts: [{ type: "text", text: "Hello world, more" }] })],
+    );
+    const dead = await reconcileZombies();
+    expect(dead.find((d) => d.id === id)?.status).toBe("cancelled");
+    const row = (await pool.query(`SELECT content, metadata FROM messages WHERE id='rm1'`)).rows[0];
+    expect(row.metadata.status).toBe("cancelled");
+    expect(row.metadata.parts).toEqual([{ type: "text", text: "Hello" }]);
+    expect(row.content).toBe("Hello");
+  });
+
+  // Stopped before the runner got going: what the person sent to it meanwhile is kept
+  // as their own message, as every other ending keeps it.
+  it("keeps what the person sent when the turn is stopped before it starts", async () => {
+    const id = "e2e-cancel-early";
+    const t = await start(id);
+    await pool.query(`UPDATE tasks SET cancel_requested = true, steers = $2::jsonb WHERE id = $1`,
+      [id, JSON.stringify([{ id: "early-steer", text: "also this", at: new Date().toISOString() }])]);
+    await runAgentTask(t, "w-e2e");
+    expect((await pool.query(`SELECT status FROM tasks WHERE id=$1`, [id])).rows[0].status).toBe("cancelled");
+    const kept = (await pool.query(`SELECT role, content, parent_id FROM messages WHERE id='early-steer'`)).rows[0];
+    expect(kept).toEqual({ role: "user", content: "also this", parent_id: "cm1" });
   }, 30_000);
 
   // A provider stream that never settles once aborted kept the read pending forever:
