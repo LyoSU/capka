@@ -650,12 +650,15 @@
     bottom: auto;
   }
   /* Under the conversation's header: whole for the bar's own height (`--bar-h`),
-     so nothing reads between or beside its pills, then the same dissolve. */
+     so nothing reads between or beside its pills, then a dissolve that is over by the
+     reading line: the message a conversation opens on sits there, and a fade reaching
+     past it greyed that message's first line as if it were already read past. */
   .edge-fade-bar {
     --bar-h: calc(4rem + env(safe-area-inset-top, 0px));
-    background: linear-gradient(to bottom, var(--edge) var(--bar-h), color-mix(in srgb, var(--edge) 40%, transparent) calc(var(--bar-h) + 1.75rem), transparent);
-    -webkit-mask-image: linear-gradient(to bottom, #000 var(--bar-h), transparent);
-            mask-image: linear-gradient(to bottom, #000 var(--bar-h), transparent);
+    --line: calc(var(--reading-line) + env(safe-area-inset-top, 0px));
+    background: linear-gradient(to bottom, var(--edge) var(--bar-h), color-mix(in srgb, var(--edge) 40%, transparent) calc((var(--bar-h) + var(--line)) / 2), transparent var(--line));
+    -webkit-mask-image: linear-gradient(to bottom, #000 var(--bar-h), transparent var(--line));
+            mask-image: linear-gradient(to bottom, #000 var(--bar-h), transparent var(--line));
   }
   /* Glass goes through the master switch; the fade, unblurred by the reduced-
      transparency rule further down, turns solid sooner. */
@@ -1233,6 +1236,49 @@
 }
 [data-reply-table][data-clip] [data-streamdown="table-row"]:nth-child(3) > [data-streamdown="table-cell"] {
   border-bottom: 1px solid var(--border);
+}
+/* A whole column past the edge: the fading edge masks only what is drawn there, and
+   where a column gap falls on it that is nothing, so a hidden column left no trace. A
+   soft shade on the card's far edge says "more to the right" while there is, and fades
+   out over the last stretch of the scroll; a table that fits has no timeline and none. */
+[data-reply-table],
+.doc-prose [data-streamdown="table-wrapper"] {
+  position: relative;
+  timeline-scope: --table-x;
+  --table-more: rgb(0 0 0 / 0.12);
+}
+.dark [data-reply-table],
+.dark .doc-prose [data-streamdown="table-wrapper"] {
+  --table-more: rgb(0 0 0 / 0.5);
+}
+[data-reply-table] > .scroll-fade-e,
+.doc-prose [data-streamdown="table-wrapper"] > :last-child {
+  scroll-timeline: --table-x x;
+}
+@supports (animation-timeline: scroll()) {
+  [data-reply-table]::after,
+  .doc-prose [data-streamdown="table-wrapper"]::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: 1.5rem;
+    pointer-events: none;
+    background: linear-gradient(to left, var(--table-more), transparent);
+    opacity: 0;
+    animation: table-more linear both;
+    animation-timeline: --table-x;
+    animation-range: calc(100% - 2rem) 100%;
+  }
+  /* Not over the way into the whole table under the rows. */
+  [data-reply-table][data-clip]::after {
+    inset-block-end: var(--spacing-control, 2.75rem);
+  }
+}
+@keyframes table-more {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 /* Markdown reading polish for assistant answers. Streamdown ships utility

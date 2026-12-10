@@ -1263,6 +1263,9 @@ interface ChatMessageProps {
   updated?: string;
   /** Pins or unpins this message (its words and files name it in the bar). */
   onPin?: (m: { id: string; text: string; files?: { name: string }[] }, pinned: boolean) => void;
+  /** A branch report right under the reply that started these branches: their line
+   *  there already says how each ended, so the report does not draw it again. */
+  repeatedBranches?: ReadonlySet<string>;
 }
 
 /** A compaction checkpoint (Carry "Довга розмова"): a "Раніше — коротко" pill that opens
@@ -1793,7 +1796,7 @@ export const ChatMessage = memo(function ChatMessage(props: ChatMessageProps) {
   if (rowMeta?.compaction) return <CompactionDivider summary={rowMeta.compaction.summary} createdAt={rowMeta.createdAt} />;
   // A branch's report: never the notice itself, only the line into each branch, right
   // above the agent's reply that relays it (Main: "◌ Звіт за листопад ›" over its bubble).
-  const reported = rowMeta?.jobNotice?.outcome === "branch" ? reportedBranches(props.message, rowMeta.jobNotice.branches) : [];
+  const reported = rowMeta?.jobNotice?.outcome === "branch" ? reportedBranches(props.message, rowMeta.jobNotice.branches).filter((b) => !b.id || !props.repeatedBranches?.has(b.id)) : [];
   if (reported.length) {
     return (
       <div className="px-4 pt-1.5 md:px-6">

@@ -124,9 +124,11 @@ function MarkdownDocument({ text, title, selectionBar }: { text: string; title: 
     const track = () => {
       frame = 0;
       // Past the bar; at the very end, the last heading on screen — a short
-      // closing section can never reach the line.
+      // closing section can never reach the line. Only once actually scrolled:
+      // a document that fits on screen sits at its end and its start at once,
+      // and the tab must name what is at the top.
       const box = scroller.getBoundingClientRect();
-      const end = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+      const end = scroller.scrollTop > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
       const line = end ? box.bottom : box.top + parseFloat(getComputedStyle(scroller).paddingTop) + 12;
       let at = 0;
       heads.els.forEach((h, i) => {

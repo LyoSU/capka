@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { replyLayout, replySegments } from "../conversation/reply-doc";
 import { branchRuns } from "../conversation/use-conv-effects";
-import { digestIndex } from "../conversation/conv-digest";
+import { digestAfter, repeatedReports, shownBranches } from "../conversation/conv-digest";
 import { Markdown } from "../markdown";
 import { PreviewContext } from "../files/preview-context";
 import uk from "../../../../messages/uk.json";
@@ -178,12 +178,26 @@ describe("a main conversation's shape", () => {
     expect(branchRuns(m, true).size).toBe(0);
   });
 
-  it("the digest sits at the top of what arrived unseen, never below the person's last message", () => {
-    const rows = [{ c: { id: "b", updatedAt: "2026-12-09T10:00:00Z" }, g: "done" }] as never;
-    const m = [mine("u1", "2026-12-09T09:00:00Z"), reply("a1"), { ...notice("n"), metadata: { jobNotice: { outcome: "branch" }, createdAt: "2026-12-09T10:00:01Z" } }, reply("r"), mine("u2", "2026-12-09T11:00:00Z")];
-    expect(digestIndex(rows, m)).toBe(2);
-    expect(digestIndex(rows, m.slice(0, 2))).toBe(0); // nothing newer: above the last own turn
-    expect(digestIndex([], m)).toBe(-1);
+  it("the digest stands at the end of what was there on arrival, never between a message and its reply", () => {
+    const m = [mine("u1"), reply("a1"), notice("n"), reply("r")];
+    expect(digestAfter(m, false)).toBe(3); // after the last reply
+    expect(digestAfter([...m, mine("u2")], false)).toBe(3); // above the person's unanswered message
+    expect(digestAfter([...m, mine("u2"), reply("a2")], true)).toBe(3); // above the turn still being written
+    expect(digestAfter([mine("u1")], false)).toBe(-1); // at the very top
+    expect(digestAfter([], false)).toBe(-1);
+  });
+
+  it("one branch, one line: a report right under the reply that started it draws none, and the digest skips what is shown", () => {
+    const start = (id: string, branchId: string) => ({ id, role: "assistant", parts: [{ type: "tool-start_branch", output: { branchId, title: "Звіт" } }] });
+    const report = (id: string, ...ids: string[]) => ({ id, role: "user", metadata: { jobNotice: { outcome: "branch", branches: ids.map((b) => ({ id: b, title: "Звіт" })) } } });
+    const direct = [mine("u"), start("a", "b1"), report("n", "b1"), reply("r")];
+    expect(repeatedReports(direct).get("n")).toEqual(new Set(["b1"]));
+    // Something said in between: the report is introduced by its line again.
+    const apart = [mine("u"), start("a", "b1"), mine("u2"), reply("a2"), report("n", "b1"), reply("r")];
+    expect(repeatedReports(apart).size).toBe(0);
+    // Only the branches that reply started.
+    expect(repeatedReports([start("a", "b1"), report("n", "b1", "b2")]).get("n")).toEqual(new Set(["b1"]));
+    expect(shownBranches([...apart, report("n2", "b3")])).toEqual(new Set(["b1", "b3"]));
   });
 });
 

@@ -24,26 +24,61 @@ export function useDigestRows(): DigestRow[] {
     .slice(0, 4);
 }
 
-/** Where the digest goes: at the top of what arrived while the person was away — the
- *  first message from the moment the earliest unseen branch finished — and
- *  never below the person's last message, so it is read on arrival, not found under
- *  the composer. -1: nothing to show. */
-export function digestIndex(rows: DigestRow[], messages: { role: string; metadata?: unknown }[]): number {
-  if (!rows.length || !messages.length) return -1;
-  // What finished unseen marks the boundary; a branch still waiting may have waited
-  // through several visits, so it does not pull the digest up into read history.
-  const since = Math.min(...rows.filter(({ g }) => g !== "needs_you").map(({ c }) => Date.parse(c.updatedAt ?? "") || Infinity));
-  const at = (m: { metadata?: unknown }) => Date.parse((m.metadata as { createdAt?: string | null } | undefined)?.createdAt ?? "") || 0;
-  const own = (m: { role: string; metadata?: unknown }) => m.role === "user" && !(m.metadata as { jobNotice?: unknown } | undefined)?.jobNotice;
-  const lastTurn = messages.findLastIndex(own);
-  const first = messages.findIndex((m) => at(m) >= since);
-  const end = lastTurn >= 0 ? lastTurn : messages.length;
-  return first < 0 ? end : Math.min(first, end);
+type Row = { id: string; role: string; metadata?: unknown; parts?: { type: string; toolName?: string; output?: unknown }[] };
+
+/** The branches a reply started: each `start_branch` call draws the branch's line,
+ *  which shows its live state from then on. */
+function startedIn(m: Row | undefined): string[] {
+  if (m?.role !== "assistant") return [];
+  return (m.parts ?? []).flatMap((p) => {
+    const name = p.toolName ?? (p.type.startsWith("tool-") ? p.type.slice(5) : "");
+    const id = name === "start_branch" ? (p.output as { branchId?: string } | undefined)?.branchId : undefined;
+    return id ? [id] : [];
+  });
+}
+
+const reportedIn = (m: Row) => {
+  const n = (m.metadata as { jobNotice?: { outcome?: string; branches?: { id: string }[] } } | undefined)?.jobNotice;
+  return n?.outcome === "branch" ? (n.branches ?? []).map((b) => b.id) : [];
+};
+
+/** Per report notice, the branches it would name again right under the reply that
+ *  started them: nothing between the two, so that reply's line already says how the
+ *  branch ended and the report adds no line of its own. Anything said in between, and
+ *  the report is introduced by its line again. */
+export function repeatedReports(messages: Row[]): Map<string, ReadonlySet<string>> {
+  const out = new Map<string, ReadonlySet<string>>();
+  messages.forEach((m, i) => {
+    const started = startedIn(messages[i - 1]);
+    const ids = reportedIn(m).filter((id) => started.includes(id));
+    if (ids.length) out.set(m.id, new Set(ids));
+  });
+  return out;
+}
+
+/** Every branch the loaded transcript names already — by its line under the reply
+ *  that started it, or by its report. The digest does not name them a third time. */
+export function shownBranches(messages: Row[]): Set<string> {
+  return new Set(messages.flatMap((m) => [...startedIn(m), ...reportedIn(m)]));
+}
+
+/** Where the digest goes, decided once per visit: at the end of what it sums up — after
+ *  the last message there was on arrival, where the person picks up reading — and never
+ *  between the person's message and the reply still being written to it (then above
+ *  that message). The index of the message it follows; -1: at the very top. */
+export function digestAfter(messages: Row[], live: boolean): number {
+  const last = messages.length - 1;
+  const own = (m: Row) => m.role === "user" && !(m.metadata as { jobNotice?: unknown } | undefined)?.jobNotice;
+  if (last >= 0 && (own(messages[last]) || live)) {
+    const turn = messages.findLastIndex(own);
+    if (turn >= 0) return turn - 1;
+  }
+  return last;
 }
 
 /**
- * "Поки вас не було" (Main mockup): the digest card at the top of the unseen part of a
- * main conversation. Nothing when there is nothing unseen.
+ * "Поки вас не було" (Main mockup): the digest card at the end of what came in while the
+ * person was away. Nothing when there is nothing unseen.
  */
 export function ConvDigest({ rows }: { rows: DigestRow[] }) {
   const t = useTranslations("conversation.digest");

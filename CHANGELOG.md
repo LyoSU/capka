@@ -129,6 +129,10 @@ All notable changes to Capka are documented here. Format follows
 - Admin spending: reply counts on the shared and own-key views now count only replies billed to that key, like the money; sums under a cent read "< $0.01", not $0.00, and the overview tiles say they show the shared key.
 - A branch the person stopped and then continued now reports its result to the main conversation (takes effect after a platform restart).
 - A streaming reply no longer takes back words when a mid-turn reload returns an older snapshot, and text the agent writes before a tool call stays in the reply; a turn's files are one list.
+- A branch is named once per moment in a main conversation: its report adds no second line when it directly follows the reply that started it, and the "while you were away" digest skips branches already shown and sits after the last message there was on arrival.
+- The reply that started a branch no longer collapses for a frame when the branch's report arrives.
+- Failure messages for regular users no longer ask them to pick another model (`content_blocked`, `model_unavailable`, `provider_unresponsive`, `no_reply`); admins still get that advice via `errors.llmAdmin`.
+- The header fade no longer greys the message a conversation reopens on; the phone channel pill names the main conversation; a reader tab names the section at the top of a short document; a table with columns past the edge shows a visible edge shade.
 
 ### Security
 - "Don't ask me again" is no longer offered for a connector call that sends content or whose name says it writes or deletes, even when the connector marks the tool read-only.

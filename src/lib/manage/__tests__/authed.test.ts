@@ -155,7 +155,7 @@ describe("approveManageForUser — atomic single-use approval", () => {
     // The decision is recorded AND the turn settled, in the runner's own friendly words.
     const meta = (rows.updated as { metadata: { status: string; error: string; errorCategory: string; errorDetail: string } }).metadata;
     expect(meta).toMatchObject({ status: "failed", errorCategory: "model_unavailable" });
-    expect(meta.error).toMatch(/isn't available right now/);
+    expect(meta.error).toMatch(/can't answer right now/);
     expect(meta.errorDetail).toMatch(/connection was removed/);
     // Nothing can run without a model, so nothing is held, queued or woken.
     expect(reserveBudget).not.toHaveBeenCalled();

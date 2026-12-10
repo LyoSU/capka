@@ -24,8 +24,8 @@ import { cn } from "@/lib/utils";
  * conversation and the /branches page wear the same bar, each with its own tab
  * selected. Nothing else fits beside a readable name, so the conversation's files
  * are a row in the channel list (the drawer), not a button here. The personal main's
- * pill does not repeat the "Conversation" its tab already says: it carries the state
- * when there is one ("Працює…", "Чекає на вас"), else only its mark.
+ * pill carries the state when there is one ("Працює…", "Чекає на вас"), else its name:
+ * a bare mark and chevron read as a control with its label missing.
  */
 export function PhoneBar({ projectId, projectName, view, convState, need }: {
   projectId?: string;
@@ -54,11 +54,11 @@ export function PhoneBar({ projectId, projectName, view, convState, need }: {
         {projectId ? <ChannelMark projectId={projectId} className="size-3.5 shrink-0 rounded-mark" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-foreground" />}
         {/* On /branches across every channel, the pill says so: a bare dot and chevron
             read as a control with its label missing. */}
-        {projectId ? <span className="truncate">{projectName}</span> : view === "branches" ? <span className="truncate">{t("allChannels")}</span> : convState && (
+        {projectId ? <span className="truncate">{projectName}</span> : view === "branches" ? <span className="truncate">{t("allChannels")}</span> : convState ? (
           <span className="truncate text-muted-foreground" title={need ? stateText(convState, need) : undefined}>
             {need ? stateText(convState, need) : t(`state.${convState === "work" ? "work" : "waiting"}`)}
           </span>
-        )}
+        ) : <span className="truncate">{t("home")}</span>}
         <ChevronDown className="size-3.5 shrink-0 text-muted-glass" />
       </Button>
       <Segmented

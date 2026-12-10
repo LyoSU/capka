@@ -169,6 +169,9 @@ export function useBackgroundChat({
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
   const [status, setStatus] = useState<"idle" | "running">("idle");
   const [taskId, setTaskId] = useState<string | null>(null);
+  // The row the latest task:start said it writes. Until that row is drawn (a reply
+  // this tab never saw begin is read in first), the last row on screen is not it.
+  const [startedRow, setStartedRow] = useState<string | null>(null);
   // The turn waiting behind the one in flight, as the SERVER sees it — a message
   // sent from Telegram, another device, or an automation. Distinct from the local
   // send queue (`useChatQueue`): that one is this tab's own typing, held in
@@ -455,6 +458,7 @@ export function useBackgroundChat({
           // turn, another tab) would otherwise leave the stop button unable
           // to cancel anything (taskId was only set by our own POST before).
           setTaskId(data.taskId);
+          setStartedRow(data.messageId);
           // The turn that just started may BE the follow-up we were announcing —
           // re-read so the "waiting" caption goes away the moment it stops waiting.
           void syncTask();
@@ -1171,6 +1175,8 @@ export function useBackgroundChat({
     hasEarlier: hydrated && hasEarlier, loadEarlier, seekMessage: fetchHistory,
     forkChat, stop, ensureChat, reload: loadHistory, isLoading: status === "running",
     awaitingInput, settling: settling > 0, taskInfo,
+    // A reply that began and is not on screen yet: no row drawn is the one being written.
+    rowPending: !!startedRow && !messages.some((m) => m.id === startedRow),
     // Never our OWN in-flight turn. A direct send from this tab is queued for the
     // moments between the POST and a worker claiming it, and announcing "a message
     // from another device is waiting" for the message the user just typed here is

@@ -105,7 +105,7 @@ const RULES: Rule[] = [
     // after "ai" can never match.
     test: /\b(content[_\s-]?(filter|policy|management)|content exists risk|prohibited[_\s-]?content|safety (system|filter|settings)|unsafe content|jailbreak|flagged (by|as)|moderation)\b|\b(responsible[_\s-]?ai|policy[_\s-]?violation)|内容[^。]{0,12}(违规|风险|审核)|敏感内容/i,
     userMessage:
-      "The AI provider wouldn't answer this one for content-safety reasons. Try rephrasing it, or switch to a different model.",
+      "The AI provider wouldn't answer this one for content-safety reasons. Try rephrasing it.",
   },
   {
     category: "model_unavailable",
@@ -113,7 +113,7 @@ const RULES: Rule[] = [
     // gateway can't serve in the chosen wire format ("not supported for format …").
     test: /\b(model).*(not found|not a valid model|does not exist|is not available|no endpoints|unsupported|not supported|deprecated|no longer (available|supported))\b/i,
     userMessage:
-      "The selected AI model isn't available right now. Try a different model, or ask your administrator.",
+      "The assistant can't answer right now. Please try again later — if it keeps happening, let your administrator know.",
   },
   {
     category: "network",
@@ -487,13 +487,14 @@ export function timedOutError(
  * enough that the stall watchdog gave up after retrying. Distinct from a clean
  * timeout (the model never produced ANYTHING, vs. ran out of time mid-work) and
  * from `network` (the connection opened fine; the gateway just went quiet). The
- * actionable advice for a non-technical user is to retry or switch models, since
- * one provider being flaky is exactly what a model switch routes around.
+ * actionable advice for a non-technical user is to retry and, if it persists, tell
+ * the administrator — who can switch models (errors.llmAdmin), since one flaky
+ * provider is exactly what a model switch routes around.
  */
 export const PROVIDER_UNRESPONSIVE_ERROR: FriendlyError = {
   category: "provider_unresponsive",
   userMessage:
-    "The AI model stopped responding. Please try again — if it keeps happening, switch to a different model.",
+    "The assistant stopped responding. Please try again — if it keeps happening, let your administrator know.",
   adminDetail: "Provider streamed no output before the stall timeout; retries were exhausted.",
 };
 
@@ -607,7 +608,7 @@ export function noReplyError(
     category: work ? "no_reply_partial" : "no_reply",
     userMessage: work
       ? "The assistant did the steps above but stopped without writing a reply. What it did is kept — ask it to continue."
-      : "The model finished without writing a reply. Please try again — if it keeps happening, switch to a different model.",
+      : "The assistant finished without writing a reply. Please try again — if it keeps happening, let your administrator know.",
     adminDetail: `Provider ended the turn (finish reason "${finishReason ?? "unknown"}") with no answer text${work ? " after its tool calls" : ""}; an automatic continuation produced none either.`,
   };
 }

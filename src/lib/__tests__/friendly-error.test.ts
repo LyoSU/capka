@@ -70,6 +70,17 @@ describe("errors.llm translations", () => {
       expect(llm[category], category).toBeTruthy();
     }
   });
+
+  // A regular user can neither pick a model nor open the provider settings: their
+  // wording never asks them to; the admin's (errors.llmAdmin) keeps that advice.
+  it.each([
+    ["en", en, /different model|another model|Settings|provider/i],
+    ["uk", uk, /іншу модель|Налаштуван|провайдер/i],
+  ])("asks a regular user for nothing only an admin can do in %s", (_locale, catalog, adminOnly) => {
+    const { llm, llmAdmin } = (catalog as { errors: { llm: Record<string, string>; llmAdmin: Record<string, string> } }).errors;
+    for (const [key, text] of Object.entries(llm)) expect(text, key).not.toMatch(adminOnly);
+    for (const key of ["model_unavailable", "content_blocked", "provider_unresponsive", "no_reply"]) expect(llmAdmin[key], key).toMatch(adminOnly);
+  });
 });
 
 describe("PROVIDER_UNRESPONSIVE_ERROR", () => {

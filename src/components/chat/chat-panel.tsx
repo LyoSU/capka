@@ -44,7 +44,7 @@ import { ConvHeader } from "@/components/chat/conversation/conv-header";
 import { convNeed, convState } from "@/lib/chat/conv-state";
 import { filesShownBefore } from "@/lib/chat/updated-files";
 import { PinnedBar, usePins } from "@/components/chat/conversation/pinned-bar";
-import { ConvDigest, useDigestRows, digestIndex } from "@/components/chat/conversation/conv-digest";
+import { ConvDigest, useDigestRows, digestAfter, shownBranches, repeatedReports } from "@/components/chat/conversation/conv-digest";
 
 interface ChatPanelProps {
   chatId: string;
@@ -201,7 +201,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => setIsLoading(false)); });
     return () => cancelAnimationFrame(raf);
   }, [chat.isLoading, isLoading]);
-  const { messages, error, historyLoaded, regenerate, editMessage, switchBranch, hasEarlier, loadEarlier, seekMessage, forkChat, stop, ensureChat, reload, awaitingInput, taskInfo } = chat;
+  const { messages, error, historyLoaded, regenerate, editMessage, switchBranch, hasEarlier, loadEarlier, seekMessage, forkChat, stop, ensureChat, reload, awaitingInput, taskInfo, rowPending } = chat;
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const { setOpenMain, started } = useBranchList();
   const isMobile = useIsMobile();
@@ -264,12 +264,16 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   // the transcript waits for both (a moment, never past 1.5s), so the digest is in the
   // first paint instead of pushing every message down when it lands.
   const [listWaited, setListWaited] = useState(false);
+  // This main's own list: on arrival from another main its list is still the one
+  // shown for a moment, and a digest settled from it would list the wrong branches.
+  const [mountedAt] = useState(() => Date.now());
+  const listReady = !!started && started.at >= mountedAt;
   useEffect(() => {
-    if (!main || (started && historyLoaded)) return;
+    if (!main || (listReady && historyLoaded)) return;
     const timer = setTimeout(() => setListWaited(true), 1500);
     return () => clearTimeout(timer);
-  }, [main, started, historyLoaded]);
-  const holdForList = main && initialHasHistory && (!started || !historyLoaded) && !listWaited;
+  }, [main, listReady, historyLoaded]);
+  const holdForList = main && initialHasHistory && (!listReady || !historyLoaded) && !listWaited;
   const showSkeleton = initialHasHistory && ((!historyLoaded && messages.length === 0) || holdForList);
 
   // Everything about scrolling this transcript: the pin, following the tail, holding
@@ -357,8 +361,20 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
 
   const lastAssistantIndex = messages.findLastIndex((m) => m.role === "assistant");
   // A main's digest of unseen branches, and its runs of branch reports folded to a pill.
-  const digestRows = useDigestRows();
-  const digestAt = main && historyLoaded ? digestIndex(digestRows, messages) : -1;
+  // The digest is about the moment of arrival: what it lists and where it stands are
+  // settled with the first drawn transcript, so nothing joins it (or moves it) later in
+  // the visit. It leaves out every branch the loaded transcript already names.
+  const allDigestRows = useDigestRows();
+  const [digest, setDigest] = useState<{ ids: ReadonlySet<string>; after: string | null } | null>(null);
+  if (main && historyLoaded && !holdForList && !digest) {
+    const shown = shownBranches(messages);
+    const after = digestAfter(messages, isLoading);
+    setDigest({ ids: new Set(allDigestRows.filter(({ c }) => !shown.has(c.id)).map(({ c }) => c.id)), after: after >= 0 ? messages[after].id : null });
+  }
+  const digestRows = digest ? allDigestRows.filter(({ c }) => digest.ids.has(c.id)) : [];
+  const digestAt = !digest || !digestRows.length ? -1 : digest.after === null ? 0 : messages.findIndex((m) => m.id === digest.after) + 1 || -1;
+  // A report right under the reply that started its branch names no branch again.
+  const repeated = useMemo(() => (main ? repeatedReports(messages) : new Map<string, ReadonlySet<string>>()), [main, messages]);
   const folds = useMemo(() => (main ? branchRuns(messages, isLoading) : new Map<number, string[]>()), [main, messages, isLoading]);
   const updatedFiles = useMemo(() => filesShownBefore(messages as never), [messages]);
 
@@ -567,7 +583,9 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               {!holdForList && (() => {
                 const row = (message: TranscriptMessage, i: number) => {
                   const isLast = i === messages.length - 1;
-                  const isStreamingMsg = isLoading && isLast && message.role === "assistant";
+                  // Not a finished reply that only happens to be last while the next one
+                  // (a branch's report, say) is read in: it would fold back to its typing line.
+                  const isStreamingMsg = isLoading && isLast && message.role === "assistant" && !rowPending;
                   // A message still being sent or written has no time yet: it is now, so
                   // its day stamp is there from the start instead of pushing it down at the end.
                   const when = (m: TranscriptMessage) => (m.metadata as { createdAt?: string | null } | undefined)?.createdAt ?? new Date().toISOString();
@@ -624,6 +642,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                         onQuickReply={isLast && !isLoading && !outbox.length && !modelGone ? sendAsUser : undefined}
                         enter={!drawnRef.current.has(message.id)}
                         updated={updatedFiles.get(message.id)}
+                        repeatedBranches={repeated.get(message.id)}
                         pinned={pins ? pins.some((p) => p.id === message.id) : !!(message.metadata as { pinned?: boolean } | undefined)?.pinned}
                         onPin={(message.metadata as { sending?: boolean } | undefined)?.sending ? undefined : togglePin}
                       />
@@ -631,9 +650,11 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   );
                 };
                 const out: React.ReactNode[] = [];
+                let digestDrawn = digestAt < 0;
                 for (let i = 0; i < messages.length; i++) {
-                  // "While you were away": at the top of what arrived meanwhile.
-                  if (i === digestAt) out.push(<ConvDigest key="digest" rows={digestRows} />);
+                  // "While you were away": at the end of what arrived meanwhile (after a
+                  // fold that grew over that place, never inside it).
+                  if (!digestDrawn && i >= digestAt) { digestDrawn = true; out.push(<ConvDigest key="digest" rows={digestRows} />); }
                   const fold = folds.get(i);
                   if (fold) {
                     const hidden = messages.slice(i, i + fold.length);
@@ -643,7 +664,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   }
                   out.push(row(messages[i], i));
                 }
-                if (digestAt >= messages.length) out.push(<ConvDigest key="digest" rows={digestRows} />);
+                if (!digestDrawn) out.push(<ConvDigest key="digest" rows={digestRows} />);
                 return out;
               })()}
               {/* Inside the content, above `contentEndRef`, so "to the end" lands on them. */}
