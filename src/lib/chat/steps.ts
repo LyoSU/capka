@@ -571,3 +571,23 @@ export function fieldOf(key: string, v: unknown): StepField {
     ...(!clipped && !mono && isBareUrl(value) ? { url: true } : {}),
   };
 }
+
+/**
+ * Where a reply's words start: the index of the first part whose text the reply shows.
+ * The reply is what the agent wrote AFTER its last step. What it wrote before or between
+ * steps ("Створюю файл…") is it talking on its way, and the typing line carries that
+ * while the turn runs. So while the turn runs nothing is shown — no one knows yet whether
+ * a step follows the words being written, and a drawn word is never taken back — nor
+ * after a Stop, whose words the person saw only in the typing line. A completed turn
+ * that wrote nothing after its last step keeps its last words rather than read empty.
+ * Display only, from the parts live and stored alike, so a reload draws what the live
+ * row drew; the model's history keeps every word.
+ */
+export function replyTextFrom(parts: readonly { type: string; text?: string }[], status: string | null | undefined, live: boolean): number {
+  if (live || status === "running" || status === "cancelled") return parts.length;
+  const lastStep = parts.findLastIndex((p) => p.type === "dynamic-tool" || p.type.startsWith("tool-"));
+  const words = (p: { type: string; text?: string }) => p.type === "text" && !!p.text?.trim();
+  if (status !== "completed" || parts.slice(lastStep + 1).some(words)) return lastStep + 1;
+  const last = parts.findLastIndex(words);
+  return last === -1 ? parts.length : last;
+}

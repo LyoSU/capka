@@ -28,9 +28,11 @@ import { CONNECTOR_SIGNIN_RE, failedExitCode } from "@/lib/chat/tool-results";
 import { LLM_ERROR_CATEGORIES, type LLMErrorCategory } from "@/lib/errors/friendly";
 import { SandboxFileTile, FileThumb, usePreview, useFileStatus, type PreviewFile } from "./file-preview";
 import { ReplyFiles } from "./files/reply-files";
+import { replyFiles } from "@/lib/chat/artifacts";
 import { MessageEditor } from "./message-editor";
 import type { FileRef } from "@/lib/constants";
 import { describeStep, describeInvocation, type StepDescriptor } from "./steps";
+import { replyTextFrom } from "@/lib/chat/steps";
 import { sourcesFromOutput, type NumberedSource } from "@/lib/mcp/search-normalize";
 import { CitedSourcesFooter, CitationOrdinals, groupByUrl } from "./sources";
 import { citedSources } from "@/lib/chat/citations";
@@ -783,7 +785,7 @@ function MemoryRow({ item, connect, stagger, onUndone }: { item: TurnWrite; conn
  *  reply's last bubble carries the tail. `held`: the reply was cut off (stopped,
  *  failed) — its unfinished last block stays held as it was while streaming, never
  *  shown as raw Markdown. */
-function TextContent({ text, isStreaming, held, chatId, touched, sources, editStats, tail }: { text: string; isStreaming?: boolean; held?: boolean; chatId?: string; touched?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat> ; tail?: boolean }) {
+function TextContent({ text, isStreaming, held, chatId, touched, files, names, sources, editStats, tail }: { text: string; isStreaming?: boolean; held?: boolean; chatId?: string; touched?: string[]; files?: string; names?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat> ; tail?: boolean }) {
   const { segments, doc } = useMemo(() => replyLayout(text, { live: !!isStreaming || !!held, files: !!chatId }), [text, isStreaming, held, chatId]);
   const last = segments.length - 1;
   return (
@@ -791,7 +793,7 @@ function TextContent({ text, isStreaming, held, chatId, touched, sources, editSt
       {segments.map((s, i) =>
         s.kind === "table" ? (
           <div key={i} data-copy="" className={`w-full ${isStreaming ? "animate-in fade-in duration-200" : ""}`}>
-            <Markdown reply isStreaming={isStreaming && i === last} held={held && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
+            <Markdown reply isStreaming={isStreaming && i === last} held={held && i === last} chatId={chatId} sources={sources} files={names}>{s.text}</Markdown>
           </div>
         ) : (
           <Bubble
@@ -803,12 +805,12 @@ function TextContent({ text, isStreaming, held, chatId, touched, sources, editSt
             // empty for the frames that word is still transparent.
             className={`chat-prose-flush w-fit min-w-0 max-w-full break-words has-[pre,[data-streamdown=mermaid-block]]:w-full ${tail && !doc && i === last ? "rounded-bl-mark" : ""} ${isStreaming ? "animate-in fade-in duration-200" : ""}`}
           >
-            <Markdown reply isStreaming={isStreaming && !doc && i === last} held={held && !doc && i === last} chatId={chatId} sources={sources}>{s.text}</Markdown>
+            <Markdown reply isStreaming={isStreaming && !doc && i === last} held={held && !doc && i === last} chatId={chatId} sources={sources} files={names}>{s.text}</Markdown>
           </Bubble>
         ),
       )}
       {doc && <ReplyDocCard text={doc.text} title={doc.title} words={doc.words} chatId={chatId} live={isStreaming} />}
-      {chatId && <ReplyFiles text={text} chatId={chatId} live={isStreaming} touched={touched} stats={editStats} />}
+      {chatId && <ReplyFiles text={files ?? text} chatId={chatId} live={isStreaming} touched={touched} stats={editStats} />}
     </div>
   );
 }
@@ -990,6 +992,8 @@ export type Delivery = "sending" | "saved" | "read" | "failed";
 
 /** Messenger ticks, beside the bubble's foot so they add no height. Not sent: a calm
  *  line under it with a retry instead. */
+const TICKS_ROOM = "pr-6";
+
 function Ticks({ delivery, onRetry }: { delivery: Delivery; onRetry?: () => void }) {
   const t = useTranslations("chat.message.delivery");
   if (delivery === "failed") {
@@ -1001,8 +1005,11 @@ function Ticks({ delivery, onRetry }: { delivery: Delivery; onRetry?: () => void
     );
   }
   const Icon = delivery === "sending" ? Clock : delivery === "read" ? CheckCheck : Check;
+  // Inside the bubble, in its bottom-right corner (a messenger's), in the right padding
+  // the bubble widens for it (`TICKS_ROOM`): never over a word, never a line of its own,
+  // so sending → delivered changes nothing but the glyph.
   return (
-    <span role="img" aria-label={t(delivery)} title={t(delivery)} className="mb-1 shrink-0 text-faint">
+    <span role="img" aria-label={t(delivery)} title={t(delivery)} className="absolute right-1.5 bottom-4 text-bubble-foreground/85">
       <Icon className="size-3.5" aria-hidden />
     </span>
   );
@@ -1045,9 +1052,9 @@ export function OwnBubble({ text, replyTo, delivery, onRetry, chatId, files }: {
     <>
       {hasFiles && <MessageAttachments chatId={chatId!} files={files!} />}
       {(text || !hasFiles) && (
-        <div className="flex max-w-full items-end gap-1.5">
-          {delivery !== "failed" && <Ticks delivery={delivery} />}
-          <Bubble from="me" data-edge="" className="chat-prose min-w-0 max-w-full break-words text-left">
+        <div className="flex max-w-full">
+          <Bubble from="me" data-edge="" className={`chat-prose relative min-w-0 max-w-full break-words text-left ${TICKS_ROOM}`}>
+            {delivery !== "failed" && <Ticks delivery={delivery} />}
             {replyTo && <ReplyQuote replyTo={replyTo} />}
             <div className="chat-prose-flush"><Markdown>{withHardBreaks(text || "…")}</Markdown></div>
           </Bubble>
@@ -1161,9 +1168,9 @@ function UserBubble({
         <div className="flex max-w-full flex-col items-end">
           {hasFiles && <MessageAttachments chatId={chatId!} files={attachedFiles!} />}
           {(text || !hasFiles) && (
-            <div className="flex max-w-full items-end gap-1.5">
-            {delivery && <Ticks delivery={delivery} />}
-            <Bubble from="me" data-edge="" className="chat-prose min-w-0 max-w-full break-words text-left">
+            <div className="flex max-w-full">
+            <Bubble from="me" data-edge="" className={`chat-prose relative min-w-0 max-w-full break-words text-left ${delivery ? TICKS_ROOM : ""}`}>
+              {delivery && delivery !== "failed" && <Ticks delivery={delivery} />}
               {replyTo && <ReplyQuote replyTo={replyTo} />}
               {/* The same renderer as a reply, so typed Markdown reads as meant; hard
                   breaks keep Enter as a new line. */}
@@ -1394,6 +1401,15 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     if (bucket) bucket.push(s); else steerAt.set(at, [s]);
   }
   const listsWrites = !isStreaming && !!metadata?.memoryWrites?.length;
+  // Only the words after the last step are the reply, and only once the turn is over
+  // (replyTextFrom); the rest live in the typing line while it runs.
+  const textFrom = replyTextFrom(parts, metadata?.taskStatus, !!isStreaming);
+  // Every word, for the files the turn's text names (their tiles stay whatever is shown).
+  const allText = parts.map((p) => (p.type === "text" ? stripPseudoToolCalls(p.text, isKnownToolName) : "")).filter((s) => s.trim()).join("\n\n");
+  // The files the turn made or changed, which its words may call by name (chips).
+  // Shown words arrive with `touchedFiles` (the reload at the turn's end), so a name
+  // is never drawn as text first and turned into a chip after.
+  const turnFiles = chatId ? replyFiles(allText, metadata?.touchedFiles) : undefined;
   for (let pi = 0; pi < parts.length; pi++) {
     const part = parts[pi];
     // Flushed at the top of the next iteration: the card branches below `continue`.
@@ -1419,6 +1435,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
       continue;
     }
     if (part.type === "text") {
+      if (pi < textFrom) continue;
       // A tool call the model wrote out as text instead of making — see pseudo-tool-call.ts.
       const text = stripPseudoToolCalls((part as { text: string }).text, isKnownToolName);
       // A bare "\n\n" between two tool calls is truthy and would split the rail.
@@ -1453,10 +1470,6 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   for (const s of strandedSteers) pushSteer(s);
   for (const s of inbox) pushSteer(s, "saved");
   for (const s of liveSteers) pushSteer(s, s.state);
-  // Every word the model wrote to the person is the reply, wherever it falls among the
-  // steps ("Створюю файли…" before them included): kept live and after reload alike, so
-  // a reply never takes back a sentence it showed. Only thinking and steps are hidden.
-
   const lastTextIdx = groups.reduce((acc, g, i) => g.kind === "text" ? i : acc, -1);
   const lastIdx = groups.length - 1;
   // The run the turn's measured span belongs to: start → first words (`reasoningMs`), so
@@ -1562,6 +1575,8 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
                 held={held && gi === lastTextIdx}
                 chatId={chatId}
                 touched={gi === lastTextIdx ? metadata?.touchedFiles : undefined}
+                files={gi === lastTextIdx ? allText : undefined}
+                names={turnFiles}
                 editStats={gi === lastTextIdx ? edits : undefined}
                 tail={gi === lastTextIdx}
                 sources={turnSources.length ? turnSources : undefined}
@@ -1601,9 +1616,12 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
           </div>
         );
       })}
-      {!isStreaming && failure == null && groups.length === 0 && (
+      {/* Not for a row still running: its words are on their way with the reload. */}
+      {!isStreaming && failure == null && groups.length === 0 && metadata?.taskStatus !== "running" && (
         <span className="text-meta text-muted-foreground">{stoppedByYou ? t("cancelled") : "…"}</span>
       )}
+      {/* No words shown (stopped, or ended on a card): the turn's files still stand. */}
+      {chatId && !isStreaming && lastTextIdx < 0 && metadata?.taskStatus !== "running" && <ReplyFiles text={allText} chatId={chatId} touched={metadata?.touchedFiles} stats={edits} />}
       {cited.length > 0 && !isStreaming && <CitedSourcesFooter list={cited} />}
       {failure != null && (
         <ErrorNotice

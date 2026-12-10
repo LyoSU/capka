@@ -317,6 +317,14 @@ describe("restoring — a chat opened with history", () => {
     expect(p.motion).toBe("instant");
   });
 
+  it("lands at the bottom of the scroll range, spacer included, when the last turn is short", () => {
+    // Question 300px down, reply ending 120px below it: spacer 800 - 176 - 120 - 64 = 440.
+    // A reader scrolled to the very end was 440px below the content end's resting line;
+    // opening at the line alone sent Back from the end to somewhere above it.
+    const p = planScroll(snap({ owner: "tail", restoring: true, scrollTop: 100, pinTop: 300, contentEndTop: 420, contentEndBottom: 420, spacerH: 440 }));
+    expect(p.target).toBe(100 + 420 - 624 + 440);
+  });
+
   it("stands down once the window closes", () => {
     const p = planScroll(snap({ owner: "tail", streaming: false, restoring: false, scrollTop: 100, contentEndBottom: 1400, anchorNow: 10, anchorWas: 10 }));
     expect(p.owner).toBe("reader");

@@ -27,7 +27,8 @@ import { useArchivedBranches, useBranches } from "./use-branches";
 type Variant = "panel" | "page";
 
 /** The one line under a branch's title: why it stopped, that it is working, or how it
- *  ended and when ("Done · 12:48"). */
+ *  ended and when ("Done · 12:48"). Under a group's label, which already says how it
+ *  ended, only when ("12:48"). */
 function useStatusLine() {
   const t = useTranslations("branches");
   const tn = useTranslations("nav");
@@ -37,10 +38,10 @@ function useStatusLine() {
     const today = at.toDateString() === new Date().toDateString();
     return new Intl.DateTimeFormat(locale, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }).format(at);
   };
-  return (c: BranchItem) =>
-    c.attention ? tn(`attention.${c.attention.kind}`, { when: when(c.attention.since) })
+  return (c: BranchItem, grouped?: boolean) =>
+    c.attention ? (grouped && c.attention.kind === "failed" ? when(c.attention.since) : tn(`attention.${c.attention.kind}`, { when: when(c.attention.since) }))
     : c.running ? t("status.working")
-    : [t(`status.${GROUP_TONE[branchGroup(c)].key}`), c.updatedAt && when(c.updatedAt)].filter(Boolean).join(" · ");
+    : [!grouped && t(`status.${GROUP_TONE[branchGroup(c)].key}`), c.updatedAt && when(c.updatedAt)].filter(Boolean).join(" · ");
 }
 
 /**
@@ -48,7 +49,7 @@ function useStatusLine() {
  * Its actions sit behind a ⋮ on hover (long-press on touch); double-click or F2
  * renames it in place.
  */
-function BranchRow({ chat, variant, showProject, onUpdate }: { chat: BranchItem; variant: Variant; showProject?: boolean; onUpdate: () => void }) {
+function BranchRow({ chat, variant, showProject, grouped, onUpdate }: { chat: BranchItem; variant: Variant; showProject?: boolean; grouped?: boolean; onUpdate: () => void }) {
   const t = useTranslations("branches");
   const tn = useTranslations("nav");
   const tc = useTranslations("chat");
@@ -122,7 +123,7 @@ function BranchRow({ chat, variant, showProject, onUpdate }: { chat: BranchItem;
               </span>
             }
             // The status wraps rather than truncate: a clipped "…since 5:1…" loses the time itself.
-            sub={<span className="block whitespace-normal">{status(chat)}</span>}
+            sub={<span className="block whitespace-normal">{status(chat, grouped)}</span>}
           />
           {page && showProject && chat.projectName && chat.projectId && (
             <Badge className="max-w-40 gap-1.5 max-sm:hidden">
@@ -166,7 +167,7 @@ function BranchGroups({ chats, variant, showProject, doneLimit }: { chats: Branc
     if (rows.length === 0) return null;
     const list = (
       <ul>
-        {rows.map((c) => <BranchRow key={c.id} chat={c} variant={variant} showProject={showProject} onUpdate={reload} />)}
+        {rows.map((c) => <BranchRow key={c.id} chat={c} variant={variant} showProject={showProject} grouped onUpdate={reload} />)}
       </ul>
     );
     return (

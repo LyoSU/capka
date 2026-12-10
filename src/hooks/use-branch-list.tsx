@@ -355,6 +355,7 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
   // What a reply notification reads, live, from the subscription set up once above.
   const tn = useTranslations("branches.notify");
   const tc = useTranslations("conversation");
+  const tNav = useTranslations("nav");
   const router = useRouter();
   const alertRef = useRef<AlertContext | null>(null);
   useEffect(() => {
@@ -365,7 +366,7 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
         const get = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
         const chat = await get(`/api/chats/${encodeURIComponent(id)}`);
         const project = chat?.kind === "main" && chat.projectId ? await get(`/api/projects/${encodeURIComponent(chat.projectId)}`) : null;
-        return alertTitle(chat && { ...chat, projectName: project?.name }, { home: tc("header.home"), untitled: tc("digest.untitled"), fallback: tn("fallbackTitle") });
+        return alertTitle(chat && { ...chat, projectName: project?.name }, { home: tNav("conversation"), untitled: tc("digest.untitled"), fallback: tn("fallbackTitle") });
       },
       strings: { done: tn("done"), failed: tn("failed"), ask: tn("ask"), approval: tn("approval") },
       open: (id, m) => router.push(`/chat/${id}${m ? `?m=${encodeURIComponent(m)}` : ""}`),

@@ -29,6 +29,11 @@ describe("pinSnippet", () => {
     expect(pinSnippet("See this", [{ name: "Звіт.xlsx" }])).toEqual({ text: "See this" });
   });
 
+  it("shows a sandbox path as its bare file name", () => {
+    expect(pinSnippet("Saved to /workspace/plan.md and `/workspace/out/report.docx`")).toEqual({ text: "Saved to plan.md and report.docx" });
+    expect(pinSnippet("[the plan](/workspace/plan.md)")).toEqual({ text: "the plan" });
+  });
+
   it("names files sent alone by the first, past the words the composer put in for them", () => {
     const auto = [en.chat.hook.processFiles, uk.chat.hook.processFiles];
     expect(pinSnippet(uk.chat.hook.processFiles, [{ name: "Звіт.xlsx" }], auto)).toEqual({ text: "Звіт.xlsx" });

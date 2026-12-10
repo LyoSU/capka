@@ -543,7 +543,12 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                   // its day stamp is there from the start instead of pushing it down at the end.
                   const when = (m: TranscriptMessage) => (m.metadata as { createdAt?: string | null } | undefined)?.createdAt ?? new Date().toISOString();
                   const at = when(message);
-                  const stamp = i === 0 || dayKey(new Date(when(messages[i - 1])), timeZone) !== dayKey(new Date(at), timeZone) ? dayStamp(at) : null;
+                  const prev = i > 0 ? when(messages[i - 1]) : null;
+                  // A new day, or the person writing again after an hour or more. Only on
+                  // their row for the hour: a reply's own "now" grows while it streams and
+                  // would put a stamp above it mid-turn.
+                  const stamp = !prev || dayKey(new Date(prev), timeZone) !== dayKey(new Date(at), timeZone)
+                    || (message.role === "user" && Date.parse(at) - Date.parse(prev) >= 3_600_000) ? dayStamp(at) : null;
                   return (
                     <div
                       key={message.id}
@@ -620,10 +625,10 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
           {/* `flex-wrap`: the pinned bar takes a row of its own under the header's, in this
               absolute layer, so neither the header's height nor the transcript moves. */}
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-wrap items-center gap-2 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-6">
-            <div aria-hidden className="edge-fade-t -z-10" />
+            <div aria-hidden className="edge-fade-t edge-fade-bar -z-10" />
             {/* Under a pinned bar, the same fade again one bar lower: the gap between it
                 and the header is covered, and the bar's edge dissolves as the header's does. */}
-            {hasPins && <div aria-hidden className="edge-fade-t -z-10 translate-y-13" />}
+            {hasPins && <div aria-hidden className="edge-fade-t edge-fade-bar -z-10 translate-y-13" />}
             <ConvHeader
               chatId={chatId}
               title={title}
@@ -693,9 +698,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
           {/* The messenger's "typing…" line, laid over the band at the top of the footer
               — the room the reserve already keeps under the last bubble — and never in
               the transcript's flow, so it coming and going moves nothing being read.
-              Shown while the turn runs and no words are arriving: at once before the
-              first word, during a step and after one, and under text only once the
-              stream has gone quiet (`quietSince`). Not while a card waits on the person,
+              Shown while the turn runs; the words the agent is writing run through it
+              (a reply shows them only once the turn is over). Not while a card waits on the person,
               and not under the jump pill, which says "still writing" itself. The live
               region outlives its contents. The task's own flag, not the trailing
               `isLoading`: the turn's info is already reset by then. */}
@@ -706,19 +710,19 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
             style={{ bottom: `${scroll.bottomReserve - 34}px`, transform: "translateY(calc(-1 * var(--kb, 0px)))" }}
           >
             {chat.isLoading && !awaitingInput && !scroll.showJump && (() => {
-              const last = messages[messages.length - 1] as { role: string; parts?: { type: string; state?: string; toolName?: string; input?: unknown }[] } | undefined;
+              const last = messages[messages.length - 1] as { role: string; parts?: { type: string; state?: string; toolName?: string; input?: unknown; text?: string }[] } | undefined;
               const tail = last?.role === "assistant" ? last.parts?.at(-1) : undefined;
-              const quietText = tail?.type === "text";
+              const words = tail?.type === "text" ? tail.text : undefined;
               const running = tail?.type === "dynamic-tool" && (tail.state === "input-streaming" || tail.state === "input-available") ? { name: tail.toolName ?? "", input: tail.input } : null;
               return (
                 <div className="mx-auto max-w-3xl px-4 md:px-6 lg:max-w-4xl">
                   <TaskStatus
                     startedAt={taskInfo.startedAt}
-                    tool={quietText ? null : running ?? (taskInfo.currentTool ? { name: taskInfo.currentTool } : null)}
+                    tool={words != null ? null : running ?? (taskInfo.currentTool ? { name: taskInfo.currentTool } : null)}
                     plan={last?.role === "assistant" ? latestPlan(last.parts ?? [], true) : null}
                     retrying={taskInfo.retrying}
                     phase={taskInfo.phase}
-                    quietSince={quietText ? taskInfo.lastEventAt : undefined}
+                    words={words}
                   />
                 </div>
               );
@@ -731,7 +735,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
             tone={scroll.jumpTone}
             bottom={scroll.bottomReserve - 38}
             onClick={scrollActions.jumpToBottom}
-            newLabel={t("panel.newMessage")}
+            count={scroll.unseen}
+            newLabel={t("panel.newMessage", { count: scroll.unseen })}
             label={t("panel.scrollDown")}
           />
         </div>

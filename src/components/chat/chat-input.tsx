@@ -285,8 +285,9 @@ export function ChatInput({
 
   return (
     // An empty input box says nothing on paper.
-    <div data-print="hide" className="px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6">
-      <div className="mx-auto max-w-3xl">
+    <div data-print="hide" className="pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      {/* The transcript's column exactly (chat-panel), so the card and the bubbles share both edges. */}
+      <div className="mx-auto max-w-3xl px-4 md:px-6 lg:max-w-4xl">
         {folders && <FolderChips folders={folders} />}
         {/* `relative` for the activity line, a sibling so the card's clip cannot shave it. */}
         <div className="relative">

@@ -21,7 +21,7 @@ import type { JumpTone } from "./use-chat-scroll";
  *
  *   idle  ·  a 44px circle with an arrow
  *   live  ·  the same circle, plus one small pulsing dot
- *   new   ·  a labelled pill, because "new message" is a sentence, not an icon
+ *   new   ·  "3 ↓": how many messages arrived below, said in full to a screen reader
  */
 export function JumpPill({
   show,
@@ -30,6 +30,7 @@ export function JumpPill({
   onClick,
   label,
   newLabel,
+  count,
 }: {
   show: boolean;
   tone: JumpTone;
@@ -39,7 +40,9 @@ export function JumpPill({
   bottom: number;
   onClick: () => void;
   label: string;
+  /** "N new messages", for a screen reader and the live region. */
   newLabel: string;
+  count: number;
 }) {
   const isNew = tone === "new";
   return (
@@ -51,16 +54,17 @@ export function JumpPill({
       // composer glided over 200ms, so CLOSING the keyboard dropped the pill the
       // whole inset at once and it landed inside the composer card until the
       // glide caught up. Measured in a harness at a 300px inset: the 36px gap
-      // became −264px on the first frame and recovered by ~60ms. Centring moves
-      // into the same transform because a `-translate-x-1/2` class beside an
-      // inline transform is simply overwritten.
+      // became −264px on the first frame and recovered by ~60ms.
+      // Right of the transcript's column (chat-panel's `max-w-3xl lg:max-w-4xl`), out
+      // in the gutter beside the bubbles when there is room for it, else at the pane's
+      // right edge — never centred, where it covered the words of the bubble under it.
       // No motion-reduce opt-out here on purpose: the global reset in globals.css
       // flattens every transition to 0.01ms, so this and the footer go instant
       // together. An opt-out on one of the two is how they would desync.
-      className="pointer-events-none absolute left-1/2 z-10 transition-transform duration-200 ease-out"
+      className="pointer-events-none absolute right-[max(0.5rem,calc((100%-48rem)/2-3.25rem))] z-10 transition-transform duration-200 ease-out lg:right-[max(0.5rem,calc((100%-56rem)/2-3.25rem))]"
       style={{
         bottom: `${bottom + 4}px`,
-        transform: "translate(-50%, calc(-1 * var(--kb, 0px)))",
+        transform: "translateY(calc(-1 * var(--kb, 0px)))",
       }}
     >
       {/* Announced politely, and ONLY for a turn that arrived on its own. The live
@@ -81,11 +85,11 @@ export function JumpPill({
         // and `--ease-out` is the app's single entrance curve. The global
         // reduced-motion reset flattens all of it to instant. Glass: a control
         // floating over the transcript, on the app's 44px rung.
-        className={`glass relative inline-flex items-center gap-1.5 rounded-full text-meta text-foreground transition-[opacity,scale,translate] duration-200 ease-out ${
-          isNew ? "h-11 px-4" : "size-11 justify-center"
+        className={`glass relative inline-flex items-center gap-1 rounded-full text-meta text-foreground transition-[opacity,scale,translate] duration-200 ease-out ${
+          isNew ? "h-11 min-w-11 justify-center px-3.5" : "size-11 justify-center"
         } ${show ? "pointer-events-auto scale-100 opacity-100 active:scale-96" : "translate-y-0.5 scale-90 opacity-0"}`}
       >
-        {isNew && <span className="whitespace-nowrap font-medium">{newLabel}</span>}
+        {isNew && <span aria-hidden className="font-medium tabular-nums">{count}</span>}
         <span className="relative grid place-items-center">
           <ArrowDown className="size-4" />
           {tone === "live" && (

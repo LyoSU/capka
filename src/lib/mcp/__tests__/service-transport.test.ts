@@ -39,7 +39,7 @@ vi.mock("@/lib/db", () => {
       },
     }),
     update: () => ({ set: () => ({ where: () => Promise.resolve({ rowCount: 1 }) }) }),
-    delete: () => ({ where: () => Promise.resolve({ rowCount: 1 }) }),
+    delete: () => ({ where: () => Object.assign(Promise.resolve({ rowCount: 1 }), { returning: () => Promise.resolve([{ name: "notion" }]) }) }),
     // Nothing is applying in these tests, so the fence's probe finds no row.
     execute: () => Promise.resolve({ rowCount: 0 }),
     transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(db),

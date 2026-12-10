@@ -26,14 +26,14 @@ const panel = readFileSync("src/components/chat/chat-panel.tsx", "utf8");
 function wrapperClasses(): string {
   const line = pill
     .split("\n")
-    .find((l) => l.includes('className="pointer-events-none absolute left-1/2'));
+    .find((l) => l.includes('className="pointer-events-none absolute right-'));
   if (!line) throw new Error("the jump pill's wrapper class line was not found");
   return line;
 }
 
 describe("the jump pill tracks the footer it rests on", () => {
   it("carries the keyboard inset on a transform, not in `bottom`", () => {
-    expect(pill).toMatch(/transform: "translate\(-50%, calc\(-1 \* var\(--kb, 0px\)\)\)"/);
+    expect(pill).toMatch(/transform: "translateY\(calc\(-1 \* var\(--kb, 0px\)\)\)"/);
     // `bottom` is the measured reserve and nothing else.
     expect(pill).toMatch(/bottom: `\$\{bottom \+ 4\}px`/);
     expect(pill).not.toMatch(/bottom: `calc\([^`]*--kb/);
@@ -49,12 +49,12 @@ describe("the jump pill tracks the footer it rests on", () => {
     expect(panel).toMatch(/transition-transform duration-200 ease-out/);
   });
 
-  it("does not centre with a class beside an inline transform", () => {
-    // A `-translate-x-1/2` class is simply overwritten by the inline transform,
-    // which would leave the pill off-centre by half its width. Scoped to the
-    // WRAPPER's own class line: the button's `before:-translate-x-1/2` centres a
-    // pseudo-element and is none of this test's business.
-    expect(wrapperClasses()).not.toMatch(/-translate-x-1\/2/);
-    expect(pill).toMatch(/translate\(-50%,/);
+  it("rests right of the transcript's column, not centred over its words", () => {
+    // A centred pill covered the words of the bubble under it. The offsets are the
+    // column's own widths (chat-panel's `max-w-3xl lg:max-w-4xl`).
+    expect(wrapperClasses()).not.toMatch(/left-1\/2|-translate-x-1\/2/);
+    expect(wrapperClasses()).toMatch(/right-\[max\(0\.5rem,calc\(\(100%-48rem\)/);
+    expect(wrapperClasses()).toMatch(/lg:right-\[max\(0\.5rem,calc\(\(100%-56rem\)/);
+    expect(panel).toMatch(/mx-auto max-w-3xl lg:max-w-4xl/);
   });
 });

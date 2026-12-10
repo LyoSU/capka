@@ -56,7 +56,7 @@ export default function Activity() {
     typeof v === "string" ? (t.has(`${ns}.${v}` as never) ? t(`${ns}.${v}` as never) : v) : null;
   const sentence = (e: Entry) => {
     const d = e.detail || {};
-    const target = (d.name as string) || (d.label as string) || (d.item as string) || (e.action.startsWith("settings.") ? "" : e.targetKey);
+    const target = (d.name as string) || (d.label as string) || (d.item as string) || (e.action.startsWith("settings.") ? "" : e.targetKey?.replace(/^mcp__(.+?)__(.+)$/, "$1: $2"));
     const label = t.has(`actions.${e.action}` as never) ? t(`actions.${e.action}` as never) : e.action;
     const extras = [
       known("role", d.role),
@@ -64,7 +64,7 @@ export default function Activity() {
       typeof d.effect === "string" ? tp(`effect.${d.effect}` as never) : null,
       known("mode", d.mode),
       d.mode ? null : known("field", d.field),
-      typeof d.scope === "string" ? d.scope : null,
+      known("scope", d.scope),
     ].filter(Boolean);
     return [label, target].filter(Boolean).join(" ") + (extras.length ? ` · ${extras.join(", ")}` : "");
   };

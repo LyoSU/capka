@@ -22,38 +22,62 @@ function fileLink(rel: string): RootContent {
   return { type: "link", url: `/workspace/${rel}`, title: null, children: [{ type: "text", value: name }] };
 }
 
+/** The names a reply may call its files by, longest first, each to its file: the path,
+ *  and the bare name unless two of the files share it (then only the path says which).
+ *  Matched whole — not inside a longer word, a path or an address. */
+function namesRe(files: readonly string[]): { re: RegExp; file: Map<string, string> } | null {
+  const base = (f: string) => f.split("/").pop() || f;
+  const file = new Map<string, string>();
+  for (const f of files) {
+    file.set(f, f);
+    if (files.filter((g) => base(g) === base(f)).length === 1) file.set(base(f), f);
+  }
+  if (!file.size) return null;
+  const alt = [...file.keys()].sort((a, b) => b.length - a.length).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return { re: new RegExp(`(?<![\\p{L}\\p{N}_\\-./\\\\@:])(?:${alt})(?![\\p{L}\\p{N}_\\-/\\\\@]|\\.[\\p{L}\\p{N}])`, "gu"), file };
+}
+
 /**
- * remark plugin: turn the `/workspace/<file>` paths an assistant writes — in
- * prose or in inline `code` — into links to that file. The markdown renderer
- * then shows them as clickable file chips (see makeWorkspaceComponents). Fenced
- * code blocks are a different node type and are left untouched, so code samples
- * keep their highlighting. Traversal paths are ignored (shared safe check).
+ * remark plugin: turn the files an assistant names into links to them — a
+ * `/workspace/<file>` path, and the reply's own files (`files`: what the turn made or
+ * changed, see replyFiles) by name, in prose or as a whole inline `code`. The markdown
+ * renderer then shows them as clickable file chips (see makeWorkspaceComponents).
+ * Fenced code blocks are a different node type and are left untouched, so code samples
+ * keep their highlighting; a link's own words stay its words. Traversal paths are
+ * ignored (shared safe check).
  */
-export function remarkWorkspacePaths() {
+export function remarkWorkspacePaths({ files = [] }: { files?: readonly string[] } = {}) {
+  const names = namesRe(files);
+  // Plain text → text and file links; `re` is fresh per call (global, stateful).
+  const split = (value: string, re: RegExp | null, rel: (m: RegExpExecArray) => string | null, rest: (v: string) => RootContent[]): RootContent[] => {
+    const out: RootContent[] = [];
+    let last = 0;
+    if (re) for (let m = re.exec(value); m; m = re.exec(value)) {
+      const r = rel(m);
+      if (!r) continue;
+      if (m.index > last) out.push(...rest(value.slice(last, m.index)));
+      out.push(fileLink(r));
+      last = m.index + m[0].length;
+    }
+    if (last < value.length) out.push(...rest(value.slice(last)));
+    return out;
+  };
+  const byNames = (v: string) => split(v, names && new RegExp(names.re), (m) => names!.file.get(m[0])!, (t) => [{ type: "text", value: t }]);
   return (tree: Root) => {
     visit(tree, (node, index, parent) => {
       if (!parent || index == null) return;
+      if (parent.type === "link" || parent.type === "linkReference") return SKIP;
 
       if (node.type === "inlineCode") {
-        const rel = workspaceRelFromHref(node.value);
+        const rel = workspaceRelFromHref(node.value) ?? names?.file.get(node.value.trim()) ?? null;
         if (rel) parent.children[index] = fileLink(rel);
         return;
       }
 
       if (node.type === "text") {
-        const value = node.value;
         // Fresh regex — the exported one is global and carries lastIndex state.
-        const re = freshWorkspacePathRe();
-        const out: RootContent[] = [];
-        let last = 0;
-        for (let m = re.exec(value); m; m = re.exec(value)) {
-          if (!isSafeWorkspaceRel(m[1])) continue;
-          if (m.index > last) out.push({ type: "text", value: value.slice(last, m.index) });
-          out.push(fileLink(m[1]));
-          last = m.index + m[0].length;
-        }
-        if (out.length === 0) return;
-        if (last < value.length) out.push({ type: "text", value: value.slice(last) });
+        const out = split(node.value, freshWorkspacePathRe(), (m) => (isSafeWorkspaceRel(m[1]) ? m[1] : null), byNames);
+        if (out.length === 1 && out[0].type === "text") return;
         parent.children.splice(index, 1, ...out);
         return [SKIP, index + out.length];
       }

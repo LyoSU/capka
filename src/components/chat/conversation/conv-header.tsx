@@ -17,7 +17,7 @@ import { FilesButton } from "@/components/chat/files-button";
 import type { useFolderSync } from "@/components/chat/use-folder-sync";
 
 /**
- * The phone's bar over a channel (Phone mockup): the channel pill ("● Головна" or the
+ * The phone's bar over a channel (Phone mockup): the channel pill ("● Conversation" or the
  * project), which opens the channel list, and "Conversation / Branches". The
  * conversation and the /branches page wear the same bar, each with its own tab
  * selected. Nothing else fits beside a readable name, so the conversation's files

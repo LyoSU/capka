@@ -62,8 +62,8 @@ type TaskProbe = { id: string; status: string; error: string | null; };
  *  endpoint removes it — so for the UI it is as live as a running one. */
 const isLive = (task: { status: string }) => task.status === "running" || task.status === "queued";
 
-type TaskInfo = { startedAt: number; currentTool: string | null; retrying: { attempt: number; max: number } | null; phase: "queued" | "preparing" | "sandbox" | null; lastEventAt: number };
-const IDLE_INFO: TaskInfo = { startedAt: 0, currentTool: null, retrying: null, phase: null, lastEventAt: 0 };
+type TaskInfo = { startedAt: number; currentTool: string | null; retrying: { attempt: number; max: number } | null; phase: "queued" | "preparing" | "sandbox" | null };
+const IDLE_INFO: TaskInfo = { startedAt: 0, currentTool: null, retrying: null, phase: null };
 
 /** The chat.hook line a coded /api/chat refusal reads as. Budget and flood share
  *  the 429 status, so the code is what tells them apart. */
@@ -180,11 +180,6 @@ export function useBackgroundChat({
   // uniform "Thinking…". "queued" is ours to set (we posted and nothing has come
   // back); "preparing"/"sandbox" are pushed by the runner; null means the turn is
   // in its ordinary streaming life. See TaskStatus for how they're prioritized.
-  // `lastEventAt` is when the last realtime event for the turn landed, whatever
-  // its kind. It lets the status row tell a stream that is quiet from one that is
-  // still writing (see TaskStatus.quietSince): a provider that does not stream a
-  // tool call's arguments goes silent for as long as the model takes to generate
-  // them, and nothing else in the UI moves during that stretch.
   const [taskInfo, setTaskInfo] = useState<TaskInfo>(IDLE_INFO);
   // Every way a turn ends goes through here: an idle chat left holding a stale
   // `startedAt` would start a later turn's clock minutes in the past.
@@ -200,7 +195,7 @@ export function useBackgroundChat({
   // it. The server's own measured duration still wins for the finished label, so
   // this only ever governs the live row.
   const startWaiting = useCallback(() => {
-    setTaskInfo({ startedAt: Date.now(), currentTool: null, retrying: null, phase: "queued", lastEventAt: Date.now() });
+    setTaskInfo({ startedAt: Date.now(), currentTool: null, retrying: null, phase: "queued" });
   }, []);
   const msgRef = useRef(messages);
   msgRef.current = messages;
@@ -452,10 +447,6 @@ export function useBackgroundChat({
           && !msgRef.current.some((m) => m.id === data.messageId)) {
         return false;
       }
-      // Any event is proof the stream is alive; text deltas are the one kind that
-      // arrives often (coalesced to ~4/s), so this is one extra state write per
-      // batch, not per token.
-      setTaskInfo((prev) => ({ ...prev, lastEventAt: Date.now() }));
       switch (data.type) {
         case "task:start": {
           setStatus("running");
@@ -480,7 +471,6 @@ export function useBackgroundChat({
             currentTool: null,
             retrying: null,
             phase: null,
-            lastEventAt: Date.now(),
           }));
           // Baseline the seq cursor for this reply (task:start is seq 0), so
           // the first delta (seq 1) is the next contiguous one. NEVER lower a
@@ -508,7 +498,10 @@ export function useBackgroundChat({
           setMessages((prev) =>
             prev.some((m) => m.id === data.messageId)
               ? prev
-              : [...prev, { id: data.messageId, role: "assistant", parts: [] }],
+              // "running" until the reload at its finish says how it ended: a running reply
+              // shows its words in the typing line only (replyTextFrom), and the finished
+              // ones arrive with that reload, together with the files they name.
+              : [...prev, { id: data.messageId, role: "assistant", parts: [], metadata: { taskStatus: "running" } }],
           );
           break;
         }

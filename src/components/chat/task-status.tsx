@@ -5,19 +5,10 @@ import { useTranslations } from "next-intl";
 import { formatLiveElapsed } from "@/lib/chat/duration";
 import { gatePhase } from "@/lib/chat/phase-gate";
 import { activityLine } from "@/lib/chat/activity-line";
+import { plainSnippet } from "@/lib/plain-snippet";
 import type { PlanStep } from "@/lib/chat/plan";
 
 type Phase = "queued" | "preparing" | "sandbox";
-
-/** How long the stream must stay silent after streamed text before this row says
- *  "Thinking…" under it. Deltas land every ~250ms while the model writes, so a
- *  pause this long is not the gap between two batches — it is the model working
- *  on something the provider does not stream (Gemini returns a tool call's
- *  arguments in one piece, after generating all of them), and without the row
- *  the only sign the turn was alive was the Stop button. Longer than the caret's
- *  600ms on purpose: a caret blinking early is quiet, a row appearing early is a
- *  twitch. */
-const QUIET_MS = 2000;
 
 /**
  * The messenger's "typing…": three dots and one calm line saying what the agent is
@@ -31,7 +22,7 @@ export function TaskStatus({
   plan,
   retrying,
   phase,
-  quietSince,
+  words,
 }: {
   startedAt: number;
   // The step running now, with its arguments once they have arrived (a file's name).
@@ -44,11 +35,10 @@ export function TaskStatus({
   // Which contentless stretch of the turn we're in, when we know (see
   // useBackgroundChat). Names the wait instead of calling all of it "Thinking…".
   phase?: Phase | null;
-  // Set when the turn's last part is streamed text: the time the last realtime
-  // event arrived. The row then stays hidden while words are still landing (the
-  // growing text is the signal) and appears only once the stream has been quiet
-  // for QUIET_MS. Undefined means "show at once", the row's other call sites.
-  quietSince?: number;
+  // The words the agent is writing now. The reply shows them only once the turn is
+  // over (replyTextFrom), so they run through this row meanwhile: its latest line,
+  // cut at the start so the newest word stays in sight, on the row's one line.
+  words?: string;
 }) {
   const [elapsed, setElapsed] = useState(0);
   const tSteps = useTranslations("steps");
@@ -112,10 +102,7 @@ export function TaskStatus({
   const label = activityLine(t, tSteps, { retrying: !!retrying, tool, phase: gated.shown, plan });
   const time = formatLiveElapsed(elapsed, tDuration);
 
-  // Evaluated on every render, and the elapsed tick above re-renders this row once
-  // a second, so the quiet period is noticed within a second of elapsing. A stall
-  // or a running tool is stronger evidence than silence and is never withheld.
-  if (quietSince != null && !retrying && !tool && Date.now() - quietSince < QUIET_MS) return null;
+  const line = words != null && !retrying ? plainSnippet(words.split("\n").filter((l) => l.trim()).at(-1) ?? "") : "";
 
   return (
     // The live region is the panel's slot around this, which outlives it.
@@ -128,7 +115,15 @@ export function TaskStatus({
         ))}
       </span>
       {/* Keyed on the text so a CHANGE of label cross-fades rather than snapping. */}
-      <span key={label} className="min-w-0 truncate animate-in fade-in duration-200">{label}</span>
+      {line ? (
+        <>
+          {/* Changes with every word: kept out of the live region, which hears the label. */}
+          <span className="sr-only">{label}</span>
+          <span aria-hidden="true" className="flex min-w-0 justify-end overflow-hidden whitespace-nowrap">{line}</span>
+        </>
+      ) : (
+        <span key={label} className="min-w-0 truncate animate-in fade-in duration-200">{label}</span>
+      )}
       {/* Withheld for the first 5s by `formatLiveElapsed`: a number on a fast step
           makes it feel slow. Hidden from the live region, which would re-announce
           it every second. */}

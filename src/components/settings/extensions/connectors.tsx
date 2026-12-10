@@ -108,7 +108,7 @@ export function ConnectorsSection({ mode, title, description }: { mode: Mode; ti
         onOpenChange={(o) => !o && setRemoving(null)}
         onConfirm={() => removing && c.remove(removing)}
         title={tRow("deleteTitle", { name: removing?.name ?? "" })}
-        description={tRow("deleteWarn")}
+        description={t("deleteWarn")}
         confirmLabel={t("delete")}
       />
     </Section>

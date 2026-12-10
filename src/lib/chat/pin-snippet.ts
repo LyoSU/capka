@@ -27,6 +27,8 @@ export function pinSnippet(content: string, files?: { name: string }[], auto: st
     words.push(raw
       .replace(/^\s*(#{1,6}\s+|>\s?|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)*/, "")
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      // A sandbox path as its file name, as every other excerpt shows it (plain-snippet).
+      .replace(/\/workspace\/(?:[^\s)]*\/)?([^\s/)]+)/g, "$1")
       .replace(/<[^>]+>/g, "")
       .replace(/(\*\*|__|~~|[*`])/g, ""));
   }

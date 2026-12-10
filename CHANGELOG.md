@@ -25,6 +25,9 @@ All notable changes to Capka are documented here. Format follows
 - Optional desktop notification and soft chime when a reply is ready, fails, or needs an answer or approval while Capka is in a background tab (Settings → Notifications; per browser, off by default).
 
 ### Changed
+- A reply's text appears whole when the turn ends; while it runs, the words show in the one-line status above the composer, and the sentences a model writes between tool calls are no longer kept in the reply.
+- File names a reply mentions become clickable file chips when they match a file that turn created or changed.
+- The jump-to-end button sits beside the transcript instead of over it and counts messages that arrived meanwhile; the composer lines up with the transcript column; delivery ticks sit inside the bubble.
 - A branch the person stopped reads "Stopped" (its own group in the branch list) instead of "Done"; a running branch has a Stop button in its header.
 - A finished plan stays in the reply as one line ("Plan · N steps") that expands to the checklist.
 - Interface rebuilt throughout: new palette in both themes, floating glass sidebar and composer, message bubbles, and the same shapes on every screen including sign-in, setup, settings and the public share page. No action needed.
@@ -59,6 +62,8 @@ All notable changes to Capka are documented here. Format follows
 - A person's "show thinking" switch set to the same value as the admin default follows that default again (`user.show_reasoning` returns to null).
 
 ### Fixed
+- Back, reload and the jump button land at the very end of a conversation instead of a short way above it.
+- Deleting a connector also removes its access rules and people's remembered "don't ask again" allows, so a connector re-added under the same name starts clean.
 - Stop ends a running reply within a fraction of a second (Postgres `NOTIFY task_cancel`) instead of on the 5 s heartbeat; the stopped reply no longer keeps growing or shows Stop again.
 - A malformed JSON request body is answered with 400 instead of a logged 500.
 - Two messages sent to one conversation at the same moment (web and Telegram, or two tabs) are chained instead of one being hidden as a second version.

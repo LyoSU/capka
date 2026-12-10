@@ -1,7 +1,7 @@
 import { and, eq, or, isNull, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
-import { mcpServers, projects } from "@/lib/db/schema";
+import { capabilityPolicies, mcpServers, projects } from "@/lib/db/schema";
 import { projectNotDeleted } from "@/lib/projects/live";
 import { encrypt, decrypt } from "@/lib/crypto";
 import { getMasterKey, getBlockPrivateProviderUrls } from "@/lib/settings";
@@ -308,9 +308,10 @@ export async function setEnabled(id: string, enabled: boolean, authority: Mutati
 }
 
 export async function deleteServer(id: string, authority: MutationAuthority = MANUAL): Promise<WriteOutcome> {
-  const res = await db.delete(mcpServers)
-    .where(and(eq(mcpServers.id, id), fencePredicate(authority, sql`mcp_servers.source`)));
-  if ((res.rowCount ?? 0) === 0) {
+  const gone = await db.delete(mcpServers)
+    .where(and(eq(mcpServers.id, id), fencePredicate(authority, sql`mcp_servers.source`)))
+    .returning({ name: mcpServers.name });
+  if (gone.length === 0) {
     const still = await db.select({ id: mcpServers.id }).from(mcpServers).where(eq(mcpServers.id, id)).limit(1);
     // A prune runs this for every row it does not keep, so `missing` is a success there;
     // `fenced` never is.
@@ -319,6 +320,17 @@ export async function deleteServer(id: string, authority: MutationAuthority = MA
   // Also what bounds the schema cache: it holds an entry per EXISTING connector,
   // rather than one per connector the instance has ever had.
   clearCachedTools(id);
+  // Its governance goes with it — the admin's policy and every person's remembered
+  // per-tool yes — or a connector re-added under the same name inherits them. Rules are
+  // keyed by name, so only once no connector of that name is left in any scope.
+  const name = gone[0].name;
+  const left = await db.select({ id: mcpServers.id }).from(mcpServers).where(eq(mcpServers.name, name)).limit(1);
+  if (left.length === 0) {
+    await db.delete(capabilityPolicies).where(or(
+      and(eq(capabilityPolicies.capabilityType, "connector"), eq(capabilityPolicies.capabilityKey, name)),
+      and(eq(capabilityPolicies.capabilityType, "connector_tool"), sql`starts_with(${capabilityPolicies.capabilityKey}, ${`mcp__${name}__`})`),
+    ));
+  }
   return "updated";
 }
 

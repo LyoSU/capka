@@ -247,7 +247,12 @@ export function planScroll(s: ScrollSnapshot): ScrollPlan {
       target = bottomTarget(s);
     }
   } else if (owner === "tail") {
+    // The bottom of the scroll range, spacer included: a chat opened at its end lands
+    // where a reader scrolled to its end was, not a spacer's height short of it (Back
+    // from the end landed 254px up). Zero while following a reply — the pin handed
+    // off at zero — so the write head still rests on the line.
     target = bottomTarget(s);
+    if (target != null) target += nextSpacer ?? s.spacerH;
     // Only a write head is followed with motion. A chat still assembling (restoring)
     // is HELD at its end: easing there showed the reader a glide on every open, as the
     // footer's reserve and late content landed after the first paint.

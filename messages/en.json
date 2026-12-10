@@ -116,7 +116,7 @@
     "attention": {
       "approval": "Waiting for your confirmation since {when}",
       "ask": "Waiting for your answer since {when}",
-      "failed": "The reply failed · {when}"
+      "failed": "Failed · {when}"
     },
     "archived": "Archived",
     "settings": "Settings",
@@ -204,7 +204,7 @@
       "recent": "Recent",
       "scrollDown": "Scroll to bottom",
       "unreadSince": "New since you left",
-      "newMessage": "New message",
+      "newMessage": "{count, plural, one {# new message} other {# new messages}}",
       "conversation": "Conversation",
       "retry": "Retry",
       "importedFrom": "Imported from {service}",
@@ -897,7 +897,7 @@
       "done": "{name} is ready"
     },
     "header": {
-      "home": "Main",
+      "home": "Conversation",
       "projectSettings": "{name} — project settings",
       "switchChannel": "Switch channel",
       "views": "Views",
@@ -1579,7 +1579,7 @@
       "emptyHint": "Once people start chatting, spend and activity for this period show up here.",
       "emptyFiltered": "No activity matches these filters",
       "emptyFilteredHint": "Remove a filter or pick a longer period.",
-      "totalTokens": "Total tokens",
+      "totalTokens": "Text handled, in tokens",
       "cachedTokens": "Including {tokens} from cache",
       "technicalDetails": "Technical details",
       "noMatches": "No one matches your search",
@@ -1932,6 +1932,7 @@
       "emptyHint": "A connector lets the assistant reach another tool, such as Notion or GitHub.",
       "toggleAria": "Toggle {name}",
       "delete": "Remove connector",
+      "deleteWarn": "This removes the connector and its access rules for everyone it's available to. This can't be undone.",
       "health": {
         "checking": "Checking connection…",
         "ok": "Connected · {count, plural, one {# tool} other {# tools}}",
@@ -2189,6 +2190,11 @@
       "adminOnly": "Only admins can view activity",
       "empty": "Nothing has happened yet",
       "systemActor": "System",
+      "scope": {
+        "system": "for everyone",
+        "user": "for themselves",
+        "project": "for a project"
+      },
       "today": "Today",
       "yesterday": "Yesterday",
       "loadMore": "Load more",

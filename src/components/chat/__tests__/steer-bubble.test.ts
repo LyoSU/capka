@@ -15,7 +15,7 @@ const render = (props: Record<string, unknown>, main = false) => {
   const [message] = toUIMessages([{
     id: "r1", role: "assistant", content: "", createdAt: null, platform: null,
     metadata: {
-      status: "running",
+      status: "completed",
       parts: [
         { type: "text", text: "First part." },
         { type: "tool-call", id: "t1", name: "bash", input: { command: "ls" } },
@@ -34,11 +34,12 @@ const render = (props: Record<string, unknown>, main = false) => {
 };
 
 describe("a message sent into a running reply", () => {
-  it("stands between the parts it split, read, and keeps both texts in the main view", () => {
+  it("stands after the step it was taken in at, read, above the reply's words", () => {
     const html = render({}, true);
-    const a = html.indexOf("First part."), s = html.indexOf("Also check B"), b = html.indexOf("Second part.");
-    expect(a).toBeGreaterThan(-1);
-    expect(s).toBeGreaterThan(a);
+    const s = html.indexOf("Also check B"), b = html.indexOf("Second part.");
+    // Words before a step are the agent on its way: the typing line carried them.
+    expect(html).not.toContain("First part.");
+    expect(s).toBeGreaterThan(-1);
     expect(b).toBeGreaterThan(s);
     expect(html).toContain(`aria-label="${en.chat.message.delivery.read}"`);
   });
@@ -68,7 +69,7 @@ describe("a reply that thought first", () => {
   it("draws its text, with the reasoning hidden and a message sent into it", () => {
     const [message] = toUIMessages([{
       id: "r2", role: "assistant", content: "", createdAt: null, platform: null,
-      metadata: { status: "running", parts: [{ type: "reasoning", text: "" }, { type: "text", text: "Words after thinking." }] },
+      metadata: { status: "completed", parts: [{ type: "reasoning", text: "" }, { type: "text", text: "Words after thinking." }] },
     }]);
     // eslint-disable-next-line react/no-children-prop
     const html = renderToStaticMarkup(createElement(NextIntlClientProvider, {

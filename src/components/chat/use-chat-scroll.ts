@@ -102,6 +102,8 @@ export interface ChatScrollApi {
   /** True when the reader is away from the end and the jump pill should show. */
   showJump: boolean;
   jumpTone: JumpTone;
+  /** Messages that arrived below while the reader was away (the pill's count). */
+  unseen: number;
   /** The user turn on the reading line, for the nav minimap. */
   activeUserId: string | null;
   actions: ChatScrollActions;
@@ -251,7 +253,9 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
   const [bottomReserve, setBottomReserve] = useState(0);
   const [readingLine, setReadingLine] = useState(0);
   const [endVisible, setEndVisible] = useState(true);
-  const [hasUnseen, setHasUnseen] = useState(false);
+  // The message count just before something arrived unseen; null while nothing has.
+  const [unseenFrom, setUnseenFrom] = useState<number | null>(null);
+  const hasUnseen = unseenFrom != null;
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
 
   const s = useRef({
@@ -335,7 +339,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
     if (next !== "tail" && source !== "reopen") s.current.restoring = false;
     if (s.current.owner === next) return;
     s.current.owner = next;
-    if (next === "tail") setHasUnseen(false);
+    if (next === "tail") setUnseenFrom(null);
   }, []);
 
   /** Remember where the held element sits now, so the next height change is
@@ -581,7 +585,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
     if (plan.endVisible !== s.current.endVisible) {
       s.current.endVisible = plan.endVisible;
       setEndVisible(plan.endVisible);
-      if (plan.endVisible) setHasUnseen(false);
+      if (plan.endVisible) setUnseenFrom(null);
       // Crossing that boundary changes which turn the nav highlights, and it is the
       // one such change no intersection reports: the last few pixels of a scroll to
       // the bottom move nothing in or out of the observed region. Recomputed only on
@@ -946,10 +950,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
       setOwner("tail", "first-paint");
       settle();
       const m = measure();
-      if (m) {
-        const o = (m.snap.contentEndBottom ?? 0) - (m.snap.height - m.snap.reserveWithKb);
-        animateTo(m.el.scrollTop + o, true);
-      }
+      if (m) animateTo(m.snap.scrollMax, true);
       return;
     }
 
@@ -958,7 +959,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
     // our last send would follow the newest user row to it (a branch's report) and
     // jump the view: the pin was for that send, so it ends here.
     if (s.current.owner === "pin") setOwner("reader", "arrival");
-    if (s.current.owner !== "tail" && !s.current.endVisible) setHasUnseen(true);
+    if (s.current.owner !== "tail" && !s.current.endVisible) setUnseenFrom((v) => v ?? messageCount - 1);
   }, [enabled, turnKey, measure, animateTo, setOwner, settle]);
 
   // ── The visual viewport ────────────────────────────────────────────────────
@@ -1042,8 +1043,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
       // Ownership first, so the eased scroll and any settle landing mid-flight
       // agree on where they are going.
       setOwner(s.current.streaming ? "tail" : "reader", "jump-to-bottom");
-      const o = (m.snap.contentEndBottom ?? 0) - (m.snap.height - m.snap.reserveWithKb);
-      animateTo(m.el.scrollTop + o);
+      animateTo(m.snap.scrollMax);
     },
     jumpToMessage: (id: string, part?: number) => {
       const m = measure();
@@ -1069,6 +1069,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
     // end is on screen — and an unseen turn always shows, whatever is driving.
     showJump: !endVisible || hasUnseen,
     jumpTone: hasUnseen ? "new" : isStreaming ? "live" : "idle",
+    unseen: unseenFrom == null ? 0 : Math.max(1, messageCount - unseenFrom),
     activeUserId,
     actions,
   };

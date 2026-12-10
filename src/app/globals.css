@@ -641,6 +641,14 @@
     top: 0;
     bottom: auto;
   }
+  /* Under the conversation's header: whole for the bar's own height (`--bar-h`),
+     so nothing reads between or beside its pills, then the same dissolve. */
+  .edge-fade-bar {
+    --bar-h: calc(4rem + env(safe-area-inset-top, 0px));
+    background: linear-gradient(to bottom, var(--edge) var(--bar-h), color-mix(in srgb, var(--edge) 40%, transparent) calc(var(--bar-h) + 1.75rem), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 var(--bar-h), transparent);
+            mask-image: linear-gradient(to bottom, #000 var(--bar-h), transparent);
+  }
   /* Glass goes through the master switch; the fade, unblurred by the reduced-
      transparency rule further down, turns solid sooner. */
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

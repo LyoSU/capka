@@ -37,7 +37,6 @@ function remarkNumberSign() {
   };
   return walk;
 }
-const REMARK_WITH_PATHS = [...REMARK_BASE, remarkWorkspacePaths];
 
 // Keep relative /workspace links intact (the chip handles them); defer all other
 // URLs to Streamdown's normal sanitizing transform.
@@ -190,7 +189,7 @@ function readyOf(need: string): string {
 /** `reply`: the prose of an agent's reply — its tables render as ReplyTable cards.
  *  `held`: the end of a reply that was cut off (stopped, failed) — its unfinished
  *  marks are completed the way they were while it streamed, so `**bold` stays bold. */
-export function Markdown({ children, isStreaming, held, chatId, sources, reply }: { children: string; isStreaming?: boolean; held?: boolean; chatId?: string; sources?: NumberedSource[]; reply?: boolean }) {
+export function Markdown({ children, isStreaming, held, chatId, sources, reply, files }: { children: string; isStreaming?: boolean; held?: boolean; chatId?: string; sources?: NumberedSource[]; reply?: boolean; files?: string[] }) {
   // Streamdown titles its own buttons (code copy, diagram controls) in English from a
   // defaults object. Memoized because Streamdown compares this prop by reference.
   const tPreview = useTranslations("chat.preview");
@@ -288,12 +287,14 @@ export function Markdown({ children, isStreaming, held, chatId, sources, reply }
   // chips). The TUPLE form is load-bearing: Streamdown caches its processor
   // keyed by plugin NAME + JSON(options), so a bare closure per source set
   // would collide on name "" and hand every message the first one's processor.
+  // The reply's own files, which its words may name bare (see remarkWorkspacePaths).
+  const filesKey = files?.join("\n") ?? "";
   const remarkPlugins = useMemo(() => {
-    const base = chatId ? REMARK_WITH_PATHS : REMARK_BASE;
+    const base = chatId ? [...REMARK_BASE, [remarkWorkspacePaths, { files: filesKey ? filesKey.split("\n") : [] }] as Pluggable] : REMARK_BASE;
     if (!citeKey) return base;
     return [...base, [remarkCitations, { sources: sources! }] as Pluggable];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `sources` is represented by citeKey (content identity, not reference)
-  }, [chatId, citeKey]);
+  }, [chatId, citeKey, filesKey]);
 
   return (
     // The key is load-bearing: Streamdown's own memo comparator checks
@@ -305,14 +306,14 @@ export function Markdown({ children, isStreaming, held, chatId, sources, reply }
     // the re-render, so the markers stayed dead until a full page reload.
     // Remounting is the only way past a memo that doesn't compare the prop, and
     // citeKey covers the full identity the chips render (number, url, title,
-    // date). The key deliberately does NOT include the streaming state: that
+    // date), and the file names the same way. The key deliberately does NOT include the streaming state: that
     // flipped once per reply, at the end, and remounted the whole tree — a full
     // re-parse and re-highlight — at the very moment the eye is on the last line.
     // The file chips read the streaming flag from `LiveContext`, so the end of a
     // turn is a re-render of the blocks that changed, not a teardown.
     <LiveContext.Provider value={!!isStreaming}>
       <Streamdown
-        key={citeKey}
+        key={citeKey + filesKey}
         parseIncompleteMarkdown={isStreaming || held}
         isAnimating={isStreaming}
         animated={ANIMATED}
