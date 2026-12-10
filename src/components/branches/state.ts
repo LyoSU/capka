@@ -28,3 +28,26 @@ export const GROUP_TONE: Record<BranchGroup, { state: State; key: string; text: 
 };
 
 export const branchTone = (chat: BranchItem) => GROUP_TONE[branchGroup(chat)];
+
+/** The groups of the branch lists (/branches, the panel), by what each asks of the
+ *  person, in display order. `done` splits on the existing unread mark: a reply not
+ *  opened yet is ready to review, an opened one is seen. */
+export const LIST_GROUPS = ["needs_you", "ready", "working", "failed", "stopped", "seen"] as const;
+export type ListGroup = (typeof LIST_GROUPS)[number];
+
+export function listGroup(chat: BranchItem): ListGroup {
+  const g = branchGroup(chat);
+  return g === "done" ? (chat.unread ? "ready" : "seen") : g;
+}
+
+/** Per list group: the row's badge and the heading's ink, as GROUP_TONE; `key` is the
+ *  heading's leaf under `branches.groups`. */
+export const LIST_TONE: Record<ListGroup, (typeof GROUP_TONE)[BranchGroup]> = {
+  needs_you: GROUP_TONE.needs_you,
+  ready: { ...GROUP_TONE.done, key: "ready" },
+  working: GROUP_TONE.working,
+  failed: GROUP_TONE.failed,
+  stopped: GROUP_TONE.stopped,
+  // Opened already: nothing left to do with it, so neutral ink like stopped.
+  seen: { state: "done", key: "seen", text: "text-muted-foreground", surface: "bg-fill" },
+};

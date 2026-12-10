@@ -10,6 +10,7 @@
  * streaming uses `sendRichMessageDraft` (an ephemeral, animated 30s preview);
  * the final answer is persisted with `sendRichMessage`.
  */
+import { withoutReplies } from "@/lib/chat/quick-replies";
 import { createHash } from "node:crypto";
 import { InputFile, InlineKeyboard, GrammyError } from "grammy";
 import { log } from "@/lib/log";
@@ -235,6 +236,8 @@ export function draftIdFrom(seed: string): number {
  *  parsed inside <tg-thinking> (only HTML tags are), so the reasoning is
  *  HTML-escaped. */
 export function composeDraft(answer: string, reasoning: string, status: StreamStatus, t: Translator): DraftBody {
+  // A quick-replies line (quick-replies.ts) is for the web's buttons, never read out here.
+  answer = withoutReplies(answer);
   if (answer.trim()) return { markdown: answer };
   const think = reasoning.trim().slice(-THINKING_MAX_CHARS);
   const inner =
@@ -672,7 +675,8 @@ class TelegramSink implements DeliverySink {
       return;
     }
 
-    const body = result.text.trim();
+    // A quick-replies line (quick-replies.ts) is for the web's buttons, never read out here.
+    const body = withoutReplies(result.text).trim();
     // Citations ride native footnotes ([^N] refs + definitions, see
     // weaveCitations); the plain fallback carries the literal [N] body plus the
     // flat source lines, so a Markdown rejection never strips where the markers

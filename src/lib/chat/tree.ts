@@ -6,6 +6,7 @@ import { inIds } from "@/lib/db/in-ids";
 import { chats, messages } from "@/lib/db/schema";
 import type { MessageMeta, StoredPart } from "./contracts";
 import { isShared } from "./sharing";
+import { withoutReplies } from "./quick-replies";
 
 /**
  * The conversation tree.
@@ -131,7 +132,8 @@ export function replyText(parts: readonly StoredPart[]): string {
  */
 export function messageText(row: { content: string; metadata: unknown }): string {
   const meta = row.metadata as MessageMeta | null;
-  return meta?.status === "running" && meta.parts ? replyText(meta.parts) : row.content;
+  // Without a quick-replies line (quick-replies.ts): what is read is what was drawn.
+  return withoutReplies(meta?.status === "running" && meta.parts ? replyText(meta.parts) : row.content);
 }
 
 /** Strip live-task fields when copying a message into a fork. */

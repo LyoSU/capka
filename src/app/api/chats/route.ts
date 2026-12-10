@@ -22,6 +22,10 @@ const PAGE_SIZE = 30;
 // cap is a bound on the query, not a page the caller is meant to walk.
 const ATTENTION_LIMIT = 50;
 
+// `mains=all` beside the bucket: every main conversation too, the nav's channel lines.
+// One per project plus the person's own, so this bounds the query, not a page.
+const MAINS_LIMIT = 200;
+
 // Why a chat is stopped waiting for a person, derived from its last message.
 type AttentionKind = "approval" | "ask" | "failed";
 
@@ -63,6 +67,9 @@ export const GET = apiHandler(async (req: Request) => {
   // is paginated, so a chat that stopped for a person can sit pages down and
   // would simply never be seen. Unpaginated and capped instead.
   const attentionOnly = searchParams.get("attention") === "true";
+  // With the bucket, every main conversation and the start of its last reply: what
+  // the nav says under each channel's name, read on the bucket's own refresh.
+  const withMains = attentionOnly && searchParams.get("mains") === "all";
 
   // The chat's LAST message, which is where "this chat is waiting for a person"
   // is read from. Derived, never stored: the moment the user answers, their
@@ -92,6 +99,17 @@ export const GET = apiHandler(async (req: Request) => {
     .limit(1)
     .as("last_message");
 
+  // The start of a main's last non-empty reply, for its nav line. Same correlated
+  // LATERAL as above on the (chat_id, role, created_at) index; `withMains` is a bound
+  // parameter, so for every other caller the planner skips it outright.
+  const lastReply = db
+    .select({ text: sql<string>`left(${messages.content}, 240)`.as("last_reply") })
+    .from(messages)
+    .where(and(eq(messages.chatId, chats.id), eq(messages.role, "assistant"), eq(chats.kind, "main"), sql`${messages.content} <> ''`, sql`${withMains}::boolean`))
+    .orderBy(desc(messages.createdAt))
+    .limit(1)
+    .as("last_reply");
+
   // A failure asks to be SEEN, not answered: the error card is already in the
   // chat, and there is nothing to decide. So, unlike approval/ask (which block
   // until the person acts), `failed` follows the same rule as `unread` — it leaves
@@ -119,7 +137,7 @@ export const GET = apiHandler(async (req: Request) => {
   else if (projectId) conditions.push(eq(chats.projectId, projectId));
   if (parent) conditions.push(eq(chats.parentChatId, parent));
 
-  if (attentionOnly) conditions.push(sql`${attentionKind} is not null`);
+  if (attentionOnly) conditions.push(withMains ? sql`(${attentionKind} is not null or ${chats.kind} = 'main')` : sql`${attentionKind} is not null`);
 
   // Keyset pagination on the (pinned DESC, updatedAt DESC, id DESC) ordering.
   // Postgres row-comparison does lexicographic ordering, so "rows after the
@@ -195,6 +213,7 @@ export const GET = apiHandler(async (req: Request) => {
       // Folded into the `attention` object below.
       attentionKind,
       attentionSince: lastMessage.attentionSince,
+      lastReply: lastReply.text,
       // Internal: the canonical updatedAt string the cursor is built from.
       // Stripped from the response body below — never shipped to the client.
       cursorTs: tsExpr,
@@ -204,9 +223,11 @@ export const GET = apiHandler(async (req: Request) => {
     // project shows no (stale) badge — it reads as project-less until teardown resets it.
     .leftJoin(projects, and(eq(chats.projectId, projects.id), projectNotDeleted))
     .leftJoinLateral(lastMessage, sql`true`)
+    .leftJoinLateral(lastReply, sql`true`)
     .where(and(...conditions))
-    .orderBy(desc(chats.pinned), desc(chats.updatedAt), desc(chats.id))
-    .limit(attentionOnly ? ATTENTION_LIMIT : PAGE_SIZE);
+    // With the mains, the bucket's own rows first, so the mains never crowd them out of the limit.
+    .orderBy(...(withMains ? [desc(sql`${attentionKind} is not null`)] : []), desc(chats.pinned), desc(chats.updatedAt), desc(chats.id))
+    .limit(attentionOnly ? ATTENTION_LIMIT + (withMains ? MAINS_LIMIT : 0) : PAGE_SIZE);
 
   // A full page implies there may be more; hand back the cursor for the next.
   // The bare array body stays backward-compatible for non-paginating callers
@@ -219,10 +240,11 @@ export const GET = apiHandler(async (req: Request) => {
 
   // Drop the internal cursor field from each row before responding.
   const body = rows.map((row) => {
-    const { cursorTs, attentionKind, attentionSince, ...rest } = row;
+    const { cursorTs, attentionKind, attentionSince, lastReply, ...rest } = row;
     void cursorTs; // internal pagination field — never shipped to the client
     return {
       ...rest,
+      ...(withMains && row.kind === "main" ? { lastReply } : {}),
       attention:
         attentionKind && attentionSince
           ? { kind: attentionKind, since: attentionSince.toISOString() }

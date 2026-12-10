@@ -1,3 +1,5 @@
+import { withoutReplies } from "@/lib/chat/quick-replies";
+
 /**
  * A desktop notification and a soft chime when something the person waits on lands
  * while Capka is in the background: a reply finished or failed, or the assistant
@@ -162,7 +164,7 @@ export function readTurn(rows: Row[], messageId: string): { skip: boolean; text:
     // Stopped on a card: the ask/approval event already said so.
     || meta?.taskStatus === "awaiting_approval" || meta?.taskStatus === "awaiting_answer"
     || !WAITED_ON.has(asked?.metadata?.platform ?? "web");
-  const text = (reply?.parts ?? []).filter((p) => p.type === "text").map((p) => p.text ?? "").join("\n");
+  const text = withoutReplies((reply?.parts ?? []).filter((p) => p.type === "text").map((p) => p.text ?? "").join("\n"));
   return { skip, text };
 }
 

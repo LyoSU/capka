@@ -38,7 +38,8 @@ import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { Hint } from "@/components/ui/tooltip";
 import { branchState, useBranchList } from "@/hooks/use-branch-list";
-import { NavMark, ProjectsNav } from "@/components/projects/projects-nav";
+import { ChannelText, NavMark, ProjectsNav } from "@/components/projects/projects-nav";
+import { channelStatus } from "@/components/projects/channel-status";
 import { cn } from "@/lib/utils";
 
 const subscribeNever = () => () => {};
@@ -144,7 +145,7 @@ export function AppSidebar() {
     initial: storedWidth,
     persist: saveWidth,
   });
-  const { chats, mains } = useBranchList();
+  const { chats, mains, channels } = useBranchList();
   const needsYou = chats.filter((c) => branchState(c) === "needs_you").length;
   const mainNeedsYou = mains.some((m) => !m.projectId && branchState(m) === "needs_you");
   const anyNeedsYou = needsYou > 0 || mains.some((m) => branchState(m) === "needs_you");
@@ -210,9 +211,9 @@ export function AppSidebar() {
         <SidebarGroup className="pb-0">
           <SidebarMenu className="gap-1">
             <SidebarMenuItem>
-              <SidebarMenuButton data-active={pathname === "/" || undefined} render={<Link href="/" />}>
+              <SidebarMenuButton data-active={pathname === "/" || undefined} render={<Link href="/" />} className="h-bar">
                 <MessageCircle />
-                <span className="min-w-0 flex-1 truncate">{t("conversation")}</span>
+                <ChannelText name={t("conversation")} status={channelStatus(channels.find((m) => !m.projectId), [])} />
                 <NavMark need={mainNeedsYou} label={tb("needsYou")} />
               </SidebarMenuButton>
             </SidebarMenuItem>

@@ -113,6 +113,13 @@
     "resizeSidebar": "Resize the sidebar",
     "expandSidebar": "Expand sidebar",
     "unreadReply": "Unread reply",
+    "channel": {
+      "approval": "Waiting for your approval",
+      "ask": "Waiting for your answer",
+      "working": "Working on it",
+      "workingOn": "Working: {title}",
+      "failed": "The reply didn't go through"
+    },
     "attention": {
       "approval": "Waiting for your confirmation since {when}",
       "ask": "Waiting for your answer since {when}",
@@ -689,6 +696,7 @@
       "memoryCount": "{count, plural, one {# item in memory} other {# items in memory}}",
       "fork": "Continue in a separate branch",
       "actions": "Message actions",
+      "quickReplies": "Quick replies",
       "viaTelegram": "Sent via Telegram",
       "prevVersion": "Previous version",
       "nextVersion": "Next version",
@@ -846,11 +854,12 @@
       "approval": "Your approval is needed"
     },
     "groups": {
-      "needsYou": "Waiting for you",
-      "working": "Working on it",
-      "stopped": "Stopped",
+      "needsYou": "Needs your answer",
+      "ready": "Ready to review",
+      "working": "Working",
       "failed": "Didn't go through",
-      "done": "Done"
+      "stopped": "Stopped",
+      "seen": "Seen"
     },
     "status": {
       "needsYou": "Waiting for your answer",
@@ -869,7 +878,7 @@
     "pinned": "Pinned",
     "search": "Search branches…",
     "all": "All branches",
-    "card": { "approval": "Waiting for your confirmation", "gone": "No longer available" },
+    "card": { "approval": "Waiting for your confirmation", "gone": "No longer available", "working": "Working" },
     "brief": "Task from the conversation",
     "back": "Back to branches",
     "showPanel": "Show branches",
@@ -905,7 +914,8 @@
       "branches": "Branches",
       "export": "Download the conversation",
       "back": "Back to the conversation",
-      "files": "Conversation files"
+      "files": "Conversation files",
+      "state": { "work": "Working…", "ask": "Waiting for your answer", "approval": "Waiting for your approval", "waiting": "Waiting for you" }
     },
     "pins": {
       "go": "Pinned message: {snippet}",

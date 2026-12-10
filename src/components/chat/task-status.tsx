@@ -6,6 +6,7 @@ import { formatLiveElapsed } from "@/lib/chat/duration";
 import { gatePhase } from "@/lib/chat/phase-gate";
 import { activityLine } from "@/lib/chat/activity-line";
 import { plainSnippet } from "@/lib/plain-snippet";
+import { withoutReplies } from "@/lib/chat/quick-replies";
 import type { PlanStep } from "@/lib/chat/plan";
 
 type Phase = "queued" | "preparing" | "sandbox";
@@ -102,7 +103,7 @@ export function TaskStatus({
   const label = activityLine(t, tSteps, { retrying: !!retrying, tool, phase: gated.shown, plan });
   const time = formatLiveElapsed(elapsed, tDuration);
 
-  const line = words != null && !retrying ? plainSnippet(words.split("\n").filter((l) => l.trim()).at(-1) ?? "") : "";
+  const line = words != null && !retrying ? plainSnippet(withoutReplies(words).split("\n").filter((l) => l.trim()).at(-1) ?? "") : "";
 
   return (
     // The live region is the panel's slot around this, which outlives it.

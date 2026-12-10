@@ -13,7 +13,11 @@ import uk from "../../../../messages/uk.json";
  * bubble with nothing to edit.
  */
 
-const { events } = vi.hoisted(() => ({ events: { emit: (() => {}) as (e: unknown) => void } }));
+// Every listener hears every event, as the real one fans out (the card listens too).
+const { events } = vi.hoisted(() => {
+  const ls = new Set<(e: unknown) => void>();
+  return { events: { ls, emit: (e: unknown) => ls.forEach((l) => l(e)) } };
+});
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push() {} }) }));
 // The real one prefetches on idle, which node does not have.
 vi.mock("next/link", async () => {
@@ -22,7 +26,7 @@ vi.mock("next/link", async () => {
 });
 vi.mock("@/hooks/use-tab-state", () => ({ useTabState: () => {} }));
 vi.mock("@/lib/event-stream", () => ({
-  subscribeEvents: (l: { onMessage: (e: unknown) => void }) => { events.emit = l.onMessage; return () => {}; },
+  subscribeEvents: (l: { onMessage: (e: unknown) => void }) => { events.ls.add(l.onMessage); return () => { events.ls.delete(l.onMessage); }; },
 }));
 
 import { BranchCard, branchCardStatus } from "../branch-card";
@@ -203,6 +207,21 @@ describe("the card in a main conversation", () => {
     await act(async () => events.emit({ type: "task:finish", chatId: "br_1", status: "failed" }));
     expect(container.textContent).toContain(en.branches.status.failed);
     expect(container.all().some((n) => n.attributes.href === "/chat/br_1")).toBe(true);
+  });
+
+  it("says the step a running branch is on, off the event stream, then how it ended", async () => {
+    started = [item({ parentChatId: "main_1", running: true })];
+    await mount(createElement(BranchCard, { branchId: "br_1", title: "Report" }));
+    const lines = () => container.all().filter((n) => n.attributes.class?.includes("text-caption")).map((n) => n.textContent);
+    expect(lines()).toEqual([en.branches.status.working]);
+    await act(async () => events.emit({ type: "task:tool-call", chatId: "br_1", toolName: "read_file", args: { path: "/workspace/q3.xlsx" } }));
+    expect(lines()[0]).toMatch(new RegExp(`^${en.branches.card.working} · .*q3\\.xlsx`));
+    // Another chat's steps are not this card's.
+    await act(async () => events.emit({ type: "task:tool-call", chatId: "br_2", toolName: "write_file", args: { path: "/workspace/other.docx" } }));
+    expect(lines()[0]).toContain("q3.xlsx");
+    started = [];
+    await act(async () => events.emit({ type: "task:finish", chatId: "br_1", status: "completed" }));
+    expect(lines()).toEqual([en.branches.status.done]);
   });
 
   it("a seen failure the person put away reads cancelled, quietly — not as an error", async () => {

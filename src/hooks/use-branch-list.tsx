@@ -42,6 +42,8 @@ export type BranchItem = {
   failed?: boolean;
   // The person stopped the last reply: the card says so rather than "Done".
   stopped?: boolean;
+  // A main's rows only (`channels`): the start of its last reply, Markdown and all.
+  lastReply?: string | null;
 };
 
 /** The state a row shows, read from `running`/`attention`, which SSE flips in place
@@ -88,6 +90,9 @@ type BranchList = {
   /** The person's main conversations (theirs and their projects') that stopped for
    *  them — from the "needs you" bucket, never mixed into `chats`. */
   mains: BranchItem[];
+  /** Every main conversation (the person's own and each project's), with its last
+   *  reply — what the nav says under a channel's name. Read with the bucket. */
+  channels: BranchItem[];
   /** The open main's agent-started branches, archived too (its cards), patched live
    *  like the list; `at` is when the read began, so a card younger than it does not
    *  take its absence for a deletion. Null until read, or with no main open. */
@@ -127,7 +132,9 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingMoreRef = useRef(false);
   const [openMain, setOpenMain] = useState<{ id: string; running: boolean } | null>(null);
-  const [mains, setMains] = useState<BranchItem[]>([]);
+  const [channels, setChannels] = useState<BranchItem[]>([]);
+  // The mains stopped for the person: the bucket's own share of the channels.
+  const mains = channels.filter((c) => c.attention);
   const [started, setStarted] = useState<BranchList["started"]>(null);
   const openMainId = openMain?.id;
   const activeChatId = pathname.startsWith("/chat/") ? pathname.split("/")[2] : openMain?.id ?? null;
@@ -163,11 +170,11 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
   // one writes a message, which bumps it onto the first page where the head refresh
   // is authoritative — and the SSE task:start below clears it the same second.
   const refreshAttention = useCallback(() => {
-    fetch("/api/chats?attention=true")
+    fetch("/api/chats?attention=true&mains=all")
       .then((r) => (r.ok ? r.json() : []))
       .then((rows: BranchItem[]) => {
-        // The bucket is the whole set, so the mains in it replace the last answer.
-        setMains(reconcileReads(rows.filter((r) => r.kind === "main")));
+        // Every main comes back each time, so they replace the last answer.
+        setChannels(reconcileReads(rows.filter((r) => r.kind === "main")));
         setChats((prev) => mergeChats(prev, reconcileReads(rows.filter((r) => r.kind !== "main"))));
       })
       .catch(() => {});
@@ -251,7 +258,7 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
     // branch may sit outside the loaded page.
     const seen = (list: BranchItem[]) => list.map((c) => (c.id === id && c.attention?.kind === "failed" ? { ...c, attention: null } : c));
     setChats(seen);
-    setMains(seen);
+    setChannels(seen);
     fetch(`/api/chats/${id}/read`, { method: "POST" })
       .catch(() => {})
       .finally(() => { pending.delete(id); });
@@ -287,7 +294,7 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
     const patch = (cid: string, fields: Partial<BranchItem>) => {
       const apply = (prev: BranchItem[]) => prev.map((c) => (c.id === cid ? { ...c, ...fields } : c));
       setChats(apply);
-      setMains(apply);
+      setChannels(apply);
       setStarted((s) => s && { ...s, rows: apply(s.rows) });
     };
     const unsubscribe = subscribeEvents({
@@ -374,7 +381,7 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
   });
 
   return (
-    <BranchListContext.Provider value={{ chats, loaded, nextCursor, loadingMore, loadMore, reload, setOpenMain, mains, started }}>
+    <BranchListContext.Provider value={{ chats, loaded, nextCursor, loadingMore, loadMore, reload, setOpenMain, mains, channels, started }}>
       {children}
     </BranchListContext.Provider>
   );

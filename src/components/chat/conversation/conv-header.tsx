@@ -15,18 +15,23 @@ import { ChatMenuButton } from "@/components/chat/chat-menu-button";
 import { BranchesToggle } from "@/components/branches/branch-list";
 import { FilesButton } from "@/components/chat/files-button";
 import type { useFolderSync } from "@/components/chat/use-folder-sync";
+import type { ConvState } from "@/lib/chat/conv-state";
+import { cn } from "@/lib/utils";
 
 /**
  * The phone's bar over a channel (Phone mockup): the channel pill ("● Conversation" or the
  * project), which opens the channel list, and "Conversation / Branches". The
  * conversation and the /branches page wear the same bar, each with its own tab
  * selected. Nothing else fits beside a readable name, so the conversation's files
- * are a row in the channel list (the drawer), not a button here.
+ * are a row in the channel list (the drawer), not a button here. The personal main's
+ * pill does not repeat the "Conversation" its tab already says: it carries the state
+ * when there is one ("Працює…", "Чекає на вас"), else only its mark.
  */
-export function PhoneBar({ projectId, projectName, view }: {
+export function PhoneBar({ projectId, projectName, view, convState }: {
   projectId?: string;
   projectName?: string;
   view: "conv" | "branches";
+  convState?: ConvState;
 }) {
   const t = useTranslations("conversation.header");
   const tNav = useTranslations("nav");
@@ -44,7 +49,7 @@ export function PhoneBar({ projectId, projectName, view }: {
           The tabs tighten below 380px so a nine-letter name stays whole at 360px, "Home" at 320px. */}
       <Button variant="glass" className="min-w-16 shrink gap-1.5 pr-3 pl-2.5 max-[340px]:gap-1 max-[340px]:pr-2.5" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
         {projectId ? <ChannelMark projectId={projectId} className="size-3.5 shrink-0 rounded-mark" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-foreground" />}
-        <span className="truncate">{projectId ? projectName : t("home")}</span>
+        {projectId ? <span className="truncate">{projectName}</span> : convState && <span className="truncate text-muted-foreground">{t(`state.${convState === "work" ? "work" : "waiting"}`)}</span>}
         <ChevronDown className="size-3.5 shrink-0 text-muted-glass" />
       </Button>
       <Segmented
@@ -73,7 +78,7 @@ export function PhoneBar({ projectId, projectName, view }: {
  * personal main has no name to show on a wide screen, only its files. On a phone a
  * main swaps the bar for `PhoneBar`.
  */
-export function ConvHeader({ chatId, title, projectId, projectName, main, branch, state, onStop, folderSync }: {
+export function ConvHeader({ chatId, title, projectId, projectName, main, branch, state, convState, onStop, folderSync }: {
   chatId: string;
   title?: string | null;
   projectId?: string;
@@ -83,6 +88,8 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
   branch?: string;
   /** A branch's state, said in its header. */
   state?: State | null;
+  /** A main's state, said quietly after its name; nothing when idle. */
+  convState?: ConvState;
   /** Stops a working branch's turn (Chat mockup: "Зупинити" beside its state). */
   onStop?: () => void;
   folderSync: ReturnType<typeof useFolderSync>;
@@ -101,15 +108,20 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
     </IconButton>
   );
 
+  // Quiet, after the name: what the person would otherwise have to scroll to find.
+  const stateLine = convState && (
+    <span className="ml-1 shrink-0 whitespace-nowrap text-meta font-normal text-muted-foreground">· {t(`state.${convState}`)}</span>
+  );
+
   if (main) {
     return (
       <>
-        <PhoneBar projectId={projectId} projectName={projectName} view="conv" />
+        <PhoneBar projectId={projectId} projectName={projectName} view="conv" convState={convState} />
         {projectId ? (
           <div className={`${bar} w-full pl-3.5 max-md:hidden group-data-[nav=collapsed]/sidebar-wrapper:ml-10`}>
             <ChannelMark projectId={projectId} size="md" />
             {/* The channel's name is the way into its settings (name, instructions, delete). */}
-            <h1 className="flex min-w-0 flex-1">
+            <h1 className="flex min-w-0 flex-1 items-center">
               <Button
                 variant="ghost"
                 aria-haspopup="dialog"
@@ -121,20 +133,28 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
                 <span className="truncate">{projectName}</span>
                 <ChevronDown aria-hidden className="size-4 text-muted-glass" />
               </Button>
+              {stateLine}
             </h1>
             {files}
             {exportButton}
             <BranchesToggle projectId={projectId} />
           </div>
         ) : (
-          // The personal main says nothing at the top (Main mockup): only its files
-          // and the export, at the right. Hidden on a phone but still mounted: the
-          // drawer's "Files" row opens this one's sheet.
-          <div className={`${bar} ml-auto max-md:hidden`}>
-            {files}
-            {exportButton}
-            <BranchesToggle />
-          </div>
+          <>
+            {/* Its name at the left, with the state when there is one; one line at
+                every state, so the bar (and the pinned bar under it) keeps its height. */}
+            <h1 className={cn(bar, "px-4 text-read font-semibold max-md:hidden group-data-[nav=collapsed]/sidebar-wrapper:ml-10")}>
+              <span className="truncate">{t("home")}</span>
+              {stateLine}
+            </h1>
+            {/* Files and the export, at the right. Hidden on a phone but still mounted:
+                the drawer's "Files" row opens this one's sheet. */}
+            <div className={`${bar} ml-auto max-md:hidden`}>
+              {files}
+              {exportButton}
+              <BranchesToggle />
+            </div>
+          </>
         )}
       </>
     );

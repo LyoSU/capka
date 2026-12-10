@@ -22,6 +22,7 @@ import { previewKind } from "@/lib/file-kinds";
 import { editStatsFromParts, type EditStat } from "@/lib/chat/edit-stats";
 import { cleanReasoning, hasVisibleReasoning } from "@/lib/chat/reasoning";
 import { stripPseudoToolCalls, isKnownToolName } from "@/lib/chat/pseudo-tool-call";
+import { splitReplies, withoutReplies } from "@/lib/chat/quick-replies";
 import { useDisclosureAnchor, useScrollActions } from "@/components/chat/use-chat-scroll";
 import { activityHeader } from "@/lib/chat/duration";
 import { CONNECTOR_SIGNIN_RE, failedExitCode } from "@/lib/chat/tool-results";
@@ -1236,6 +1237,9 @@ interface ChatMessageProps {
   enter?: boolean;
   /** Only on the latest reply: "continue" after a part-way stop. */
   onContinue?: (text: string) => void | Promise<boolean | void>;
+  /** Only on the conversation's last row, with nothing of the person's on its way and
+   *  the composer open: sends a quick reply the finished reply offers (quick-replies.ts). */
+  onQuickReply?: (text: string) => void | Promise<boolean | void>;
   /** Messages sent INTO this reply that the server has not shown back yet. */
   pendingSteers?: { id: string; text: string; replyTo?: ReplyTo; refs?: FileRef[]; state: Delivery }[];
   /** A user row's delivery state (its ticks). */
@@ -1311,7 +1315,7 @@ function BranchBrief({ message }: { message: UIMessage }) {
   );
 }
 
-function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin, showReasoning, main, onRegenerate, onEdit, onSwitchBranch, onFork, actionsDisabled, onSend, onReload, onContinue, enter, pendingSteers, delivery, onReply, onRetrySend, pinned, onPin }: ChatMessageProps) {
+function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin, showReasoning, main, onRegenerate, onEdit, onSwitchBranch, onFork, actionsDisabled, onSend, onReload, onContinue, onQuickReply, enter, pendingSteers, delivery, onReply, onRetrySend, pinned, onPin }: ChatMessageProps) {
   const t = useTranslations("chat.message");
   const tErr = useTranslations("errors.llm");
   const tErrAdmin = useTranslations("errors.llmAdmin");
@@ -1329,6 +1333,8 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   const siblingCount = metadata?.siblingCount ?? 1;
   const [menuOpen, setMenuOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // A quick reply on its way: the buttons hold (disabled) until the person's row lands.
+  const [replying, setReplying] = useState(false);
   const longPress = useLongPress(() => { setMenuOpen(true); haptic("tap"); });
   // Lines written per file (`+N −M` under a text file's card). Above the user return:
   // hooks run on every path.
@@ -1405,7 +1411,9 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   // (replyTextFrom); the rest live in the typing line while it runs.
   const textFrom = replyTextFrom(parts, metadata?.taskStatus, !!isStreaming);
   // Every word, for the files the turn's text names (their tiles stay whatever is shown).
-  const allText = parts.map((p) => (p.type === "text" ? stripPseudoToolCalls(p.text, isKnownToolName) : "")).filter((s) => s.trim()).join("\n\n");
+  const allText = parts.map((p) => (p.type === "text" ? withoutReplies(stripPseudoToolCalls(p.text, isKnownToolName)) : "")).filter((s) => s.trim()).join("\n\n");
+  // The answers the reply's last words offer as buttons: only a finished turn's.
+  let replies: string[] = [];
   // The files the turn made or changed, which its words may call by name (chips).
   // Shown words arrive with `touchedFiles` (the reload at the turn's end), so a name
   // is never drawn as text first and turned into a chip after.
@@ -1437,7 +1445,10 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     if (part.type === "text") {
       if (pi < textFrom) continue;
       // A tool call the model wrote out as text instead of making — see pseudo-tool-call.ts.
-      const text = stripPseudoToolCalls((part as { text: string }).text, isKnownToolName);
+      const split = splitReplies(stripPseudoToolCalls((part as { text: string }).text, isKnownToolName));
+      const text = split.text;
+      // The last words' line wins; an earlier one offered something since answered.
+      if (text.trim() || split.replies.length) replies = metadata?.taskStatus === "completed" ? split.replies : [];
       // A bare "\n\n" between two tool calls is truthy and would split the rail.
       if (text.trim()) groups.push({ kind: "text", text });
     } else if (part.type === "reasoning") {
@@ -1623,6 +1634,27 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
       {/* No words shown (stopped, or ended on a card): the turn's files still stand. */}
       {chatId && !isStreaming && lastTextIdx < 0 && metadata?.taskStatus !== "running" && <ReplyFiles text={allText} chatId={chatId} touched={metadata?.touchedFiles} stats={edits} />}
       {cited.length > 0 && !isStreaming && <CitedSourcesFooter list={cited} />}
+      {/* Drawn with the words they belong to (both wait for the turn's end), and only
+          while this is the last row: the person's next message takes them away. */}
+      {onQuickReply && !isStreaming && replies.length > 0 && lastIdx === lastTextIdx && (
+        <div role="group" aria-label={t("quickReplies")} className="mt-3 flex flex-wrap gap-2">
+          {replies.map((r) => (
+            <Button
+              key={r}
+              variant="fill"
+              size="dense"
+              className="max-w-full"
+              disabled={replying}
+              onClick={() => {
+                setReplying(true);
+                void Promise.resolve(onQuickReply(r)).then((ok) => { if (ok === false) setReplying(false); }, () => setReplying(false));
+              }}
+            >
+              <span className="truncate">{r}</span>
+            </Button>
+          ))}
+        </div>
+      )}
       {failure != null && (
         <ErrorNotice
           message={

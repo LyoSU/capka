@@ -15,6 +15,7 @@ import {
 import { StateGlyph } from "@/components/ui/status-pill";
 import { branchState, useBranchList } from "@/hooks/use-branch-list";
 import { ChannelMark } from "./channel";
+import { channelStatus, type ChannelStatus } from "./channel-status";
 import { openNewProject } from "./project-settings";
 import { useProjects } from "./use-projects";
 
@@ -38,6 +39,27 @@ export function NavMark({ need, work, label }: { need?: boolean; work?: boolean;
   );
 }
 
+/** A channel row's name over where it stands. Always two lines, the second left
+ *  empty when there is nothing to say: the row is the same height with a status or
+ *  without one, so the list never shifts as a status comes and goes. The full line is
+ *  the row's title on hover; a screen reader reads both lines as the link's name. */
+export function ChannelText({ name, status }: { name: string; status: ChannelStatus | null }) {
+  const t = useTranslations("nav.channel");
+  const line =
+    status === null ? ""
+    : status.kind === "reply" ? status.text
+    : status.kind === "working" ? (status.title ? t("workingOn", { title: status.title }) : t("working"))
+    : t(status.kind);
+  return (
+    <span className="min-w-0 flex-1" title={line || undefined}>
+      <span className="block truncate">{name}</span>
+      <span className="block h-[18px] truncate text-caption font-normal text-muted-foreground group-data-active/menu-button:text-primary-foreground">
+        {line}
+      </span>
+    </span>
+  );
+}
+
 /** Projects as channels: a colour square and a name, most recently active first,
  *  each opening straight into its own conversation. One calm list, no folders. */
 export function ProjectsNav() {
@@ -45,7 +67,7 @@ export function ProjectsNav() {
   const tb = useTranslations("branches.status");
   const pathname = usePathname();
   const projects = useProjects();
-  const { chats, mains } = useBranchList();
+  const { chats, mains, channels } = useBranchList();
   const activeId = /^\/projects\/([^/]+)/.exec(pathname)?.[1];
 
   return (
@@ -57,14 +79,16 @@ export function ProjectsNav() {
             const mine = chats.filter((c) => c.projectId === p.id);
             const need = [...mine, ...mains.filter((m) => m.projectId === p.id)].some((c) => branchState(c) === "needs_you");
             const work = mine.some((c) => branchState(c) === "working");
+            const status = channelStatus(channels.find((m) => m.projectId === p.id), mine);
             return (
               <SidebarMenuItem key={p.id}>
                 <SidebarMenuButton
                   data-active={activeId === p.id || undefined}
                   render={<Link href={`/projects/${p.id}`} />}
+                  className="h-bar"
                 >
                   <ChannelMark projectId={p.id} />
-                  <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                  <ChannelText name={p.name} status={status} />
                   <NavMark need={need} work={work} label={need ? tb("needsYou") : tb("working")} />
                 </SidebarMenuButton>
               </SidebarMenuItem>

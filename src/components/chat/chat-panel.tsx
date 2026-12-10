@@ -38,6 +38,7 @@ import { chatTarget } from "@/lib/workspace-target";
 import { useConvSend } from "@/components/chat/conversation/use-conv-send";
 import { branchRuns, useFoldOldMessages, useMessageJump, useTurnEnd } from "@/components/chat/conversation/use-conv-effects";
 import { ConvHeader } from "@/components/chat/conversation/conv-header";
+import { convState } from "@/lib/chat/conv-state";
 import { PinnedBar, usePins } from "@/components/chat/conversation/pinned-bar";
 import { ConvDigest, useDigestRows, digestIndex } from "@/components/chat/conversation/conv-digest";
 
@@ -591,6 +592,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                         onSend={sendAsUser}
                         onReload={reload}
                         onContinue={i === lastAssistantIndex ? sendAsUser : undefined}
+                        // The latest row only, nothing of the person's on its way, and a composer that can send.
+                        onQuickReply={isLast && !isLoading && !outbox.length && !modelGone ? sendAsUser : undefined}
                         enter={!drawnRef.current.has(message.id)}
                         pinned={pins ? pins.some((p) => p.id === message.id) : !!(message.metadata as { pinned?: boolean } | undefined)?.pinned}
                         onPin={(message.metadata as { sending?: boolean } | undefined)?.sending ? undefined : togglePin}
@@ -637,6 +640,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               main={main}
               branch={parentChatId ? (projectId ? `/projects/${projectId}` : "/") : undefined}
               state={branchState}
+              convState={main ? convState(lastMsg as never, isLoading) : null}
               onStop={() => { void stop(); }}
               folderSync={folderSync}
             />

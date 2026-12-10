@@ -21,14 +21,15 @@ import { StateGlyph } from "@/components/ui/status-pill";
 import { PhoneBar } from "@/components/chat/conversation/conv-header";
 import { ChannelMark } from "@/components/projects/channel";
 import { useProjects } from "@/components/projects/use-projects";
-import { BRANCH_GROUPS, GROUP_TONE, branchGroup, branchTone } from "./state";
+import { GROUP_TONE, LIST_GROUPS, LIST_TONE, branchGroup, branchTone, listGroup } from "./state";
 import { useArchivedBranches, useBranches } from "./use-branches";
 
 type Variant = "panel" | "page";
 
 /** The one line under a branch's title: why it stopped, that it is working, or how it
  *  ended and when ("Done · 12:48"). Under a group's label, which already says how it
- *  ended, only when ("12:48"). */
+ *  ended, only when ("12:48"). Every line carries a time, so branches of one title
+ *  still tell apart. */
 function useStatusLine() {
   const t = useTranslations("branches");
   const tn = useTranslations("nav");
@@ -40,7 +41,7 @@ function useStatusLine() {
   };
   return (c: BranchItem, grouped?: boolean) =>
     c.attention ? (grouped && c.attention.kind === "failed" ? when(c.attention.since) : tn(`attention.${c.attention.kind}`, { when: when(c.attention.since) }))
-    : c.running ? t("status.working")
+    : c.running ? [t("status.working"), c.updatedAt && when(c.updatedAt)].filter(Boolean).join(" · ")
     : [!grouped && t(`status.${GROUP_TONE[branchGroup(c)].key}`), c.updatedAt && when(c.updatedAt)].filter(Boolean).join(" · ");
 }
 
@@ -64,7 +65,8 @@ function BranchRow({ chat, variant, showProject, grouped, onUpdate }: { chat: Br
     setMenuOpen(true);
     haptic("tap");
   });
-  const tone = branchTone(chat);
+  const group = listGroup(chat);
+  const tone = LIST_TONE[group];
   const page = variant === "page";
 
   return (
@@ -107,7 +109,7 @@ function BranchRow({ chat, variant, showProject, grouped, onUpdate }: { chat: Br
         >
           <span
             role="img"
-            aria-label={t(`status.${tone.key}`)}
+            aria-label={t(`status.${branchTone(chat).key}`)}
             className={cn("grid shrink-0 place-items-center rounded-full", tone.surface, tone.text, page ? "size-11" : "size-8")}
           >
             <StateGlyph state={tone.state} className={tone.state === "need" ? "size-2.5" : undefined} />
@@ -117,13 +119,21 @@ function BranchRow({ chat, variant, showProject, grouped, onUpdate }: { chat: Br
               <span className={page ? "text-body" : undefined}>
                 {chat.title || tn("newBranch")}
                 {chat.pinned && <Pin role="img" aria-label={t("pinned")} className="ml-1.5 inline size-3.5! text-faint" />}
-                {chat.unread && !chat.attention && (
+                {/* Under "ready to review" the heading already says it. */}
+                {chat.unread && !chat.attention && !(grouped && group === "ready") && (
                   <span role="img" aria-label={tn("unreadReply")} className="ml-2 inline-block size-2 rounded-full bg-state-work align-middle" />
                 )}
               </span>
             }
             // The status wraps rather than truncate: a clipped "…since 5:1…" loses the time itself.
-            sub={<span className="block whitespace-normal">{status(chat, grouped)}</span>}
+            // On a phone the project chip has no room: the project goes on this line, so
+            // two branches of one title still tell apart.
+            sub={
+              <span className="block whitespace-normal">
+                {status(chat, grouped)}
+                {page && showProject && chat.projectName && <span className="sm:hidden"> · {chat.projectName}</span>}
+              </span>
+            }
           />
           {page && showProject && chat.projectName && chat.projectId && (
             <Badge className="max-w-40 gap-1.5 max-sm:hidden">
@@ -154,17 +164,18 @@ function BranchRow({ chat, variant, showProject, grouped, onUpdate }: { chat: Br
   );
 }
 
-/** Branches grouped by state, an empty group not shown. `doneLimit` keeps the
- *  latest few done, and of stopped (the panel beside a conversation shows three). */
+/** Branches grouped by what each asks of the person, with a count, an empty group
+ *  not shown. `doneLimit` keeps the latest few seen, and of stopped (the panel beside
+ *  a conversation shows three); the count stays the whole group's. */
 function BranchGroups({ chats, variant, showProject, doneLimit }: { chats: BranchItem[]; variant: Variant; showProject?: boolean; doneLimit?: number }) {
   const t = useTranslations("branches.groups");
   const { reload } = useBranchList();
-  return BRANCH_GROUPS.map((g) => {
-    let rows = chats.filter((c) => branchGroup(c) === g);
-    if ((g === "done" || g === "stopped") && doneLimit !== undefined) {
-      rows = rows.sort((a, b) => Date.parse(b.updatedAt ?? "0") - Date.parse(a.updatedAt ?? "0")).slice(0, doneLimit);
-    }
-    if (rows.length === 0) return null;
+  return LIST_GROUPS.map((g) => {
+    const all = chats.filter((c) => listGroup(c) === g);
+    if (all.length === 0) return null;
+    const rows = (g === "seen" || g === "stopped") && doneLimit !== undefined
+      ? all.sort((a, b) => Date.parse(b.updatedAt ?? "0") - Date.parse(a.updatedAt ?? "0")).slice(0, doneLimit)
+      : all;
     const list = (
       <ul>
         {rows.map((c) => <BranchRow key={c.id} chat={c} variant={variant} showProject={showProject} grouped onUpdate={reload} />)}
@@ -174,9 +185,10 @@ function BranchGroups({ chats, variant, showProject, doneLimit }: { chats: Branc
       <section key={g} aria-labelledby={`branches-${variant}-${g}`} className={variant === "page" ? "flex flex-col gap-2" : undefined}>
         <h2
           id={`branches-${variant}-${g}`}
-          className={cn("px-3 font-medium", GROUP_TONE[g].text, variant === "page" ? "text-meta" : "pt-3 pb-0.5 text-caption")}
+          className={cn("px-3 font-medium", LIST_TONE[g].text, variant === "page" ? "text-meta" : "pt-3 pb-0.5 text-caption")}
         >
-          {t(GROUP_TONE[g].key)}
+          {t(LIST_TONE[g].key)}
+          <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">{all.length}</span>
         </h2>
         {variant === "page" ? <Card className="p-1.5">{list}</Card> : list}
       </section>

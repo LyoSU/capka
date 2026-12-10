@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { branchGroup } from "../state";
+import { LIST_GROUPS, branchGroup, listGroup } from "../state";
 import type { BranchItem } from "@/hooks/use-branch-list";
 
 const row = (over: Partial<BranchItem>): BranchItem => ({
@@ -28,5 +28,22 @@ describe("branchGroup", () => {
   });
   it("otherwise done", () => {
     expect(branchGroup(row({}))).toBe("done");
+  });
+});
+
+describe("listGroup", () => {
+  it("orders by what each asks of the person", () => {
+    expect(LIST_GROUPS).toEqual(["needs_you", "ready", "working", "failed", "stopped", "seen"]);
+  });
+  it("a finished reply not opened yet is ready to review; an opened one is seen", () => {
+    expect(listGroup(row({ unread: true }))).toBe("ready");
+    expect(listGroup(row({ unread: false }))).toBe("seen");
+    expect(listGroup(row({}))).toBe("seen");
+  });
+  it("unread never pulls a waiting, working, failed or stopped branch into ready", () => {
+    expect(listGroup(row({ unread: true, attention: { kind: "approval", since } }))).toBe("needs_you");
+    expect(listGroup(row({ unread: true, running: true }))).toBe("working");
+    expect(listGroup(row({ unread: true, failed: true }))).toBe("failed");
+    expect(listGroup(row({ unread: true, stopped: true }))).toBe("stopped");
   });
 });

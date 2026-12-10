@@ -23,6 +23,9 @@ All notable changes to Capka are documented here. Format follows
 - Approval cards can remember "don't ask again" for one read-only connector tool (user-scope `connector_tool` allow, audited as `policy.set`); people revoke it in Settings → Connectors, and a connector deny still wins.
 - Pin messages in a conversation; a bar under the header jumps to them (up to 20 per chat). Migration 0088 adds `messages.pinned_at` and applies at boot.
 - Optional desktop notification and soft chime when a reply is ready, fails, or needs an answer or approval while Capka is in a background tab (Settings → Notifications; per browser, off by default).
+- A reply that ends with a simple question can offer two or three quick-reply buttons (the model writes a trailing `<replies>` line, never shown; Telegram gets the text only); the conversation header names the conversation and says when it is working or waiting on the person; a branch card shows the step a running branch is on.
+- The navigation shows a status line under each project and the main conversation (waiting for approval or an answer, working, failed, or the start of the last reply); `GET /api/chats?attention=true&mains=all` returns every main conversation with a `lastReply` excerpt.
+- The branches page and panel group branches by what they need from the person, with counts: waiting for an answer, ready to review (not opened yet), working, failed, stopped, seen.
 
 ### Changed
 - A reply's text appears whole when the turn ends; while it runs, the words show in the one-line status above the composer, and the sentences a model writes between tool calls are no longer kept in the reply.
