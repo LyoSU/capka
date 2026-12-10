@@ -10,6 +10,7 @@ import { parseThinkAmount } from "@/lib/models/thinking";
 import { projectNotDeleted } from "@/lib/projects/live";
 import { isShareImportEnabled } from "@/lib/import/flag";
 import { loadTranscript } from "@/lib/chat/transcript";
+import { showsReasoning } from "@/lib/chat/reasoning-visibility";
 import { ChatPanel } from "@/components/chat/chat-panel";
 import type { TranscriptMessage } from "@/hooks/use-background-chat";
 import { ChatTitleSync } from "@/components/chat/chat-title-sync";
@@ -59,9 +60,12 @@ export async function ChatView({ chatId, qsProjectId, home, m }: {
   // leaves the panel to fetch it as it always did, rather than failing the page.
   const userRowPromise = db.select({ role: users.role }).from(users).where(eq(users.id, session.user.id)).limit(1).then((r) => r[0]);
   const leafId = existingChat?.activeLeafId;
+  // Hidden unless this person (or the admin, for everyone) turned it on — and then
+  // not served at all, rather than sent and left unrendered.
+  const reasoningPromise = showsReasoning(session.user.id);
   const transcript = leafId
     // Reaching back to `?m=` so a jump from search finds its message on the page.
-    ? userRowPromise.then((u) => loadTranscript(chatId, session.user.id, u?.role === "admin", leafId, undefined, { around: m })).catch(() => undefined)
+    ? Promise.all([userRowPromise, reasoningPromise]).then(([u, reasoning]) => loadTranscript(chatId, session.user.id, u?.role === "admin", leafId, undefined, { around: m }, reasoning)).catch(() => undefined)
     : undefined;
 
   const project = projectId
@@ -73,13 +77,14 @@ export async function ChatView({ chatId, qsProjectId, home, m }: {
         .then((r) => r[0])
     : undefined;
 
-  const [defaultModel, userRow, t] = await Promise.all([
+  const [defaultModel, userRow, t, showReasoning] = await Promise.all([
     resolveInitialModel(session.user.id, {
       chatModel: existingChat?.model,
       projectDefaultModel: project?.defaultModel,
     }),
     userRowPromise,
     getTranslations("conversation"),
+    reasoningPromise,
   ]);
   const initialMessages = await transcript;
 
@@ -96,6 +101,7 @@ export async function ChatView({ chatId, qsProjectId, home, m }: {
         projectId={projectId ?? undefined}
         parentChatId={existingChat?.parentChatId ?? undefined}
         isAdmin={userRow?.role === "admin"}
+        showReasoning={showReasoning}
         projectName={project?.name}
         main={main}
         aside={main ? <BranchesPanel projectId={projectId ?? undefined} /> : undefined}

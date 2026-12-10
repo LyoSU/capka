@@ -1,4 +1,4 @@
-import { steerFrame, type StoredPart, type MessageMeta } from "./contracts";
+import { steerFrame, withReplyQuote, type StoredPart, type MessageMeta } from "./contracts";
 import type { TurnWrite } from "@/lib/vault/turn-writes";
 import { INTERRUPTED_TOOL_RESULT, UNDECIDED_APPROVAL_REASON } from "./tool-results";
 
@@ -43,13 +43,15 @@ export function expandSteers<T extends { id: string; role: string; content: stri
         ...r,
         id: `${r.id}:steer`,
         role: "user",
-        content: steers.map((s) => steerFrame(s.text)).join("\n\n"),
+        content: steers.map((s) => steerFrame(withReplyQuote(s.text, s.replyTo))).join("\n\n"),
         // No metadata: this row is text and nothing else. Carrying the original's
         // would hand the model a copy of the reply's `parts` under a user role.
         metadata: null,
       });
     }
-    out.push(r);
+    // A reply-to rides in the person's own text, at the model boundary only.
+    const replyTo = r.role === "user" ? (r.metadata as MessageMeta | null)?.replyTo : undefined;
+    out.push(replyTo ? { ...r, content: withReplyQuote(r.content, replyTo) } : r);
   }
   return out;
 }
@@ -65,8 +67,11 @@ export function toUIMessages(rows: {
   /** Position among siblings (0-based) — drives the "‹ i/N ›" version switcher. */
   siblingIndex?: number;
   siblingCount?: number;
-}[], memoryWrites: Record<string, TurnWrite[]> = {}, { isAdmin = false, continues = false }: {
+}[], memoryWrites: Record<string, TurnWrite[]> = {}, { isAdmin = false, continues = false, reasoning = true }: {
   isAdmin?: boolean;
+  /** Keep the model's thinking parts. Off for a person who has it hidden: what they
+   *  do not see is not served either. On for the model's own view of the history. */
+  reasoning?: boolean;
   /** The conversation goes on past the last row given (an earlier stretch of it). */
   continues?: boolean;
 } = {}) {
@@ -96,7 +101,7 @@ export function toUIMessages(rows: {
         if (p.type === "text") {
           if (p.text) parts.push({ type: "text", text: p.text });
         } else if (p.type === "reasoning") {
-          if (p.text) parts.push({ type: "reasoning", text: p.text });
+          if (p.text && reasoning) parts.push({ type: "reasoning", text: p.text });
         } else if (p.type === "tool-call") {
           const tr = resultMap.get(p.id) as { output?: unknown } | undefined;
           const err = errorMap.get(p.id);
@@ -286,6 +291,8 @@ export function toUIMessages(rows: {
         // them on the turn's own rail — the client has no other view of the row.
         // `undefined` and not `[]` for the same reason as `memoryWrites`.
         steers: meta?.steers?.length ? meta.steers : undefined,
+        // The bubble a user message answers: drawn as a quote above its text.
+        replyTo: meta?.replyTo,
       },
     };
   });

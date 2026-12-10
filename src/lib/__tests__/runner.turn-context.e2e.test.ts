@@ -113,7 +113,9 @@ vi.mock("@/lib/vault/extract", () => ({ extractFacts: async () => {} }));
 
 import { pool } from "../db";
 import { runAgentTask, type ClaimedTask } from "../tasks/runner";
-import { appendSteer } from "../tasks/queue";
+import { placeInRunningTurn } from "../tasks/queue";
+import type { Steer } from "../chat/contracts";
+const appendSteer = async (_taskId: string, user: string, s: Steer) => ((await placeInRunningTurn(C, user, s)) ? "ok" : "tooLate");
 
 const run = process.env.RUN_INTEGRATION ? describe : describe.skip;
 const U = "tctx-user";

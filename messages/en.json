@@ -208,17 +208,6 @@
       "conversation": "Conversation",
       "retry": "Retry",
       "importedFrom": "Imported from {service}",
-      "steerQueued": "Add to the current reply",
-      "queuedHint": "{count, plural, one {Sends} other {Send}} when the reply finishes",
-      "queuedAwaiting": "{count, plural, one {Sends} other {Send}} after you respond to the request above",
-      "queuedHeld": "Sending is paused while you edit",
-      "queuedSendNow": "Send now",
-      "queuedSendNowTitle": "Stop the reply and send straight away",
-      "queuedPending": "Messages waiting to send",
-      "serverQueuedTelegram": "A message from Telegram is waiting for this reply to finish.",
-      "serverQueuedDevice": "A message from another device is waiting for this reply to finish.",
-      "serverQueuedAutomation": "A scheduled task is waiting for this reply to finish.",
-      "serverQueuedDrop": "Don't send",
       "contextFull": "Conversation is {pct}% full",
       "contextTokens": "{used} / {total} tokens",
       "modelGoneBody": "This model isn't available anymore. Pick another one in the + menu to keep chatting.",
@@ -295,7 +284,13 @@
       "queued": "In queue…",
       "preparing": "Connecting to the model…",
       "sandbox": "Setting up the workspace…",
-      "retrying": "The model is slow — retrying…"
+      "retrying": "The model is slow — retrying…",
+      "reading": "Reading “{name}”…",
+      "viewing": "Looking at “{name}”…",
+      "writing": "Creating “{name}”…",
+      "editing": "Editing “{name}”…",
+      "branch": "Working in a branch…",
+      "planStep": "Step {n} of {total}: {title}"
     },
     "model": {
       "search": "Search models…",
@@ -340,10 +335,10 @@
       "awaitingInput": "Answer the request above first",
       "uploadingWait": "Wait for the files to finish uploading",
       "attach": "Attach files",
+      "replyingTo": "Replying to:",
+      "replyCancel": "Cancel reply",
       "stop": "Stop generation",
       "send": "Send message",
-      "queue": "Queue message",
-      "queueOrSteer": "Queue message — Alt+Enter adds it to the current reply",
       "add": "Add",
       "menu": {
         "capabilities": "Capabilities",
@@ -661,7 +656,15 @@
       "reasoning": "Reasoning",
       "showReasoning": "Show the full reasoning",
       "hideReasoning": "Show less of the reasoning",
-      "steer": "You added",
+      "reply": "Reply",
+      "replyQuoteGo": "Go to the message: {quote}",
+      "delivery": {
+        "sending": "Sending",
+        "saved": "Saved",
+        "read": "Read",
+        "failed": "Not sent",
+        "retry": "Send again"
+      },
       "compacted": "Earlier, in brief",
       "compactedHeader": "What I kept from the conversation up to {date}",
       "compactedKeeps": "Your rules and what I remember still apply.",
@@ -1176,6 +1179,9 @@
       "theme": "Theme",
       "accent": "Accent",
       "accentSaveFailed": "Couldn't save the accent",
+      "showReasoning": "Show the thinking",
+      "showReasoningHint": "See how the assistant reasoned above its reply. Otherwise only the reply, and a line saying what it is busy with.",
+      "showReasoningSaveFailed": "Couldn't save",
       "accents": {
         "graphite": "Graphite",
         "blue": "Blue",
@@ -2255,6 +2261,11 @@
         "desc": "Turning something off here turns it off in every conversation, whatever a project asks for.",
         "sandbox": "Work with files and code",
         "sandboxHint": "Open documents, run code, convert files."
+      },
+      "reasoning": {
+        "section": "In chat",
+        "title": "Show the thinking",
+        "hint": "What everyone sees until they change it in their own settings."
       },
       "autonomy": {
         "title": "Change settings without asking",

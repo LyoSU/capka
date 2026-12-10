@@ -18,6 +18,8 @@ All notable changes to Capka are documented here. Format follows
 - Settings › General has a per-person accent colour (six presets); migration `0086_user_accent` adds `users.accent` at boot. The dark theme is lighter.
 - Open tabs reconnect at once after sleep or network loss, show a quiet no-connection line, and offer a reload when the server runs a new build; `/api/events` now sends a `ping` event every 15s.
 - A conversation reopens where the person was reading and marks replies that arrived while they were away; Copy on a reply keeps its formatting; a link whose text is not its address asks before opening.
+- Delivery ticks on a person's messages with a calm retry for failed sends, and "Reply" on any message, which quotes it for the model.
+- Migration `0087_user_show_reasoning` adds `user.show_reasoning` (null follows the admin default); it applies at boot.
 
 ### Changed
 - A branch the person stopped reads "Stopped" (its own group in the branch list) instead of "Done"; a running branch has a Stop button in its header.
@@ -49,6 +51,8 @@ All notable changes to Capka are documented here. Format follows
 - OpenRouter requests carry `session_id` (the chat id) for sticky provider routing and prompt-cache hits.
 - The Branches side panel and the left navigation are closed by default and remember the person's choice (cookies `branches_state`, `sidebar_state`, `sidebar_width`); a previously saved sidebar width is not carried over.
 - Branch reports passed to the main conversation are up to 4000 characters, cut at a sentence boundary; memory extraction sends only the first and last 6000 characters of a very long message.
+- Enter always sends: a message sent while a reply runs is taken into that reply at its next step or becomes the next turn; the send queue and `POST /api/tasks/[id]/steer` are gone.
+- The model's thinking is hidden in chat and Telegram by default and a typing line says what the assistant is doing; the admin default `reasoning_visible_default` is under Admin → Rules and each person can override it in Settings → General.
 
 ### Fixed
 - Stop ends a running reply within a fraction of a second (Postgres `NOTIFY task_cancel`) instead of on the 5 s heartbeat; the stopped reply no longer keeps growing or shows Stop again.

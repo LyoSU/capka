@@ -8,10 +8,10 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import type { State } from "@/components/ui/status-pill";
-import { ChatMessage, reportedBranches } from "@/components/chat/message";
+import { ChatMessage, OwnBubble, reportedBranches } from "@/components/chat/message";
 import type { MessageMeta } from "@/lib/chat/contracts";
-import { QueuedBubble, QueuedCaption } from "@/components/chat/queued-bubble";
 import { TaskStatus } from "@/components/chat/task-status";
+import { latestPlan } from "@/lib/chat/plan";
 import { ChatInput, type ComposerModel } from "@/components/chat/chat-input";
 import { useBranchList } from "@/hooks/use-branch-list";
 import { useFolderSync } from "@/components/chat/use-folder-sync";
@@ -19,7 +19,6 @@ import { deriveContextFill } from "@/lib/chat/context/fill";
 import { useAttachments, DRAFT_FILES_PREFIX } from "@/components/chat/use-attachments";
 import { parseIntakeHash, takeIntake, type Intake } from "@/lib/chat/intake";
 import { useChatDraft } from "@/components/chat/use-chat-draft";
-import { visibleQueue } from "@/components/chat/use-chat-queue";
 import { useShareImport } from "@/components/chat/use-share-import";
 import { ImportCard, SourceGlyph } from "@/components/chat/import-card";
 import { sourceLabel } from "@/lib/import/detect";
@@ -52,6 +51,8 @@ interface ChatPanelProps {
   /** The owning project's name — the channel the header wears. */
   projectName?: string;
   isAdmin?: boolean;
+  /** Show the model's thinking (reasoning-visibility.ts, resolved by the page). */
+  showReasoning?: boolean;
   /** The main conversation (personal or a project's): no progress chatter in it,
    *  a digest of unseen branches at the top, nothing to share, move or rename. */
   main?: boolean;
@@ -133,7 +134,7 @@ function dayKey(d: Date, timeZone: string | undefined) {
 
 type ModelStatus = Parameters<NonNullable<ComposerModel["onResolved"]>>[0];
 
-export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId, parentChatId, projectName, isAdmin, main, aside, initialHasHistory, initialMessages, shareImportEnabled, title, lastReadAt }: ChatPanelProps) {
+export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId, parentChatId, projectName, isAdmin, showReasoning, main, aside, initialHasHistory, initialMessages, shareImportEnabled, title, lastReadAt }: ChatPanelProps) {
   const t = useTranslations("chat");
   const tConv = useTranslations("conversation");
   const tTime = useTranslations("chat.time");
@@ -194,7 +195,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => setIsLoading(false)); });
     return () => cancelAnimationFrame(raf);
   }, [chat.isLoading, isLoading]);
-  const { messages, error, historyLoaded, regenerate, editMessage, switchBranch, hasEarlier, loadEarlier, seekMessage, forkChat, stop, ensureChat, reload, awaitingInput, taskInfo, queuedTurn, refreshQueuedTurn } = chat;
+  const { messages, error, historyLoaded, regenerate, editMessage, switchBranch, hasEarlier, loadEarlier, seekMessage, forkChat, stop, ensureChat, reload, awaitingInput, taskInfo } = chat;
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const { setOpenMain } = useBranchList();
   useEffect(() => {
@@ -222,12 +223,28 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   const scrollBox = useRef<ReturnType<typeof useChatScroll>["actions"] | null>(null);
   const send = useConvSend({
     chatId, chat, model, thinkAmount, input, setInput, clearDraft, attachments, folderSync,
-    scroll: scrollBox, modelGone, failedText: t("panel.sendFailed"),
+    scroll: scrollBox, failedText: t("panel.sendFailed"),
   });
-  const { queued, setQueued, sending, messageIds, ghostedRef, editingId, setEditingId, pendingSteers, canSteer, steer, sendAsUser } = send;
+  const { outbox, sendAsUser } = send;
+  // Messages sent INTO a reply, drawn at its tail until the server shows them back.
+  // `""`: the reply on its way — the latest row, once that is a reply.
+  const tailReply = messages.at(-1)?.role === "assistant" ? messages.at(-1)!.id : null;
+  const outboxAt = useMemo(() => {
+    const at = new Map<string, typeof outbox>();
+    for (const x of outbox) {
+      const key = x.anchor === "" ? tailReply : x.anchor;
+      if (key) at.set(key, [...(at.get(key) ?? []), x]);
+    }
+    return at;
+  }, [outbox, tailReply]);
+  // Ids already on screen as a bubble inside a reply: their row, when it comes, does not
+  // replay an entrance where the bubble already stands.
+  const drawnRef = useRef(new Set<string>());
+  for (const x of outbox) drawnRef.current.add(x.id);
+  for (const m of messages) for (const sx of ((m.metadata as { inbox?: { id: string }[] } | undefined)?.inbox ?? [])) drawnRef.current.add(sx.id);
   // The empty channel ONLY for a genuinely fresh chat (the server's `initialHasHistory`
   // tells an empty chat from one mid-load); a queued ghost ends it too.
-  const empty = !initialHasHistory && messages.length === 0 && queued.length === 0;
+  const empty = !initialHasHistory && messages.length === 0 && outbox.length === 0;
   // The mirror case: history exists and has not arrived — a skeleton, not an empty pane.
   const showSkeleton = initialHasHistory && !historyLoaded && messages.length === 0;
 
@@ -378,7 +395,6 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
 
   const [secretsOpen, setSecretsOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
-  const ghostGroupRef = useRef<HTMLDivElement>(null);
 
   // A failed reply shows its own card; the bottom pill stays for load errors.
   const lastMsg = messages[messages.length - 1];
@@ -401,7 +417,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
       isLoading={isLoading}
       // Never locked by a waiting card: a send goes past it (see useConvSend).
       awaitingInput={false}
-      canSteer={canSteer}
+      replyTo={send.reply}
+      onClearReply={() => send.setReply(null)}
       chatId={chatId}
       files={attachments.files}
       onAddFiles={attachments.add}
@@ -431,65 +448,14 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     />
   );
 
-  // Messages typed while a reply runs, drawn translucent where they will land.
-  const ghosts = visibleQueue({ sending, queued, messageIds });
-  const ghostsEl = ghosts.length > 0 ? (
-    // The group takes the focus when a removed ghost unmounts the × that held it.
-    <div ref={ghostGroupRef} tabIndex={-1} role="group" aria-label={t("panel.queuedPending")} className="focus:outline-none">
-      {ghosts.map((q) => {
-        // Already handed to the server: neither pencil nor ×.
-        const onWire = q.id === sending?.id;
-        return (
-          <QueuedBubble
-            key={q.id}
-            text={q.text}
-            refs={q.refs}
-            chatId={chatId}
-            editing={editingId === q.id}
-            onEditingChange={onWire ? undefined : (open) => setEditingId(open ? q.id : null)}
-            onEdit={onWire ? undefined : (next, nextRefs) => {
-              setQueued((qq) => qq.map((x) => (x.id === q.id ? { ...x, text: next, refs: nextRefs } : x)));
-            }}
-            onCancel={onWire ? undefined : () => {
-              setQueued((qq) => qq.filter((x) => x.id !== q.id));
-              if (editingId === q.id) setEditingId(null);
-              ghostGroupRef.current?.focus();
-            }}
-            onSteer={!onWire && canSteer && q.text && q.refs.length === 0 ? async () => {
-              if (await steer(q.id, q.text)) {
-                setQueued((qq) => qq.filter((x) => x.id !== q.id));
-                ghostGroupRef.current?.focus();
-              }
-            } : undefined}
-          />
-        );
-      })}
-      <QueuedCaption
-        count={ghosts.length}
-        held={editingId !== null}
-        label={send.waits && editingId === null ? t("panel.queuedAwaiting", { count: ghosts.length }) : undefined}
-        onSendNow={isLoading && !awaitingInput && historyLoaded ? () => { void stop(); } : undefined}
-      />
+  // Sent but not shown back by the server, with no reply to stand in (a send that
+  // could not reach it): the person's bubble at the end, with a retry.
+  const loose = outbox.filter((x) => !(x.anchor === "" ? tailReply : x.anchor) || (x.anchor !== "" && !messages.some((m) => m.id === x.anchor)));
+  const outboxEl = loose.map((x) => (
+    <div key={x.id} data-own-msg="" className="flex flex-col items-end px-4 pt-3 pb-1.5 md:px-6">
+      <OwnBubble text={x.text} replyTo={x.replyTo} delivery={x.state} onRetry={() => send.onRetry(x.id)} />
     </div>
-  ) : null;
-
-  // A waiting turn NOT typed here (Telegram, another device, an automation).
-  const serverQueued = !sending && queuedTurn ? queuedTurn : null;
-  const serverQueuedEl = serverQueued ? (
-    <QueuedCaption
-      label={t(
-        serverQueued.platform === "telegram" ? "panel.serverQueuedTelegram"
-        : serverQueued.platform === "automation" ? "panel.serverQueuedAutomation"
-        : "panel.serverQueuedDevice",
-      )}
-      onSendNow={isLoading && !awaitingInput && historyLoaded ? () => { void stop(); } : undefined}
-      onDrop={() => {
-        void fetch(`/api/tasks/${serverQueued.id}/cancel`, { method: "POST" })
-          .catch(() => {})
-          .then(() => refreshQueuedTurn());
-      }}
-    />
-  ) : null;
+  ));
 
   return (
     <ChatScrollProvider value={scrollActions}>
@@ -591,10 +557,14 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                         message={message as never}
                         chatId={chatId}
                         isAdmin={isAdmin}
+                        showReasoning={showReasoning}
                         main={main}
                         isStreaming={isStreamingMsg}
                         sandboxPending={isStreamingMsg && taskInfo.phase === "sandbox"}
-                        pendingSteers={isStreamingMsg ? pendingSteers : undefined}
+                        pendingSteers={outboxAt.get(message.id)}
+                        delivery={message.role !== "user" ? undefined : (message.metadata as { sending?: boolean } | undefined)?.sending ? "sending" : i < lastAssistantIndex ? "read" : "saved"}
+                        onReply={send.setReply}
+                        onRetrySend={send.onRetry}
                         onRegenerate={i === lastAssistantIndex ? handleRegenerate : undefined}
                         onEdit={handleEdit}
                         onSwitchBranch={switchBranch}
@@ -603,7 +573,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                         onSend={sendAsUser}
                         onReload={reload}
                         onContinue={i === lastAssistantIndex ? sendAsUser : undefined}
-                        enter={!ghostedRef.current.has(message.id)}
+                        enter={!drawnRef.current.has(message.id)}
                       />
                     </div>
                   );
@@ -624,33 +594,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                 if (digestAt >= messages.length) out.push(<ConvDigest key="digest" rows={digestRows} />);
                 return out;
               })()}
-              {/* One persistent "working…" row, so it never remounts: while nothing has
-                  streamed, after a tool returned and the model is deciding, during a
-                  provider stall, and (deciding by the silence itself) under text that
-                  stopped growing. In a main there is no rail for it to continue. */}
-              {/* The task's own flag, not the trailing `isLoading`: the turn's info is
-                  already reset, and read for those two frames it said "Thinking…". */}
-              {chat.isLoading && (() => {
-                const last = messages[messages.length - 1] as { role: string; parts?: { type: string; state?: string; toolName?: string }[] } | undefined;
-                const tail = last?.parts?.at(-1);
-                const afterTool = last?.role === "assistant" && tail?.type === "dynamic-tool" && !!tail.state?.startsWith("output-");
-                const showStatus = !!taskInfo.retrying || (!!last && (last.role === "user" || (last.role === "assistant" && (last.parts?.length ?? 0) === 0) || afterTool));
-                const continuesRail = !main && afterTool && tail?.toolName !== "manage" && tail?.toolName !== "ask" && tail?.toolName !== "update_plan";
-                const quietText = last?.role === "assistant" && tail?.type === "text";
-                return showStatus || quietText ? (
-                  // `empty:hidden`: under streaming text the row is withheld until the stream
-                  // goes quiet, and its padding alone would then leave the reply 32px to lose
-                  // the moment the turn ends.
-                  // Under text the last tool is over: its name kept the row up the whole
-                  // reply, and the row going at the end took 64px back from under it.
-                  <div className={`empty:hidden ${continuesRail ? "-mt-4 px-4 pb-4 md:px-6" : "px-4 py-4 md:px-6"}`}>
-                    <TaskStatus startedAt={taskInfo.startedAt} currentTool={quietText ? null : taskInfo.currentTool} retrying={taskInfo.retrying} phase={taskInfo.phase} continuesRail={continuesRail} quietSince={quietText && !showStatus ? taskInfo.lastEventAt : undefined} />
-                  </div>
-                ) : null;
-              })()}
               {/* Inside the content, above `contentEndRef`, so "to the end" lands on them. */}
-              {ghostsEl}
-              {serverQueuedEl}
+              {outboxEl}
               <div ref={scroll.contentEndRef} />
               <div ref={scroll.spacerRef} aria-hidden className="shrink-0" />
             </div>
@@ -722,6 +667,41 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               {importCardEl}
               {inputEl}
             </div>
+          </div>
+
+          {/* The messenger's "typing…" line, laid over the band at the top of the footer
+              — the room the reserve already keeps under the last bubble — and never in
+              the transcript's flow, so it coming and going moves nothing being read.
+              Shown while the turn runs and no words are arriving: at once before the
+              first word, during a step and after one, and under text only once the
+              stream has gone quiet (`quietSince`). Not while a card waits on the person,
+              and not under the jump pill, which says "still writing" itself. The live
+              region outlives its contents. The task's own flag, not the trailing
+              `isLoading`: the turn's info is already reset by then. */}
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none absolute inset-x-0 z-10 transition-transform duration-200 ease-out"
+            style={{ bottom: `${scroll.bottomReserve - 34}px`, transform: "translateY(calc(-1 * var(--kb, 0px)))" }}
+          >
+            {chat.isLoading && !awaitingInput && !scroll.showJump && (() => {
+              const last = messages[messages.length - 1] as { role: string; parts?: { type: string; state?: string; toolName?: string; input?: unknown }[] } | undefined;
+              const tail = last?.role === "assistant" ? last.parts?.at(-1) : undefined;
+              const quietText = tail?.type === "text";
+              const running = tail?.type === "dynamic-tool" && (tail.state === "input-streaming" || tail.state === "input-available") ? { name: tail.toolName ?? "", input: tail.input } : null;
+              return (
+                <div className="mx-auto max-w-3xl px-4 md:px-6 lg:max-w-4xl">
+                  <TaskStatus
+                    startedAt={taskInfo.startedAt}
+                    tool={quietText ? null : running ?? (taskInfo.currentTool ? { name: taskInfo.currentTool } : null)}
+                    plan={last?.role === "assistant" ? latestPlan(last.parts ?? [], true) : null}
+                    retrying={taskInfo.retrying}
+                    phase={taskInfo.phase}
+                    quietSince={quietText ? taskInfo.lastEventAt : undefined}
+                  />
+                </div>
+              );
+            })()}
           </div>
 
           {/* Outside the footer's flow, resting on its fade. */}

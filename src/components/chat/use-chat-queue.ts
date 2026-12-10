@@ -2,21 +2,20 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import type { FileRef } from "@/lib/constants";
+import type { ReplyTo } from "@/lib/chat/contracts";
 
 export const QUEUE_PREFIX = "capka:queue:";
 
-/** A message typed while a reply was streaming, waiting its turn to be sent.
- *  Attachments are already-uploaded refs (eager upload), so a queued turn just
- *  carries its refs — no bytes are held here. */
-export type QueuedMessage = { id: string; text: string; refs: FileRef[] };
+/** A message sent but not yet confirmed by the server (the outbox, see useConvSend).
+ *  Attachments are already-uploaded refs (eager upload) — no bytes are held here. */
+export type QueuedMessage = { id: string; text: string; refs: FileRef[]; replyTo?: ReplyTo };
 
 /**
- * Per-chat send queue, persisted to localStorage so messages lined up behind a
- * streaming reply survive a chat switch, a reload, or a closed tab — the same
+ * Per-chat outbox, persisted to localStorage so a message the server has not
+ * confirmed survives a chat switch, a reload, or a closed tab — the same
  * treatment {@link useChatDraft} gives the composer draft. ChatPanel is mounted
  * with `key={chatId}`, so navigating away unmounts it and would otherwise drop
- * the in-memory queue on the floor; localStorage outlives the remount, and the
- * drain effect picks the queue back up when the chat is free again.
+ * the in-memory outbox on the floor; localStorage outlives the remount.
  *
  * Built on useSyncExternalStore + StorageEvent like the draft hook: a stable
  * empty-array SSR snapshot avoids hydration churn, and writing dispatches a
@@ -56,38 +55,6 @@ export function readQueue(key: string): QueuedMessage[] {
 }
 
 /**
- * The queue as the transcript should draw it: the item currently being sent
- * first, then whatever is still lined up behind it.
- *
- * The in-flight item needs holding because the drain removes it from storage
- * the moment it STARTS (so a reload mid-drain can't re-send it) — several
- * hundred ms before its real bubble exists. Without this it would vanish from
- * the transcript and reappear, leaving a hole across the folder-sync push.
- *
- * `messageIds` is what closes the hold: the drain passes the queued id straight
- * through as the message id, so the optimistic bubble carries the SAME id — and
- * that bubble is inserted synchronously, before the POST. The instant the id
- * shows up in the transcript the ghost has been replaced by the real thing and
- * must be dropped, or the same message renders twice for the whole round-trip.
- *
- * The `queued` filter guards the other direction: the same chat open in a second
- * tab can re-observe the item in localStorage while this tab is sending it.
- */
-export function visibleQueue({
-  queued,
-  sending,
-  messageIds,
-}: {
-  queued: QueuedMessage[];
-  sending: QueuedMessage | null;
-  messageIds: ReadonlySet<string>;
-}): QueuedMessage[] {
-  const held = sending && !messageIds.has(sending.id) ? sending : null;
-  const rest = queued.filter((q) => !messageIds.has(q.id) && q.id !== sending?.id);
-  return held ? [held, ...rest] : rest;
-}
-
-/**
  * Fold a queue this tab computed back onto whatever is stored NOW.
  *
  * `base` is the queue this tab read before computing, `next` what it wants, `stored`
@@ -111,7 +78,7 @@ export function visibleQueue({
  * to keep the send order, and a migration for queues already on disk. Declined as
  * the larger risk of the two — the window is microseconds wide and needs the same
  * chat open twice with both tabs typing into it, whereas the guaranteed loss this
- * hook used to have (dequeue before the POST committed) is closed in `drainQueue`.
+ * hook used to have (dequeue before the POST committed) is closed in useConvSend.
  * Recorded here rather than fixed; revisit if the queue ever holds anything a user
  * cannot simply retype.
  */
@@ -125,57 +92,6 @@ export function mergeQueue(
   // Identity-stable on the common path: no foreign item means `next` is the answer,
   // which keeps the useSyncExternalStore snapshot from churning.
   return foreign.length ? [...next, ...foreign] : next;
-}
-
-/**
- * One pass of the send queue: each item sent as its own message, in order, so the
- * server folds the whole burst into a single reply.
- *
- * Extracted from ChatPanel because the ORDER of `dequeue` against `send` is the
- * whole behaviour. It used to dequeue as a send STARTED, which meant a tab closed
- * during the POST lost the text outright — localStorage no longer held it and the
- * request had not committed. Dequeuing only AFTER `send` resolves moves the window
- * to a harmless place: the item survives the crash and is re-drained, and `committed`
- * is what stops the re-drain from sending it twice (the queued id is the message id,
- * so its presence in the loaded transcript is proof the POST landed).
- *
- * The failure path dequeues too, and must: `send` puts the text back in the COMPOSER
- * on a hard failure, so leaving it queued as well would show the same message twice
- * and re-fire it the moment the effect re-ran.
- */
-export async function drainQueue(
-  batch: readonly QueuedMessage[],
-  io: {
-    /** An open ghost editor parks the whole queue — re-read per item, since a
-     *  burst takes a round-trip each and the pencil can be clicked mid-way. */
-    editing: () => boolean;
-    /** The reply ended on an approval or question card. Sending past it would let
-     *  the server settle that card as undecided before the user ever saw it, so
-     *  the queue waits for the decision — re-read per item, since a card can come
-     *  up partway through a burst. */
-    awaiting: () => boolean;
-    /** Message ids the transcript already holds, read live. */
-    committed: () => ReadonlySet<string>;
-    dequeue: (id: string) => void;
-    setSending: (m: QueuedMessage | null) => void;
-    send: (text: string, refs: FileRef[], id: string) => Promise<boolean>;
-  },
-): Promise<void> {
-  for (const item of batch) {
-    if (io.editing() || io.awaiting()) break;
-    if (io.committed().has(item.id)) {
-      // Already landed — this is the item a previous drain sent before its tab
-      // closed, or one a second tab sent. Drop it instead of asking twice.
-      io.dequeue(item.id);
-      continue;
-    }
-    io.setSending(item);
-    const ok = await io.send(item.text, item.refs, item.id);
-    io.dequeue(item.id);
-    // A hard failure stops the burst rather than hammering a failing server; the
-    // rest stay queued and re-drain when the chat is free.
-    if (!ok) break;
-  }
 }
 
 export function useChatQueue(chatId: string) {

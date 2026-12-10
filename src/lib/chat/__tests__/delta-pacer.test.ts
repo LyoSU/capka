@@ -16,6 +16,16 @@ describe("createDeltaPacer", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it("lets text behind an empty (hidden) reasoning delta through, without waiting for a flush", () => {
+    const applied: Ev[] = [];
+    const p = createDeltaPacer((e: Ev) => applied.push(e));
+    p.enqueue({ type: "reasoning", messageId: "m1", delta: "" });
+    p.enqueue({ type: "reasoning", messageId: "m1", delta: "" });
+    p.enqueue(text("Hello there, this is the answer. "));
+    vi.advanceTimersByTime(2000);
+    expect(applied.filter((e) => e.type === "text").map((e) => e.delta).join("")).toBe("Hello there, this is the answer. ");
+  });
+
   it("does not apply a burst as one slab: the first tick shows only part of it", () => {
     const applied: string[] = [];
     const p = createDeltaPacer((e: Ev) => applied.push(e.delta));

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useTranslations } from "next-intl";
 import { nanoid } from "nanoid";
 import { type FileRef } from "@/lib/constants";
+import type { ReplyTo } from "@/lib/chat/contracts";
 import type { TaskEvent } from "@/lib/tasks/events";
 import { mergePendingMessages, pendingStillUnknown } from "@/lib/chat/optimistic";
 import { classifyStreamEvent } from "@/lib/chat/stream-reconcile";
@@ -48,11 +49,10 @@ const NO_MESSAGES: Message[] = [];
 /** A turn queued behind the chat's live one, as `GET /api/tasks` reports it.
  *  `platform` is that of the newest user message it will answer — the only thing
  *  that can tell the user where a follow-up they did not type came from. */
-export type QueuedTurn = { id: string; createdAt: string | null; platform: string };
 
 /** What `GET /api/tasks?chatId=` answers: the chat's live turn (the running one
  *  when there is one), plus its pending follow-up. */
-type TaskProbe = { id: string; status: string; error: string | null; queued: QueuedTurn | null };
+type TaskProbe = { id: string; status: string; error: string | null; };
 
 /** A queued row is the chat's next turn waiting on a free worker, and the cancel
  *  endpoint removes it — so for the UI it is as live as a running one. */
@@ -171,7 +171,6 @@ export function useBackgroundChat({
   // localStorage and never POSTed until the chat frees up, so it has no task row
   // and cannot appear here. A chat holds at most one of these
   // (`uq_tasks_one_queued_per_chat`), which is why this is a value, not a list.
-  const [queuedTurn, setQueuedTurn] = useState<QueuedTurn | null>(null);
   // `phase` names the stretches of a turn that produce no content of their own,
   // so the status row can say which one the user is waiting on instead of a
   // uniform "Thinking…". "queued" is ours to set (we posted and nothing has come
@@ -386,14 +385,11 @@ export function useBackgroundChat({
   }, [chatId, loadHistory]);
 
   // ── Check for running task on mount (reconnection) ─────────
-  /** Re-read the chat's live turn and whatever is queued behind it. Returns the
-   *  turn so the caller can adopt it; `queuedTurn` is state because it changes on
-   *  its own (someone else sends from Telegram) and has to redraw the transcript. */
+  /** Re-read the chat's live turn, so the caller can adopt it. */
   const syncTask = useCallback(async (): Promise<TaskProbe | null> => {
     const task = (await fetch(`/api/tasks?chatId=${chatId}`)
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)) as TaskProbe | null;
-    setQueuedTurn(task?.queued ?? null);
     return task;
   }, [chatId]);
 
@@ -686,6 +682,17 @@ export function useBackgroundChat({
           break;
         }
 
+        case "task:steer": {
+          // Taken in at a step: the person's bubble settles at its anchor, read.
+          setMessages((prev) => prev.map((m) => {
+            if (m.id !== data.messageId) return m;
+            const had = (m.metadata?.steers as { id: string }[] | undefined) ?? [];
+            const fresh = data.steers.filter((s) => !had.some((h) => h.id === s.id));
+            return fresh.length ? { ...m, metadata: { ...m.metadata, steers: [...had, ...fresh] } } : m;
+          }));
+          break;
+        }
+
         case "task:notice": {
           // The provider stalled and the runner is re-streaming. Surface a
           // calm "model is slow, retrying" instead of a silent pause; the next
@@ -900,7 +907,7 @@ export function useBackgroundChat({
     // regenerate) acts on a chat that already exists, whose row the composer has
     // already PATCHed; a first send is the one case where there is no row yet, so
     // the value has to travel with the request that creates it.
-    async (text: string, model: string, attachedFiles?: FileRef[], messageId?: string, thinkAmount?: string) => {
+    async (text: string, model: string, attachedFiles?: FileRef[], messageId?: string, thinkAmount?: string, replyTo?: ReplyTo) => {
       const files = attachedFiles ?? [];
       if (!text.trim() && files.length === 0) return;
 
@@ -917,7 +924,8 @@ export function useBackgroundChat({
         id: messageId ?? nanoid(),
         role: "user",
         parts: [{ type: "text", text: displayText }],
-        metadata: files.length > 0 ? { attachedFiles: files } : undefined,
+        // `sending`: drawn with a clock until the server has it (then one tick).
+        metadata: { ...(files.length > 0 ? { attachedFiles: files } : {}), ...(replyTo ? { replyTo } : {}), sending: true },
       };
       const currentMessages = [...msgRef.current, userMsg];
       setMessages(currentMessages);
@@ -940,12 +948,23 @@ export function useBackgroundChat({
             userMessage: displayText,
             userMessageId: userMsg.id,
             attachedFiles: files.length > 0 ? files : undefined,
+            replyTo,
           }),
         });
 
         if (!res.ok) throw await refusal(res, t);
 
-        const { taskId: newTaskId } = await res.json();
+        const { taskId: newTaskId, placed } = (await res.json()) as { taskId: string; placed?: "steer" | "next" };
+        // The server put it into the reply already running (a send that raced the
+        // turn starting or stopping): not a turn of its own, so no row here — the
+        // caller draws it inside that reply until the reply shows it.
+        if (placed) {
+          pendingRef.current = pendingRef.current.filter((m) => m.id !== userMsg.id);
+          setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
+          return placed;
+        }
+        pendingRef.current = pendingRef.current.map((m) => (m.id === userMsg.id ? { ...m, metadata: { ...m.metadata, sending: undefined } } : m));
+        setMessages((prev) => prev.map((m) => (m.id === userMsg.id ? { ...m, metadata: { ...m.metadata, sending: undefined } } : m)));
         adoptSent(newTaskId, clicks);
       } catch (e) {
         pendingRef.current = pendingRef.current.filter((m) => m.id !== userMsg.id);
@@ -955,7 +974,8 @@ export function useBackgroundChat({
         // DNS, connection reset) — swap the browser's raw, English "Failed to
         // fetch"/"Load failed" for a localized line. HTTP errors above are already
         // thrown as localized Error strings, so they pass through untouched.
-        throw e instanceof TypeError ? new Error(t("offline")) : e;
+        // `offline` lets the composer keep the message as a failed bubble with a retry.
+        throw e instanceof TypeError ? Object.assign(new Error(t("offline")), { offline: true }) : e;
       }
     },
     [chatId, projectId, t, startWaiting, goIdle, adoptSent],
@@ -1134,7 +1154,5 @@ export function useBackgroundChat({
     // moments between the POST and a worker claiming it, and announcing "a message
     // from another device is waiting" for the message the user just typed here is
     // the one thing this caption must not do.
-    queuedTurn: queuedTurn && queuedTurn.id !== taskId ? queuedTurn : null,
-    refreshQueuedTurn: syncTask,
   };
 }

@@ -21,7 +21,8 @@ vi.mock("@/lib/auth", async (importOriginal) => {
 });
 vi.mock("@/lib/providers/resolve", () => ({ resolveUserModelInfo }));
 vi.mock("@/lib/billing/limits", () => ({ reserveBudget, releaseHold }));
-vi.mock("@/lib/tasks/queue", () => ({ enqueueTask, notifyTaskEnqueued: async () => {} }));
+// No turn running: every send here is a turn of its own.
+vi.mock("@/lib/tasks/queue", () => ({ enqueueTask, notifyTaskEnqueued: async () => {}, placeInRunningTurn: async () => null }));
 
 const rows = vi.hoisted(() => ({
   chats: [] as Record<string, unknown>[],

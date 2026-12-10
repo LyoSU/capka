@@ -3,6 +3,9 @@ import { askFormSchema, askAnswerSchema } from "@/lib/ask/types";
 import { THINK_AMOUNTS } from "@/lib/models/thinking";
 import { MAX_IMPORT_MESSAGE_CHARS } from "@/lib/import/types";
 
+/** Longest quote a reply keeps. */
+export const REPLY_QUOTE_MAX = 600;
+
 // Inbound POST /api/chat body
 export const chatRequestSchema = z.object({
   chatId: z.string().optional(),
@@ -32,7 +35,36 @@ export const chatRequestSchema = z.object({
   // Either way the server checks the id belongs to this chat before using it.
   parentId: z.string().nullable().optional(),
   attachedFiles: z.array(z.object({ name: z.string().max(1024), type: z.string().max(255) })).max(500).optional(),
+  // The bubble this message answers (Stage 4 reply-to). A text snapshot, so it still
+  // means something after the quoted bubble is compacted away or regenerated.
+  replyTo: z.object({
+    messageId: z.string().max(64),
+    part: z.number().int().min(0).max(1000).optional(),
+    quote: z.string().max(REPLY_QUOTE_MAX * 2).transform((q) => clampQuote(q)),
+    from: z.enum(["assistant", "user"]).optional(),
+  }).optional(),
 });
+
+/** Head and tail of a long quote, so a whole-bubble reply stays compact. */
+export function clampQuote(q: string): string {
+  const s = q.trim();
+  if (s.length <= REPLY_QUOTE_MAX) return s;
+  const half = REPLY_QUOTE_MAX / 2 - 1;
+  return `${s.slice(0, half).trimEnd()} … ${s.slice(-half).trimStart()}`;
+}
+export type ReplyTo = { messageId: string; part?: number; quote: string; from?: "assistant" | "user" };
+
+/**
+ * How a reply-to reaches the model: a short quoted block INSIDE the person's own
+ * message text, in the uncached tail. Always added, even when the quoted text is still
+ * in the window: its job is to say WHICH part was meant.
+ */
+export function withReplyQuote(text: string, replyTo?: ReplyTo | null): string {
+  if (!replyTo?.quote) return text;
+  const whose = replyTo.from === "user" ? "my own earlier message" : "this part of your earlier message";
+  const quoted = replyTo.quote.split("\n").map((l) => `> ${l}`).join("\n");
+  return `[Replying to ${whose}:]\n${quoted}\n\n${text}`;
+}
 
 // Stored in messages.metadata.parts — the DB representation
 export const storedPartSchema = z.discriminatedUnion("type", [
@@ -89,6 +121,11 @@ export interface Steer {
   text: string;
   /** ISO timestamp of when the user sent it. */
   at: string;
+  /** Not folded into this turn: it waits for the next one (files, too long, or a
+   *  message behind one that waits). Kept in the same list so the order stays true. */
+  next?: true;
+  attachedFiles?: { name: string; type: string }[];
+  replyTo?: ReplyTo;
 }
 
 /** A steer the runner actually folded into the prompt, with where it landed. */
@@ -244,6 +281,8 @@ export type MessageMeta = {
   // Lets the chat history show what was attached; the bytes live in the sandbox
   // workspace and are fetched lazily by the client (never re-sent to the model).
   attachedFiles?: { name: string; type: string }[];
+  // The bubble this user message answers (see chatRequestSchema.replyTo).
+  replyTo?: ReplyTo;
   // Workspace files this turn changed that its reply never names — the folded
   // "Also changed" tier under the file tiles. Kept separate from the named ones
   // (which are re-derived from the text, not stored) precisely because a listing

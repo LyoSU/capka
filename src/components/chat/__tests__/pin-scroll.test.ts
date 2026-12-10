@@ -18,7 +18,6 @@ const TRANSCRIPT = [
   // Split out of message.tsx; still rendered inside the transcript.
   "src/components/chat/tool-details.tsx",
   "src/components/chat/message-details.tsx",
-  "src/components/chat/queued-bubble.tsx",
   "src/components/chat/conversation/conv-digest.tsx",
   "src/components/chat/conversation/reply-doc-card.tsx",
   "src/components/chat/conversation/use-conv-effects.ts",

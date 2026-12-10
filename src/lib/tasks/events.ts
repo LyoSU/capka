@@ -60,6 +60,9 @@ export type TaskEvent =
   //    product. `null` means that phase is over. NOT persisted and NOT replayed:
   //    a client joining mid-turn simply falls back to the generic "Thinking…".
   | { type: "task:notice"; taskId: string; chatId: string; messageId: string; notice: { kind: "retrying"; attempt: number; max: number } | { kind: "phase"; phase: "preparing" | "sandbox" | null }; seq?: number }
+  // Messages the person sent mid-turn that the turn just took in (folded at a step):
+  // their bubbles get "read" and settle at their anchor. Unsequenced: merged by id.
+  | { type: "task:steer"; taskId: string; chatId: string; messageId: string; steers: import("@/lib/chat/contracts").ConsumedSteer[] }
   // messageId is absent when a task fails/cancels before an assistant message exists.
   | { type: "task:finish"; taskId: string; chatId: string; messageId?: string; status: string; error?: string; seq?: number }
   // A freshly-generated title for a new chat, pushed once after its first turn

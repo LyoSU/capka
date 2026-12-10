@@ -20,10 +20,11 @@ describe("the composer while a card waits", () => {
     expect(panel).toContain('awaitingInput ? t("panel.orWriteOwn")');
   });
 
-  it("an explicit send goes past the card, and releases the queue behind it", () => {
-    expect(send).toContain("const waits = awaitingInput && passed !== lastId;");
-    expect(send).toContain("if (awaitingInput) setPassed(lastId);");
-    expect(send).toContain("awaitingRef.current = waits || settling;");
+  // There is no queue to hold back: a send while a card waits goes straight to the
+  // server, which places it (and settles the card it went past, below).
+  it("a send while a card waits is never held on this side", () => {
+    expect(send).not.toContain("awaitingInput");
+    expect(send).toContain("anchor !== null ? sendInto({ ...item, anchor }) : send(item.text, item.refs, item.id, item.replyTo)");
   });
 
   it("the server settles a card a message went past, in the same commit", () => {

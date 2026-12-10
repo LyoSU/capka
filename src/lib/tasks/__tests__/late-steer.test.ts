@@ -74,9 +74,9 @@ describe("the late-steer follow-up turn passes the same gates as a chat send", (
 
   it("keeps the message write outside the answer decision", () => {
     // The write must be reached on every persisting status; only the enqueue is
-    // allowed to be gated on `steerPlan.answer`. The row itself is written by
-    // `persistUnreadSteers`, which the throwing path calls too.
-    const persist = fallback.indexOf("persistUnreadSteers(");
+    // allowed to be gated on `steerPlan.answer`. The rows are written inside the
+    // commit (`keepInbox`), which the throwing path reaches too.
+    const persist = fallback.indexOf("commitTurnOutcome(");
     const answerGate = fallback.indexOf("steerPlan.answer");
     expect(persist).toBeGreaterThan(-1);
     expect(answerGate).toBeGreaterThan(persist);

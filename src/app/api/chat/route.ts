@@ -9,11 +9,12 @@ import { projectNotDeleted } from "@/lib/projects/live";
 import { resolveUserModelInfo } from "@/lib/providers/resolve";
 import { reserveBudget, releaseHold } from "@/lib/billing/limits";
 import { BudgetExceededError, isAppError } from "@/lib/errors";
-import { enqueueTask, notifyTaskEnqueued, settleMovedPast, type QueueTx } from "@/lib/tasks/queue";
+import { enqueueTask, notifyTaskEnqueued, settleMovedPast, placeInRunningTurn, type QueueTx } from "@/lib/tasks/queue";
 import { publishTaskEvent } from "@/lib/tasks/events";
 import type { TaskPayload } from "@/lib/tasks/runner";
 import type { FileRef } from "@/lib/constants";
 import { loadTranscript } from "@/lib/chat/transcript";
+import { showsReasoning } from "@/lib/chat/reasoning-visibility";
 import { switchSibling } from "@/lib/chat/tree";
 import { chatRequestSchema } from "@/lib/chat/contracts";
 import { take } from "@/lib/rate-limit";
@@ -233,6 +234,7 @@ export const POST = apiHandler(async (req: Request) => {
     attachedFiles: attachedFiles as FileRef[] | undefined,
   };
   let turn: { id: string; created: boolean } | undefined;
+  let placed: Awaited<ReturnType<typeof placeInRunningTurn>> = null;
 
   // Save user message + update chat title
   if (text) {
@@ -243,6 +245,18 @@ export const POST = apiHandler(async (req: Request) => {
     // active_leaf_id can reference it (FK), so these can't run in parallel.
     // False when the id is some other row's.
     const save = async (exec: QueueTx) => {
+      // A plain send while a turn runs goes INTO that turn (folded at its next step, or
+      // kept in its inbox for the turn after it): see placeMessage. First, so this
+      // transaction takes the task row before the chat row, the order the turn's own
+      // commit takes them in (keepInbox).
+      if (body.parentId === undefined) {
+        placed = await placeInRunningTurn(chatId, userId, {
+          id: newUserId, text, at: new Date().toISOString(),
+          ...(attachedFiles?.length ? { attachedFiles } : {}),
+          ...(body.replyTo ? { replyTo: body.replyTo } : {}),
+        }, exec);
+        if (placed) return true;
+      }
       // Two plain sends at once (two tabs, or the web and Telegram writing one main
       // conversation) both read the same leaf above, and chained onto it they would
       // become two versions of one parent, one of them hidden. Lock the chat row and
@@ -279,7 +293,9 @@ export const POST = apiHandler(async (req: Request) => {
         platform: "web",
         // Persist what was attached so the history bubble can show it (reference
         // metadata only — the bytes stay in the sandbox workspace).
-        metadata: attachedFiles?.length ? { attachedFiles } : null,
+        metadata: attachedFiles?.length || body.replyTo
+          ? { ...(attachedFiles?.length ? { attachedFiles } : {}), ...(body.replyTo ? { replyTo: body.replyTo } : {}) }
+          : null,
       }).onConflictDoNothing().returning({ id: messages.id });
       // A conflict is this same send retried (another tab, a resend) — or an id that
       // is already some other row, which must not become this chat's leaf and reply
@@ -313,6 +329,9 @@ export const POST = apiHandler(async (req: Request) => {
     };
     const saved = await db.transaction(save);
     if (!saved) return Response.json({ error: "Message id already in use.", code: "MESSAGE_ID_IN_USE" }, { status: 409 });
+    // Taken by the running turn: no turn of its own, so the hold goes back (finally).
+    const into = placed as Awaited<ReturnType<typeof placeInRunningTurn>>; // set inside `save`
+    if (into) return Response.json({ taskId: into.taskId, chatId, placed: into.placement });
     if (turn?.created) await notifyTaskEnqueued(turn.id).catch(() => {}); // else the poll finds it
     // Every open tab, this one included, still holds that reply with a live card, and
     // a finished turn re-reads only its own rows: reload them, as a Telegram message does.
@@ -373,6 +392,7 @@ export const GET = apiHandler(async (req: Request) => {
     (chat.activeLeafId as string | null) ?? null,
     searchParams.get("messageId") ?? undefined,
     { before: searchParams.get("before") ?? undefined, around: searchParams.get("around") ?? undefined },
+    await showsReasoning(userId),
   ));
 });
 

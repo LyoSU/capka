@@ -210,7 +210,7 @@ describe("Stop", () => {
     await wait(10);
     let open!: () => void;
     sendGate = new Promise((r) => { open = r; });
-    let sent!: Promise<void>;
+    let sent!: Promise<unknown>;
     await act(async () => { sent = api.sendMessage("go", "m"); });
     await act(async () => { await api.stop(); });
     expect(api.status).toBe("idle");

@@ -53,37 +53,35 @@ export function PlanChecklist({ steps, live }: { steps: PlanStep[]; live?: boole
   );
 }
 
-/** A turn's plan where its reply sits. While the turn runs the checklist stands open
- *  above what it produces; when the turn ends it folds, and in the same motion one
- *  quiet line unfolds in its place — "Plan · 3 steps" — which opens back onto the
- *  ticked list. The same line after a reload: the plan is the latest `update_plan`
- *  call in the parts, so nothing more is stored. One change of shape, at turn end. */
-export function PlanTrace({ steps, running, live }: { steps: PlanStep[]; running: boolean; live: boolean }) {
+/** A turn's plan where its reply sits: one quiet line from the first `update_plan`
+ *  on — "Plan · 3 steps" — which opens onto the ticked list. Never the open list by
+ *  itself: a list standing open while the turn ran had to fold to this line at the
+ *  end, and that took its height back from under the reply after its last word.
+ *  Live progress is the typing line's ("Step 2 of 3: …", chat-panel). The same line
+ *  after a reload: the plan is the latest `update_plan` call in the parts. */
+export function PlanTrace({ steps, live }: { steps: PlanStep[]; live: boolean }) {
   const t = useTranslations("chat.message");
   const anchor = useDisclosureAnchor();
   const [open, setOpen] = useState(false);
-  const shown = running || open;
   return (
     <div>
-      <div className="reveal" data-shut={running ? "" : undefined} inert={running}>
-        {/* The reveal clips 4px out; the line's 44px touch target needs 8. */}
-        <div className="[overflow-clip-margin:8px]">
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={(e) => {
-              // Before the height changes: the pressed line holds still while the list opens.
-              anchor({ reason: "trigger-press", trigger: e.currentTarget });
-              setOpen((o) => !o);
-            }}
-            className="group/plan hit inline-flex max-w-full items-center gap-1.5 py-1 text-left text-meta text-muted-foreground transition-micro hover:text-foreground active:text-foreground"
-          >
-            <span className="min-w-0 truncate">{t("plan")} · {t("planSteps", { count: steps.length })}</span>
-            <ChevronDown aria-hidden className={cn("size-4 shrink-0 opacity-60 transition-[opacity,transform] duration-200 group-hover/plan:opacity-100", open && "rotate-180")} />
-          </button>
-        </div>
+      {/* The reveal clips 4px out; the line's 44px touch target needs 8. */}
+      <div className="[overflow-clip-margin:8px]">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={(e) => {
+            // Before the height changes: the pressed line holds still while the list opens.
+            anchor({ reason: "trigger-press", trigger: e.currentTarget });
+            setOpen((o) => !o);
+          }}
+          className="group/plan hit inline-flex max-w-full items-center gap-1.5 py-1 text-left text-meta text-muted-foreground transition-micro hover:text-foreground active:text-foreground"
+        >
+          <span className="min-w-0 truncate">{t("plan")} · {t("planSteps", { count: steps.length })}</span>
+          <ChevronDown aria-hidden className={cn("size-4 shrink-0 opacity-60 transition-[opacity,transform] duration-200 group-hover/plan:opacity-100", open && "rotate-180")} />
+        </button>
       </div>
-      <div className="reveal" data-shut={shown ? undefined : ""} inert={!shown}>
+      <div className="reveal" data-shut={open ? undefined : ""} inert={!open}>
         <div><div className="pb-2"><PlanChecklist steps={steps} live={live} /></div></div>
       </div>
     </div>

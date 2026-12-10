@@ -53,7 +53,7 @@ describe("wrap-up notice", () => {
 });
 
 describe("raw reasoning text", () => {
-  const html = (isAdmin: boolean) => {
+  const html = (showReasoning: boolean, isAdmin = false) => {
     const [message] = toUIMessages([{
       id: "m2", role: "assistant", content: "Done.", createdAt: null, platform: null,
       metadata: { status: "completed", parts: [
@@ -66,17 +66,18 @@ describe("raw reasoning text", () => {
     // eslint-disable-next-line react/no-children-prop
     return renderToStaticMarkup(createElement(NextIntlClientProvider, {
       locale: "en", messages: en,
-      children: createElement(ChatMessage, { message, isAdmin } as never),
+      children: createElement(ChatMessage, { message, isAdmin, showReasoning } as never),
     }));
   };
-  it("is not rendered for a regular user, who still gets the answer", () => {
+  it("is not rendered unless the person turned it on, admin or not; the answer still is", () => {
+    expect(html(false, true)).not.toContain("The user is asking me");
     const out = html(false);
     expect(out).not.toContain("The user is asking me");
     expect(out).toContain("Done.");
   });
-  // The spoiler is collapsed in static markup, so the admin's reasoning shows up as
-  // the header label ("Reasoning"); a regular user's run is a plain activity run.
-  it("is still on the admin's rail", () => {
+  // The spoiler is collapsed in static markup, so shown reasoning reads as the header
+  // label ("Reasoning"); hidden, the run is a plain activity run.
+  it("is on the rail when shown", () => {
     expect(html(true)).toContain(`>${en.chat.message.reasoning}<`);
     expect(html(false)).not.toContain(`>${en.chat.message.reasoning}<`);
   });

@@ -4,7 +4,7 @@ import { db, pool } from "@/lib/db";
 import { realtime } from "@/lib/realtime";
 import { releaseHold } from "@/lib/billing/limits";
 import { publishTaskEvent } from "@/lib/tasks/events";
-import type { MessageMeta, StoredPart } from "@/lib/chat/contracts";
+import type { MessageMeta, StoredPart, Steer } from "@/lib/chat/contracts";
 import type { TaskOrigin } from "./delivery";
 import { UNDECIDED_APPROVAL_REASON } from "@/lib/chat/tool-results";
 import { INTERRUPTED_ERROR, INTERRUPTED_PARTIAL_ERROR, type LLMErrorCategory } from "@/lib/errors/friendly";
@@ -364,6 +364,11 @@ export async function commitTurnOutcome(input: {
    * deleted main is retired, a deleted one is gone). Otherwise it inserts nothing.
    */
   report?: { state: "done" | "failed"; summary: string; chain: number; requestModel?: string; origin?: TaskOrigin };
+  /**
+   * The messages this turn's inbox still holds (see keepInbox), written as the person's
+   * own rows in the SAME transaction that ends the turn. `kept` is filled in.
+   */
+  inbox?: InboxInput & { kept?: KeptInbox | null };
 }): Promise<boolean> {
   const client = await pool.connect();
   try {
@@ -407,6 +412,7 @@ export async function commitTurnOutcome(input: {
         return false;
       }
     }
+    if (input.inbox) input.inbox.kept = await keepInbox(client, input.taskId, id, input.inbox);
     if (input.report) {
       const { state, summary, chain, requestModel, origin } = input.report;
       await client.query(
@@ -430,6 +436,67 @@ export async function commitTurnOutcome(input: {
   } finally {
     client.release();
   }
+}
+
+type InboxInput = {
+  chatId: string;
+  platform: string;
+  /** Inherited from the half of this turn that suspended, if any. */
+  carried: Steer[];
+  /** How far the runner's read cursor got into `tasks.steers`. */
+  read: number;
+};
+export type KeptInbox = { ids: string[]; count: number; activated: boolean; attachedFiles: { name: string; type: string }[] };
+
+/**
+ * Write the messages a turn never folded in as the person's own rows, each under its
+ * own (client) id, in the order they were sent, right under the reply.
+ *
+ * Runs inside the transaction that ends the turn, after the task row is locked by that
+ * UPDATE: a send placed meanwhile waits on the lock, then finds the turn over and becomes
+ * a turn of its own, chained after these. Anything that already hangs under the reply
+ * (a send after Stop, another channel) was said after these, so it is moved to follow
+ * them; the leaf moves only if it was the reply itself (`activated`). Nothing is a
+ * hidden sibling, nothing jumps the order on screen.
+ */
+export async function keepInbox(
+  client: { query: (text: string, params: unknown[]) => Promise<{ rows: unknown[]; rowCount?: number | null }> },
+  taskId: string,
+  replyId: string,
+  input: InboxInput,
+): Promise<KeptInbox | null> {
+  const { rows } = await client.query(`SELECT steers FROM tasks WHERE id = $1`, [taskId]);
+  const steers = ((rows[0] as { steers?: Steer[] } | undefined)?.steers ?? []);
+  const unread = [...input.carried, ...steers.slice(input.read)];
+  if (!unread.length) return null;
+  await client.query(`SELECT id FROM chats WHERE id = $1 FOR NO KEY UPDATE`, [input.chatId]);
+  const ids: string[] = [];
+  let prev = replyId;
+  for (const u of unread) {
+    const meta = u.attachedFiles?.length || u.replyTo
+      ? JSON.stringify({ ...(u.attachedFiles?.length ? { attachedFiles: u.attachedFiles } : {}), ...(u.replyTo ? { replyTo: u.replyTo } : {}) })
+      : null;
+    const insert = (id: string) => client.query(
+      `INSERT INTO messages (id, chat_id, parent_id, role, content, platform, metadata)
+       VALUES ($1, $2, $3, 'user', $4, $5, $6::jsonb) ON CONFLICT (id) DO NOTHING RETURNING id`,
+      [id, input.chatId, prev, u.text, input.platform, meta],
+    );
+    // The client's id, so its bubble keeps its identity; another row's id gets a fresh one.
+    const row = ((await insert(u.id)).rows[0] ?? (await insert(nanoid())).rows[0]) as { id: string };
+    ids.push(row.id);
+    prev = row.id;
+  }
+  await client.query(
+    `UPDATE messages SET parent_id = $1
+      WHERE parent_id = $2 AND role = 'user' AND id <> ALL($3::text[])
+        AND NOT (coalesce(metadata, '{}'::jsonb) ? 'compaction')`,
+    [prev, replyId, ids],
+  );
+  const moved = await client.query(
+    `UPDATE chats SET active_leaf_id = $1, updated_at = now() WHERE id = $2 AND active_leaf_id = $3`,
+    [prev, input.chatId, replyId],
+  );
+  return { ids, count: ids.length, activated: (moved.rowCount ?? 0) > 0, attachedFiles: unread.flatMap((u) => u.attachedFiles ?? []) };
 }
 
 /** Request cooperative cancellation: a durable flag the runner's heartbeat polls,
@@ -617,46 +684,66 @@ export const STEER_MAX_CHARS = 4000;
  *  let a fast typist grow every remaining prompt of the turn without limit. */
 export const STEER_MAX_PER_TURN = 10;
 
+/** How many messages one turn's inbox holds before a send becomes its own turn. A
+ *  ceiling on the row, not on the person: past it the message is simply the next turn. */
+export const STEER_MAX_TOTAL = 50;
+
+/** Where a message sent now goes: folded into the running turn at its next step
+ *  ("steer"), kept in that turn's inbox for the turn after it ("next"), or a turn of
+ *  its own ("turn"). The whole send rule, pure, so every edge is a unit test. */
+export type Placement = "steer" | "next" | "turn";
+export function placeMessage(
+  task: { cancelRequested: boolean; steers: Steer[] } | null,
+  msg: { id: string; text: string; files?: number },
+): Placement {
+  // Nothing running (idle, queued, waiting on a card, stopped): a turn. A waiting card
+  // is settled by the chat route as moved past; a queued turn absorbs this one.
+  if (!task) return "turn";
+  // A resend of a message the inbox already holds: where it already is.
+  const same = task.steers.find((s) => s.id === msg.id);
+  if (same) return same.next ? "next" : "steer";
+  // After Stop: its own next turn. What was sent before Stop is kept ahead of it by the
+  // runner (see keepInbox), so the order on screen holds.
+  if (task.cancelRequested || task.steers.length >= STEER_MAX_TOTAL) return "turn";
+  if (msg.files || msg.text.length > STEER_MAX_CHARS) return "next";
+  // Nothing overtakes a message that waits for the next turn.
+  if (task.steers.some((s) => s.next)) return "next";
+  return task.steers.length >= STEER_MAX_PER_TURN ? "next" : "steer";
+}
+
 /**
- * Append one steer to a RUNNING turn.
- *
- * The whole decision is the one UPDATE: `status = 'running'` and the length check
- * are in its WHERE, so a turn that finishes (or fills up) between the client's
- * check and this write simply matches no row — there is no window in which a
- * steer lands on a turn that will never read it. `steers || $1::jsonb` is an
- * atomic append, so two tabs steering at once cannot clobber each other the way a
- * read-modify-write would.
- *
- * "tooLate" is the outcome the CLIENT acts on: the turn is gone (or was never
- * running), so the message it holds must be sent the ordinary way instead.
+ * Put a message into the chat's RUNNING turn, if it takes one. The row is locked for
+ * the decision, so a turn that settles meanwhile (its commit takes the same lock and
+ * reads the inbox in the same transaction) can never miss an entry: either the entry
+ * is in, or the turn is over and this answers "turn".
  */
-export async function appendSteer(
-  taskId: string,
+export async function placeInRunningTurn(
+  chatId: string,
   userId: string,
-  steer: { id: string; text: string; at: string },
-): Promise<"ok" | "tooLate" | "tooMany"> {
-  const { rows } = await pool.query<{ id: string }>(
-    `UPDATE tasks
-        SET steers = steers || $1::jsonb, updated_at = now()
-      WHERE id = $2 AND user_id = $3 AND status = 'running' AND cancel_requested IS NOT TRUE
-        AND jsonb_array_length(steers) < $4
-      RETURNING id`,
-    [JSON.stringify([steer]), taskId, userId, STEER_MAX_PER_TURN],
+  entry: Steer,
+  tx: QueueTx = db,
+): Promise<{ taskId: string; placement: Exclude<Placement, "turn"> } | null> {
+  const { rows } = await tx.execute(sql`
+    SELECT id, cancel_requested, steers FROM tasks
+     WHERE chat_id = ${chatId} AND user_id = ${userId} AND status = 'running'
+     LIMIT 1 FOR UPDATE`);
+  const task = (rows as { id: string; cancel_requested: boolean | null; steers: Steer[] }[])[0];
+  const placement = placeMessage(
+    task ? { cancelRequested: !!task.cancel_requested, steers: task.steers ?? [] } : null,
+    { id: entry.id, text: entry.text, files: entry.attachedFiles?.length },
   );
-  if (rows[0]) return "ok";
-  // No row: either the turn isn't running any more or it is full. Only asked on
-  // the failing path, so the happy path stays one round-trip.
-  const { rows: probe } = await pool.query<{ status: TaskStatus; n: number }>(
-    `SELECT status, jsonb_array_length(steers) AS n FROM tasks WHERE id = $1 AND user_id = $2`,
-    [taskId, userId],
-  );
-  return probe[0]?.status === "running" && probe[0].n >= STEER_MAX_PER_TURN ? "tooMany" : "tooLate";
+  if (!task || placement === "turn") return null;
+  if (!task.steers.some((s) => s.id === entry.id)) {
+    const stored: Steer = { ...entry, ...(placement === "next" ? { next: true as const } : {}) };
+    await tx.execute(sql`UPDATE tasks SET steers = steers || ${JSON.stringify([stored])}::jsonb, updated_at = now() WHERE id = ${task.id}`);
+  }
+  return { taskId: task.id, placement };
 }
 
 /** Every steer sent to a turn so far, oldest first. The runner keeps its own read
  *  cursor in memory (this column is never rewritten), so this stays a plain read. */
-export async function readSteers(taskId: string): Promise<{ id: string; text: string; at: string }[]> {
-  const { rows } = await pool.query<{ steers: { id: string; text: string; at: string }[] }>(
+export async function readSteers(taskId: string): Promise<Steer[]> {
+  const { rows } = await pool.query<{ steers: Steer[] }>(
     `SELECT steers FROM tasks WHERE id = $1`,
     [taskId],
   );

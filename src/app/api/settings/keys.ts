@@ -10,7 +10,7 @@ export const READABLE_KEYS = [
   "aux_model",
   "sandbox_network", "registration_enabled", "block_private_provider_urls", "share_admin_providers",
   "members_can_install_plugins", "update_check_enabled", "agent_autonomy", "host_folder_access",
-  "pc_folder_access", "agent_instructions",
+  "pc_folder_access", "agent_instructions", "reasoning_visible_default",
 ];
 
 // Identical to READABLE_KEYS today; kept as its own list so a future read-only

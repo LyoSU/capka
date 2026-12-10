@@ -11,6 +11,7 @@ import { getTranslator } from "@/lib/i18n/translator";
 import { describeStep } from "@/lib/chat/steps";
 import { loadActivePath, replyText } from "@/lib/chat/tree";
 import { toUIMessages, expandSteers } from "@/lib/chat/presenter";
+import { showsReasoning } from "@/lib/chat/reasoning-visibility";
 import { sealOrphanToolCalls } from "@/lib/chat/tool-results";
 import { heartbeat, isCancelRequested, finalizeTask, commitTurnOutcome, absorbQueuedTasks, trackAux, readSteers, enqueueTask, sealUnrunApprovals, settleCancelledContinuation, settleMovedPast, type NotRunReason } from "@/lib/tasks/queue";
 import { buildRecoveryNote, effectsFromParts, mergeEffects, recordEffect, loadEffects, loadInheritedEffects, withEffectLedger, EffectLedgerError, type TurnEffect } from "@/lib/tasks/effect-ledger";
@@ -48,7 +49,7 @@ import { StallWatchdog } from "./stall-watchdog";
 import { repairToolCall } from "./tool-repair";
 import { errorText } from "@/lib/errors/message";
 import { type FileRef } from "@/lib/constants";
-import type { StoredPart, MessageMeta, AuxRecord, Steer, ConsumedSteer, WrapUpReason } from "@/lib/chat/contracts";
+import { withReplyQuote, type StoredPart, type MessageMeta, type AuxRecord, type Steer, type ConsumedSteer, type WrapUpReason } from "@/lib/chat/contracts";
 import { sourcesFromOutput, type NumberedSource } from "@/lib/mcp/search-normalize";
 import { citedSources } from "@/lib/chat/citations";
 import { log } from "@/lib/log";
@@ -212,59 +213,6 @@ export function lateSteerPlan(input: {
 }): { persist: boolean; answer: boolean } {
   if (input.suspended) return { persist: false, answer: false };
   return { persist: true, answer: input.status === "completed" };
-}
-
-/**
- * Write the steers a turn never folded in as an ordinary user message on the
- * chat's active path.
- *
- * Both terminal paths owe this, which is why it is a helper rather than inline: the
- * normal finalize AND the catch that handles a thrown provider/setup error. Only
- * the message is common between them — whether the turn also owes an ANSWER is
- * `lateSteerPlan`'s call, and the catch path never does.
- *
- * Left free to throw. Each caller already stands inside its own guard, and
- * swallowing a database error in here would hide it from both of them.
- *
- * The leaf move is a CAS on the parent, and that is the whole subtlety. It used to
- * be an unconditional write, which races the person: `task:finish` unblocks their
- * composer, so a message sent in the same breath inserts its own child of this very
- * assistant row and moves the leaf — and an unconditional write here then yanked the
- * leaf back to the steer, abandoning the message they had just pressed send on (or,
- * ordered the other way, abandoning the steer).
- *
- * A lost CAS is left ALONE rather than retried or rolled back. The steer row is
- * already written and is now a sibling of their newer send: it stays reachable
- * through the "‹ i/N ›" branch switcher, so nothing the user said is lost, and it is
- * their send — the more recent intent — that keeps the visible branch. Retrying the
- * move would be the same theft one loop later, and deleting the row would destroy
- * words the steer endpoint already answered `ok` for. `activated` reports which
- * happened so a caller can say so; it is an outcome, never an error.
- */
-export async function persistUnreadSteers(input: {
-  taskId: string;
-  chatId: string;
-  /** The assistant message this turn wrote — the steer hangs off it. */
-  parentId: string;
-  platform: string;
-  /** Steers inherited from the half of this turn that suspended, if any. */
-  carried: Steer[];
-  /** How far the runner's read cursor got into `tasks.steers`. */
-  read: number;
-}): Promise<{ messageId: string; count: number; activated: boolean } | null> {
-  const unread = [...input.carried, ...(await readSteers(input.taskId)).slice(input.read)];
-  if (!unread.length) return null;
-  const messageId = nanoid();
-  await db.insert(messages).values({
-    id: messageId, chatId: input.chatId, parentId: input.parentId, role: "user",
-    content: unread.map((u) => u.text).join("\n\n"),
-    platform: input.platform,
-  });
-  // Only while the reply this steer hangs off is still the leaf — see above.
-  const { rowCount } = await db.update(chats)
-    .set({ activeLeafId: messageId, updatedAt: new Date() })
-    .where(and(eq(chats.id, input.chatId), eq(chats.activeLeafId, input.parentId)));
-  return { messageId, count: unread.length, activated: (rowCount ?? 0) > 0 };
 }
 
 /**
@@ -452,9 +400,16 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
   // first delta is seq 1. Bumped synchronously at each publish so NOTIFY order
   // (per-channel FIFO) matches seq order.
   let seq = 0;
+  // Whether this person sees the model's thinking (reasoning-visibility.ts). Hidden
+  // until known, so a slow or failed read never shows it to someone who turned it off.
+  // Hidden, the thinking is still stored, but nothing of it leaves the server: the
+  // channel gets none, and the web stream gets each delta as an empty one, which keeps
+  // the seq contiguous and still says the turn is alive.
+  let hideReasoning = true;
+  void showsReasoning(userId).then((show) => { hideReasoning = !show; });
   // Segments joined with a blank line (see replyText); reasoning the same way.
   const getFullText = () => replyText(parts);
-  const getReasoning = () =>
+  const getReasoning = () => hideReasoning ? "" :
     parts.filter((p): p is { type: "reasoning"; text: string } => p.type === "reasoning")
       .map((p) => p.text.trim()).filter(Boolean).join("\n\n");
   let streamError: string | undefined;
@@ -1306,9 +1261,14 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
                 // which is what keeps the prompt prefix, and therefore the cache,
                 // stable for the rest of the turn.
                 const sent = await readSteers(taskId);
-                const fresh = [...carriedSteers, ...sent.slice(steersRead)];
-                carriedSteers = [];
-                steersRead = sent.length;
+                // Folded in order, up to the first message that waits for the next turn
+                // (files, too long): nothing after it may overtake it.
+                const pending = [...carriedSteers, ...sent.slice(steersRead)];
+                const cut = pending.findIndex((s) => s.next);
+                const fresh = cut === -1 ? pending : pending.slice(0, cut);
+                const fromCarried = Math.min(fresh.length, carriedSteers.length);
+                carriedSteers = carriedSteers.slice(fromCarried);
+                steersRead += fresh.length - fromCarried;
                 if (fresh.length) {
                   // The last call the reply has recorded, which is what puts the row
                   // on the transcript's timeline: parts carry no step boundaries, and
@@ -1325,8 +1285,10 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
                     consumedSteers.push({ ...f, atStep: stepNumber, afterToolCallId });
                     tlog.info("steer folded into the running turn", { stepNumber, steerId: f.id });
                   }
+                  // "Read": the person's bubble gets its second tick, in its place.
+                  void publishTaskEvent(userId, { type: "task:steer", taskId, chatId, messageId: msgId, steers: consumedSteers.slice(-fresh.length) }).catch(() => {});
                 }
-                if (fresh.length) steerAnchors = [...steerAnchors, ...fresh.map((f) => ({ id: f.id, text: f.text }))];
+                if (fresh.length) steerAnchors = [...steerAnchors, ...fresh.map((f) => ({ id: f.id, text: withReplyQuote(f.text, f.replyTo) }))];
                 // BACKGROUND JOBS that ended while this turn runs: claimed here (once —
                 // the claim is a conditional UPDATE) and placed exactly like a steer,
                 // but unframed: it is Capka's notice, not the user's words, and is not
@@ -1598,7 +1560,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       const delta = reasonBuf;
       reasonBuf = "";
       // ++seq synchronously before the await so concurrent flushes stay ordered.
-      await publishTaskEvent(userId, { type: "task:reasoning-delta", taskId, chatId, messageId: msgId, delta, seq: ++seq });
+      await publishTaskEvent(userId, { type: "task:reasoning-delta", taskId, chatId, messageId: msgId, delta: hideReasoning ? "" : delta, seq: ++seq });
     };
     const flushText = async () => {
       if (!textBuf) return;
@@ -2756,11 +2718,18 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     const report = branchParent && finalStatus !== "cancelled" && !awaitingApproval && !awaitingAnswer
       ? branchReport(finalStatus === "completed" ? "done" : "failed", finalStatus === "completed" ? getFullText() : failure?.userMessage ?? "")
       : undefined;
+    // What the person sent that this turn never took in is written as their own rows in
+    // the same commit — see keepInbox and `lateSteerPlan`.
+    const steerPlan = lateSteerPlan({ status: finalStatus, suspended: Boolean(awaitingApproval || awaitingAnswer) });
+    const inbox = steerPlan.persist
+      ? { chatId, platform: payload.origin?.platform ?? "web", carried: carriedSteers, read: steersRead } as Parameters<typeof commitTurnOutcome>[0]["inbox"]
+      : undefined;
     const owned = await commitTurnOutcome({
       taskId, workerId, status: finalStatus,
       error: failure?.adminDetail ?? streamError ?? null,
       message: { id: msgId, content: getFullText(), metadata: outcomeMeta },
       report,
+      inbox,
     });
     if (!owned) {
       // The zombie reconciler got here first (our lease expired) and has already
@@ -2805,13 +2774,9 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     //
     // Keeping the words and ANSWERING them are two decisions, not one — see
     // `lateSteerPlan` for which terminal status earns which.
-    const steerPlan = lateSteerPlan({ status: finalStatus, suspended: Boolean(awaitingApproval || awaitingAnswer) });
     if (steerPlan.persist) {
       try {
-        const kept = await persistUnreadSteers({
-          taskId, chatId, parentId: msgId, platform: payload.origin?.platform ?? "web",
-          carried: carriedSteers, read: steersRead,
-        });
+        const kept = inbox?.kept;
         if (kept) {
           // `!kept.activated` is the second reason not to answer, and it is not a
           // failure: the person sent their own message in the same breath and took
@@ -2858,7 +2823,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
               try {
                 const { created } = await enqueueTask({
                   id: followUpTaskId, chatId, userId,
-                  payload: { requestModel: payload.requestModel, projectId: payload.projectId, origin: payload.origin },
+                  payload: { requestModel: payload.requestModel, projectId: payload.projectId, origin: payload.origin, ...(kept.attachedFiles.length ? { attachedFiles: kept.attachedFiles } : {}) },
                 });
                 handedOff = created;
                 tlog.info("steers arrived too late to fold in; queued as a follow-up turn", { count: kept.count });
@@ -3388,11 +3353,17 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // transaction, so the failure is a visible message rather than a silent dead end.
     let owned: boolean;
     const report = status === "failed" ? branchReport("failed", failure?.userMessage ?? "") : undefined;
+    // Kept, never answered here: sending the same words back into whatever just broke
+    // is not a reply (see `lateSteerPlan`).
+    const inbox = lateSteerPlan({ status, suspended: false }).persist
+      ? { chatId, platform: payload.origin?.platform ?? "web", carried: carriedSteers, read: steersRead } as Parameters<typeof commitTurnOutcome>[0]["inbox"]
+      : undefined;
     try {
       owned = await commitTurnOutcome({
         taskId, workerId, status,
         error: failure?.adminDetail ?? null,
         report,
+        inbox,
         message: {
           id: msgId,
           content: getFullText(),
@@ -3431,29 +3402,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     await publishTaskEvent(userId, { type: "task:finish", taskId, chatId, messageId: msgId, status, ...(failure ? { error: failure.userMessage } : {}) }).catch(() => {});
     if (report && branchParent) void dispatchChat(branchParent).catch((e) => tlog.warn("branch report dispatch failed", { err: errMsg(e) }));
 
-    // The same debt the finalize path settles, on the path that used to skip it
-    // outright: a provider or setup error that THROWS after a steer landed still
-    // owes the user those words, and the steer endpoint has already told the client
-    // it took them. `lateSteerPlan` is asked rather than assumed, and for every
-    // status this path can produce it answers persist-without-answering — sending
-    // the same words back into whatever just broke is not a reply.
-    if (lateSteerPlan({ status, suspended: false }).persist) {
-      try {
-        const kept = await persistUnreadSteers({
-          taskId, chatId, parentId: msgId, platform: payload.origin?.platform ?? "web",
-          carried: carriedSteers, read: steersRead,
-        });
-        // `activated: false` is an outcome, not an error — the person's own
-        // concurrent send holds the leaf and the steer is a reachable sibling.
-        if (kept) tlog.info("late steers kept as a message after a turn that threw", {
-          count: kept.count, status, activated: kept.activated,
-        });
-      } catch (steerError) {
-        // Recovering a message must never break the error handling that is this
-        // path's whole job.
-        tlog.warn("could not keep the late steers after a turn that threw", { err: errMsg(steerError) });
-      }
-    }
+    if (inbox?.kept) tlog.info("late steers kept as messages after a turn that threw", { count: inbox.kept.count, status });
 
     // This catch path finalizes the turn WITHOUT rethrowing, so the turn span
     // would otherwise close as "completed". Report the real outcome here.

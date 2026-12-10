@@ -182,6 +182,11 @@ export function createDeltaPacer<E extends PacedDelta>(apply: (event: E) => void
 
   return {
     enqueue(event: E) {
+      // An empty delta (hidden reasoning: the server keeps the seq, which the caller
+      // has already counted, and drops the text) has nothing to show. Queued, it
+      // was a stub with no tail coming, and every text delta behind it waited for
+      // the turn's end.
+      if (!event.delta) return;
       const now = Date.now();
       if (event.messageId !== lastMessageId) {
         lastMessageId = event.messageId;

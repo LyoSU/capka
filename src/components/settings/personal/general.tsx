@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Group, Section, SettingRow, Value } from "@/components/ui/group";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
@@ -108,6 +109,41 @@ function AccentPicker() {
   );
 }
 
+/** Whether chat shows the model's thinking. Starts at what they see now — their own
+ *  earlier choice, else the admin default — and a flip becomes their own choice. */
+function ReasoningRow() {
+  const t = useTranslations("settings.general");
+  const [show, setShow] = useState<boolean | null>(null);
+  useEffect(() => {
+    const ac = new AbortController();
+    fetch("/api/settings/reasoning", { signal: ac.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => typeof d?.show === "boolean" && setShow(d.show))
+      .catch(() => {});
+    return () => ac.abort();
+  }, []);
+  const flip = async (next: boolean) => {
+    setShow(next);
+    const res = await fetch("/api/settings/reasoning", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ show: next }),
+    }).catch(() => null);
+    if (res?.ok) return;
+    setShow(!next);
+    toast.error(t("showReasoningSaveFailed"));
+  };
+  return (
+    <SettingRow
+      id="show-reasoning"
+      title={t("showReasoning")}
+      hint={t("showReasoningHint")}
+      onLabelClick={show === null ? undefined : () => flip(!show)}
+      control={<Switch checked={!!show} disabled={show === null} onCheckedChange={flip} />}
+    />
+  );
+}
+
 /** The person's own budget, in percent only — money is an admin number. Absent for
  *  anyone no shared-key cap applies to. */
 function LimitRows() {
@@ -174,6 +210,7 @@ export default function GeneralSection() {
             <AccentPicker />
           </SettingRow>
           <SettingRow title={tLang("label")} control={<LanguageSwitcher />} />
+          <ReasoningRow />
         </Group>
       </Section>
       <LimitRows />

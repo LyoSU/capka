@@ -127,7 +127,7 @@ describe("a finished turn is spliced in, not reloaded", () => {
     await mount();
     let release!: () => void;
     postReply = () => new Promise((r) => { release = () => r(Response.json({ taskId: "t2" })); });
-    let sent!: Promise<void>;
+    let sent!: Promise<unknown>;
     await act(async () => { sent = api.sendMessage("and another", "m", undefined, "u-mid"); });
     // Its reply can start before the POST answers.
     await emit({ type: "task:start", messageId: "a-mid" });
@@ -252,5 +252,22 @@ describe("a turn that ended on a card is not free until its rows are back", () =
     await emit({ type: "task:finish", messageId: "a1", status: "completed" });
 
     expect(drainable()).toBe(true);
+  });
+});
+
+// A model that thinks first: its reasoning arrives empty when hidden (or not at all),
+// and the words after it must reach the row as they stream, not at task:finish.
+describe("a reply whose reasoning comes first", () => {
+  it("carries the text deltas into the row as they arrive", async () => {
+    branch = [msg("u1", "user")];
+    await mount();
+    await emit({ type: "task:start", messageId: "a1" });
+    await emit({ type: "task:reasoning-delta", messageId: "a1", delta: "", seq: 1 });
+    await emit({ type: "task:text-delta", messageId: "a1", delta: "Hello ", seq: 2 });
+    await emit({ type: "task:text-delta", messageId: "a1", delta: "there. ", seq: 3 });
+    // The pacer releases what it holds over a few frames.
+    await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
+    const parts = api.messages.at(-1)!.parts as { type: string; text: string }[];
+    expect(parts.filter((p) => p.type === "text").map((p) => p.text).join("")).toBe("Hello there. ");
   });
 });

@@ -59,6 +59,9 @@ export const users = pgTable("user", {
   timezone: text("timezone"),
   // Accent preset id (lib/accent.ts ACCENTS), validated on write. null → graphite.
   accent: text("accent"),
+  // Whether chat shows the model's thinking. null → the admin default
+  // (`reasoning_visible_default`, off when unset); see chat/reasoning-visibility.ts.
+  showReasoning: boolean("show_reasoning"),
   // Spend tier governing this user's budget on the SHARED key. null → the
   // instance default tier (see tiers.isDefault). tierSource is a forward-looking
   // hook: today only "manual" (admin-assigned), later "auto" / "api".

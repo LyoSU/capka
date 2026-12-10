@@ -77,8 +77,8 @@ export interface ChatScrollActions {
   holdInteraction: (trigger: Element | null | undefined, holdMs?: number) => void;
   /** Pill: go to the tail and keep following it. */
   jumpToBottom: () => void;
-  /** Nav minimap: bring a message to the reading line, then stop driving. */
-  jumpToMessage: (id: string) => void;
+  /** Nav minimap: bring a message (or one bubble of it, `part`) to the reading line, then stop driving. */
+  jumpToMessage: (id: string, part?: number) => void;
 }
 
 export interface ChatScrollApi {
@@ -178,6 +178,8 @@ export function useUnreadOnce(chatKey: string, first: () => string | null): stri
 const ChatScrollContext = createContext<ChatScrollActions | null>(null);
 
 export const ChatScrollProvider = ChatScrollContext.Provider;
+/** The engine's handles, for a control inside the transcript that moves it (a reply quote). */
+export const useScrollActions = () => useContext(ChatScrollContext);
 
 /**
  * Wire a disclosure so the row the reader pressed stays exactly where it is while
@@ -1021,9 +1023,10 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
       const o = (m.snap.contentEndBottom ?? 0) - (m.snap.height - m.snap.reserveWithKb);
       animateTo(m.el.scrollTop + o);
     },
-    jumpToMessage: (id: string) => {
+    jumpToMessage: (id: string, part?: number) => {
       const m = measure();
-      const target = m?.el.querySelector<HTMLElement>(`[data-msg-id="${CSS.escape(id)}"]`);
+      const row = m?.el.querySelector<HTMLElement>(`[data-msg-id="${CSS.escape(id)}"]`);
+      const target = (part != null && row?.querySelector<HTMLElement>(`[data-reply-part="${part}"]`)) || row;
       if (!m || !target) return;
       // An explicit jump leaves the reader in charge: put them where they asked and
       // stop driving. The target becomes what we hold, which is what the anchoring

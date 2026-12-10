@@ -71,7 +71,7 @@ export default async function SharePage({
   const rows = path.map((p) => ({ ...p.node, siblingIndex: p.siblingIndex, siblingCount: p.siblingCount }));
   // An anonymous payload: no raw error text, and none of the routing/cost/cache
   // internals the (i) popover shows to admins only — nobody here is one.
-  const messages = toUIMessages(rows, {}, { isAdmin: false }).map((m) => ({
+  const messages = toUIMessages(rows, {}, { isAdmin: false, reasoning: false }).map((m) => ({
     ...m,
     metadata: {
       ...m.metadata,

@@ -27,6 +27,7 @@ export default function Rules() {
   const tc = useTranslations("common");
   const autonomy = useSetting("agent_autonomy", "supervised");
   const instructions = useSetting("agent_instructions", "");
+  const reasoning = useSetting("reasoning_visible_default", "false");
   const [profile, setProfile] = useState<AgentProfile | null>(null);
   const [pending, setPending] = useState<AgentProfile | null>(null);
 
@@ -47,7 +48,7 @@ export default function Rules() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [instructions.dirty]);
 
-  if (profile === null || autonomy.loading || instructions.loading) return <SettingsSkeleton header={false} rows={2} />;
+  if (profile === null || autonomy.loading || instructions.loading || reasoning.loading) return <SettingsSkeleton header={false} rows={2} />;
 
   const saveProfile = (next: AgentProfile) => {
     const prev = profile;
@@ -72,6 +73,16 @@ export default function Rules() {
     };
     autonomy.setValue(on ? "autonomous" : "supervised");
     autonomy.persist(on ? "autonomous" : "supervised").then((ok) => !ok && fail()).catch(fail);
+  };
+
+  const toggleReasoning = (on: boolean) => {
+    const prev = reasoning.value;
+    const fail = () => {
+      reasoning.setValue(prev);
+      toast.error(t("saveFailed"));
+    };
+    reasoning.setValue(on ? "true" : "false");
+    reasoning.persist(on ? "true" : "false").then((ok) => !ok && fail()).catch(fail);
   };
 
   const saveInstructions = async () => {
@@ -112,6 +123,18 @@ export default function Rules() {
             hint={t("autonomy.hint")}
             onLabelClick={() => toggleAutonomy(autonomy.value !== "autonomous")}
             control={<Switch checked={autonomy.value === "autonomous"} onCheckedChange={toggleAutonomy} />}
+          />
+        </Group>
+      </Section>
+
+      <Section title={t("reasoning.section")}>
+        <Group>
+          <SettingRow
+            id="reasoning-default"
+            title={t("reasoning.title")}
+            hint={t("reasoning.hint")}
+            onLabelClick={() => toggleReasoning(reasoning.value !== "true")}
+            control={<Switch checked={reasoning.value === "true"} onCheckedChange={toggleReasoning} />}
           />
         </Group>
       </Section>

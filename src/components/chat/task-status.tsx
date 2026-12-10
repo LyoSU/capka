@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { formatLiveElapsed } from "@/lib/chat/duration";
 import { gatePhase } from "@/lib/chat/phase-gate";
-import { describeStep } from "./steps";
+import { activityLine } from "@/lib/chat/activity-line";
+import type { PlanStep } from "@/lib/chat/plan";
 
 type Phase = "queued" | "preparing" | "sandbox";
 
@@ -18,26 +19,31 @@ type Phase = "queued" | "preparing" | "sandbox";
  *  twitch. */
 const QUIET_MS = 2000;
 
+/**
+ * The messenger's "typing…": three dots and one calm line saying what the agent is
+ * doing, shown while it works and no words are arriving. It never takes a place in
+ * the transcript — the panel lays it over the band at the foot of the reading area
+ * (see chat-panel), so it coming and going moves nothing a person is reading.
+ */
 export function TaskStatus({
   startedAt,
-  currentTool,
+  tool,
+  plan,
   retrying,
   phase,
-  continuesRail,
   quietSince,
 }: {
   startedAt: number;
-  currentTool: string | null;
+  // The step running now, with its arguments once they have arrived (a file's name).
+  tool: { name: string; input?: unknown } | null;
+  // The turn's plan, whose current step names the wait between tools.
+  plan?: readonly PlanStep[] | null;
   // Set while the runner is re-streaming after a provider stall — takes over the
   // label so the user sees the model is slow rather than a frozen spinner.
   retrying?: { attempt: number; max: number } | null;
   // Which contentless stretch of the turn we're in, when we know (see
   // useBackgroundChat). Names the wait instead of calling all of it "Thinking…".
   phase?: Phase | null;
-  // Whether the activity rail ends directly above this row (see the call site).
-  // Purely presentational: it draws the short piece of connecting line that makes
-  // the live row the rail's next node instead of a second, unrelated indicator.
-  continuesRail?: boolean;
   // Set when the turn's last part is streamed text: the time the last realtime
   // event arrived. The row then stays hidden while words are still landing (the
   // growing text is the signal) and appears only once the stream has been quiet
@@ -103,63 +109,30 @@ export function TaskStatus({
   // stall is a stronger, rarer signal that has earned the slot immediately —
   // delaying those would withhold the most useful thing we know in order to
   // suppress a jitter they do not cause.
-  const label = retrying
-    ? t("retrying")
-    : currentTool
-      ? describeStep(tSteps, currentTool).activeLabel
-      : gated.shown
-        ? t(gated.shown)
-        : t("thinking");
+  const label = activityLine(t, tSteps, { retrying: !!retrying, tool, phase: gated.shown, plan });
   const time = formatLiveElapsed(elapsed, tDuration);
 
   // Evaluated on every render, and the elapsed tick above re-renders this row once
   // a second, so the quiet period is noticed within a second of elapsing. A stall
   // or a running tool is stronger evidence than silence and is never withheld.
-  if (quietSince != null && !retrying && !currentTool && Date.now() - quietSince < QUIET_MS) return null;
+  if (quietSince != null && !retrying && !tool && Date.now() - quietSince < QUIET_MS) return null;
 
-  // Same anatomy as a StepRow on the activity rail (message.tsx): the 20px glyph
-  // box holding the same 14px spinner a running step wears, the 32px row, the
-  // 15px muted label at the same inset — so the live status reads as the rail's
-  // next step still being written, not as a second kind of indicator.
   return (
-    <div role="status" aria-live="polite" className="relative flex min-h-8 animate-in items-center gap-2.5 py-1 text-meta leading-snug text-muted-foreground fade-in duration-300">
-      {/* The last piece of the rail's connecting line, drawn from THIS side of the
-          seam. The row is deliberately not a node inside the activity spoiler: it
-          is mounted once, in one place, so it never remounts and flickers as the
-          turn progresses — and putting it in the spoiler would let a reader
-          collapse away the only sign the turn is still alive. So the two halves
-          are laid out to meet: the glyphs are already one column (20px boxes at
-          the same inset), the call site cancels the message's bottom padding, and
-          this segment closes the seam between them. Geometry mirrors the rail's
-          own hairline: centred under the glyph (left 10px), starting where the
-          previous glyph box ends (6px above the seam) and stopping at this glyph
-          box's top edge. */}
-      {continuesRail && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-1.5 bottom-[calc(50%+10px)] left-2.5 w-px -translate-x-1/2 bg-border"
-        />
-      )}
-      <span className="flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
-        <span className="spinner-ring size-3.5 animate-spin rounded-full" />
+    // The live region is the panel's slot around this, which outlives it.
+    <div className="flex min-h-6 animate-in items-center gap-2 text-meta leading-snug text-muted-foreground fade-in duration-300">
+      {/* Messenger dots: the motion says "working", the words say what. The global
+          reduced-motion reset stops them still, which still reads as "typing". */}
+      <span aria-hidden="true" className="flex shrink-0 items-center gap-0.75 rounded-full bg-fill px-2 py-1.5">
+        {[0, 160, 320].map((d) => (
+          <span key={d} className="size-1.5 animate-pulse rounded-full bg-current" style={{ animationDelay: `${d}ms` }} />
+        ))}
       </span>
-      {/* Plain text, not `text-shimmer`. The spinner to its left is already a
-          motion signal meaning "working"; sweeping a highlight across the label
-          says the identical thing a second time. Icon + words + elapsed time are
-          three complementary channels (that it's running, what it's doing, how
-          long) — a fourth animation adds no channel, only noise. */}
-      {/* Keyed on the text so a CHANGE of label cross-fades rather than snapping:
-          the gate guarantees each word is up for at least its dwell, and a hard
-          swap at that pace still reads as a twitch. The global reduced-motion
-          reset in globals.css neutralises this automatically. */}
-      <span key={label} className="animate-in fade-in duration-200">{label}</span>
-      {/* Withheld for the first 5s by `formatLiveElapsed`, on purpose: putting a
-          number on a fast operation measures it for the user and thereby makes it
-          feel slow. It appears only once the wait is long enough that not knowing
-          is worse than knowing. `tabular-nums` stops the row twitching as digits
-          change width. */}
-      {/* Hidden from the live region: a ticking number would be re-announced every second. */}
-      {time ? <span aria-hidden="true" className="text-caption tabular-nums">· {time}</span> : null}
+      {/* Keyed on the text so a CHANGE of label cross-fades rather than snapping. */}
+      <span key={label} className="min-w-0 truncate animate-in fade-in duration-200">{label}</span>
+      {/* Withheld for the first 5s by `formatLiveElapsed`: a number on a fast step
+          makes it feel slow. Hidden from the live region, which would re-announce
+          it every second. */}
+      {time ? <span aria-hidden="true" className="shrink-0 text-caption tabular-nums">· {time}</span> : null}
     </div>
   );
 }

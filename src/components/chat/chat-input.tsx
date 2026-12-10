@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ArrowUp, Info, Loader2, Mic, Square, Undo2 } from "lucide-react";
+import { ArrowUp, Info, Loader2, Mic, Reply, Square, Undo2, X } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { ContextMeter } from "@/components/chat/context-meter";
@@ -21,6 +21,7 @@ import { useIsMobile, MOBILE_BREAKPOINT } from "@/hooks/use-mobile";
 import { useLongPress } from "@/hooks/use-long-press";
 import { clampAmount, type ThinkAmount } from "@/lib/models/thinking";
 import type { FileRef } from "@/lib/constants";
+import type { ReplyTo } from "@/lib/chat/contracts";
 import type { Modality } from "@/lib/providers/registry";
 import type { ModelInfo } from "@/app/api/models/route";
 import type { useFolderSync } from "@/components/chat/use-folder-sync";
@@ -58,14 +59,15 @@ export type ComposerModel = {
 interface ChatInputProps {
   value: string;
   onChange: (value: string) => void;
-  /** `steer` folds the text into the running turn (Alt/Option+Enter); the panel decides whether it can. */
-  onSubmit: (opts?: { steer?: boolean }) => void;
+  /** Always sends: the server places the message (into the running reply or next). */
+  onSubmit: () => void;
   onStop: () => void;
   isLoading: boolean;
   /** A card above awaits the user (approval or question): it is the only next action. */
   awaitingInput?: boolean;
-  /** Whether Alt+Enter would steer right now — only changes what the send hint promises. */
-  canSteer?: boolean;
+  /** The bubble the next message answers: a dismissible quote above the field. */
+  replyTo?: ReplyTo | null;
+  onClearReply?: () => void;
   chatId: string;
   files: AttachedFile[];
   onAddFiles: (files: FileList | File[]) => void;
@@ -93,7 +95,7 @@ interface ChatInputProps {
  * send, stop). Everything else opens from "+" or from holding the microphone.
  */
 export function ChatInput({
-  value, onChange, onSubmit, onStop, isLoading, awaitingInput = false, canSteer = false, chatId,
+  value, onChange, onSubmit, onStop, isLoading, awaitingInput = false, replyTo, onClearReply, chatId,
   files, onAddFiles, onRemoveFile, onRetryFile, blindModalities, contextUsage, focusSignal, folders,
   model, notice, sendBlocked = false, onOpenSecrets, placeholder: idle,
 }: ChatInputProps) {
@@ -162,10 +164,14 @@ export function ChatInput({
     },
   };
 
-  const submit = (opts?: { steer?: boolean }) => {
+  const submit = () => {
     stopDictation();
-    onSubmit(opts);
+    onSubmit();
   };
+  // Choosing "Reply" puts the caret here, ready to write.
+  useEffect(() => {
+    if (replyTo) textareaRef.current?.focus();
+  }, [replyTo]);
 
   // Desktop only: a physical keyboard costs nothing to focus, while a phone would
   // pop its keyboard on every resume. matchMedia directly, since `isMobile` is
@@ -223,6 +229,11 @@ export function ChatInput({
       else dictation.stop();
       return;
     }
+    if (e.key === "Escape" && !e.defaultPrevented && replyTo) {
+      e.preventDefault();
+      onClearReply?.();
+      return;
+    }
     // Up in an empty box edits the person's last message, as in a messenger. Desktop
     // only, never mid-IME or while a turn runs.
     if (e.key === "ArrowUp" && !value && files.length === 0 && !isLoading && !isMobile && !e.nativeEvent.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -237,7 +248,7 @@ export function ChatInput({
     // Enter sends on a physical keyboard only; on a phone it is the newline. Never mid-IME.
     if (e.key === "Enter" && !e.shiftKey && !isMobile && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      if (canSend) submit(e.altKey ? { steer: true } : undefined);
+      if (canSend) submit();
     }
   };
 
@@ -280,6 +291,20 @@ export function ChatInput({
         {/* `relative` for the activity line, a sibling so the card's clip cannot shave it. */}
         <div className="relative">
           <div className="glass flex flex-col gap-2 rounded-(--radius-composer) p-2">
+            <div aria-live="polite" className="contents">
+              {replyTo && (
+                <div className="flex items-start gap-2 pl-2 text-meta">
+                  <Reply className="mt-1 size-4 shrink-0 text-muted-glass" aria-hidden />
+                  <p className="min-w-0 flex-1 py-0.5">
+                    <span className="sr-only">{t("replyingTo")} </span>
+                    <span className="line-clamp-2 text-muted-glass [overflow-wrap:anywhere]">{replyTo.quote}</span>
+                  </p>
+                  <IconButton label={t("replyCancel")} onClick={() => { onClearReply?.(); textareaRef.current?.focus(); }}>
+                    <X />
+                  </IconButton>
+                </div>
+              )}
+            </div>
             <AttachmentTray files={files} chatId={chatId} onRemove={onRemoveFile} onRetry={onRetryFile} onInsertText={insertPastedAsText} />
             {blindModalities && blindModalities.length > 0 && (
               <p className="flex items-center gap-2 px-2 text-meta text-muted-glass">
@@ -328,7 +353,6 @@ export function ChatInput({
                   onChange={(e) => { onChange(e.target.value); resize(); }}
                   onKeyDown={handleKeyDown}
                   onPaste={handlePaste}
-                  disabled={awaitingInput}
                   aria-label={placeholder}
                   rows={1}
                   className="block max-h-52 w-full resize-none overflow-y-hidden bg-transparent px-2 py-2.5 text-body text-foreground outline-none scrollbar-thin focus-visible:outline-none disabled:opacity-60"
@@ -368,7 +392,7 @@ export function ChatInput({
                   ) : (
                     <IconButton
                       variant="solid"
-                      label={isLoading ? t(canSteer ? "queueOrSteer" : "queue") : t("send")}
+                      label={t("send")}
                       disabled={!canSend}
                       {...keep}
                       onClick={() => submit()}
