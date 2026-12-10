@@ -213,7 +213,7 @@ export function importedMessageRows(a: {
  *  carries every tool output the turn produced, and most of a branched chat's rows
  *  are not on the path being rendered. `cp` marks a compaction checkpoint; only an
  *  empty assistant row can be one, so no other row's metadata is read for it. */
-async function loadSkeleton(chatId: string) {
+export async function loadSkeleton(chatId: string) {
   return db
     .select({
       id: messages.id, parentId: messages.parentId, createdAt: messages.createdAt, role: messages.role,

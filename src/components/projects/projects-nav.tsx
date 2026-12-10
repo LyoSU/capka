@@ -26,13 +26,13 @@ export function NavMark({ need, work, label }: { need?: boolean; work?: boolean;
       <span
         role="img"
         aria-label={label}
-        className="size-2 shrink-0 rounded-full bg-state-need group-data-active/menu-button:bg-primary-foreground group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-2 group-data-[collapsible=icon]:right-2"
+        className="size-2 shrink-0 rounded-full bg-state-need group-data-active/menu-button:bg-primary-foreground"
       />
     );
   }
   if (!work) return null;
   return (
-    <span role="img" aria-label={label} className="group-data-[collapsible=icon]:hidden">
+    <span role="img" aria-label={label}>
       <StateGlyph state="work" />
     </span>
   );
@@ -60,7 +60,6 @@ export function ProjectsNav() {
             return (
               <SidebarMenuItem key={p.id}>
                 <SidebarMenuButton
-                  tooltip={p.name}
                   data-active={activeId === p.id || undefined}
                   render={<Link href={`/projects/${p.id}`} />}
                 >
@@ -72,7 +71,7 @@ export function ProjectsNav() {
             );
           })}
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip={t("new")} aria-label={t("new")} onClick={openNewProject}>
+            <SidebarMenuButton aria-label={t("new")} onClick={openNewProject}>
               <Plus />
             </SidebarMenuButton>
           </SidebarMenuItem>

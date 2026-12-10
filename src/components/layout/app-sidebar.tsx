@@ -70,7 +70,7 @@ function AccountMenu() {
 
   return (
     <DropdownMenu>
-      <SidebarMenuButton render={<DropdownMenuTrigger />} aria-label={t("account")} tooltip={name} className="data-popup-open:bg-fill-strong">
+      <SidebarMenuButton render={<DropdownMenuTrigger />} aria-label={t("account")} className="data-popup-open:bg-fill-strong">
         <span className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-fill text-caption font-semibold text-foreground">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {user?.image ? <img src={user.image} alt="" className="size-full object-cover" /> : initials(name)}
@@ -210,7 +210,7 @@ export function AppSidebar() {
         <SidebarGroup className="pb-0">
           <SidebarMenu className="gap-1">
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip={t("conversation")} data-active={pathname === "/" || undefined} render={<Link href="/" />}>
+              <SidebarMenuButton data-active={pathname === "/" || undefined} render={<Link href="/" />}>
                 <MessageCircle />
                 <span className="min-w-0 flex-1 truncate">{t("conversation")}</span>
                 <NavMark need={mainNeedsYou} label={tb("needsYou")} />
@@ -218,7 +218,6 @@ export function AppSidebar() {
             </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton
-                tooltip={t("branches")}
                 // A branch's own page is inside "Branches".
                 data-active={pathname.startsWith("/branches") || pathname.startsWith("/chat/") || undefined}
                 render={<Link href="/branches" />}

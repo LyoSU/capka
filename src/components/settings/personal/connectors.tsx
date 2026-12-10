@@ -5,6 +5,7 @@ import { useIsAdmin } from "@/hooks/use-is-admin";
 import { PersonalExtensions } from "@/components/settings/extensions/personal";
 import { OwnProviderKeys } from "@/components/settings/provider-keys";
 import { TelegramLink } from "@/components/settings/telegram-link";
+import { AllowedTools } from "./allowed-tools";
 
 /** What the person has connected for themselves: tools, Telegram, and — only while the
  *  instance lets people bring their own — an AI key. An admin's keys live in the
@@ -15,6 +16,7 @@ export default function ConnectorsSection() {
   return (
     <>
       <PersonalExtensions />
+      <AllowedTools />
       <TelegramLink />
       {!isAdmin && billing?.ownKeysAllowed && <OwnProviderKeys />}
     </>

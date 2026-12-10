@@ -73,3 +73,19 @@ describe("isOffered", () => {
     expect(isOffered("deny")).toBe(false);
   });
 });
+
+describe("remembered — a person's 'don't ask me again'", () => {
+  const T = "mcp__notion__search";
+  it("is true only for an explicit user allow on that exact tool", () => {
+    const m = buildMatcher([row({ scope: "user", capabilityType: "connector_tool", capabilityKey: T, effect: "allow" })]);
+    expect(m.remembered(T)).toBe(true);
+    expect(m.remembered("mcp__notion__delete")).toBe(false);
+    expect(buildMatcher([]).remembered(T)).toBe(false); // the default allow is not a yes
+  });
+  it("leaves the connector's own effect alone: an admin deny or ask still resolves as before", () => {
+    const yes = row({ scope: "user", capabilityType: "connector_tool", capabilityKey: T, effect: "allow" });
+    expect(buildMatcher([yes, row({ effect: "deny" })]).effect("connector", "notion")).toBe("deny");
+    expect(isOffered(buildMatcher([yes, row({ effect: "deny" })]).effect("connector", "notion"))).toBe(false);
+    expect(buildMatcher([yes, row({ effect: "ask" })]).effect("connector", "notion")).toBe("ask");
+  });
+});

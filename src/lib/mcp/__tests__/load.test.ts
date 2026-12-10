@@ -27,6 +27,7 @@ vi.mock("../adapt", () => ({
   adaptMcpTool: (client: unknown, server: string, tool: { name: string }, _ctx: unknown, needsApproval?: boolean) =>
     ({ __caller: client, __server: server, __tool: tool.name, __needsApproval: needsApproval }),
   mcpToolName: (s: string, t: string) => `mcp__${s}__${t}`,
+  askedAlready: "askedAlready",
 }));
 vi.mock("../connect-errors", async (importOriginal) => ({
   AUTH_FAILURE_RE: (await importOriginal<typeof import("../connect-errors")>()).AUTH_FAILURE_RE,
@@ -91,6 +92,17 @@ describe("loadMcpTools — remote connectors are lazy too", () => {
     });
     expect((res.tools["mcp__api__q"] as unknown as { __needsApproval?: boolean }).__needsApproval).toBe(true);
     expect((res.tools["mcp__plug__w"] as unknown as { __needsApproval?: boolean }).__needsApproval).toBe(false);
+  });
+
+  it("a remembered tool of an \"ask\" server stays gated only for the call already put to the person", async () => {
+    setCachedTools("api", [{ name: "q" }, { name: "r" }]);
+    listEnabledServerConfigs.mockResolvedValue([cfg("api", "http")]);
+    const res = await loadMcpTools({
+      userId: "u1", projectId: null, sessionKey: "s1", ensureSession: vi.fn(),
+      serverNeedsApproval: () => true, isToolRemembered: (n) => n === "mcp__api__q",
+    });
+    expect((res.tools["mcp__api__q"] as unknown as { __needsApproval?: unknown }).__needsApproval).toBe("askedAlready");
+    expect((res.tools["mcp__api__r"] as unknown as { __needsApproval?: unknown }).__needsApproval).toBe(true);
   });
 
   it("does NOT block startup when a remote connector's connect hangs", async () => {

@@ -490,6 +490,19 @@ export function ApprovalCard({
   // continue, or that it is no longer current — until a reload settles the card.
   const [note, setNote] = useState<ReturnType<typeof readDecisionReply>["note"]>(null);
   const refusal = note && (note === "busy" || note === "stopped" || note === "gone" ? ta(note) : tHook(note));
+  // "Don't ask me again" is offered only where the server says it would honour it
+  // (governance/remember.ts) — a connector tool, never `manage` or a skill.
+  const [canRemember, setCanRemember] = useState(false);
+  const [remember, setRemember] = useState(false);
+  useEffect(() => {
+    if (!awaiting || !toolName.startsWith("mcp__")) return;
+    let alive = true;
+    fetch(`/api/manage/approve?${new URLSearchParams({ messageId, toolCallId })}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { eligible?: boolean } | null) => { if (alive) setCanRemember(b?.eligible === true); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [awaiting, toolName, messageId, toolCallId]);
 
   // Fetch the preview only while awaiting — a resolved card shows the applied
   // result's own summary instead, so we never re-probe a connector after the fact.
@@ -521,7 +534,7 @@ export function ApprovalCard({
     try {
       const r = await fetch("/api/manage/approve", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messageId, toolCallId, approved }),
+        body: JSON.stringify({ messageId, toolCallId, approved, ...(approved && canRemember && remember ? { remember: true } : {}) }),
       });
       // Confirm the decision landed before any success feedback — never fire it
       // optimistically ahead of the response. The resume turn now runs; its
@@ -570,6 +583,7 @@ export function ApprovalCard({
       {awaiting && !gated && (preview ? <PreviewBody p={preview} t={t} /> : <Working text={t("checking")} />)}
       {awaiting && (
         <div>
+          {canRemember && <RememberToggle checked={remember} onChange={setRemember} label={ta("remember")} disabled={submitting} />}
           <div className="grid grid-cols-[1fr_2fr] gap-2">
             <Button variant="fill" onClick={() => decide(false)} disabled={submitting}>{gated ? ta("decline") : t("cancel")}</Button>
             <Button onClick={() => decide(true)} disabled={submitting}>{gated ? ta("allow") : t("apply")}</Button>
@@ -608,6 +622,17 @@ export function ApprovalCard({
         : oo?.summary || t("applyError")
       } />}
     </CardShell>
+  );
+}
+
+/** The card's "don't ask me again": a native checkbox inside its label, so the whole
+ *  44px row is the target and the label is its accessible name. */
+function RememberToggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-meta text-muted-foreground has-disabled:cursor-default has-disabled:opacity-60">
+      <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+    </label>
   );
 }
 

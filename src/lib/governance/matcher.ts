@@ -23,5 +23,9 @@ export function explainPolicy(
 
 /** Build a lookup from policy rows: most-specific scope wins; default allow. Pure. */
 export function buildMatcher(rows: PolicyRow[]): PolicyMatcher {
-  return { effect: (type, key) => explainPolicy(rows, type, key)?.effect ?? "allow" };
+  return {
+    effect: (type, key) => explainPolicy(rows, type, key)?.effect ?? "allow",
+    // An explicit row only: the unmatched default "allow" is not a person's yes.
+    remembered: (toolName) => explainPolicy(rows, "connector_tool", toolName)?.effect === "allow",
+  };
 }

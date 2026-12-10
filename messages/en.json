@@ -663,6 +663,8 @@
       "hideReasoning": "Show less of the reasoning",
       "reply": "Reply",
       "replyQuoteGo": "Go to the message: {quote}",
+      "pin": "Pin",
+      "unpin": "Unpin",
       "delivery": {
         "sending": "Sending",
         "saved": "Saved",
@@ -779,7 +781,8 @@
       "notRunRuleChanged": "Didn't run — this no longer needs your permission, so the request was dropped.",
       "stopped": "Your choice was saved, but the assistant couldn't continue.",
       "busy": "This conversation is still finishing another message — try again in a moment.",
-      "gone": "This request is no longer current — the conversation has moved on."
+      "gone": "This request is no longer current — the conversation has moved on.",
+      "remember": "Don't ask me again about this"
     },
     "manage": {
       "settingTitle": "Setting updated",
@@ -836,6 +839,13 @@
   },
   "branches": {
     "title": "Branches",
+    "notify": {
+      "fallbackTitle": "Capka",
+      "done": "Your reply is ready",
+      "failed": "The reply didn't come through. Open the conversation to try again.",
+      "ask": "Your answer is needed",
+      "approval": "Your approval is needed"
+    },
     "groups": {
       "needsYou": "Waiting for you",
       "working": "Working on it",
@@ -898,6 +908,18 @@
       "export": "Download the conversation",
       "back": "Back to the conversation",
       "files": "Conversation files"
+    },
+    "pins": {
+      "go": "Pinned message: {snippet}",
+      "goMany": "Pinned message {index} of {count}: {snippet}",
+      "position": "{index} of {count}",
+      "unpin": "Unpin",
+      "code": "Code snippet",
+      "table": "Table",
+      "message": "Message",
+      "limit": "You can pin up to {count, plural, one {# message} other {# messages}}. Unpin one first.",
+      "pinFailed": "Couldn't pin. Please try again.",
+      "unpinFailed": "Couldn't unpin. Please try again."
     }
   },
   "projects": {
@@ -1010,7 +1032,15 @@
       "automations": "Automations",
       "automationsHint": "Each automation decides when it reports and whether to Telegram.",
       "open": "Open",
-      "saveFailed": "Couldn't save. Try again."
+      "saveFailed": "Couldn't save. Try again.",
+      "alerts": "Notify me when a reply is ready",
+      "alertsHint": "While Capka is in a background tab: a reply is ready, something failed, or your answer is needed.",
+      "alertsDenied": "Your browser blocked notifications for Capka. Allow them in the site settings (the icon left of the address), then turn this on.",
+      "alertsUnsupported": "This browser doesn't show notifications. On iPhone or iPad, add Capka to the Home Screen and open it from there.",
+      "alertsChime": "Soft sound",
+      "alertsChimeHint": "Two quiet tones with each notification.",
+      "alertsText": "Show text in notifications",
+      "alertsTextHint": "The start of the reply appears in the notification. Turn off if others can see your screen."
     },
     "shell": {
       "title": "Settings",
@@ -1122,7 +1152,8 @@
       "noExceptions": "No exceptions — default permissions apply",
       "capType": {
         "skill": "Skill",
-        "connector": "Connector"
+        "connector": "Connector",
+        "connector_tool": "Connector tool"
       },
       "scopeWon": {
         "system": "org-wide",
@@ -1841,6 +1872,15 @@
         "rotateFailed": "Couldn't create a new address",
         "tzNote": "The daily run limit resets at midnight in {tz}"
       }
+    },
+    "allowed": {
+      "title": "Allowed without asking",
+      "description": "Things you told the assistant it may do without asking you first. Take one back and it will ask again.",
+      "since": "Allowed {date}",
+      "revoke": "Take back",
+      "revokeLabel": "Take back permission for {name}",
+      "revoked": "It will ask you again next time.",
+      "revokeFailed": "Couldn't take that back. Try again."
     },
     "connectors": {
       "known": {

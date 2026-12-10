@@ -1,5 +1,7 @@
 export type Effect = "allow" | "deny" | "ask";
-export type CapabilityType = "skill" | "connector";
+/** `connector_tool` is one connector tool (`mcp__<server>__<tool>`), written only as a
+ *  person's own "don't ask again" (see remember.ts) — the admin rules stay per connector. */
+export type CapabilityType = "skill" | "connector" | "connector_tool";
 export type PolicyScope = "system" | "user" | "project";
 
 /** A policy row as served to the admin UI. Subject columns and their resolved
@@ -30,6 +32,8 @@ export interface PolicyRow {
 /** Resolved policy lookup for one run. */
 export interface PolicyMatcher {
   effect(type: CapabilityType, key: string): Effect;
+  /** Whether this person said "don't ask again" for this exact connector tool. */
+  remembered(toolName: string): boolean;
 }
 
 export type AuditAction =

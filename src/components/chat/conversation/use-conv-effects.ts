@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { foldableCount, placeholderPx } from "@/lib/chat/fold";
 import { recheckFiles } from "@/components/chat/file-preview";
@@ -40,9 +40,10 @@ export function useFoldOldMessages(scrollRef: RefObject<HTMLDivElement | null>, 
 }
 
 /**
- * Arriving on one message (`?m=<id>` from search): put it on the reading line through
- * the engine (so nothing pulls the view back), mark it for a moment, drop the
- * parameter. A message above what was loaded is read back to, once.
+ * Arriving on one message (`?m=<id>` from search, or `jump(id)` from the pinned bar):
+ * put it on the reading line through the engine (so nothing pulls the view back), mark
+ * it for a moment, drop the parameter. A message above what was loaded is read back
+ * to, once per ask.
  */
 export function useMessageJump({ scroll, historyLoaded, has, seekMessage }: {
   scroll: ReturnType<typeof useChatScroll>["actions"];
@@ -51,14 +52,17 @@ export function useMessageJump({ scroll, historyLoaded, has, seekMessage }: {
   seekMessage: (id: string) => void;
 }) {
   const router = useRouter();
-  const target = useSearchParams().get("m");
+  const fromUrl = useSearchParams().get("m");
+  // A fresh object per ask, so pressing the same pin again runs again.
+  const [asked, setAsked] = useState<{ id: string } | null>(null);
+  const target = asked?.id ?? fromUrl;
+  const sought = useRef<string | null>(null);
   useEffect(() => {
     if (!target) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const marks = still ? ["rounded-menu", "bg-fill-strong"] : ["rounded-menu", "bg-fill-strong", "transition-colors", "duration-700"];
     const deadline = Date.now() + 5000;
     let frame = 0;
-    let unmark = 0;
     const seek = () => {
       const el = document.querySelector<HTMLElement>(`[data-msg-id="${CSS.escape(target)}"]`);
       if (!el) {
@@ -67,25 +71,27 @@ export function useMessageJump({ scroll, historyLoaded, has, seekMessage }: {
       }
       scroll.jumpToMessage(target);
       el.classList.add(...marks);
-      unmark = window.setTimeout(() => el.classList.remove(...marks), 2000);
+      // Not cleared with the effect: the ask ends right below, and the mark must still fade.
+      window.setTimeout(() => el.classList.remove(...marks), 2000);
+      sought.current = null;
+      setAsked(null);
+      if (target !== fromUrl) return;
       const rest = new URLSearchParams(window.location.search);
       rest.delete("m");
       router.replace(window.location.pathname + (rest.toString() ? `?${rest}` : ""), { scroll: false });
     };
     frame = requestAnimationFrame(seek);
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(unmark);
-    };
-  }, [target, scroll, router]);
+    return () => cancelAnimationFrame(frame);
+  }, [target, asked, fromUrl, scroll, router]);
 
-  const sought = useRef<string | null>(null);
   const missing = !!target && historyLoaded && !has(target);
   useEffect(() => {
     if (!target || !missing || sought.current === target) return;
     sought.current = target;
     seekMessage(target);
   }, [target, missing, seekMessage]);
+
+  return useCallback((id: string) => { sought.current = null; setAsked({ id }); }, []);
 }
 
 /** Sandbox tools that can remove a workspace file. */

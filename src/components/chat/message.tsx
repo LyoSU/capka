@@ -2,7 +2,7 @@ import { type UIMessage } from "ai";
 import {
   Copy, RotateCcw, Pencil, Info, TriangleAlert,
   ChevronDown, ChevronLeft, ChevronRight, GitBranch,
-  BookMarked, BellOff, Reply, Check, CheckCheck, Clock,
+  BookMarked, BellOff, Reply, Check, CheckCheck, Clock, Pin, PinOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, IconButton } from "@/components/ui/button";
@@ -1061,8 +1061,8 @@ export function OwnBubble({ text, replyTo, delivery, onRetry, chatId, files }: {
 }
 
 function UserBubble({
-  text, messageId, siblingIndex, siblingCount, chatId, attachedFiles, onEdit, onSwitchBranch, onFork, actionsDisabled, enter, replyTo, delivery, onReply,
-}: {
+  text, messageId, siblingIndex, siblingCount, chatId, attachedFiles, onEdit, onSwitchBranch, onFork, actionsDisabled, enter, replyTo, delivery, onReply, pinned, onPin,
+}: Pick<ChatMessageProps, "pinned" | "onPin"> & {
   replyTo?: ReplyTo;
   delivery?: Delivery;
   onReply?: (replyTo: ReplyTo) => void;
@@ -1150,6 +1150,7 @@ function UserBubble({
   const items: ActionItem[] = [
     { key: "reply", icon: <Reply />, label: tMsg("reply"), hidden: !onReply || !text, onSelect: () => onReply?.({ messageId, quote: clampQuote(text), from: "user" }) },
     { key: "copy", icon: <Copy />, label: tMsg("copy"), hidden: !text, onSelect: () => void copyToClipboard(text) },
+    { key: "pin", icon: pinned ? <PinOff /> : <Pin />, label: tMsg(pinned ? "unpin" : "pin"), hidden: !onPin, onSelect: () => onPin?.({ id: messageId, text, files: attachedFiles }, !pinned) },
     { key: "edit", icon: <Pencil />, label: tMsg("edit"), hidden: !onEdit || !text, disabled: actionsDisabled, onSelect: () => toggleEditor(true) },
     { key: "fork", icon: <GitBranch />, label: tMsg("fork"), hidden: !onFork, disabled: actionsDisabled, onSelect: () => onFork?.(messageId) },
   ];
@@ -1238,6 +1239,10 @@ interface ChatMessageProps {
   onReply?: (replyTo: ReplyTo) => void;
   /** Sends a failed message again, under the same id. */
   onRetrySend?: (id: string) => void;
+  /** Pinned to the bar under the header. */
+  pinned?: boolean;
+  /** Pins or unpins this message (its words and files name it in the bar). */
+  onPin?: (m: { id: string; text: string; files?: { name: string }[] }, pinned: boolean) => void;
 }
 
 /** A compaction checkpoint (Carry "Довга розмова"): a "Раніше — коротко" pill that opens
@@ -1301,7 +1306,7 @@ function BranchBrief({ message }: { message: UIMessage }) {
   );
 }
 
-function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin, showReasoning, main, onRegenerate, onEdit, onSwitchBranch, onFork, actionsDisabled, onSend, onReload, onContinue, enter, pendingSteers, delivery, onReply, onRetrySend }: ChatMessageProps) {
+function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin, showReasoning, main, onRegenerate, onEdit, onSwitchBranch, onFork, actionsDisabled, onSend, onReload, onContinue, enter, pendingSteers, delivery, onReply, onRetrySend, pinned, onPin }: ChatMessageProps) {
   const t = useTranslations("chat.message");
   const tErr = useTranslations("errors.llm");
   const tErrAdmin = useTranslations("errors.llmAdmin");
@@ -1349,6 +1354,8 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
         replyTo={metadata?.replyTo}
         delivery={delivery}
         onReply={onReply}
+        pinned={pinned}
+        onPin={onPin}
       />
     );
   }
@@ -1517,6 +1524,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   const items: ActionItem[] = [
     { key: "reply", icon: <Reply />, label: t("reply"), hidden: !onReply || !texts.length || !!isStreaming, onSelect: replyToPart },
     { key: "copy", icon: <Copy />, label: t("copy"), hidden: !copyText, onSelect: copy },
+    { key: "pin", icon: pinned ? <PinOff /> : <Pin />, label: t(pinned ? "unpin" : "pin"), hidden: !onPin || !!isStreaming, onSelect: () => onPin?.({ id: message.id, text: copyText }, !pinned) },
     { key: "regenerate", icon: <RotateCcw />, label: t("regenerate"), hidden: !onRegenerate || metadata?.regenerable === false || metadata?.errorCategory === "project_deleted", disabled: actionsDisabled, onSelect: () => onRegenerate?.() },
     { key: "fork", icon: <GitBranch />, label: t("fork"), hidden: !onFork, disabled: actionsDisabled, onSelect: () => onFork?.(message.id) },
     { key: "details", icon: <Info />, label: tDetails("show"), hidden: !hasDetails(details), onSelect: () => setDetailsOpen(true) },

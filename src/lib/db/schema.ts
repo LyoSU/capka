@@ -271,8 +271,13 @@ export const messages = pgTable("messages", {
    * only set what is already set. No lock, no CAS, no sequencing against the snapshot.
    */
   untrustedIngress: boolean("untrusted_ingress").notNull().default(false),
+  // Pinned by the chat's owner to the bar under the header (lib/chat/pins.ts). A column,
+  // not a `metadata` key, for the reason above: snapshots replace `metadata` wholesale.
+  // Navigation only: never read into a prompt.
+  pinnedAt: timestamp("pinned_at"),
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => [
+  index("idx_messages_pinned").on(table.chatId).where(sql`pinned_at IS NOT NULL`),
   // No bare (chat_id) index: idx_messages_chat_role_created leads with chat_id and
   // serves every chat-scoped lookup, so a second one only cost each insert a write.
   index("idx_messages_created_at").on(table.createdAt),

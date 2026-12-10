@@ -1,8 +1,10 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { subscribeEvents } from "@/lib/event-stream";
+import { createReplyAlerts, type AlertContext } from "@/lib/reply-alerts";
 import { resolveBranchState } from "@/lib/branches/state";
 import type { BranchState } from "@/lib/branches/types";
 import { deriveTabState } from "@/lib/tab-state";
@@ -271,6 +273,7 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
   const refreshStartedRef = useRef(refreshStarted);
   useEffect(() => { refreshStartedRef.current = refreshStarted; }, [refreshStarted]);
   useEffect(() => {
+    const alerts = createReplyAlerts(() => alertRef.current!);
     let debounce: ReturnType<typeof setTimeout>;
     const refresh = () => {
       clearTimeout(debounce);
@@ -290,6 +293,8 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
     const unsubscribe = subscribeEvents({
       onMessage: (event) => {
         const d = event as { type?: string; chatId?: string; title?: string; status?: string };
+        // Background-tab notification (decides for itself whether to say anything).
+        void alerts.handle(d);
         if (d.type === "chat:title" && d.chatId && d.title) {
           // Swapped in place: no refetch, and it lands even outside the loaded page.
           patch(d.chatId, { title: d.title });
@@ -332,6 +337,7 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
     return () => {
       clearTimeout(debounce);
       unsubscribe();
+      alerts.dispose();
     };
   }, []);
 
@@ -345,6 +351,22 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
   const tabRows = new Map<string, Parameters<typeof deriveTabState>[0][number]>([...chats, ...mains].map((c) => [c.id, c]));
   if (openMain) tabRows.set(openMain.id, { ...tabRows.get(openMain.id), ...openMain });
   useTabState(deriveTabState([...tabRows.values()], { activeChatId, doneWhileAway, fresh }));
+
+  // What a reply notification reads, live, from the subscription set up once above.
+  const tn = useTranslations("branches.notify");
+  const router = useRouter();
+  const alertRef = useRef<AlertContext | null>(null);
+  useEffect(() => {
+    alertRef.current = {
+      activeChatId,
+      title: (id) => {
+        const row = tabRows.get(id) as BranchItem | undefined;
+        return row?.title || row?.projectName || tn("fallbackTitle");
+      },
+      strings: { done: tn("done"), failed: tn("failed"), ask: tn("ask"), approval: tn("approval") },
+      open: (id, m) => router.push(`/chat/${id}${m ? `?m=${encodeURIComponent(m)}` : ""}`),
+    };
+  });
 
   return (
     <BranchListContext.Provider value={{ chats, loaded, nextCursor, loadingMore, loadMore, reload, setOpenMain, mains, started }}>

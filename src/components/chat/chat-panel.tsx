@@ -38,6 +38,7 @@ import { chatTarget } from "@/lib/workspace-target";
 import { useConvSend } from "@/components/chat/conversation/use-conv-send";
 import { branchRuns, useFoldOldMessages, useMessageJump, useTurnEnd } from "@/components/chat/conversation/use-conv-effects";
 import { ConvHeader } from "@/components/chat/conversation/conv-header";
+import { PinnedBar, usePins } from "@/components/chat/conversation/pinned-bar";
 import { ConvDigest, useDigestRows, digestIndex } from "@/components/chat/conversation/conv-digest";
 
 interface ChatPanelProps {
@@ -264,7 +265,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   });
   const scrollActions = scroll.actions;
   scrollBox.current = scrollActions;
-  useMessageJump({ scroll: scrollActions, historyLoaded, has: (id) => messages.some((m) => m.id === id), seekMessage });
+  const jumpTo = useMessageJump({ scroll: scrollActions, historyLoaded, has: (id) => messages.some((m) => m.id === id), seekMessage });
+  const { pins, toggle: togglePin } = usePins(chatId, messages.map((m) => m.id));
   useFoldOldMessages(scroll.scrollRef, messages.length, isLoading);
   // A reader resting at the end stays there when the pane's width changes (a reader
   // docking or closing beside it re-wraps everything): the engine holds the line being
@@ -493,7 +495,10 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               paddingBottom: `calc(${scroll.bottomReserve}px + var(--kb, 0px))`,
               scrollPaddingBlockStart: "calc(var(--reading-line) + env(safe-area-inset-top, 0px))",
               scrollPaddingBlockEnd: `calc(${scroll.bottomReserve}px + var(--kb, 0px))`,
-            }}
+              // The pinned bar (44px under the header, 8px apart) floats over the reading
+              // line; a jump lands below it (use-chat-scroll `jumpToMessage`).
+              ...(pins?.length ? { "--pins-inset": "52px" } : {}),
+            } as React.CSSProperties}
           >
             <div className="mx-auto max-w-3xl lg:max-w-4xl">
               {importedFrom && !hasEarlier && (
@@ -575,6 +580,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                         onReload={reload}
                         onContinue={i === lastAssistantIndex ? sendAsUser : undefined}
                         enter={!drawnRef.current.has(message.id)}
+                        pinned={pins ? pins.some((p) => p.id === message.id) : !!(message.metadata as { pinned?: boolean } | undefined)?.pinned}
+                        onPin={(message.metadata as { sending?: boolean } | undefined)?.sending ? undefined : togglePin}
                       />
                     </div>
                   );
@@ -603,7 +610,9 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
           </div>
 
           {/* The header floats over the transcript, which dissolves into the fade under it. */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-6">
+          {/* `flex-wrap`: the pinned bar takes a row of its own under the header's, in this
+              absolute layer, so neither the header's height nor the transcript moves. */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-wrap items-center gap-2 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-6">
             <div aria-hidden className="edge-fade-t -z-10" />
             <ConvHeader
               chatId={chatId}
@@ -616,6 +625,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               onStop={() => { void stop(); }}
               folderSync={folderSync}
             />
+            {!!pins?.length && <PinnedBar pins={pins} onJump={jumpTo} onUnpin={(id) => togglePin({ id, text: "" }, false)} />}
           </div>
 
           {/* An empty channel (States "Перший запуск"): one calm question and three

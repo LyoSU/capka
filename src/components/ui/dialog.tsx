@@ -29,25 +29,40 @@ const modal =
 const phoneSheet =
   "overflow-y-auto overscroll-contain pb-0 [&_[data-slot$=dialog-footer]]:sticky [&_[data-slot$=dialog-footer]]:bottom-0 [&_[data-slot$=dialog-footer]]:z-10 [&_[data-slot$=dialog-footer]]:-mx-7 [&_[data-slot$=dialog-footer]]:mt-auto [&_[data-slot$=dialog-footer]]:bg-background [&_[data-slot$=dialog-footer]]:px-7 [&_[data-slot$=dialog-footer]]:pt-3 [&_[data-slot$=dialog-footer]]:pb-7 max-sm:left-2 max-sm:right-2 max-sm:top-auto max-sm:bottom-2 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[calc(100dvh-1rem)] max-sm:translate-x-0 max-sm:translate-y-0 max-sm:p-5 max-sm:pb-0 max-sm:data-starting-style:translate-y-[110%] max-sm:data-starting-style:scale-100 max-sm:data-ending-style:translate-y-[110%] max-sm:data-ending-style:scale-100 max-sm:[&_[data-slot$=dialog-footer]]:-mx-5 max-sm:[&_[data-slot$=dialog-footer]]:px-5 max-sm:[&_[data-slot$=dialog-footer]]:pb-[max(env(safe-area-inset-bottom),1.25rem)]"
 
-/** A modal that belongs to the main area: from `md` up it centres there and dims only
- *  it, so the sidebar beside it stays as it was. The sidebar's gap element is the one
- *  box that knows its current width (resized, collapsed to icons, or hidden). Returns
- *  the backdrop's and the popup's style. */
+/** Where a modal that belongs to the main area sits, `inset` px from the left: centred
+ *  in the main area, its scrim dimming only from there. The scrim itself still covers
+ *  the whole window, so the nav beside it (with its resize handle) stays in view,
+ *  undimmed as in the Settings mockup, yet cannot be pressed or dragged: every modal
+ *  makes the page behind it inert, whatever it dims. */
+function mainPlace(inset: number) {
+  return inset
+    ? {
+        backdrop: { background: `linear-gradient(to right, transparent ${inset}px, var(--scrim) ${inset}px)` },
+        popup: { left: `calc(50% + ${inset / 2}px)`, width: `calc(100% - ${inset}px - 2rem)` },
+      }
+    : { backdrop: undefined, popup: undefined }
+}
+
+/** `mainPlace` from `md` up, held to the sidebar gap's live width (the one box that
+ *  knows the nav's width: resized, closed, or hidden) rather than a reading taken at
+ *  open, so the dim and the nav never disagree about where the nav ends. */
 function useMainInset(on: boolean) {
   const [inset, setInset] = React.useState(0)
   React.useLayoutEffect(() => {
     if (!on) return
-    const measure = () => {
-      const gap = document.querySelector<HTMLElement>('[data-slot="sidebar-gap"]')
+    const gap = document.querySelector<HTMLElement>('[data-slot="sidebar-gap"]')
+    const measure = () =>
       setInset(gap && !window.matchMedia("(max-width: 47.99rem)").matches ? Math.round(gap.getBoundingClientRect().right) : 0)
-    }
     measure()
+    const observer = new ResizeObserver(measure)
+    if (gap) observer.observe(gap)
     window.addEventListener("resize", measure)
-    return () => window.removeEventListener("resize", measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("resize", measure)
+    }
   }, [on])
-  return inset
-    ? { backdrop: { left: inset }, popup: { left: `calc(50% + ${inset / 2}px)`, width: `calc(100% - ${inset}px - 2rem)` } }
-    : { backdrop: undefined, popup: undefined }
+  return mainPlace(inset)
 }
 
 function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
@@ -136,6 +151,7 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  mainPlace,
   modal,
   phoneSheet,
   scrim,

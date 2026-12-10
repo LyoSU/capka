@@ -1,0 +1,52 @@
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { chats, messages } from "@/lib/db/schema";
+import { AppError, NotFoundError } from "@/lib/errors";
+import { activePath, loadSkeleton, messageText } from "./tree";
+import { PIN_LIMIT, pinSnippet, type Pin } from "./pin-snippet";
+import type { MessageMeta } from "./contracts";
+
+/**
+ * Messages pinned to the bar under a conversation's header. A pin is the row's own
+ * `pinned_at`, so it follows the row: an edited or regenerated message leaves its pin
+ * on the version it was set on (shown again when that version is), and a deleted row
+ * takes its pin with it. Only the chat's owner reads or writes them (the route checks),
+ * and they are the person's navigation only: no prompt ever reads them.
+ */
+
+/** The pins on the branch being shown, oldest first (the bar shows the last). */
+export async function listPins(chatId: string, activeLeafId: string | null): Promise<Pin[]> {
+  const rows = await db
+    .select({ id: messages.id, content: messages.content, metadata: messages.metadata })
+    .from(messages)
+    .where(and(eq(messages.chatId, chatId), isNotNull(messages.pinnedAt)));
+  if (!rows.length) return [];
+  const at = new Map(activePath(await loadSkeleton(chatId), activeLeafId).map((p, i) => [p.node.id, i]));
+  return rows
+    .filter((r) => at.has(r.id))
+    .sort((a, b) => at.get(a.id)! - at.get(b.id)!)
+    .map((r) => ({ id: r.id, ...pinSnippet(messageText(r), (r.metadata as MessageMeta | null)?.attachedFiles) }));
+}
+
+/** Pin or unpin one message of a chat the caller has ALREADY checked is theirs. */
+export async function setPin(chatId: string, messageId: string, pinned: boolean) {
+  await db.transaction(async (tx) => {
+    // One pin at a time per chat, so two at once cannot both pass the bound. NO KEY
+    // UPDATE, so a running turn's message inserts (KEY SHARE on the chat) never wait.
+    await tx.select({ id: chats.id }).from(chats).where(eq(chats.id, chatId)).for("no key update");
+    if (pinned) {
+      const [{ n }] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(messages)
+        .where(and(eq(messages.chatId, chatId), isNotNull(messages.pinnedAt), ne(messages.id, messageId)));
+      if (n >= PIN_LIMIT) throw new AppError(`At most ${PIN_LIMIT} pinned messages per chat`, 409, "PIN_LIMIT");
+    }
+    const done = await tx
+      .update(messages)
+      // Pinning again keeps the first time: a retried request changes nothing.
+      .set({ pinnedAt: pinned ? sql`coalesce(${messages.pinnedAt}, now())` : null })
+      .where(and(eq(messages.id, messageId), eq(messages.chatId, chatId)))
+      .returning({ id: messages.id });
+    if (!done.length) throw new NotFoundError("Message");
+  });
+}

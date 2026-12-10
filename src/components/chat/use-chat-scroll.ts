@@ -1046,7 +1046,10 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
       // spec does for a fragment navigation.
       s.current.anchorEl = target;
       setOwner("reader", "navigation");
-      animateTo(m.el.scrollTop + (target.getBoundingClientRect().top - m.top) - m.snap.line);
+      // Below the pinned bar too, when there is one: it floats over the reading line
+      // instead of moving it, so its coming and going shifts nothing (chat-panel).
+      const pins = parseFloat(getComputedStyle(m.el).getPropertyValue("--pins-inset")) || 0;
+      animateTo(m.el.scrollTop + (target.getBoundingClientRect().top - m.top) - m.snap.line - pins);
     },
   }), [measure, animateTo, setOwner, captureAnchor, stopAnim, settle]);
 

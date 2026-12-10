@@ -20,6 +20,9 @@ All notable changes to Capka are documented here. Format follows
 - A conversation reopens where the person was reading and marks replies that arrived while they were away; Copy on a reply keeps its formatting; a link whose text is not its address asks before opening.
 - Delivery ticks on a person's messages with a calm retry for failed sends, and "Reply" on any message, which quotes it for the model.
 - Migration `0087_user_show_reasoning` adds `user.show_reasoning` (null follows the admin default); it applies at boot.
+- Approval cards can remember "don't ask again" for one read-only connector tool (user-scope `connector_tool` allow, audited as `policy.set`); people revoke it in Settings → Connectors, and a connector deny still wins.
+- Pin messages in a conversation; a bar under the header jumps to them (up to 20 per chat). Migration 0088 adds `messages.pinned_at` and applies at boot.
+- Optional desktop notification and soft chime when a reply is ready, fails, or needs an answer or approval while Capka is in a background tab (Settings → Notifications; per browser, off by default).
 
 ### Changed
 - A branch the person stopped reads "Stopped" (its own group in the branch list) instead of "Done"; a running branch has a Stop button in its header.
@@ -89,6 +92,7 @@ All notable changes to Capka are documented here. Format follows
 - A message sent as a background branch report arrives is what the turn answers; the report goes first as background.
 - Keyboard focus no longer enters the closed navigation; a second tab shows a message sent from the first as the reply starts; Back after a full page load returns to the reading position.
 - Admin spending page: clearer cached-token and failed-turn wording; a branch stopped by the person reads as stopped, not done, in the main conversation and the digest.
+- A modal dialog now covers the whole window: the navigation can no longer be resized or toggled behind Settings, and is never half-dimmed.
 
 ### Security
 - HTML file previews can no longer open network connections, submit forms, frame other pages or open popups.

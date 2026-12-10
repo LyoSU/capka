@@ -370,6 +370,7 @@ export async function prepareRun(userId: string, sessionKey: string, payload: Ta
         // An "ask" connector's every call suspends for the user's approval
         // (SDK needsApproval → the awaiting_approval card on web/Telegram).
         serverNeedsApproval: (name) => policy.effect("connector", name) === "ask",
+        isToolRemembered: (name) => policy.remembered(name),
         sourceCounter,
         // Lets a connector elicit input from the user mid-tool-call (block-and-poll).
         elicitContext: { userId, chatId, messageId, origin: payload.origin },

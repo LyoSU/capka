@@ -3,7 +3,7 @@ import type { Tool } from "ai";
 import { getBlockPrivateProviderUrls } from "@/lib/settings";
 import { withChildSpan } from "@/lib/telemetry";
 import { connectMcpServer, disconnectMcp, type ConnectedMcp } from "./client";
-import { adaptMcpTool, mcpToolName } from "./adapt";
+import { adaptMcpTool, askedAlready, mcpToolName } from "./adapt";
 import { listEnabledServerConfigs } from "./service";
 import { recordConnectError, clearConnectError, recentlyFailed, AUTH_FAILURE_RE } from "./connect-errors";
 import { getCachedTools, setCachedTools, cachedToolsAreStale } from "./tool-cache";
@@ -20,7 +20,7 @@ import type { McpServerConfig } from "./types";
  *  successful connect clears it immediately. */
 const CONNECT_BACKOFF_MS = 10 * 60_000;
 
-const cacheKey = (c: McpServerConfig) => c.id ?? c.name;
+export const cacheKey = (c: McpServerConfig) => c.id ?? c.name;
 
 /**
  * Build the agent's MCP tool set for a run — WITHOUT putting a slow connector on
@@ -66,6 +66,8 @@ export async function loadMcpTools(opts: {
   /** Governance "ask": every tool of this server suspends for the user's
    *  approval before executing (SDK needsApproval). Absent = no gating. */
   serverNeedsApproval?: (name: string) => boolean;
+  /** The person's own "don't ask again" for one tool of an "ask" server. */
+  isToolRemembered?: (toolName: string) => boolean;
   /** The run's citation counter — search-shaped results number their records
    *  through it so `[N]` stays unique across the turn. Absent (cache warms)
    *  disables search normalization. */
@@ -195,7 +197,8 @@ export async function loadMcpTools(opts: {
       const caller = lazyCaller(c);
       const gated = opts.serverNeedsApproval?.(c.name) ?? false;
       for (const mt of [...cached].sort((a, b) => a.name.localeCompare(b.name))) {
-        tools[mcpToolName(c.name, mt.name)] = adaptMcpTool(caller, c.name, mt, spillCtx, gated);
+        const name = mcpToolName(c.name, mt.name);
+        tools[name] = adaptMcpTool(caller, c.name, mt, spillCtx, gated && (opts.isToolRemembered?.(name) ? askedAlready : true));
       }
       // Stale-while-revalidate, remote only: a server can gain or lose tools without
       // telling us, and if the model never calls one nothing else re-reads its

@@ -84,7 +84,8 @@ let reply: Record<string, unknown>;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("window", { HTMLIFrameElement: class {}, event: undefined });
-  vi.stubGlobal("fetch", async (url: string) => { posts.push(url); return Response.json(reply); });
+  // Decisions only: the approval card also asks (GET) whether to offer "don't ask again".
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => { if (init?.method === "POST") posts.push(url); return Response.json(reply); });
   container = new FakeNode(1, "DIV", doc);
   root = createRoot(container as unknown as HTMLElement);
   reloads = 0;
@@ -180,5 +181,49 @@ describe("the reload a gone reply triggers is wired through", () => {
     const m = src("message.tsx");
     expect(m).toMatch(/<ApprovalCard\b[^>]*\bonReload=\{onReload\}/);
     expect(m).toMatch(/<AskCard\b[^>]*\bonReload=\{onReload\}/);
+  });
+});
+
+describe("don't ask me again", () => {
+  const card = (toolName = "mcp__notes__search") => createElement(ApprovalCard, {
+    messageId: "m1", toolCallId: "c1", toolName, input: {}, state: "approval-requested", approval: { id: "a1" },
+  });
+  const box = () => container.all().find((n) => n.nodeName === "INPUT" && (n as unknown as { type?: string }).type === "checkbox");
+  const serve = (eligible: boolean, sent: unknown[]) => vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "POST") sent.push(JSON.parse(String(init.body)));
+    return Response.json(url.includes("?") ? { eligible } : { ok: true, outcome: "applied" });
+  });
+
+  it("shows the box only when the server says so, and sends remember with Allow when ticked", async () => {
+    const sent: unknown[] = [];
+    serve(true, sent);
+    await mount(card());
+    await settle();
+    const label = box()!.parentNode!;
+    expect(label.nodeName).toBe("LABEL");
+    expect(label.getAttribute("class")).toContain("min-h-11");
+    expect(label.textContent).toBe(en.chat.approval.remember);
+    await act(async () => {
+      const onChange = Object.entries(box()!).find(([k]) => k.startsWith("__reactProps"))![1].onChange;
+      onChange({ target: { checked: true } });
+    });
+    await tap(en.chat.approval.allow);
+    expect(sent).toEqual([{ messageId: "m1", toolCallId: "c1", approved: true, remember: true }]);
+  });
+
+  it("stays hidden when the server refuses, and never asks for manage or a skill", async () => {
+    const sent: unknown[] = [];
+    serve(false, sent);
+    await mount(card());
+    await settle();
+    expect(box()).toBeUndefined();
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => { asked.push(url); return Response.json({ eligible: true }); });
+    for (const name of ["manage", "skill"]) {
+      await mount(card(name));
+      await settle();
+      expect(box()).toBeUndefined();
+    }
+    expect(asked.filter((u) => u.includes("?messageId"))).toEqual([]);
   });
 });

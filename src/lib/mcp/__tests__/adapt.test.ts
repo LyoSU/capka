@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { mcpToolName, adaptMcpTool, sanitizeToolSchema } from "../adapt";
+import { mcpToolName, adaptMcpTool, sanitizeToolSchema, askedAlready } from "../adapt";
 import { spillToWorkspace } from "../spill";
 import { CONNECTOR_SIGNIN_RE } from "@/lib/chat/tool-results";
 
@@ -220,6 +220,16 @@ describe("adaptMcpTool — governance \"ask\"", () => {
     const def = { name: "t", inputSchema: { type: "object", properties: {} } };
     expect(adaptMcpTool(client, "srv", def, {}, true).needsApproval).toBe(true);
     expect(adaptMcpTool(client, "srv", def).needsApproval).toBeUndefined();
+  });
+
+  // The SDK re-checks an approved call before running it and drops it if its tool no
+  // longer asks. A remembered tool must still run the call the person approved.
+  it("askedAlready: true only for a call that already carries an approval request", async () => {
+    const asked = [{ role: "assistant" as const, content: [{ type: "tool-approval-request" as const, approvalId: "a1", toolCallId: "c1" }] }];
+    const check = askedAlready as (i: unknown, o: { toolCallId: string; messages: unknown[] }) => boolean;
+    expect(check({}, { toolCallId: "c1", messages: asked })).toBe(true);
+    expect(check({}, { toolCallId: "c2", messages: asked })).toBe(false);
+    expect(check({}, { toolCallId: "c1", messages: [{ role: "assistant", content: "text" }] })).toBe(false);
   });
 });
 

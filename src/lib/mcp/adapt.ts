@@ -1,4 +1,6 @@
 import { dynamicTool, jsonSchema } from "ai";
+
+type NeedsApproval = NonNullable<Parameters<typeof dynamicTool>[0]["needsApproval"]>;
 import { clampOutput, MAX_TOOL_OUTPUT_CHARS } from "@/lib/tool-output";
 import { spillToWorkspace } from "./spill";
 import { extractSearchRecords, sourcesModelText, type NumberedSource } from "./search-normalize";
@@ -211,11 +213,18 @@ function toModelContent(result: McpCallResult) {
  *  - `toModelOutput` hands the model proper text/media parts;
  *  - `needsApproval` (governance "ask" on the server) suspends each call for the
  *    user's approval before execute runs — same native HITL boundary as `manage`. */
-export function adaptMcpTool(client: McpCaller, serverName: string, mcpTool: McpToolDef, ctx: SpillCtx = {}, needsApproval = false) {
+/** A remembered "don't ask again" still lets the call the person WAS asked about run:
+ *  the SDK re-checks an approved call before running it and drops one whose tool no
+ *  longer needs approval. So only a call already put to the person stays gated. */
+export const askedAlready: NeedsApproval = (_input, { toolCallId, messages }) =>
+  messages.some((m) => m.role === "assistant" && typeof m.content !== "string"
+    && m.content.some((p) => p.type === "tool-approval-request" && p.toolCallId === toolCallId));
+
+export function adaptMcpTool(client: McpCaller, serverName: string, mcpTool: McpToolDef, ctx: SpillCtx = {}, needsApproval: NeedsApproval = false) {
   return dynamicTool({
     description: clampDescription(mcpTool.description ?? `${serverName} ${mcpTool.name}`),
     inputSchema: jsonSchema(sanitizeToolSchema(mcpTool.inputSchema ?? { type: "object", properties: {} }) as never),
-    ...(needsApproval ? { needsApproval: true } : {}),
+    ...(needsApproval ? { needsApproval } : {}),
     execute: async (input, { abortSignal }) => {
       const result = (await client.callTool(
         { name: mcpTool.name, arguments: (input ?? {}) as Record<string, unknown> },

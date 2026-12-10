@@ -887,7 +887,6 @@
   [data-slot="sidebar"],
   [data-slot="sidebar-container"],
   [data-slot="sidebar-gap"],
-  [data-slot="sidebar-rail"],
   [data-slot="sidebar-trigger"],
   [data-print="hide"] {
     display: none !important;

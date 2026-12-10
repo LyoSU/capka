@@ -16,12 +16,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import {
-  Hint,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
+import { Hint } from "@/components/ui/tooltip"
 import { PanelLeftIcon, XIcon } from "lucide-react"
 
 // The layout a person chose on this device, in cookies so the server renders it
@@ -37,9 +32,18 @@ const remember = (name: string, value: string | null) => {
 const SIDEBAR_WIDTH = "17rem"
 // A glass panel floating 8px off the phone's edges, the page dimmed behind it.
 const SIDEBAR_WIDTH_MOBILE = "min(20rem, calc(100dvw - 1rem))"
-// 60px: a 44px nav row plus the header/footer's 8px padding each side.
-const SIDEBAR_WIDTH_ICON = "3.75rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
+
+/** ⌘B / Ctrl+B pressed on the page. Not from inside a dialog: a modal makes the page
+ *  behind it inert, and the nav opening or closing under it would move the edge its
+ *  scrim dims from. */
+export function isSidebarShortcut(event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "target">) {
+  return (
+    event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
+    (event.metaKey || event.ctrlKey) &&
+    !(event.target as Element | null)?.closest?.("[role=dialog],[role=alertdialog]")
+  )
+}
 
 type SidebarContextProps = {
   state: "expanded" | "collapsed"
@@ -120,10 +124,7 @@ function SidebarProvider({
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
-        (event.metaKey || event.ctrlKey)
-      ) {
+      if (isSidebarShortcut(event)) {
         event.preventDefault()
         toggleSidebar()
       }
@@ -164,7 +165,6 @@ function SidebarProvider({
         style={
           {
             "--sidebar-width": SIDEBAR_WIDTH,
-            "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
             ...style,
           } as React.CSSProperties
         }
@@ -193,12 +193,11 @@ function Sidebar({
 }: React.ComponentProps<"div"> & {
   side?: "left" | "right"
   variant?: "sidebar" | "floating"
-  collapsible?: "offcanvas" | "icon" | "none"
+  collapsible?: "offcanvas" | "none"
   /** The expanded width, when the host lets the user drag it (e.g. "312px").
    *  Overrides the default for this subtree only, so the gap and the fixed
    *  container move together — setting it on the container alone would leave the
-   *  gap at the old width and the content would slide under the nav. The icon and
-   *  offcanvas widths are untouched: those are states, not preferences. */
+   *  gap at the old width and the content would slide under the nav. */
   width?: string
   /** True while the user is dragging that width. The open/close width animation
    *  has to stand down for the duration, or every pointer move is chased 200ms
@@ -283,10 +282,7 @@ function Sidebar({
           "relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-strong",
           "group-data-[resizing=true]:transition-none",
           "group-data-[collapsible=offcanvas]:w-0",
-          "group-data-[side=right]:rotate-180",
-          variant === "floating"
-            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(6))+2px)]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
+          "group-data-[side=right]:rotate-180"
         )}
       />
       <div
@@ -295,14 +291,9 @@ function Sidebar({
         className={cn(
           "group-data-[resizing=true]:transition-none",
           "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-strong data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
-          // Floating stands 12px off the window edge. Collapsed, the
-          // panel is the icon width plus 2px, because the glass's 1px edge sits
-          // INSIDE its box and the 44px rows need the full icon width within it;
-          // the gap above reserves the same sum, so the page also starts 12px
-          // past the panel.
-          variant === "floating"
-            ? "p-3 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(6))+2px)]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+          // Floating stands 12px off the window edge; the gap above reserves the
+          // same width, so the page also starts 12px past the panel.
+          variant === "floating" ? "p-3" : "group-data-[side=left]:border-r group-data-[side=right]:border-l",
           className
         )}
         // Offcanvas and closed, the panel is off-screen: keep Tab out of it.
@@ -407,8 +398,8 @@ function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
         // continued — it just stopped mid-row at the pane edge. The utility is
         // scroll-timeline driven, so the fade shows only while there IS more below
         // and clears at the end; no compensating padding is needed and the last row
-        // never sits permanently dimmed. Off in icon mode, where nothing scrolls.
-        "no-scrollbar scroll-fade-b flex min-h-0 flex-1 flex-col gap-0 overflow-auto group-data-[collapsible=icon]:overflow-hidden group-data-[collapsible=icon]:[mask-image:none]",
+        // never sits permanently dimmed.
+        "no-scrollbar scroll-fade-b flex min-h-0 flex-1 flex-col gap-0 overflow-auto",
         className
       )}
       {...props}
@@ -437,7 +428,7 @@ function SidebarGroupLabel({
     props: mergeProps<"div">(
       {
         className: cn(
-          "flex h-dense shrink-0 items-center rounded-row px-3 text-caption font-medium text-faint outline-hidden transition-[margin,opacity] duration-200 ease-strong group-data-[collapsible=icon]:-mt-9 group-data-[collapsible=icon]:opacity-0 [&>svg]:size-4 [&>svg]:shrink-0",
+          "flex h-dense shrink-0 items-center rounded-row px-3 text-caption font-medium text-faint outline-hidden [&>svg]:size-4 [&>svg]:shrink-0",
           className
         ),
       },
@@ -491,21 +482,18 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
  *  ink when current. The row reserves room for its ⋯ only while that can show,
  *  so at rest a long title gets the full width. */
 const sidebarMenuButton =
-  "peer/menu-button group/menu-button flex h-control w-full items-center gap-3 overflow-hidden rounded-row px-3 text-left text-ui font-medium text-foreground outline-offset-[-2px] transition-[width,height,padding,background-color,color] duration-150 ease-strong motion-reduce:transition-none max-sm:not-pointer-coarse:group-has-data-[sidebar=menu-action]/menu-item:pr-9 sm:group-hover/menu-item:pr-9 sm:group-focus-within/menu-item:pr-9 sm:group-has-data-[popup-open]/menu-item:pr-9 group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:p-3! hover:bg-fill active:bg-fill-strong disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-fill data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:active:bg-primary data-active:[&_svg]:text-current [&_svg:not([class*='size-'])]:size-5 [&_svg]:shrink-0 [&_svg]:stroke-[1.7] [&_svg]:text-muted-foreground [&>span:last-child]:truncate"
+  "peer/menu-button group/menu-button flex h-control w-full items-center gap-3 overflow-hidden rounded-row px-3 text-left text-ui font-medium text-foreground outline-offset-[-2px] transition-[background-color,color] duration-150 ease-strong motion-reduce:transition-none hover:bg-fill active:bg-fill-strong disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-fill data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:active:bg-primary data-active:[&_svg]:text-current [&_svg:not([class*='size-'])]:size-5 [&_svg]:shrink-0 [&_svg]:stroke-[1.7] [&_svg]:text-muted-foreground [&>span:last-child]:truncate"
 
 function SidebarMenuButton({
   render,
   isActive = false,
-  tooltip,
   className,
   ...props
 }: useRender.ComponentProps<"button"> &
   React.ComponentProps<"button"> & {
     isActive?: boolean
-    tooltip?: string | React.ComponentProps<typeof TooltipContent>
   }) {
-  const { isMobile, state } = useSidebar()
-  const comp = useRender({
+  return useRender({
     defaultTagName: "button",
     props: mergeProps<"button">(
       {
@@ -513,35 +501,13 @@ function SidebarMenuButton({
       },
       props
     ),
-    render: !tooltip ? render : <TooltipTrigger render={render} />,
+    render,
     state: {
       slot: "sidebar-menu-button",
       sidebar: "menu-button",
       active: isActive,
     },
   })
-
-  if (!tooltip) {
-    return comp
-  }
-
-  if (typeof tooltip === "string") {
-    tooltip = {
-      children: tooltip,
-    }
-  }
-
-  return (
-    <Tooltip>
-      {comp}
-      <TooltipContent
-        side="right"
-        align="center"
-        hidden={state !== "collapsed" || isMobile}
-        {...tooltip}
-      />
-    </Tooltip>
-  )
 }
 
 export {

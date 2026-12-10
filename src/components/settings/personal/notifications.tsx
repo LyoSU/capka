@@ -9,6 +9,7 @@ import { Group, SettingRow } from "@/components/ui/group";
 import { Switch } from "@/components/ui/switch";
 import { SettingsNote } from "@/components/settings/shell";
 import { useTelegramLink } from "@/components/settings/telegram-link";
+import { ReplyAlertRows } from "@/components/settings/personal/reply-alerts";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -52,6 +53,7 @@ export default function NotificationsSection() {
         ) : link && isAdmin ? (
           linkRow(t("telegram"), t("telegramSetup"), "/admin/rules", t("setup"))
         ) : null}
+        <ReplyAlertRows />
         {linkRow(t("automations"), t("automationsHint"), "/settings/automations", t("open"))}
       </Group>
       <SettingsNote icon={BellDot}>

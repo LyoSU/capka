@@ -67,6 +67,7 @@ export function toUIMessages(rows: {
   /** Position among siblings (0-based) — drives the "‹ i/N ›" version switcher. */
   siblingIndex?: number;
   siblingCount?: number;
+  pinnedAt?: Date | null;
 }[], memoryWrites: Record<string, TurnWrite[]> = {}, { isAdmin = false, continues = false, reasoning = true }: {
   isAdmin?: boolean;
   /** Keep the model's thinking parts. Off for a person who has it hidden: what they
@@ -293,6 +294,8 @@ export function toUIMessages(rows: {
         steers: meta?.steers?.length ? meta.steers : undefined,
         // The bubble a user message answers: drawn as a quote above its text.
         replyTo: meta?.replyTo,
+        // Pinned to the bar under the header (lib/chat/pins.ts): the action reads Unpin.
+        pinned: m.pinnedAt ? true : undefined,
       },
     };
   });
