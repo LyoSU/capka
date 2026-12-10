@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIST_GROUPS, branchGroup, listGroup } from "../state";
+import { LIST_GROUPS, branchGroup, branchOutcome, listGroup } from "../state";
 import type { BranchItem } from "@/hooks/use-branch-list";
 
 const row = (over: Partial<BranchItem>): BranchItem => ({
@@ -45,5 +45,22 @@ describe("listGroup", () => {
     expect(listGroup(row({ unread: true, running: true }))).toBe("working");
     expect(listGroup(row({ unread: true, failed: true }))).toBe("failed");
     expect(listGroup(row({ unread: true, stopped: true }))).toBe("stopped");
+  });
+});
+
+describe("branchOutcome", () => {
+  const reply = "## Звіт\n\n**Виручка** зросла на 12%.\n\n<replies>Так|Ні</replies>";
+  it("a finished branch: the start of its last reply, plain, without the quick replies", () => {
+    expect(branchOutcome(row({ unread: true, lastReply: reply }))).toBe("Звіт Виручка зросла на 12%.");
+    expect(branchOutcome(row({ unread: false, lastReply: reply }))).toBe("Звіт Виручка зросла на 12%.");
+  });
+  it("a failed one: its stored reason; a stopped one: what it had written", () => {
+    expect(branchOutcome(row({ failed: true, lastReply: "Не вдалося зв'язатися з моделлю." }))).toBe("Не вдалося зв'язатися з моделлю.");
+    expect(branchOutcome(row({ stopped: true, lastReply: "Почав *таблицю*" }))).toBe("Почав таблицю");
+  });
+  it("nothing while it works or waits, or with nothing stored", () => {
+    expect(branchOutcome(row({ running: true, lastReply: reply }))).toBe("");
+    expect(branchOutcome(row({ attention: { kind: "ask", since: "2026-01-01T00:00:00Z" }, lastReply: reply }))).toBe("");
+    expect(branchOutcome(row({ lastReply: null }))).toBe("");
   });
 });

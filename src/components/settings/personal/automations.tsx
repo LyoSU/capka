@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { CalendarClock, ExternalLink, MoreVertical, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, ExternalLink, MoreVertical, Pause, Pencil, Play, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/ui/alert-dialog";
@@ -13,9 +12,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Group, Section, SettingRow } from "@/components/ui/group";
 import { StateGlyph } from "@/components/ui/status-pill";
 import { SettingsError, SettingsSkeleton } from "@/components/settings/shell";
-import { relTime } from "@/components/settings/people/format";
 import { AutomationEditor } from "@/components/settings/automations/editor";
 import { statusOf, useAutomations, type Automation } from "@/components/settings/automations/use-automations";
+import { describeState, describeWhen } from "@/lib/automations/describe";
 
 /** Saved instructions the assistant runs by itself, on a schedule or a web address.
  *  The list, and an automation opened in place of it. */
@@ -28,6 +27,17 @@ export default function AutomationsSection() {
   const [open, setOpen] = useState<Automation | "new" | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Automation | null>(null);
+  // `?open=<id>` — the link a chat card or a run's header leads to: that automation, opened.
+  // Read from the address once the list is in (not useSearchParams: that would make
+  // the whole settings route wait on a Suspense boundary for one optional hint).
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("open");
+    const hit = id && list?.find((a) => a.id === id);
+    if (hit) {
+      setOpen(hit);
+      router.replace("/settings/automations", { scroll: false });
+    }
+  }, [list, router]);
 
   if (failed && !list) return <SettingsError message={t("loadError")} action={<Button variant="fill" size="dense" onClick={load}>{tc("retry")}</Button>} />;
   if (!list) return <SettingsSkeleton header={false} rows={2} />;
@@ -68,20 +78,18 @@ export default function AutomationsSection() {
     );
   }
 
-  // One calm line per automation: what is next (or why not), then whatever it
-  // declined today. A quiet row has to say why, or it reads as a stopped worker.
+  // Three lines per automation, always: its name, when it runs in plain words, and
+  // the one thing worth knowing now. The rest (conditions, today's tallies) is in the editor.
+  const now = new Date();
   const hint = (a: Automation) => {
-    const fmt = (iso: string) =>
-      new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: a.trigger.timezone || undefined }).format(new Date(iso));
-    const parts: string[] = [];
-    if (a.enabled && a.trigger.kind === "webhook") parts.push(t("onWebhook"));
-    else if (a.enabled && a.nextRunAt && statusOf(a) === "active") parts.push(t("nextRun", { when: fmt(a.nextRunAt) }));
-    else if (!a.enabled) parts.push(a.lastRunAt ? `${t("status.paused")} · ${t("lastRun", { when: fmt(a.lastRunAt) })}` : t("status.paused"));
-    if (a.runWhen) parts.push(t("runWhen.rowLabel", { condition: a.runWhen }));
-    if (a.maxRunsPerDay !== null && a.skippedToday > 0) parts.push(t("dailyLimitSkipped", { skipped: a.skippedToday, max: a.maxRunsPerDay }));
-    if (a.quietToday > 0) parts.push(t("quietToday", { n: a.quietToday }));
-    if (a.lastSkip) parts.push(t("skipped", { when: relTime(locale, a.lastSkip.at), reason: t(`skipReason.${a.lastSkip.reason}`) }));
-    return parts.join(" · ");
+    let when: string;
+    try { when = describeWhen(a.trigger, t, locale); } catch { when = t("when.custom"); }
+    return (
+      <>
+        <span className="block">{when}</span>
+        <span className="block">{describeState(a, now, t, locale)}</span>
+      </>
+    );
   };
 
   const create = (
@@ -110,7 +118,6 @@ export default function AutomationsSection() {
                   onLabelClick={() => setOpen(a)}
                   control={
                     <div className="flex items-center gap-1">
-                      <Switch checked={a.enabled} onCheckedChange={(v) => toggle(a, v)} aria-label={t("toggleAria", { name: a.title })} />
                       <ActionMenu
                         open={menuFor === a.id}
                         onOpenChange={(o) => setMenuFor(o ? a.id : null)}
@@ -119,6 +126,9 @@ export default function AutomationsSection() {
                         contentProps={{ align: "end" }}
                         items={[
                           { key: "run", icon: <Play />, label: t("runNow"), onSelect: () => runNow(a), disabled: running === a.id },
+                          a.enabled
+                            ? { key: "pause", icon: <Pause />, label: t("pause"), onSelect: () => toggle(a, false) }
+                            : { key: "resume", icon: <RotateCcw />, label: t("resume"), onSelect: () => toggle(a, true) },
                           { key: "edit", icon: <Pencil />, label: t("edit"), onSelect: () => setOpen(a) },
                           {
                             key: "open",

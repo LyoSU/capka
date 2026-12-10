@@ -1,4 +1,4 @@
-import { eq, gt, desc, and, ilike, isNull, inArray, exists, sql, type SQL } from "drizzle-orm";
+import { eq, gt, desc, and, or, ilike, isNull, inArray, exists, sql, type SQL } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { requireSession, requireRole, apiHandler } from "@/lib/auth";
@@ -99,13 +99,25 @@ export const GET = apiHandler(async (req: Request) => {
     .limit(1)
     .as("last_message");
 
-  // The start of a main's last non-empty reply, for its nav line. Same correlated
-  // LATERAL as above on the (chat_id, role, created_at) index; `withMains` is a bound
+  // The start of a main's last non-empty reply, for its nav line, and of a branch's,
+  // the outcome under its title on the branch lists (a failed branch's: the plain
+  // reason it stored). Same correlated LATERAL as above on the (chat_id, role,
+  // created_at) index, one row per listed chat; for a main `withMains` is a bound
   // parameter, so for every other caller the planner skips it outright.
   const lastReply = db
-    .select({ text: sql<string>`left(${messages.content}, 240)`.as("last_reply") })
+    .select({
+      text: sql<string>`left(${messages.content}, 240)`.as("last_reply"),
+      error: sql<string | null>`left(${messages.metadata}->>'error', 240)`.as("last_error"),
+    })
     .from(messages)
-    .where(and(eq(messages.chatId, chats.id), eq(messages.role, "assistant"), eq(chats.kind, "main"), sql`${messages.content} <> ''`, sql`${withMains}::boolean`))
+    .where(and(
+      eq(messages.chatId, chats.id),
+      eq(messages.role, "assistant"),
+      or(
+        and(eq(chats.kind, "main"), sql`${messages.content} <> ''`, sql`${withMains}::boolean`),
+        and(eq(chats.kind, "branch"), sql`(${messages.content} <> '' or ${messages.metadata}->>'status' = 'failed')`),
+      ),
+    ))
     .orderBy(desc(messages.createdAt))
     .limit(1)
     .as("last_reply");
@@ -214,6 +226,7 @@ export const GET = apiHandler(async (req: Request) => {
       attentionKind,
       attentionSince: lastMessage.attentionSince,
       lastReply: lastReply.text,
+      lastError: lastReply.error,
       // Internal: the canonical updatedAt string the cursor is built from.
       // Stripped from the response body below — never shipped to the client.
       cursorTs: tsExpr,
@@ -240,11 +253,11 @@ export const GET = apiHandler(async (req: Request) => {
 
   // Drop the internal cursor field from each row before responding.
   const body = rows.map((row) => {
-    const { cursorTs, attentionKind, attentionSince, lastReply, ...rest } = row;
+    const { cursorTs, attentionKind, attentionSince, lastReply, lastError, ...rest } = row;
     void cursorTs; // internal pagination field — never shipped to the client
     return {
       ...rest,
-      ...(withMains && row.kind === "main" ? { lastReply } : {}),
+      ...(row.kind !== "main" ? { lastReply: row.failed ? lastError : lastReply } : withMains ? { lastReply } : {}),
       attention:
         attentionKind && attentionSince
           ? { kind: attentionKind, since: attentionSince.toISOString() }

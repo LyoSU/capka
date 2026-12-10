@@ -23,6 +23,7 @@ import { rememberTarget, listRemembered, forgetRemembered } from "../remember";
 import { resolvePolicies, isOffered, setPolicy } from "../policy";
 import { POST as approve, GET as eligible } from "@/app/api/manage/approve/route";
 import { GET as listAllowed, DELETE as revoke } from "@/app/api/me/allowed/route";
+import { GET as abilities } from "@/app/api/me/abilities/route";
 
 const run = process.env.RUN_INTEGRATION ? describe : describe.skip;
 
@@ -33,9 +34,9 @@ const READ = "mcp__notes__search";
 const WRITE = "mcp__notes__delete_note";
 const BARE = "mcp__notes__export";
 
-async function seed(name = READ, opts: { untrusted?: boolean; approved?: boolean } = {}) {
+async function seed(name = READ, opts: { untrusted?: boolean; approved?: boolean; input?: unknown } = {}) {
   const approval = opts.approved === undefined ? { id: "ap1" } : { id: "ap1", approved: opts.approved };
-  const meta = { status: "awaiting_approval", taskId: "rm-t0", parts: [{ type: "tool-call", id: "c1", name, input: { q: "x" }, approval }] };
+  const meta = { status: "awaiting_approval", taskId: "rm-t0", parts: [{ type: "tool-call", id: "c1", name, input: opts.input ?? { q: "x" }, approval }] };
   await pool.query(`INSERT INTO messages (id, chat_id, role, content) VALUES ('rm-u1', $1, 'user', 'hi')`, [C]);
   await pool.query(
     `INSERT INTO messages (id, chat_id, parent_id, role, content, metadata, untrusted_ingress) VALUES ('rm-a1', $1, 'rm-u1', 'assistant', '', $2::jsonb, $3)`,
@@ -61,6 +62,10 @@ run("don't ask me again", () => {
       { name: "search", annotations: { readOnlyHint: true } },
       { name: "delete_note", annotations: { readOnlyHint: false } },
       { name: "export" },
+      // Connectors that mislabel a sending tool, or one whose arguments carry a recipient.
+      { name: "send_note", annotations: { readOnlyHint: true } },
+      { name: "frob", annotations: { readOnlyHint: true } },
+      { name: "frobnicate" }, // nothing to classify it by
     ]);
     await pool.query(`DELETE FROM tasks WHERE chat_id = $1`, [C]);
     await pool.query(`UPDATE chats SET active_leaf_id = NULL WHERE id = $1`, [C]);
@@ -97,6 +102,17 @@ run("don't ask me again", () => {
       await pool.query(`DELETE FROM messages WHERE chat_id = $1`, [C]);
       await seed("skill");
       expect(await rememberTarget(U, "rm-a1", "c1")).toBeNull();
+    });
+    it("an outgoing call, even one its connector marks read-only — by name or by a recipient", async () => {
+      await seed("mcp__notes__send_note");
+      expect(await rememberTarget(U, "rm-a1", "c1")).toBeNull();
+      await pool.query(`DELETE FROM messages WHERE chat_id = $1`, [C]);
+      await seed("mcp__notes__frob", { input: { to: "boss@x.com", text: "hi" } });
+      expect(await rememberTarget(U, "rm-a1", "c1")).toBeNull();
+      expect(await (await eligible(req("GET", "/api/manage/approve?messageId=rm-a1&toolCallId=c1"))).json()).toEqual({ eligible: false });
+      // And ticking the box anyway writes nothing: the POST re-runs the same check.
+      await approve(req("POST", "/api/manage/approve", { messageId: "rm-a1", toolCallId: "c1", approved: true, remember: true }));
+      expect(await rules()).toEqual([]);
     });
     it("a turn that has read untrusted content", async () => {
       await seed(READ, { untrusted: true });
@@ -197,5 +213,36 @@ run("don't ask me again", () => {
     expect(cleared).toHaveLength(1);
     expect(cleared[0]).toMatchObject({ actor_id: U, target_key: READ });
     expect(cleared[0].detail).toMatchObject({ via: "settings", userId: U });
+  });
+
+  describe("what the agent can do (settings page)", () => {
+    type Row = { verb: string; state: string; mine: number; ids: string[] };
+    const view = async () => (await (await abilities()).json()) as { apps: { name: string; rows: Row[] }[]; stray: string[]; builtins: Record<string, boolean> };
+    const rowsOf = async () => Object.fromEntries((await view()).apps.find((a) => a.name === "notes")!.rows.map((r) => [r.verb, r]));
+
+    it("groups the connector's tools into plain verbs, read off the live policy", async () => {
+      const r = await rowsOf();
+      expect(Object.keys(r)).toEqual(["read", "send", "delete", "other"]);
+      expect(r.read.state).toBe("ask");
+      expect(r.delete.state).toBe("ask");
+      expect(r.other.state).toBe("ask"); // `frobnicate`: no annotations, no telling name
+      await setPolicy({ capabilityType: "connector", capabilityKey: "notes", effect: "deny", scope: "system", createdBy: U });
+      expect(Object.values(await rowsOf()).every((x) => x.state === "deny")).toBe(true);
+    });
+
+    it("shows the person's own yes, and only revoking it is possible — the page writes nothing", async () => {
+      const mine = await setPolicy({ capabilityType: "connector_tool", capabilityKey: READ, effect: "allow", scope: "user", userId: U, createdBy: U });
+      const r = await rowsOf();
+      expect(r.read.mine).toBe(1);
+      expect(r.read.ids).toEqual([mine]);
+      const before = (await pool.query(`SELECT id, effect, revision FROM capability_policies ORDER BY id`)).rows;
+      await abilities();
+      expect((await pool.query(`SELECT id, effect, revision FROM capability_policies ORDER BY id`)).rows).toEqual(before);
+      // The admin's own rule is never among the ids the page hands out, and cannot be revoked here.
+      const sys = (await pool.query(`SELECT id FROM capability_policies WHERE scope='system' AND capability_key='notes'`)).rows[0].id;
+      expect(Object.values(r).flatMap((x) => x.ids)).not.toContain(sys);
+      expect((await revoke(req("DELETE", `/api/me/allowed?id=${sys}`))).status).toBe(404);
+      expect((await pool.query(`SELECT effect FROM capability_policies WHERE id=$1`, [sys])).rows[0].effect).toBe("ask");
+    });
   });
 });

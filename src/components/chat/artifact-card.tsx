@@ -96,7 +96,7 @@ function GoneFile({ name }: { name: string }) {
  * square, the name, what kind of file it is; the whole card is the way in. While the
  * file is open beside the conversation the card says so and carries a ring.
  */
-export function ArtifactCard({ file, viewable, live, meta }: { file: PreviewFile; viewable: PreviewFile[]; live?: boolean; meta?: ReactNode }) {
+export function ArtifactCard({ file, viewable, live, meta, updated }: { file: PreviewFile; viewable: PreviewFile[]; live?: boolean; meta?: ReactNode; updated?: string }) {
   const a = useArtifact(file, viewable, live);
   if (a.gone) return <GoneFile name={file.name} />;
   return (
@@ -118,7 +118,8 @@ export function ArtifactCard({ file, viewable, live, meta }: { file: PreviewFile
       <span className="min-w-0 flex-1">
         <span className="block truncate text-ui font-semibold text-foreground">{a.title}</span>
         <span className="block truncate text-meta text-muted-foreground">
-          {a.subtitle}
+          {/* An earlier reply's file changed again says so in place of its kind (the square shows the kind). */}
+          {updated && !a.beside ? updated : a.subtitle}
           {meta}
         </span>
       </span>
@@ -128,7 +129,7 @@ export function ArtifactCard({ file, viewable, live, meta }: { file: PreviewFile
 }
 
 /** One file as a row of the compact card: the tinted type square and the full name. */
-function ArtifactRow({ file, viewable, live }: { file: PreviewFile; viewable: PreviewFile[]; live?: boolean }) {
+function ArtifactRow({ file, viewable, live, updated }: { file: PreviewFile; viewable: PreviewFile[]; live?: boolean; updated?: boolean }) {
   const t = useTranslations("chat.artifact");
   const a = useArtifact(file, viewable, live);
   const square = <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-chip", a.gone ? "bg-fill" : a.kind.bg)}><a.kind.Icon className={cn("size-3.5", a.gone ? "text-faint" : a.kind.color)} /></span>;
@@ -146,7 +147,7 @@ function ArtifactRow({ file, viewable, live }: { file: PreviewFile; viewable: Pr
       <Row data-workspace-file={file.path} onClick={a.open} title={a.hint} aria-current={a.beside ? "true" : undefined} className={cn("gap-2.5 px-2.5 font-normal", a.beside && "text-state-work")}>
         {square}
         <span className="min-w-0 flex-1 truncate">{file.name}</span>
-        {a.beside && <span className="shrink-0 text-meta text-state-work">{t("openBeside")}</span>}
+        {a.beside ? <span className="shrink-0 text-meta text-state-work">{t("openBeside")}</span> : updated && <span className="shrink-0 text-meta text-muted-foreground">{t("updatedShort")}</span>}
       </Row>
     </div>
   );
@@ -154,7 +155,7 @@ function ArtifactRow({ file, viewable, live }: { file: PreviewFile; viewable: Pr
 
 /** Several files as ONE compact card (Dense, "Багато файлів"): four names, then
  *  "Ще N файлів" inside the card, which lays the rest out in place. */
-export function FilesCard({ paths, chatId, viewable, live }: { paths: string[]; chatId: string; viewable: PreviewFile[]; live?: boolean }) {
+export function FilesCard({ paths, chatId, viewable, live, updated }: { paths: string[]; chatId: string; viewable: PreviewFile[]; live?: boolean; updated?: Set<string> }) {
   const t = useTranslations("chat.artifact");
   const [all, setAll] = useState(false);
   const folded = !all && paths.length > 4;
@@ -167,7 +168,7 @@ export function FilesCard({ paths, chatId, viewable, live }: { paths: string[]; 
     <Card data-edge="" className="animate-pop-in flex w-full max-w-md flex-col p-1.5">
       <div ref={list} role="list" className="flex flex-col">
         {(folded ? paths.slice(0, 4) : paths).map((p) => (
-          <ArtifactRow key={p} file={{ path: p, name: p.split("/").pop() || p, chatId }} viewable={viewable} live={live} />
+          <ArtifactRow key={p} file={{ path: p, name: p.split("/").pop() || p, chatId }} viewable={viewable} live={live} updated={updated?.has(p)} />
         ))}
       </div>
       {folded && (

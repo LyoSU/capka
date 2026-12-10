@@ -8,7 +8,7 @@ import { IconButton } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { ContextMeter } from "@/components/chat/context-meter";
 import { ComposerMenu } from "@/components/chat/composer-menu";
-import { composerSlot } from "@/components/chat/composer-slot";
+import { composerSlot, upEditsLast } from "@/components/chat/composer-slot";
 import { MicSettings } from "@/components/chat/mic-settings";
 import { FolderChips } from "@/components/chat/folder-chips";
 import { AttachmentTray } from "@/components/chat/attachment-tray";
@@ -234,9 +234,9 @@ export function ChatInput({
       onClearReply?.();
       return;
     }
-    // Up in an empty box edits the person's last message, as in a messenger. Desktop
-    // only, never mid-IME or while a turn runs.
-    if (e.key === "ArrowUp" && !value && files.length === 0 && !isLoading && !isMobile && !e.nativeEvent.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    // Up in an empty box edits the person's last message, as in a messenger (the
+    // conditions: upEditsLast).
+    if (upEditsLast({ key: e.key, isComposing: e.nativeEvent.isComposing, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey }, { value, staged: files.length, caret: e.currentTarget.selectionStart, isRunning: isLoading, isMobile })) {
       const own = document.querySelectorAll("[data-own-msg]");
       const last = own[own.length - 1];
       if (last) {

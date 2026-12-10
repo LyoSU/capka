@@ -9,6 +9,7 @@ import type { ReplyTo } from "@/lib/chat/contracts";
 import type { ThinkAmount } from "@/lib/models/thinking";
 import { haptic } from "@/lib/haptics";
 import { useChatQueue } from "@/components/chat/use-chat-queue";
+import { useDraftReply } from "@/components/chat/use-chat-draft";
 import type { useAttachments } from "@/components/chat/use-attachments";
 import type { useFolderSync } from "@/components/chat/use-folder-sync";
 import { refusal, type useBackgroundChat } from "@/hooks/use-background-chat";
@@ -63,7 +64,7 @@ export function useConvSend({
   // Unconfirmed sends, persisted per chat: a reload or a closed tab never loses one.
   const { queued: stored, setQueued: setStored } = useChatQueue(chatId);
   const [items, setItems] = useState<OutboxItem[]>([]);
-  const [reply, setReply] = useState<ReplyTo | null>(null);
+  const [reply, setReply] = useDraftReply(chatId);
 
   const putBack = (text: string, refs: FileRef[], e: unknown) => {
     setInput((cur) => [text, cur].filter(Boolean).join("\n\n"));

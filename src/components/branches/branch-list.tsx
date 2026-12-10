@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Archive, ChevronLeft, ChevronRight, MoreVertical, Pin, Rows2, X } from "lucide-react";
+import { Archive, CheckCheck, ChevronLeft, ChevronRight, MoreVertical, Pin, Rows2, X } from "lucide-react";
+import { toast } from "sonner";
 import { branchState, useBranchList, type BranchItem } from "@/hooks/use-branch-list";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useLongPress } from "@/hooks/use-long-press";
@@ -21,7 +22,7 @@ import { StateGlyph } from "@/components/ui/status-pill";
 import { PhoneBar } from "@/components/chat/conversation/conv-header";
 import { ChannelMark } from "@/components/projects/channel";
 import { useProjects } from "@/components/projects/use-projects";
-import { GROUP_TONE, LIST_GROUPS, LIST_TONE, branchGroup, branchTone, listGroup } from "./state";
+import { GROUP_TONE, LIST_GROUPS, LIST_TONE, branchGroup, branchOutcome, branchTone, listGroup } from "./state";
 import { useArchivedBranches, useBranches } from "./use-branches";
 
 type Variant = "panel" | "page";
@@ -67,6 +68,7 @@ function BranchRow({ chat, variant, showProject, grouped, onUpdate }: { chat: Br
   });
   const group = listGroup(chat);
   const tone = LIST_TONE[group];
+  const outcome = branchOutcome(chat);
   const page = variant === "page";
 
   return (
@@ -128,11 +130,23 @@ function BranchRow({ chat, variant, showProject, grouped, onUpdate }: { chat: Br
             // The status wraps rather than truncate: a clipped "…since 5:1…" loses the time itself.
             // On a phone the project chip has no room: the project goes on this line, so
             // two branches of one title still tell apart.
+            // A finished branch's outcome follows on the same line, truncated after the
+            // time, so two of one title tell apart and the row keeps its height.
             sub={
-              <span className="block whitespace-normal">
-                {status(chat, grouped)}
-                {page && showProject && chat.projectName && <span className="sm:hidden"> · {chat.projectName}</span>}
-              </span>
+              outcome ? (
+                <span className="flex min-w-0">
+                  <span className="shrink-0">
+                    {status(chat, grouped)}
+                    {page && showProject && chat.projectName && <span className="sm:hidden"> · {chat.projectName}</span>}
+                  </span>
+                  <span className="min-w-0 truncate">&nbsp;· {outcome}</span>
+                </span>
+              ) : (
+                <span className="block whitespace-normal">
+                  {status(chat, grouped)}
+                  {page && showProject && chat.projectName && <span className="sm:hidden"> · {chat.projectName}</span>}
+                </span>
+              )
             }
           />
           {page && showProject && chat.projectName && chat.projectId && (
@@ -169,7 +183,15 @@ function BranchRow({ chat, variant, showProject, grouped, onUpdate }: { chat: Br
  *  a conversation shows three); the count stays the whole group's. */
 function BranchGroups({ chats, variant, showProject, doneLimit }: { chats: BranchItem[]; variant: Variant; showProject?: boolean; doneLimit?: number }) {
   const t = useTranslations("branches.groups");
-  const { reload } = useBranchList();
+  const tb = useTranslations("branches");
+  const { reload, markAllRead } = useBranchList();
+  // Ready-to-review, all at once: done at once, with the way back in the toast rather
+  // than a question first (the mark is only lastReadAt, which the undo puts back).
+  const markAll = async (ids: string[]) => {
+    const undo = await markAllRead(ids);
+    if (!undo) return void toast.error(tb("markFailed"));
+    toast.success(tb("markedAllRead", { count: ids.length }), { action: { label: tb("markUndo"), onClick: () => void undo() } });
+  };
   return LIST_GROUPS.map((g) => {
     const all = chats.filter((c) => listGroup(c) === g);
     if (all.length === 0) return null;
@@ -183,13 +205,22 @@ function BranchGroups({ chats, variant, showProject, doneLimit }: { chats: Branc
     );
     return (
       <section key={g} aria-labelledby={`branches-${variant}-${g}`} className={variant === "page" ? "flex flex-col gap-2" : undefined}>
-        <h2
-          id={`branches-${variant}-${g}`}
-          className={cn("px-3 font-medium", LIST_TONE[g].text, variant === "page" ? "text-meta" : "pt-3 pb-0.5 text-caption")}
-        >
-          {t(LIST_TONE[g].key)}
-          <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">{all.length}</span>
-        </h2>
+        {/* A narrow screen puts the action on its own line under the heading, in words. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+          <h2
+            id={`branches-${variant}-${g}`}
+            className={cn("px-3 font-medium", LIST_TONE[g].text, variant === "page" ? "text-meta" : "pt-3 pb-0.5 text-caption")}
+          >
+            {t(LIST_TONE[g].key)}
+            <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">{all.length}</span>
+          </h2>
+          {g === "ready" && variant === "page" && (
+            <Button variant="ghost" size="dense" className="-my-2 ml-auto text-muted-foreground" onClick={() => void markAll(all.map((c) => c.id))}>
+              <CheckCheck />
+              {tb("markAllRead")}
+            </Button>
+          )}
+        </div>
         {variant === "page" ? <Card className="p-1.5">{list}</Card> : list}
       </section>
     );

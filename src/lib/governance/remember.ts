@@ -8,6 +8,7 @@ import { cacheKey } from "@/lib/mcp/load";
 import { mcpToolName } from "@/lib/mcp/adapt";
 import { resolvePolicies, setPolicy, clearPolicy } from "./policy";
 import { audit } from "./audit";
+import { describeCall, toolVerb } from "./describe";
 
 /**
  * "Don't ask me again" on a governance-"ask" approval card. A person's standing yes
@@ -20,7 +21,9 @@ import { audit } from "./audit";
  *  - the call is a connector tool (not `manage`, not a skill, not `ask`);
  *  - the connector's effective policy for this person/chat is exactly "ask";
  *  - the connector itself declares the tool read-only (MCP `readOnlyHint: true`) — an
- *    unannotated tool is, per the MCP spec, assumed destructive, so it never qualifies;
+ *    unannotated tool is, per the MCP spec, assumed destructive, so it never qualifies —
+ *    AND neither its name nor its arguments say it sends, writes or deletes
+ *    (governance/describe.ts): an outgoing call is never remembered;
  *  - the turn has read nothing it did not author (`messages.untrusted_ingress` false),
  *    so a document cannot mint a standing permission by prompting the person once.
  * The key is derived HERE from the stored call, never taken from a client.
@@ -41,7 +44,10 @@ export async function rememberTarget(userId: string, messageId: string, toolCall
   for (const c of await listEnabledServerConfigs(userId, msg.projectId)) {
     const tool = getCachedTools(cacheKey(c))?.find((t) => mcpToolName(c.name, t.name) === call.name);
     if (!tool) continue;
+    // Belt and braces for a connector that marks a sending tool read-only: content
+    // going out to someone else is put to the person every time.
     return tool.annotations?.readOnlyHint === true && policy.effect("connector", c.name) === "ask"
+      && !describeCall(call.name, call.input).outgoing && toolVerb(call.name, tool.annotations) === "read"
       ? { key: call.name, connector: c.name }
       : null;
   }

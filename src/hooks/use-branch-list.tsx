@@ -97,6 +97,9 @@ type BranchList = {
    *  like the list; `at` is when the read began, so a card younger than it does not
    *  take its absence for a deletion. Null until read, or with no main open. */
   started: { rows: BranchItem[]; at: number } | null;
+  /** Marks these branches read at once, as opening each would; resolves to the undo
+   *  (null when the mark did not reach the server, nothing changed). */
+  markAllRead: (ids: string[]) => Promise<(() => Promise<void>) | null>;
 };
 
 const BranchListContext = createContext<BranchList | null>(null);
@@ -263,6 +266,28 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
       .catch(() => {})
       .finally(() => { pending.delete(id); });
   }, []);
+  // Many at once ("Mark all as reviewed"): the same pending guard while the POST runs;
+  // the server answers each one's previous lastReadAt, which is what the undo puts back.
+  const markAllRead = useCallback(async (ids: string[]) => {
+    const pending = pendingReadRef.current;
+    const flip = (unread: boolean) => setChats((list) => list.map((c) => (ids.includes(c.id) ? { ...c, unread } : c)));
+    ids.forEach((id) => pending.add(id));
+    setFresh((prev) => new Set([...prev].filter((id) => !ids.includes(id))));
+    flip(false);
+    const r = await fetch("/api/chats/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) }).catch(() => null);
+    ids.forEach((id) => pending.delete(id));
+    if (!r?.ok) {
+      flip(true);
+      return null;
+    }
+    const { previous } = (await r.json()) as { previous: Record<string, string | null> };
+    refreshHead();
+    return async () => {
+      flip(true);
+      await fetch("/api/chats/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ restore: previous }) }).catch(() => {});
+      refreshHead();
+    };
+  }, [refreshHead]);
   // The SSE handler (set up once) reads the live active branch / markRead via refs.
   const activeChatIdRef = useRef(activeChatId);
   useEffect(() => { activeChatIdRef.current = activeChatId; }, [activeChatId]);
@@ -381,7 +406,7 @@ export function BranchListProvider({ children }: { children: React.ReactNode }) 
   });
 
   return (
-    <BranchListContext.Provider value={{ chats, loaded, nextCursor, loadingMore, loadMore, reload, setOpenMain, mains, channels, started }}>
+    <BranchListContext.Provider value={{ chats, loaded, nextCursor, loadingMore, loadMore, reload, setOpenMain, mains, channels, started, markAllRead }}>
       {children}
     </BranchListContext.Provider>
   );

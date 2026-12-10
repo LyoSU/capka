@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composerSlot } from "@/components/chat/composer-slot";
+import { composerSlot, upEditsLast } from "@/components/chat/composer-slot";
 
 const idle = { hasContent: false, hasStaged: false, isRunning: false, isDictating: false, dictationSupported: true };
 
@@ -26,5 +26,26 @@ describe("composerSlot", () => {
   });
   it("shows send while a card awaits the user", () => {
     expect(composerSlot({ ...idle, awaitingInput: true })).toBe("send");
+  });
+});
+
+describe("upEditsLast", () => {
+  const up = { key: "ArrowUp", isComposing: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
+  const empty = { value: "", staged: 0, caret: 0, isRunning: false, isMobile: false };
+  it("a bare Up in an empty, idle composer on a keyboard", () => {
+    expect(upEditsLast(up, empty)).toBe(true);
+  });
+  it.each([
+    ["text typed", up, { ...empty, value: "a" }],
+    ["a file staged", up, { ...empty, staged: 1 }],
+    ["caret not at the start", up, { ...empty, caret: 1 }],
+    ["a turn running", up, { ...empty, isRunning: true }],
+    ["a phone", up, { ...empty, isMobile: true }],
+    ["IME composing", { ...up, isComposing: true }, empty],
+    ["Shift+Up", { ...up, shiftKey: true }, empty],
+    ["Alt+Up", { ...up, altKey: true }, empty],
+    ["another key", { ...up, key: "ArrowDown" }, empty],
+  ])("not with %s", (_, k, s) => {
+    expect(upEditsLast(k, s)).toBe(false);
   });
 });

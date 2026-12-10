@@ -402,13 +402,13 @@ async function applyAdd(reg: Registry, ctx: ManageContext, collectionId: string,
   if (!coll!.add) return err("unsupported", "This resource doesn't support adding.");
   try {
     if (coll!.validateAdd) await coll!.validateAdd(ctx, args); // re-check at apply time
-    const { itemTitle, action } = await coll!.add(ctx, args);
+    const { itemTitle, itemId, action } = await coll!.add(ctx, args);
     await record(ctx, `${coll!.auditNoun}.add`, coll!.id, { item: itemTitle });
     return {
       status: "ok",
       render: "resource",
       summary: loc(t, "op.added", `Added ${itemTitle}.`, { name: itemTitle }),
-      data: { op: "added", collectionId: coll!.id, title: coll!.title, itemTitle, action, settingsPath: coll!.settingsPath },
+      data: { op: "added", collectionId: coll!.id, title: coll!.title, itemTitle, itemId, action, settingsPath: coll!.settingsPath },
     };
   } catch (e) {
     return err("apply_failed", errMsg(e));

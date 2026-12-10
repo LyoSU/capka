@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTimeZone, useTranslations } from "next-intl";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { previewKind } from "@/lib/file-kinds";
@@ -36,8 +36,15 @@ function EditStatMeta({ stat }: { stat?: EditStat }) {
  * the files:" pointing at nothing. Live, `touchedFiles` is not known yet, so the list only
  * grows when the turn ends.
  */
-export function ReplyFiles({ text, chatId, live, touched, stats }: { text: string; chatId: string; live?: boolean; touched?: string[]; stats?: Map<string, EditStat> }) {
+export function ReplyFiles({ text, chatId, live, touched, stats, updated }: { text: string; chatId: string; live?: boolean; touched?: string[]; stats?: Map<string, EditStat>; updated?: { paths: string; at: string } }) {
   const tw = useTranslations("chat.workspace");
+  const ta = useTranslations("chat.artifact");
+  const locale = useLocale();
+  const timeZone = useTimeZone();
+  // A file an earlier reply already showed, changed again: "Updated · 16:39" (this
+  // reply's time) where its kind would be, so one file reads as evolving, not as many.
+  const again = new Set(updated?.paths.split("\n"));
+  const time = updated ? new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", timeZone }).format(new Date(updated.at)) : "";
   const paths = useMemo(() => replyFiles(text, touched), [text, touched]);
   const viewable = useMemo(() => viewableOf(paths, chatId), [paths, chatId]);
   // Nothing to download once every file is gone (the rows ask the same shared probe).
@@ -70,10 +77,11 @@ export function ReplyFiles({ text, chatId, live, touched, stats }: { text: strin
           viewable={viewable}
           live={live}
           meta={previewKind(paths[0]) === "text" ? <EditStatMeta stat={stats?.get(editKey(paths[0]))} /> : null}
+          updated={again.has(paths[0]) ? ta("updated", { time }) : undefined}
         />
       ) : (
         <>
-          <FilesCard paths={paths} chatId={chatId} viewable={viewable} live={live} />
+          <FilesCard paths={paths} chatId={chatId} viewable={viewable} live={live} updated={again.size ? again : undefined} />
           {/* Tall enough for the button that joins it at the end (a control's height on
               touch), so the row does not grow under the finished reply. */}
           <div className="flex min-h-9 items-center gap-1 pl-1 text-meta text-muted-foreground pointer-coarse:min-h-control">

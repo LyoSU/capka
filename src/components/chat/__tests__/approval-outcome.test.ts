@@ -32,11 +32,17 @@ describe("isApprovalPart — a gated call that was approved but never ran", () =
   });
 
   it("still returns a gated call that ran to the rail — with its result, or as a failed step", () => {
-    const ran = { ...settled("mcp__gmail__send"), output: { id: "msg-1" } };
+    const ran = { ...settled("mcp__notes__export"), input: {}, output: { id: "msg-1" } };
     expect(isApprovalPart(ran)).toBe(false);
     // An approved call that threw: a real step, whose error the rail shows in full.
     const threw = { ...ran, state: "output-error", output: undefined, errorText: "SMTP refused" };
     expect(isApprovalPart(threw)).toBe(false);
+  });
+
+  it("keeps an approved OUTGOING call in its card once it ran, settled to one line", () => {
+    const ran = { ...settled("mcp__gmail__send"), output: { id: "msg-1" } };
+    expect(isApprovalPart(ran)).toBe(true);
+    expect(isApprovalPart({ ...ran, state: "output-error", output: undefined, errorText: "SMTP refused" })).toBe(true);
   });
 
   it("keeps a manage call in its card whatever its outcome", () => {
@@ -197,7 +203,41 @@ describe("ApprovalCard — moved past without a decision", () => {
 
   it("a real decline still reads as declined", () => {
     expect(render("manage")).toContain(en.chat.manage.declined);
-    expect(render("mcp__gmail__send")).toContain(en.chat.approval.declined);
+    expect(render("mcp__notes__export")).toContain(en.chat.approval.declined);
+    expect(render("mcp__gmail__send")).toContain(en.chat.approval.notSent);
+  });
+});
+
+/** An outgoing call shows what would go out, and settles to one line that names it. */
+describe("ApprovalCard — outgoing content", () => {
+  const input = { to: ["ann@x.com"], subject: "Q3 report", body: "Hello Ann", attachments: ["q3.xlsx"], threadId: "t-77" };
+  const render = (state: string, approval: { id: string; approved?: boolean; reason?: string }, output?: unknown) =>
+    // eslint-disable-next-line react/no-children-prop
+    renderToStaticMarkup(createElement(NextIntlClientProvider, {
+      locale: "en", messages: en,
+      children: createElement(ApprovalCard, { messageId: "m1", toolCallId: "c1", toolName: "mcp__gmail__send_email", input, state, approval, output }),
+    }));
+
+  it("awaiting: recipients, subject, text and attachment names, no raw tool name, Send / Change / Don't send", () => {
+    const html = render("approval-requested", { id: "a1" });
+    for (const s of ["ann@x.com", "Q3 report", "Hello Ann", "q3.xlsx", en.chat.approval.send, en.chat.approval.edit, en.chat.approval.titleSend]) expect(html).toContain(s);
+    expect(html).toContain("Don&#x27;t send");
+    expect(html).not.toContain("send_email");
+    // Unrecognised arguments are not lifted, but stay behind Details.
+    expect(html).not.toContain("t-77");
+    expect(html).toContain(en.chat.approval.showArgs);
+  });
+
+  it("sent: one line naming who and what, the content folded under it", () => {
+    const html = render("output-available", { id: "a1", approved: true }, { id: "msg-1" });
+    expect(html).toContain(`${en.chat.approval.sent} · ann@x.com · Q3 report`);
+    expect(html).toContain("<details");
+    expect(html).not.toContain(en.chat.approval.send + "<");
+  });
+
+  it("change: reads 'not sent — you asked for changes'", async () => {
+    const { REDRAFT_APPROVAL_REASON } = await import("@/lib/governance/describe");
+    expect(render("approval-responded", { id: "a1", approved: false, reason: REDRAFT_APPROVAL_REASON })).toContain(en.chat.approval.redrafted);
   });
 });
 

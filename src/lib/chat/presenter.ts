@@ -257,6 +257,8 @@ export function toUIMessages(rows: {
         quiet: meta?.quiet,
         // Capka's "background job ended" notice — a muted line, not a user bubble.
         jobNotice: meta?.jobNotice,
+        // A scheduled run's opening row: which automation spoke, and how it was started.
+        automation: meta?.automation,
         // The reply was written with tools withdrawn (out of steps, time or tool
         // output): the message offers Continue under it. See MessageMeta.wrapUp.
         wrapUp: meta?.wrapUp,

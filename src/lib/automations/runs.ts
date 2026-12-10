@@ -392,6 +392,9 @@ export async function fireAutomation(
         role: "user",
         content,
         platform: "automation",
+        // What the transcript draws in place of this row: "<name> · on schedule · 9:02",
+        // a link back to the automation — so a run never reads as the person speaking.
+        metadata: { automation: { id: a.id, title: a.title, via: opts.manual ? "manual" : event !== null ? "webhook" : "schedule" } },
         untrustedIngress: event !== null,
       }).returning();
       await tx.update(chats).set({ activeLeafId: inserted.id, updatedAt: new Date() }).where(eq(chats.id, chatId));

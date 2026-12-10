@@ -248,6 +248,8 @@
       "unpin": "Unpin",
       "archive": "Archive",
       "unarchive": "Unarchive",
+      "archivedToast": "Branch archived",
+      "archiveUndo": "Undo",
       "export": "Export",
       "deleteTitle": "Delete branch",
       "deleteDescription": "This will permanently delete “{title}” and all its messages.",
@@ -472,6 +474,8 @@
       "open": "Open {name}",
       "gone": "“{name}” is no longer available",
       "goneShort": "no longer available",
+      "updated": "Updated · {time}",
+      "updatedShort": "updated",
       "openBeside": "Open beside",
       "more": "{count, plural, one {# more file} other {# more files}}",
       "format": {
@@ -789,7 +793,34 @@
       "stopped": "Your choice was saved, but the assistant couldn't continue.",
       "busy": "This conversation is still finishing another message — try again in a moment.",
       "gone": "This request is no longer current — the conversation has moved on.",
-      "remember": "Don't ask me again about this"
+      "remember": "Don't ask me again about this",
+      "titleSend": "Send this?",
+      "act": {
+        "read": "The assistant wants to read data in “{app}”.",
+        "draft": "The assistant wants to prepare a draft in “{app}”.",
+        "send": "The assistant wants to send this through “{app}”.",
+        "change": "The assistant wants to make changes in “{app}”.",
+        "delete": "The assistant wants to delete data in “{app}”.",
+        "other": "The assistant wants to do something in “{app}”."
+      },
+      "field": {
+        "to": "To",
+        "cc": "Cc",
+        "bcc": "Bcc",
+        "where": "Where",
+        "subject": "Subject",
+        "when": "When",
+        "attachments": "Attachments"
+      },
+      "showAll": "Show all",
+      "showLess": "Show less",
+      "send": "Send",
+      "dontSend": "Don't send",
+      "edit": "Change",
+      "sending": "Sending…",
+      "sent": "Sent",
+      "notSent": "Not sent",
+      "redrafted": "Not sent — you asked for changes"
     },
     "manage": {
       "settingTitle": "Setting updated",
@@ -875,6 +906,10 @@
     },
     "projectEmpty": "This project's branches will appear here.",
     "showMore": "Show more",
+    "markAllRead": "Mark all as reviewed",
+    "markedAllRead": "{count, plural, one {Marked # branch as reviewed} other {Marked # branches as reviewed}}",
+    "markUndo": "Undo",
+    "markFailed": "Couldn't mark them. Please try again.",
     "pinned": "Pinned",
     "search": "Search branches…",
     "all": "All branches",
@@ -915,7 +950,7 @@
       "export": "Download the conversation",
       "back": "Back to the conversation",
       "files": "Conversation files",
-      "state": { "work": "Working…", "ask": "Waiting for your answer", "approval": "Waiting for your approval", "waiting": "Waiting for you" }
+      "state": { "work": "Working…", "ask": "Waiting for your answer", "approval": "Waiting for your approval", "waiting": "Waiting for you", "askFor": "Question: {what}", "approvalFor": "Permission for {what}" }
     },
     "pins": {
       "go": "Pinned message: {snippet}",
@@ -1759,7 +1794,7 @@
       "chatHint": "Ask the assistant to set one up, e.g. “Every Monday at 9am, prepare the weekly summary.”",
       "loadError": "Couldn't load automations",
       "emptyTitle": "No automations yet",
-      "emptyHint": "An automation runs a saved instruction on a schedule or at a set time. Ask the assistant in a conversation to create one.",
+      "emptyHint": "Tasks the assistant runs by itself on a schedule appear here — just ask in a conversation, e.g. “every morning at 9, send me a summary of new files”.",
       "status": {
         "active": "Active",
         "paused": "Paused",
@@ -1832,9 +1867,7 @@
       "createTitle": "New automation",
       "createHint": "A scheduled task the assistant runs on its own.",
       "created": "Automation created",
-      "onWebhook": "Runs when something calls its web address",
       "openThread": "Open the ongoing branch",
-      "dailyLimitSkipped": "{skipped} skipped today — daily limit {max}",
       "notifyModeLabel": "Notify",
       "notifyMode": {
         "always": "Always",
@@ -1848,14 +1881,75 @@
       "runWhen": {
         "label": "Only run when…",
         "placeholder": "e.g. only when the event is a failed payment over 100 EUR",
-        "hint": "Optional. Before each run the assistant briefly checks this condition and skips the run when it does not hold. “Run now” ignores it.",
-        "rowLabel": "Only when: {condition}"
+        "hint": "Optional. Before each run the assistant briefly checks this condition and skips the run when it does not hold. “Run now” ignores it."
       },
       "skipped": "Skipped {when}: {reason}",
       "skipReason": {
         "daily_limit": "the daily run limit was reached",
         "busy": "the previous run was still working",
         "condition": "the condition was not met"
+      },
+      "when": {
+        "daily": "Every day around {time}",
+        "workdays": "Weekdays around {time}",
+        "every": {
+          "w0": "Every Sunday around {time}",
+          "w1": "Every Monday around {time}",
+          "w2": "Every Tuesday around {time}",
+          "w3": "Every Wednesday around {time}",
+          "w4": "Every Thursday around {time}",
+          "w5": "Every Friday around {time}",
+          "w6": "Every Saturday around {time}"
+        },
+        "weekly": "Every week ({days}) around {time}",
+        "monthly": "Every month on day {day}, around {time}",
+        "once": "Once, {date}, around {time}",
+        "webhook": "Whenever its web address is called",
+        "custom": "On a custom schedule"
+      },
+      "day": {
+        "today": "today",
+        "tomorrow": "tomorrow",
+        "yesterday": "yesterday",
+        "at": "{day} at {time}",
+        "around": "{day} around {time}"
+      },
+      "state": {
+        "paused": "Paused",
+        "failed": "Last attempt failed · {when}",
+        "skipped": "Skipped {when}: {reason}",
+        "next": "Next run {when}",
+        "first": "First run {when}",
+        "last": "Last ran {when}",
+        "never": "Not run yet"
+      },
+      "pause": "Pause",
+      "resume": "Resume",
+      "card": {
+        "title": "Schedule “{name}”",
+        "whenLabel": "When",
+        "firstLabel": "First run",
+        "whereLabel": "Results",
+        "fresh": "a new conversation each time",
+        "single": "one ongoing conversation",
+        "telegram": "{where}, also Telegram",
+        "quiet": "Writes only when there is something new",
+        "showInstruction": "Show the instruction",
+        "confirm": "Schedule",
+        "change": "Change",
+        "cancel": "Cancel",
+        "scheduling": "Scheduling · {when}",
+        "scheduled": "Scheduled · {when}",
+        "view": "View",
+        "cancelled": "Not scheduled",
+        "changing": "Not scheduled · tell me what to change",
+        "notDecided": "Not scheduled · the conversation moved on",
+        "failed": "Couldn't schedule it"
+      },
+      "run": {
+        "schedule": "on schedule",
+        "manual": "run by hand",
+        "webhook": "on a call"
       },
       "resultsTitle": "After a run",
       "threadModeLabel": "Where runs go",
@@ -1883,12 +1977,37 @@
     },
     "allowed": {
       "title": "Allowed without asking",
-      "description": "Things you told the assistant it may do without asking you first. Take one back and it will ask again.",
+      "description": "How the assistant works in your chats. Your admin sets the rules; you can only take back your own permissions, and it will ask again.",
       "since": "Allowed {date}",
       "revoke": "Take back",
       "revokeLabel": "Take back permission for {name}",
       "revoked": "It will ask you again next time.",
-      "revokeFailed": "Couldn't take that back. Try again."
+      "revokeFailed": "Couldn't take that back. Try again.",
+      "appTitle": "What the agent can do in “{app}”",
+      "verb": {
+        "read": "Read",
+        "draft": "Prepare drafts",
+        "send": "Send",
+        "change": "Create and change",
+        "delete": "Delete",
+        "other": "Other actions",
+        "all": "All actions"
+      },
+      "state": {
+        "allow": "Allowed",
+        "allowMine": "Allowed by you — no asking",
+        "ask": "Asks every time",
+        "askSome": "Asks every time, except {count, plural, one {# action} other {# actions}} you allowed",
+        "deny": "Turned off by your admin",
+        "off": "Off"
+      },
+      "strayTitle": "Other things you allowed",
+      "builtinTitle": "Built-in abilities",
+      "builtin": {
+        "files": "Work with files in the workspace",
+        "branches": "Open branches for separate tasks",
+        "memory": "Remember things about you between chats"
+      }
     },
     "connectors": {
       "known": {
@@ -2475,6 +2594,7 @@
     "toggleTheme": "Toggle theme",
     "commandPalette": "Command palette",
     "searchChats": "Search branches and messages",
+    "editLast": "Edit your last message",
     "noSearchHits": "No branches or messages match your search."
   },
   "auth": {

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type ComponentPropsWithoutRef, type MouseEvent } from "react";
+import Link from "next/link";
 import { ChatImage } from "./chat-image";
 import { useTranslations } from "next-intl";
 import { visit, SKIP } from "unist-util-visit";
@@ -230,6 +231,9 @@ export function makeWorkspaceComponents(chatId?: string, sources?: NumberedSourc
           return <CitationChip n={source.n} source={source} />;
         }
       }
+      // The person's own memory page (the prompt asks for it when they ask what is
+      // remembered): a page of this app, opened in place, no "leaving" check.
+      if (href === "/settings/memory") return <Link href={href} className={rest.className}>{children}</Link>;
       return <ReplyLink href={href} {...rest}>{children}</ReplyLink>;
     },
   };

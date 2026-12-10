@@ -1,46 +1,85 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Group, Section, SettingRow } from "@/components/ui/group";
+import type { Abilities, AbilityRow } from "@/lib/governance/describe";
 
-/** What the person told the assistant it may do without asking ("Don't ask me again"
- *  on an approval card), each with a way to take it back. Hidden while empty. */
+/** "What the agent can do": for each connected app, a few plain verbs and whether
+ *  each runs, asks every time, or is off — a VIEW of the governance decision a run
+ *  makes (GET /api/me/abilities), never a second copy of it. The only thing a person
+ *  can change here is to take back their own "don't ask again": it can make the
+ *  agent ask more, never less, and an admin rule is never in reach. */
 export function AllowedTools() {
   const t = useTranslations("settings.allowed");
-  const locale = useLocale();
-  const [rows, setRows] = useState<{ id: string; key: string; createdAt: string | null }[]>([]);
+  const [data, setData] = useState<Abilities | null>(null);
+  const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
-    fetch("/api/me/allowed").then((r) => (r.ok ? r.json() : null)).then((d) => d && setRows(d.allowed ?? [])).catch(() => {});
+    fetch("/api/me/abilities").then((r) => (r.ok ? r.json() : null)).then((d) => d && setData(d)).catch(() => {});
   }, []);
   useEffect(load, [load]);
 
-  const revoke = async (id: string) => {
-    const r = await fetch(`/api/me/allowed?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
-    if (r?.ok) toast.success(t("revoked"));
+  const revoke = async (ids: string[]) => {
+    setBusy(true);
+    const ok = (await Promise.all(ids.map((id) =>
+      fetch(`/api/me/allowed?id=${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) => r.ok).catch(() => false),
+    ))).every(Boolean);
+    if (ok) toast.success(t("revoked"));
     else toast.error(t("revokeFailed"));
+    setBusy(false);
     load();
   };
 
-  if (rows.length === 0) return null;
+  if (!data) return null;
+  const state = (r: AbilityRow) =>
+    r.state === "deny" ? t("state.deny")
+    : r.state === "allow" ? (r.mine > 0 ? t("state.allowMine") : t("state.allow"))
+    : r.mine > 0 ? t("state.askSome", { count: r.mine }) : t("state.ask");
+  const on = (v: boolean) => (v ? t("state.allow") : t("state.off"));
+
   return (
-    <Section title={t("title")} description={t("description")}>
-      <Group>
-        {rows.map((r) => {
-          // "notes: search", the card's own wording for the same tool.
-          const name = r.key.replace(/^mcp__(.+?)__(.+)$/, "$1: $2");
-          return (
+    <>
+      {data.apps.map((app, i) => (
+        <Section key={app.name} title={t("appTitle", { app: app.name })} description={i === 0 ? t("description") : undefined}>
+          <Group>
+            {app.rows.map((r) => {
+              const verb = t(`verb.${r.verb}`);
+              return (
+                <SettingRow
+                  key={r.verb}
+                  title={verb}
+                  hint={state(r)}
+                  control={r.mine > 0 && (
+                    <Button variant="fill" size="dense" disabled={busy} aria-label={t("revokeLabel", { name: `${app.name}: ${verb}` })} onClick={() => revoke(r.ids)}>
+                      {t("revoke")}
+                    </Button>
+                  )}
+                />
+              );
+            })}
+          </Group>
+        </Section>
+      ))}
+      {data.stray.length > 0 && (
+        <Section title={t("strayTitle")}>
+          <Group>
             <SettingRow
-              key={r.id}
-              title={name}
-              hint={r.createdAt ? t("since", { date: new Date(r.createdAt).toLocaleDateString(locale, { dateStyle: "medium" }) }) : undefined}
-              control={<Button variant="fill" size="dense" aria-label={t("revokeLabel", { name })} onClick={() => revoke(r.id)}>{t("revoke")}</Button>}
+              title={t("verb.other")}
+              hint={t("state.allowMine")}
+              control={<Button variant="fill" size="dense" disabled={busy} aria-label={t("revokeLabel", { name: t("verb.other") })} onClick={() => revoke(data.stray)}>{t("revoke")}</Button>}
             />
-          );
-        })}
-      </Group>
-    </Section>
+          </Group>
+        </Section>
+      )}
+      <Section title={t("builtinTitle")}>
+        <Group>
+          <SettingRow title={t("builtin.files")} hint={on(data.builtins.files)} />
+          <SettingRow title={t("builtin.branches")} hint={on(data.builtins.branches)} />
+          <SettingRow title={t("builtin.memory")} hint={on(data.builtins.memory)} />
+        </Group>
+      </Section>
+    </>
   );
 }

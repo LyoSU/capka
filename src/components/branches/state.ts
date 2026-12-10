@@ -1,5 +1,7 @@
 import type { State } from "@/components/ui/status-pill";
 import { branchState, type BranchItem } from "@/hooks/use-branch-list";
+import { plainSnippet } from "@/lib/plain-snippet";
+import { withoutReplies } from "@/lib/chat/quick-replies";
 
 /** The groups a branch list shows, in display order. */
 export const BRANCH_GROUPS = ["needs_you", "failed", "working", "stopped", "done"] as const;
@@ -51,3 +53,12 @@ export const LIST_TONE: Record<ListGroup, (typeof GROUP_TONE)[BranchGroup]> = {
   // Opened already: nothing left to do with it, so neutral ink like stopped.
   seen: { state: "done", key: "seen", text: "text-muted-foreground", surface: "bg-fill" },
 };
+
+/** A finished branch's outcome, one plain line under its title: the start of its last
+ *  reply as drawn (no quick-replies line, no Markdown), or a failed one's stored reason
+ *  (the server sends that in `lastReply`). Nothing while it works or waits: the status
+ *  says that. */
+export function branchOutcome(chat: BranchItem): string {
+  if (!chat.lastReply || !["ready", "seen", "failed", "stopped"].includes(listGroup(chat))) return "";
+  return plainSnippet(withoutReplies(chat.lastReply));
+}

@@ -43,7 +43,12 @@ export const BASE_SCOPE = [
  * moment someone adds a row — and the failure is a palette entry rendering its
  * own key.
  */
+/** The chat's schedule card and a scheduled run's header speak in the automations
+ *  list's own words (automation-cards.tsx), so the transcript borrows exactly those. */
+const AUTOMATION_CHAT = ["settings.automations.card", "settings.automations.run", "settings.automations.when", "settings.automations.day", "settings.automations.weekdayShort"];
+
 export const DASHBOARD_SCOPE = [
+  ...AUTOMATION_CHAT,
   "chat",
   "branches",
   "conversation",
@@ -79,7 +84,7 @@ export const SETUP_SCOPE = ["setup", "chat.model"];
 /** A shared chat renders the real message components, for a signed-out reader.
  *  "conversation" only because the import graph reaches `forkChat` (a fork of a main);
  *  "branches" for a started branch's card and a branch's brief. */
-export const SHARE_SCOPE = ["chat", "steps", "conversation", "branches"];
+export const SHARE_SCOPE = ["chat", "steps", "conversation", "branches", ...AUTOMATION_CHAT];
 
 /** The harnesses under /dev mount chat components directly. */
 export const DEV_SCOPE = ["chat"];

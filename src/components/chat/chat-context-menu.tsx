@@ -132,8 +132,10 @@ export function ChatContextMenu({
       });
       if (!res.ok) throw new Error(await failureCode(res));
       onUpdate();
+      return true;
     } catch (e) {
       failed(e, t("menu.updateFailed"));
+      return false;
     }
   }
 
@@ -289,7 +291,12 @@ export function ChatContextMenu({
       group: "list",
       icon: <Archive />,
       label: chat.archived ? t("menu.unarchive") : t("menu.archive"),
-      onSelect: () => patchChat({ archived: !chat.archived }),
+      // Archiving is only a flag, so it is done at once with the way back in the toast.
+      onSelect: async () => {
+        if ((await patchChat({ archived: !chat.archived })) && !chat.archived) {
+          toast.success(t("menu.archivedToast"), { action: { label: t("menu.archiveUndo"), onClick: () => void patchChat({ archived: false }) } });
+        }
+      },
     },
     {
       key: "export",

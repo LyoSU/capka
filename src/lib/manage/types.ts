@@ -156,7 +156,7 @@ export interface Collection {
    *  coarse `requiredRole` check when omitted. */
   canAdd?(ctx: ManageContext): Promise<boolean>;
   list(ctx: ManageContext): Promise<CollectionItem[]>;
-  add?(ctx: ManageContext, args: Record<string, unknown>): Promise<{ itemTitle: string; action?: RequiredAction }>;
+  add?(ctx: ManageContext, args: Record<string, unknown>): Promise<{ itemTitle: string; itemId?: string; action?: RequiredAction }>;
   /** Cheap pre-flight run BEFORE a confirm card is shown: throws a friendly Error
    *  if this payload could never be added (caller not authorized, or invalid
    *  content), so the dispatcher refuses up front instead of previewing a change
@@ -224,7 +224,7 @@ export type ManageResult =
       status: "ok";
       render: "resource";
       summary: string;
-      data: { op: "added" | "removed" | "enabled" | "disabled" | "editing"; collectionId: string; title: string; itemTitle: string; action?: RequiredAction; settingsPath?: string; path?: string };
+      data: { op: "added" | "removed" | "enabled" | "disabled" | "editing"; collectionId: string; title: string; itemTitle: string; itemId?: string; action?: RequiredAction; settingsPath?: string; path?: string };
     }
   | {
       status: "ok";

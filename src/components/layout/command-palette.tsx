@@ -24,6 +24,7 @@ import {
   Lock,
   ScrollText,
   Download,
+  Pencil,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -425,6 +426,12 @@ export function CommandPalette() {
             <Search />
             {t("searchChats")}
             <CommandShortcut>{key("F", true)}</CommandShortcut>
+          </CommandItem>
+          {/* chat-input.tsx: Up in an empty composer. */}
+          <CommandItem disabled>
+            <Pencil />
+            {t("editLast")}
+            <CommandShortcut>↑</CommandShortcut>
           </CommandItem>
         </CommandGroup>
       </CommandList>

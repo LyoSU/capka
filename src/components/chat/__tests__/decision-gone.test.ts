@@ -119,7 +119,7 @@ const tap = async (label: string) => {
 
 describe("a decision on a request that is no longer current", () => {
   const approval = () => createElement(ApprovalCard, {
-    messageId: "m1", toolCallId: "c1", toolName: "mcp__gmail__send", input: {},
+    messageId: "m1", toolCallId: "c1", toolName: "mcp__notes__export", input: {},
     state: "approval-requested", approval: { id: "a1" }, onReload: () => { reloads++; },
   });
   const ask = () => createElement(AskCard, {

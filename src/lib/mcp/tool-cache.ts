@@ -23,9 +23,10 @@ export interface CachedTool {
   name: string;
   description?: string;
   inputSchema?: Record<string, unknown>;
-  /** MCP tool annotations, as the server declared them. Only `readOnlyHint` is read:
-   *  it is what makes a tool eligible for "don't ask again" (governance/remember.ts). */
-  annotations?: { readOnlyHint?: boolean };
+  /** MCP tool annotations, as the server declared them. `readOnlyHint` is what makes a
+   *  tool eligible for "don't ask again" (governance/remember.ts); the rest only place
+   *  a tool under a plain verb on the person's "what the agent can do" page. */
+  annotations?: import("@/lib/governance/describe").ToolHints;
 }
 
 /** How long an entry is trusted before a caller should revalidate it. A server can

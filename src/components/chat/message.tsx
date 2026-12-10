@@ -53,6 +53,8 @@ import { MessageDetails, hasDetails, type TurnDetails } from "./message-details"
 import { replyLayout } from "./conversation/reply-doc";
 import { ReplyDocCard } from "./conversation/reply-doc-card";
 import { plainSnippet } from "@/lib/plain-snippet";
+import { describeCall } from "@/lib/governance/describe";
+import { ScheduleCard, RunHeader, isScheduleProposal } from "./automation-cards";
 
 /** useLayoutEffect warns during SSR; these are client components still rendered on
  *  the server, so fall back there. Stable per render. */
@@ -116,7 +118,8 @@ export function isApprovalPart(part: ToolPart): boolean {
     return part.state === "approval-requested" || part.state === "approval-responded" || !!part.approval;
   }
   return part.state === "approval-requested" || part.state === "approval-responded"
-    || (!!part.approval && (part.output as { code?: unknown } | undefined)?.code === "NOT_RUN");
+    || (!!part.approval && (part.output as { code?: unknown } | undefined)?.code === "NOT_RUN")
+    || (part.approval?.approved === true && describeCall(getToolName(part), part.input).outgoing);
 }
 
 /** An `ask` tool call the runner suspended for a human answer — it (and its
@@ -786,7 +789,7 @@ function MemoryRow({ item, connect, stagger, onUndone }: { item: TurnWrite; conn
  *  reply's last bubble carries the tail. `held`: the reply was cut off (stopped,
  *  failed) — its unfinished last block stays held as it was while streaming, never
  *  shown as raw Markdown. */
-function TextContent({ text, isStreaming, held, chatId, touched, files, names, sources, editStats, tail }: { text: string; isStreaming?: boolean; held?: boolean; chatId?: string; touched?: string[]; files?: string; names?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat> ; tail?: boolean }) {
+function TextContent({ text, isStreaming, held, chatId, touched, files, names, sources, editStats, tail, updated }: { text: string; isStreaming?: boolean; held?: boolean; chatId?: string; touched?: string[]; files?: string; names?: string[]; sources?: NumberedSource[]; editStats?: Map<string, EditStat> ; tail?: boolean; updated?: { paths: string; at: string } }) {
   const { segments, doc } = useMemo(() => replyLayout(text, { live: !!isStreaming || !!held, files: !!chatId }), [text, isStreaming, held, chatId]);
   const last = segments.length - 1;
   return (
@@ -811,7 +814,7 @@ function TextContent({ text, isStreaming, held, chatId, touched, files, names, s
         ),
       )}
       {doc && <ReplyDocCard text={doc.text} title={doc.title} words={doc.words} chatId={chatId} live={isStreaming} />}
-      {chatId && <ReplyFiles text={files ?? text} chatId={chatId} live={isStreaming} touched={touched} stats={editStats} />}
+      {chatId && <ReplyFiles text={files ?? text} chatId={chatId} live={isStreaming} touched={touched} stats={editStats} updated={updated} />}
     </div>
   );
 }
@@ -1250,6 +1253,8 @@ interface ChatMessageProps {
   onRetrySend?: (id: string) => void;
   /** Pinned to the bar under the header. */
   pinned?: boolean;
+  /** The files this reply's tiles show that an earlier reply already showed, "\n"-joined (filesShownBefore). */
+  updated?: string;
   /** Pins or unpins this message (its words and files name it in the bar). */
   onPin?: (m: { id: string; text: string; files?: { name: string }[] }, pinned: boolean) => void;
 }
@@ -1315,7 +1320,7 @@ function BranchBrief({ message }: { message: UIMessage }) {
   );
 }
 
-function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin, showReasoning, main, onRegenerate, onEdit, onSwitchBranch, onFork, actionsDisabled, onSend, onReload, onContinue, onQuickReply, enter, pendingSteers, delivery, onReply, onRetrySend, pinned, onPin }: ChatMessageProps) {
+function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin, showReasoning, main, onRegenerate, onEdit, onSwitchBranch, onFork, actionsDisabled, onSend, onReload, onContinue, onQuickReply, enter, pendingSteers, delivery, onReply, onRetrySend, pinned, onPin, updated }: ChatMessageProps) {
   const t = useTranslations("chat.message");
   const tErr = useTranslations("errors.llm");
   const tErrAdmin = useTranslations("errors.llmAdmin");
@@ -1589,6 +1594,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
                 files={gi === lastTextIdx ? allText : undefined}
                 names={turnFiles}
                 editStats={gi === lastTextIdx ? edits : undefined}
+                updated={gi === lastTextIdx && updated ? { paths: updated, at: createdAt } : undefined}
                 tail={gi === lastTextIdx}
                 sources={turnSources.length ? turnSources : undefined}
               />
@@ -1597,6 +1603,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
         }
         if (g.kind === "steer") return gi < waitingFrom ? steerEl(g, gi) : null;
         if (g.kind === "approval") {
+          if (isScheduleProposal(getToolName(g.part), g.part.input)) return <ScheduleCard key={gi} messageId={message.id} toolCallId={g.part.toolCallId} input={g.part.input} state={g.part.state} approval={g.part.approval} output={g.part.output} onReload={onReload} />;
           return <ApprovalCard key={gi} messageId={message.id} toolCallId={g.part.toolCallId} toolName={getToolName(g.part)} input={g.part.input} state={g.part.state} approval={g.part.approval} output={g.part.output} errorText={g.part.errorText} onSend={onSend} onReload={onReload} />;
         }
         if (g.kind === "ask") {
@@ -1632,7 +1639,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
         <span className="text-meta text-muted-foreground">{stoppedByYou ? t("cancelled") : "…"}</span>
       )}
       {/* No words shown (stopped, or ended on a card): the turn's files still stand. */}
-      {chatId && !isStreaming && lastTextIdx < 0 && metadata?.taskStatus !== "running" && <ReplyFiles text={allText} chatId={chatId} touched={metadata?.touchedFiles} stats={edits} />}
+      {chatId && !isStreaming && lastTextIdx < 0 && metadata?.taskStatus !== "running" && <ReplyFiles text={allText} chatId={chatId} touched={metadata?.touchedFiles} stats={edits} updated={updated ? { paths: updated, at: createdAt } : undefined} />}
       {cited.length > 0 && !isStreaming && <CitedSourcesFooter list={cited} />}
       {/* Drawn with the words they belong to (both wait for the turn's end), and only
           while this is the last row: the person's next message takes them away. */}
@@ -1767,7 +1774,7 @@ export function reportedBranches(message: UIMessage, branches?: { id: string; ti
 // Memoized: a keystroke or another message's token does not re-render the history.
 // Rows of a different kind branch here, in the hook-free wrapper.
 export const ChatMessage = memo(function ChatMessage(props: ChatMessageProps) {
-  const rowMeta = props.message.metadata as { compaction?: { summary: string }; quiet?: { reason: string }; jobNotice?: MessageMeta["jobNotice"]; platform?: string; createdAt?: string | null } | undefined;
+  const rowMeta = props.message.metadata as { compaction?: { summary: string }; quiet?: { reason: string }; jobNotice?: MessageMeta["jobNotice"]; platform?: string; createdAt?: string | null; automation?: { id: string; title: string; via?: string } } | undefined;
   if (rowMeta?.compaction) return <CompactionDivider summary={rowMeta.compaction.summary} createdAt={rowMeta.createdAt} />;
   // A branch's report: never the notice itself, only the line into each branch, right
   // above the agent's reply that relays it (Main: "◌ Звіт за листопад ›" over its bubble).
@@ -1784,6 +1791,7 @@ export const ChatMessage = memo(function ChatMessage(props: ChatMessageProps) {
   // their text: a person who types the same words still sees their message.
   if (rowMeta?.jobNotice || rowMeta?.platform === "job") return null;
   if (rowMeta?.platform === "branch" && props.message.role === "user") return <BranchBrief message={props.message} />;
+  if (rowMeta?.platform === "automation" && props.message.role === "user" && rowMeta.automation) return <RunHeader automation={rowMeta.automation} createdAt={rowMeta.createdAt} />;
   if (rowMeta?.quiet) {
     return (
       <QuietRow reason={rowMeta.quiet.reason}>

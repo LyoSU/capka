@@ -98,6 +98,31 @@ const SKIP_REASON: Record<AutomationSkip["reason"], string> = {
   condition: "the run condition was not met",
 };
 
+/** Why the platform would refuse this automation, or null. ONE place for the rules
+ *  of HAVING one — the platform switch, the minimum interval, the per-person cap — so
+ *  the editor, the chat card's preview and the apply re-check cannot drift apart.
+ *  `fallback` is English for the model; `key` is the person's localized line. */
+async function addBlocker(ctx: ManageContext, args: Record<string, unknown>): Promise<{ key: string; fallback: string; values?: Record<string, number> } | null> {
+  if (((await getSetting("automations_enabled")) ?? "true") !== "true") {
+    return { key: "automation.platformOff", fallback: "Automations are disabled on this platform." };
+  }
+  const min = Number((await getSetting("automations_min_interval_minutes")) ?? "60");
+  try {
+    assertMinInterval(parseTriggerArgs(args), min);
+  } catch (e) {
+    // parseTriggerArgs' own errors (a bad cron, a past once_at) are for the model to fix.
+    if (!(e instanceof Error) || !e.message.startsWith("This schedule runs more often")) throw e;
+    return { key: "automation.tooFrequent", fallback: e.message, values: { min } };
+  }
+  const cap = Number((await getSetting("automations_per_user")) ?? "10");
+  const mine = await db.select({ id: automations.id }).from(automations)
+    .where(and(eq(automations.userId, ctx.userId), eq(automations.enabled, true)));
+  if (mine.length >= cap) {
+    return { key: "automation.capReached", fallback: `Active automations limit reached (${cap}). Disable or remove one first.`, values: { cap } };
+  }
+  return null;
+}
+
 async function mustOwn(ctx: ManageContext, itemId: string) {
   const [row] = await db.select().from(automations)
     .where(and(eq(automations.id, itemId), eq(automations.userId, ctx.userId)));
@@ -159,20 +184,16 @@ export const automationCollection: Collection = {
   }),
   canAdd: async () => ((await getSetting("automations_enabled")) ?? "true") === "true",
   validateAdd: async (ctx, args) => {
-    if (((await getSetting("automations_enabled")) ?? "true") !== "true") {
-      throw new Error("Automations are disabled on this platform.");
-    }
-    const trigger = parseTriggerArgs(args);
-    assertMinInterval(trigger, Number((await getSetting("automations_min_interval_minutes")) ?? "60"));
-    const cap = Number((await getSetting("automations_per_user")) ?? "10");
-    const mine = await db.select({ id: automations.id }).from(automations)
-      .where(and(eq(automations.userId, ctx.userId), eq(automations.enabled, true)));
-    if (mine.length >= cap) throw new Error(`Active automations limit reached (${cap}). Disable or remove one first.`);
+    const b = await addBlocker(ctx, args);
+    if (b) throw new Error(b.fallback);
   },
   previewAdd: async (ctx, args) => {
     const trigger = parseTriggerArgs(args);
     const t = manageT(ctx.locale);
     const { nextDates, perMonth } = humanizeSchedule(trigger, ctx.locale);
+    // A proposal the platform would refuse says so on the card, BEFORE the press —
+    // the same rules apply re-checks, worded for the person.
+    const blocker = await addBlocker(ctx, args);
     // The condition is part of what the person is approving — an automation that
     // will refuse most of its own firings is a different thing to agree to than
     // one that runs every time, so it goes in the preview, not only in the row.
@@ -182,6 +203,7 @@ export const automationCollection: Collection = {
     return {
       title: loc(t, "automation.addTitle", "Add automation"),
       after: String(args.title),
+      impact: blocker ? loc(t, blocker.key, blocker.fallback, blocker.values) : undefined,
       details: [trigger.kind === "webhook"
         ? loc(t, "automation.previewWebhook",
             "Runs whenever something calls its private web address, which is shown in Settings → Automations. Each call spends tokens like a normal turn.")
@@ -203,8 +225,9 @@ export const automationCollection: Collection = {
   },
   add: async (ctx, args) => {
     const trigger = parseTriggerArgs(args);
+    const id = nanoid();
     await db.insert(automations).values({
-      id: nanoid(),
+      id,
       userId: ctx.userId,
       projectId: ctx.projectId,
       title: String(args.title),
@@ -228,7 +251,8 @@ export const automationCollection: Collection = {
       deliverTelegram: args.telegram !== false,
       nextRunAt: nextOccurrenceAfter(trigger, new Date()),
     });
-    return { itemTitle: String(args.title) };
+    // The id lets the chat card settle into a link to THIS automation.
+    return { itemTitle: String(args.title), itemId: id };
   },
   list: async (ctx) => {
     const t = manageT(ctx.locale);

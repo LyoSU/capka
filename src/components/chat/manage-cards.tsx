@@ -11,6 +11,7 @@ import { FOLDER_MAX_FILES, FOLDER_MAX_TOTAL_MB } from "@/lib/folder-bridge/filte
 import { formatSize } from "@/lib/constants";
 import type { StepTranslator } from "@/lib/chat/steps";
 import { INTERRUPTED_TOOL_RESULT, UNDECIDED_APPROVAL_REASON } from "@/lib/chat/tool-results";
+import { describeCall, hasReadable, toolVerb, REDRAFT_APPROVAL_REASON, type ReadableCall } from "@/lib/governance/describe";
 
 type RequiredAction = { kind: string; url?: string; label: string; description?: string };
 
@@ -442,6 +443,53 @@ function gatedToolLabel(toolName: string, input: unknown): string {
   return toolName;
 }
 
+/** The content a call carries, laid out the way a person reads a message: who it
+ *  goes to, the subject, the text itself, when, and attachments by name. Everything
+ *  else the call would send stays under "Details" (GatedArgsFold over `rest`). */
+function CallContent({ c }: { c: ReadableCall }) {
+  const ta = useTranslations("chat.approval");
+  const [all, setAll] = useState(false);
+  // Long text folds behind "Show all" — never cut off silently.
+  const long = !!c.body && (c.body.length > 420 || c.body.split("\n").length > 7);
+  const rows: [string, string][] = [];
+  if (c.to.length) rows.push([ta("field.to"), c.to.join(", ")]);
+  if (c.cc.length) rows.push([ta("field.cc"), c.cc.join(", ")]);
+  if (c.bcc.length) rows.push([ta("field.bcc"), c.bcc.join(", ")]);
+  if (c.where) rows.push([ta("field.where"), c.where]);
+  if (c.subject) rows.push([ta("field.subject"), c.subject]);
+  if (c.start || c.end) rows.push([ta("field.when"), [c.start, c.end].filter(Boolean).join(" – ")]);
+  return (
+    <div className="flex flex-col gap-2 rounded-inner bg-fill p-3 text-meta">
+      {rows.length > 0 && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          {rows.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="min-w-0 break-words text-foreground">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {c.body && (
+        <div>
+          <div className={`whitespace-pre-wrap break-words text-foreground ${long && !all ? "line-clamp-6" : ""}`}>{c.body}</div>
+          {long && (
+            <button type="button" onClick={() => setAll((v) => !v)} className="flex min-h-11 items-center text-muted-foreground hover:text-foreground">
+              {all ? ta("showLess") : ta("showAll")}
+            </button>
+          )}
+        </div>
+      )}
+      {c.attachments.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-muted-foreground">{ta("field.attachments")}</span>
+          {c.attachments.map((a, i) => <span key={`${a}-${i}`} className="max-w-full break-all rounded-full bg-card px-3 py-1 text-caption text-foreground">{a}</span>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** How a card reads the reply to a decision it posted (`/api/manage/approve`,
  *  `/api/ask/answer`): whether it `landed` (the turn runs on — success feedback),
  *  whether the buttons come back (`retry`: nothing was kept), and which refusal or
@@ -483,6 +531,11 @@ export function ApprovalCard({
   // change to preview — the card asks about the CALL: what would run, with what
   // arguments. `manage` keeps its rich before→after preview below.
   const gated = toolName !== "manage";
+  // A connector call in a person's terms: what it would send, and to whom.
+  const mcp = /^mcp__(.+?)__(.+)$/.exec(toolName);
+  const call = useMemo(() => (toolName.startsWith("mcp__") ? describeCall(toolName, input) : null), [toolName, input]);
+  const readable = !!call && hasReadable(call);
+  const outgoing = !!call?.outgoing;
   const awaiting = state === "approval-requested";
   const [preview, setPreview] = useState<Preview | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -526,7 +579,7 @@ export function ApprovalCard({
     return () => { alive = false; };
   }, [awaiting, gated, input, messageId, toolCallId]);
 
-  const decide = async (approved: boolean) => {
+  const decide = async (approved: boolean, reason?: string) => {
     if (submitting) return;
     setSubmitting(true);
     setNote(null);
@@ -534,7 +587,7 @@ export function ApprovalCard({
     try {
       const r = await fetch("/api/manage/approve", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messageId, toolCallId, approved, ...(approved && canRemember && remember ? { remember: true } : {}) }),
+        body: JSON.stringify({ messageId, toolCallId, approved, ...(reason ? { reason } : {}), ...(approved && canRemember && remember ? { remember: true } : {}) }),
       });
       // Confirm the decision landed before any success feedback — never fire it
       // optimistically ahead of the response. The resume turn now runs; its
@@ -568,8 +621,40 @@ export function ApprovalCard({
 
   // The subject in bold: what would run (a gated call), or the setting a change
   // touches — from the preview while it waits, from the applied result after.
-  const subject = gated ? ta("title") : (preview?.title ?? oo?.data?.title ?? t("confirmTitle"));
+  const subject = gated ? (outgoing ? ta("titleSend") : ta("title")) : (preview?.title ?? oo?.data?.title ?? t("confirmTitle"));
   const settled = oo?.render === "setting" && oo.data ? { before: oo.data.before ?? "", after: oo.data.after ?? "" } : null;
+  // What would run, in plain words: a connector call by its verb and app, never the
+  // raw tool name (that stays under Details); a skill by its own name.
+  const promptLine = mcp ? ta(`act.${toolVerb(toolName)}`, { app: mcp[1] }) : ta("prompt", { tool: gatedToolLabel(toolName, input) });
+  const redrafted = approval?.approved === false && approval.reason === REDRAFT_APPROVAL_REASON;
+
+  // An outgoing call, once decided, settles to ONE quiet line — "Sent · to · subject",
+  // "Not sent" — that opens to show exactly what went (or would have gone). Built from
+  // the stored call alone, so a reload renders the very same line.
+  if (outgoing && call && !awaiting && !(approval?.approved === true && state !== "output-available" && state !== "output-error")) {
+    const sent = approval?.approved === true && state === "output-available" && !failed;
+    const head = sent ? ta("sent")
+      : failed ? (oo?.code === "NOT_RUN" ? ta(NOT_RUN_COPY[oo.reason ?? ""] ?? "notRun") : t("applyError"))
+      : redrafted ? ta("redrafted")
+      : approval?.reason === UNDECIDED_APPROVAL_REASON ? ta("notDecided") : ta("notSent");
+    const who = call.to.length > 1 ? `${call.to[0]} +${call.to.length - 1}` : call.to[0] ?? call.where;
+    const line = [head, who, call.subject].filter(Boolean).join(" · ");
+    const Icon = sent ? Check : failed ? AlertTriangle : Undo2;
+    return (
+      <Card data-edge="" className="my-2 w-md max-w-full px-4 py-1">
+        <details className="group text-meta">
+          <summary className={`flex min-h-11 cursor-pointer list-none items-center gap-1.5 ${sent ? "text-state-done" : failed ? "text-state-err" : "text-muted-foreground"}`}>
+            <Icon className="size-4 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1 break-words">{line}</span>
+          </summary>
+          <div className="flex flex-col gap-2 pb-3">
+            {readable && <CallContent c={call} />}
+            <GatedArgsFold input={readable ? call.rest : input} label={ta("showArgs")} />
+          </div>
+        </details>
+      </Card>
+    );
+  }
 
   return (
     <CardShell>
@@ -577,16 +662,22 @@ export function ApprovalCard({
       {/* A gated tool keeps its "what would run" line in every state, so the outcome
           names its subject (its approved+executed state never reaches this card —
           the part returns to the activity rail, see isApprovalPart — unless it never ran). */}
-      {gated && <div className="text-meta text-muted-foreground">{ta("prompt", { tool: gatedToolLabel(toolName, input) })}</div>}
+      {gated && <div className="text-meta text-muted-foreground">{promptLine}</div>}
+      {awaiting && readable && <CallContent c={call!} />}
       {/* The skill's only argument IS the label, so a details fold would repeat it. */}
-      {awaiting && gated && toolName !== "skill" && <GatedArgsFold input={input} label={ta("showArgs")} />}
+      {awaiting && gated && toolName !== "skill" && <GatedArgsFold input={readable ? call!.rest : input} label={ta("showArgs")} />}
       {awaiting && !gated && (preview ? <PreviewBody p={preview} t={t} /> : <Working text={t("checking")} />)}
       {awaiting && (
         <div>
           {canRemember && <RememberToggle checked={remember} onChange={setRemember} label={ta("remember")} disabled={submitting} />}
-          <div className="grid grid-cols-[1fr_2fr] gap-2">
-            <Button variant="fill" onClick={() => decide(false)} disabled={submitting}>{gated ? ta("decline") : t("cancel")}</Button>
-            <Button onClick={() => decide(true)} disabled={submitting}>{gated ? ta("allow") : t("apply")}</Button>
+          {/* "Change" declines and asks the agent to redraft: nothing is sent, and the
+              person says what to change in their own reply. Editing the arguments in
+              place is deliberately not offered (see REDRAFT_APPROVAL_REASON). */}
+          <div className={`grid gap-2 ${outgoing ? "grid-cols-2 sm:grid-cols-[1fr_1fr_1.4fr]" : "grid-cols-[1fr_2fr]"}`}>
+            <Button variant="fill" onClick={() => decide(false)} disabled={submitting}>{outgoing ? ta("dontSend") : gated ? ta("decline") : t("cancel")}</Button>
+            {outgoing && <Button variant="fill" onClick={() => decide(false, REDRAFT_APPROVAL_REASON)} disabled={submitting}>{ta("edit")}</Button>}
+            {/* On a phone the three do not fit one row: Send takes its own, full width. */}
+            <Button className={outgoing ? "col-span-2 sm:col-span-1" : undefined} onClick={() => decide(true)} disabled={submitting}>{outgoing ? ta("send") : gated ? ta("allow") : t("apply")}</Button>
           </div>
           {/* "gone" is not a failure, just a request that has passed: a quiet line.
               The status region is mounted empty and filled later: one inserted
@@ -600,7 +691,7 @@ export function ApprovalCard({
           card settles into a quiet confirmation. Approved-but-still-running shows a
           spinner; a denied call reads "declined"; an applied change shows itself. */}
       {!awaiting && approval?.approved === true && state !== "output-available" && state !== "output-error" && (
-        <Working text={gated ? ta("running") : t("applying")} />
+        <Working text={outgoing ? ta("sending") : gated ? ta("running") : t("applying")} />
       )}
       {/* A card the chat moved past was never decided, so it must not read as declined. */}
       {!awaiting && approval?.approved === false && <Outcome kind="cancelled" text={approval.reason === UNDECIDED_APPROVAL_REASON ? ta("notDecided") : gated ? ta("declined") : t("declined")} />}

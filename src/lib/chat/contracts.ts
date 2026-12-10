@@ -328,6 +328,8 @@ export type MessageMeta = {
   // (start_branch); the branch's card in the transcript is the surface for it.
   // `branches`: the branch chats among them, which the transcript links above the report.
   jobNotice?: { outcome: "done" | "lost" | "unwatched" | "branch"; count: number; branches?: { id: string; title: string; state?: "done" | "failed" }[] };
+  /** On a `platform: "automation"` user row: the automation that fired it (runs.ts). */
+  automation?: { id: string; title: string; via: "schedule" | "manual" | "webhook" };
   // This COMPLETED turn ended on a wrap-up step: it ran out of steps, time or tool
   // output, had its tools withdrawn, and was told to say what is done and what is
   // left (see wrapUpReason). The reply stands, but the work may not be finished, so

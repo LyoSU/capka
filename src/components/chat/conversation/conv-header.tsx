@@ -15,7 +15,7 @@ import { ChatMenuButton } from "@/components/chat/chat-menu-button";
 import { BranchesToggle } from "@/components/branches/branch-list";
 import { FilesButton } from "@/components/chat/files-button";
 import type { useFolderSync } from "@/components/chat/use-folder-sync";
-import type { ConvState } from "@/lib/chat/conv-state";
+import type { ConvNeed, ConvState } from "@/lib/chat/conv-state";
 import { cn } from "@/lib/utils";
 
 /**
@@ -27,13 +27,16 @@ import { cn } from "@/lib/utils";
  * pill does not repeat the "Conversation" its tab already says: it carries the state
  * when there is one ("Працює…", "Чекає на вас"), else only its mark.
  */
-export function PhoneBar({ projectId, projectName, view, convState }: {
+export function PhoneBar({ projectId, projectName, view, convState, need }: {
   projectId?: string;
   projectName?: string;
   view: "conv" | "branches";
   convState?: ConvState;
+  /** What a waiting card asks for, in its own words (convNeed). */
+  need?: ConvNeed | null;
 }) {
   const t = useTranslations("conversation.header");
+  const ta = useTranslations("chat.approval");
   const tNav = useTranslations("nav");
   const tStatus = useTranslations("branches.status");
   const router = useRouter();
@@ -49,7 +52,11 @@ export function PhoneBar({ projectId, projectName, view, convState }: {
           The tabs tighten below 380px so a nine-letter name stays whole at 360px, "Home" at 320px. */}
       <Button variant="glass" className="min-w-16 shrink gap-1.5 pr-3 pl-2.5 max-[340px]:gap-1 max-[340px]:pr-2.5" aria-label={t("switchChannel")} onClick={() => setOpenMobile(true)}>
         {projectId ? <ChannelMark projectId={projectId} className="size-3.5 shrink-0 rounded-mark" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full bg-foreground" />}
-        {projectId ? <span className="truncate">{projectName}</span> : convState && <span className="truncate text-muted-foreground">{t(`state.${convState === "work" ? "work" : "waiting"}`)}</span>}
+        {projectId ? <span className="truncate">{projectName}</span> : convState && (
+          <span className="truncate text-muted-foreground" title={need ? stateText(t, ta, convState, need) : undefined}>
+            {need ? stateText(t, ta, convState, need) : t(`state.${convState === "work" ? "work" : "waiting"}`)}
+          </span>
+        )}
         <ChevronDown className="size-3.5 shrink-0 text-muted-glass" />
       </Button>
       <Segmented
@@ -71,6 +78,16 @@ export function PhoneBar({ projectId, projectName, view, convState }: {
   );
 }
 
+/** The state said in words: "Working…", or what a waiting card asks for when it
+ *  names it ("Question: Which format?", the approval card's "wants to send this
+ *  through «Mail»"), else that it waits. */
+function stateText(t: ReturnType<typeof useTranslations<"conversation.header">>, ta: ReturnType<typeof useTranslations<"chat.approval">>, state: NonNullable<ConvState>, need?: ConvNeed | null) {
+  if (!need || state === "work") return t(`state.${state}`);
+  if ("ask" in need) return t("state.askFor", { what: need.ask });
+  if ("verb" in need) return ta(`act.${need.verb}`, { app: need.app });
+  return t("state.approvalFor", { what: need.skill });
+}
+
 /**
  * The glass bar over a conversation (Chat, Project, Phone mockups). A branch reads
  * "‹ Name ▾ ● state": back to its conversation, the name (its menu), the state. A
@@ -78,7 +95,7 @@ export function PhoneBar({ projectId, projectName, view, convState }: {
  * personal main has no name to show on a wide screen, only its files. On a phone a
  * main swaps the bar for `PhoneBar`.
  */
-export function ConvHeader({ chatId, title, projectId, projectName, main, branch, state, convState, onStop, folderSync }: {
+export function ConvHeader({ chatId, title, projectId, projectName, main, branch, state, convState, need, onStop, folderSync }: {
   chatId: string;
   title?: string | null;
   projectId?: string;
@@ -90,6 +107,8 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
   state?: State | null;
   /** A main's state, said quietly after its name; nothing when idle. */
   convState?: ConvState;
+  /** What a waiting card asks for, in its own words (convNeed). */
+  need?: ConvNeed | null;
   /** Stops a working branch's turn (Chat mockup: "Зупинити" beside its state). */
   onStop?: () => void;
   folderSync: ReturnType<typeof useFolderSync>;
@@ -98,6 +117,7 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
   const tStatus = useTranslations("branches.status");
   const tInput = useTranslations("chat.input");
   const tMsg = useTranslations("chat.message");
+  const ta = useTranslations("chat.approval");
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
   const files = <FilesButton chatId={chatId} projectId={projectId} folderSync={folderSync} />;
@@ -109,14 +129,17 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
   );
 
   // Quiet, after the name: what the person would otherwise have to scroll to find.
-  const stateLine = convState && (
-    <span className="ml-1 shrink-0 whitespace-nowrap text-meta font-normal text-muted-foreground">· {t(`state.${convState}`)}</span>
+  // A card's question can be long: one line, cut, whole in the tooltip — and capped,
+  // so the bar never grows past its row.
+  const said = convState && stateText(t, ta, convState, need);
+  const stateLine = said && (
+    <span title={need ? said : undefined} className="ml-1 min-w-0 max-w-80 shrink-[4] truncate whitespace-nowrap text-meta font-normal text-muted-foreground">· {said}</span>
   );
 
   if (main) {
     return (
       <>
-        <PhoneBar projectId={projectId} projectName={projectName} view="conv" convState={convState} />
+        <PhoneBar projectId={projectId} projectName={projectName} view="conv" convState={convState} need={need} />
         {projectId ? (
           <div className={`${bar} w-full pl-3.5 max-md:hidden group-data-[nav=collapsed]/sidebar-wrapper:ml-10`}>
             <ChannelMark projectId={projectId} size="md" />
@@ -144,7 +167,7 @@ export function ConvHeader({ chatId, title, projectId, projectName, main, branch
             {/* Its name at the left, with the state when there is one; one line at
                 every state, so the bar (and the pinned bar under it) keeps its height. */}
             <h1 className={cn(bar, "px-4 text-read font-semibold max-md:hidden group-data-[nav=collapsed]/sidebar-wrapper:ml-10")}>
-              <span className="truncate">{t("home")}</span>
+              <span className="shrink-0">{t("home")}</span>
               {stateLine}
             </h1>
             {/* Files and the export, at the right. Hidden on a phone but still mounted:

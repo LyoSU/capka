@@ -38,7 +38,8 @@ import { chatTarget } from "@/lib/workspace-target";
 import { useConvSend } from "@/components/chat/conversation/use-conv-send";
 import { branchRuns, useFoldOldMessages, useMessageJump, useTurnEnd } from "@/components/chat/conversation/use-conv-effects";
 import { ConvHeader } from "@/components/chat/conversation/conv-header";
-import { convState } from "@/lib/chat/conv-state";
+import { convNeed, convState } from "@/lib/chat/conv-state";
+import { filesShownBefore } from "@/lib/chat/updated-files";
 import { PinnedBar, usePins } from "@/components/chat/conversation/pinned-bar";
 import { ConvDigest, useDigestRows, digestIndex } from "@/components/chat/conversation/conv-digest";
 
@@ -335,6 +336,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   const digestRows = useDigestRows();
   const digestAt = main && historyLoaded ? digestIndex(digestRows, messages) : -1;
   const folds = useMemo(() => (main ? branchRuns(messages, isLoading) : new Map<number, string[]>()), [main, messages, isLoading]);
+  const updatedFiles = useMemo(() => filesShownBefore(messages as never), [messages]);
 
   // An imported chat marks every row `import:<source>`: one pill at the very top.
   const importedFrom = (() => {
@@ -595,6 +597,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
                         // The latest row only, nothing of the person's on its way, and a composer that can send.
                         onQuickReply={isLast && !isLoading && !outbox.length && !modelGone ? sendAsUser : undefined}
                         enter={!drawnRef.current.has(message.id)}
+                        updated={updatedFiles.get(message.id)}
                         pinned={pins ? pins.some((p) => p.id === message.id) : !!(message.metadata as { pinned?: boolean } | undefined)?.pinned}
                         onPin={(message.metadata as { sending?: boolean } | undefined)?.sending ? undefined : togglePin}
                       />
@@ -641,6 +644,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               branch={parentChatId ? (projectId ? `/projects/${projectId}` : "/") : undefined}
               state={branchState}
               convState={main ? convState(lastMsg as never, isLoading) : null}
+              need={main ? convNeed(lastMsg as never) : null}
               onStop={() => { void stop(); }}
               folderSync={folderSync}
             />

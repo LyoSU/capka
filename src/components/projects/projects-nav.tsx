@@ -41,8 +41,10 @@ export function NavMark({ need, work, label }: { need?: boolean; work?: boolean;
 
 /** A channel row's name over where it stands. Always two lines, the second left
  *  empty when there is nothing to say: the row is the same height with a status or
- *  without one, so the list never shifts as a status comes and goes. The full line is
- *  the row's title on hover; a screen reader reads both lines as the link's name. */
+ *  without one, so the list never shifts as a status comes and goes. With no status
+ *  the name sits half the second line lower, centred, and glides up when one arrives
+ *  (a transform: the row and its neighbours never move). The full line is the row's
+ *  title on hover; a screen reader reads both lines as the link's name. */
 export function ChannelText({ name, status }: { name: string; status: ChannelStatus | null }) {
   const t = useTranslations("nav.channel");
   const line =
@@ -52,7 +54,7 @@ export function ChannelText({ name, status }: { name: string; status: ChannelSta
     : t(status.kind);
   return (
     <span className="min-w-0 flex-1" title={line || undefined}>
-      <span className="block truncate">{name}</span>
+      <span className={`block truncate transition-transform duration-200 ease-out motion-reduce:transition-none ${line ? "" : "translate-y-[9px]"}`}>{name}</span>
       <span className="block h-[18px] truncate text-caption font-normal text-muted-foreground group-data-active/menu-button:text-primary-foreground">
         {line}
       </span>

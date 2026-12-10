@@ -9,6 +9,9 @@ All notable changes to Capka are documented here. Format follows
 > **⚠ Breaking — stop the old platform container before starting this release (no rolling or side-by-side deploy): after migrations `0083`–`0085` an old container on the same database can rename or delete a main conversation.**
 
 ### Added
+- The conversation header names what a waiting card asks for (the ask card's question, or what an approval would do and in which app), cut to one line.
+- A file tile for a path an earlier reply already showed reads "Updated · HH:MM" ("updated" in a multi-file card), derived from the transcript.
+- System prompt: work-done replies end with one sentence on what was not done or touched; "what do you remember about me" lists memory by topic with a link to `/settings/memory`, which opens in place; quick replies may offer "Not now" / "Now" / "Later".
 - Each person and each project now gets one main conversation, created by migration `0083_main_conversation` at boot; existing chats become branches, except a Telegram-linked user's active private chat, which becomes their main and loses its pin (an archived, shared or project one stays a branch and Telegram moves to a new empty main). A main can't be renamed, shared, archived, moved or deleted (409 `main_conversation_locked`).
 - The agent in a main conversation can start a branch that works on its own and reports back into the main when it finishes (`start_branch`); migration `0084_branch_parent` adds `chats.parent_chat_id` at boot. `BRANCH_MAX_OPEN` (default 3) caps the branches one main may have working at once.
 - Memory keeps the person's standing instructions as rules, sent every turn (up to 25 per person and per project) and editable on the memory page; a correction in the person's own words replaces the old fact even after the conversation read a file. Migration `0085_vault_claim_rule` adds a `vault_claims.kind` CHECK at boot.
@@ -25,7 +28,11 @@ All notable changes to Capka are documented here. Format follows
 - Optional desktop notification and soft chime when a reply is ready, fails, or needs an answer or approval while Capka is in a background tab (Settings → Notifications; per browser, off by default).
 - A reply that ends with a simple question can offer two or three quick-reply buttons (the model writes a trailing `<replies>` line, never shown; Telegram gets the text only); the conversation header names the conversation and says when it is working or waiting on the person; a branch card shows the step a running branch is on.
 - The navigation shows a status line under each project and the main conversation (waiting for approval or an answer, working, failed, or the start of the last reply); `GET /api/chats?attention=true&mains=all` returns every main conversation with a `lastReply` excerpt.
+- The branches page shows each finished branch's outcome (start of its last reply, or a failed one's reason; `GET /api/chats` now returns `lastReply` on branch rows) and a "Mark all as reviewed" action with Undo (`POST /api/chats/read`); archiving a branch offers Undo; an unsent reply-to quote is kept with the draft, and drafts on a device are capped at the 30 most recent (200k characters).
 - The branches page and panel group branches by what they need from the person, with counts: waiting for an answer, ready to review (not opened yet), working, failed, stopped, seen.
+- Asking in a conversation for something on a schedule shows a card (what, when, where, first run) the person must confirm; it settles to a "Scheduled · View" line, and a scheduled run's chat opens with "<name> · on schedule · time" instead of the instruction as the person's message. Same per-person cap and minimum interval as the editor.
+- An approval card for a connector call that sends content (email, post, invite) shows the recipients, subject, text and attachment names instead of raw arguments, offers Send / Change / Don't send, and settles to a "Sent · to · subject" line that keeps its place.
+- Settings › Connectors lists, per connected app, what the agent may do in plain verbs (read, draft, send, change, delete, other) — allowed, asks every time, or turned off by the admin — read from the existing policies (`GET /api/me/abilities`); a person can only take back their own "don't ask again".
 
 ### Changed
 - A reply's text appears whole when the turn ends; while it runs, the words show in the one-line status above the composer, and the sentences a model writes between tool calls are no longer kept in the reply.
@@ -107,6 +114,7 @@ All notable changes to Capka are documented here. Format follows
 - A streaming reply no longer takes back words when a mid-turn reload returns an older snapshot, and text the agent writes before a tool call stays in the reply; a turn's files are one list.
 
 ### Security
+- "Don't ask me again" is no longer offered for a connector call that sends content or whose name says it writes or deletes, even when the connector marks the tool read-only.
 - HTML file previews can no longer open network connections, submit forms, frame other pages or open popups.
 - A background-job or branch result delivered into a running turn now marks that turn as having read untrusted content, as a delivered notice already did.
 - Shared chats and chat exports no longer include admin-only message metadata (upstream provider, generation id, provider error detail) for non-admin viewers.
