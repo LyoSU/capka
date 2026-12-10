@@ -47,6 +47,7 @@ export function foldTurnHalves(run: TurnHalf, prior: TurnHalf): TurnHalf {
         // Display-only splits, omitted when zero so simple turns stay clean.
         ...sumSplit("cacheWrite", run.usage, prior.usage),
         ...sumSplit("reasoning", run.usage, prior.usage),
+        ...(run.usage.estimated || prior.usage.estimated ? { estimated: true } : {}),
       }
     : (run.usage ?? prior.usage);
 

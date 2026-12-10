@@ -211,6 +211,8 @@ describe("Stop", () => {
     turn = [msg("u1", "user"), msg("a1", "assistant", "Hello there", { taskStatus: "cancelled" })];
     await emit({ type: "task:finish", messageId: "a1", status: "cancelled" });
     await wait(10);
+    // What the server holds once task:start is out (this tab reads it: it never drew the message).
+    branch = [...turn, msg("u2", "user"), msg("a2", "assistant", "", { taskStatus: "running", taskId: "t2", streamSeq: 0 })];
     await emit({ type: "task:start", taskId: "t2", messageId: "a2", seq: 0 });
     await emit({ type: "task:text-delta", taskId: "t2", messageId: "a2", delta: "Fresh reply ", seq: 1 });
     await wait(500);

@@ -151,7 +151,7 @@ describe("approval history reaches the provider with a result for every call", (
     const question: StoredPart = { type: "tool-call", id: "q1", name: "ask", input: {}, answer: { form: { fields: [{ id: "row", label: "Which row?", kind: "text" }] } } };
     const waiting = row("a1", "assistant", { status: "awaiting_answer", parts: [question] });
     const { results } = await providerPrompt([ask, waiting, later]);
-    expect(results).toEqual([expect.objectContaining({ toolCallId: "q1", output: { type: "json", value: { action: "skip", values: {} } } })]);
+    expect(results).toEqual([expect.objectContaining({ toolCallId: "q1", output: { type: "json", value: { action: "skip", values: {}, movedPast: true } } })]);
   });
 
   it("an undecided approval on the last message stays a live request", () => {
@@ -167,7 +167,7 @@ describe("approval history reaches the provider with a result for every call", (
     const question: StoredPart = { type: "tool-call", id: "q1", name: "ask", input: {}, answer: { form: { fields: [{ id: "row", label: "Which row?", kind: "text" }] } } };
     const waiting = row("a1", "assistant", { status: "awaiting_approval", parts: [undecided, question] });
     const [, past] = toUIMessages([ask, waiting, later]);
-    const skip = { action: "skip", values: {} };
+    const skip = { action: "skip", values: {}, movedPast: true };
     expect(past.parts).toMatchObject([
       { state: "approval-responded", approval: { id: "ap1", approved: false, reason: UNDECIDED_APPROVAL_REASON } },
       { state: "output-available", output: skip, askValue: skip },

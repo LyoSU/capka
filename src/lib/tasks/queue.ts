@@ -667,8 +667,8 @@ export async function settleMovedPast(messageId: string, tx: QueueTx = db): Prom
         waiting = true;
       } else if (p.answer && p.answer.value === undefined) {
         const value = { action: "skip" as const, values: {} };
-        p.answer = { form: p.answer.form, value };
-        parts.push({ type: "tool-result", id: p.id, name: p.name, output: value });
+        p.answer = { form: p.answer.form, value: { ...value, movedPast: true } };
+        parts.push({ type: "tool-result", id: p.id, name: p.name, output: p.answer.value });
         waiting = true;
       }
     }
@@ -981,7 +981,16 @@ export async function reconcileZombies(): Promise<ReconciledZombie[]> {
          WHERE u.pending = true
            AND u.task_id = t.id
            AND (t.status IN ('completed', 'failed', 'cancelled')
-                OR u.task_id IN (SELECT id FROM dead))
+                OR u.task_id IN (SELECT id FROM dead WHERE status <> 'cancelled'))
+     ), reaped_spend AS (
+        -- A reaped Stop was streaming when the person pressed it, so the provider
+        -- billed it, and its runner can no longer say how much: the hold's estimate
+        -- stands as the spend. NULL tokens mark the figure as an estimate, and are
+        -- what lets reconcileUsage replace it should that runner ever finish.
+        UPDATE usage u
+           SET pending = false, purpose = 'turn', input_tokens = NULL, output_tokens = NULL, cached_input_tokens = NULL
+          FROM dead
+         WHERE u.pending = true AND u.task_id = dead.id AND dead.status = 'cancelled'
      ), orphan_holds AS (
         -- The holds swept_holds cannot reach: no task row at all. Every admission
         -- path reserves BEFORE inserting its task (and the title route never inserts

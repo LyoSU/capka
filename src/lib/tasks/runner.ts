@@ -28,7 +28,7 @@ import { contextBudget, COMPACT_THRESHOLD } from "@/lib/chat/context/budget";
 import { contextManagementOptions, mergeProviderOptions, shouldClearToolResults, thinkingIsDeep, markStepTail,
   mergeUserRuns, clearsToolResultsClientSide, toolClearTrigger, TOOL_CLEAR_KEEP_LAST } from "@/lib/chat/context/provider-edits";
 import { wrapUpReason, appendWrapUp, planReminder, foldReasoningIntoText, pruneTurnToolTraffic, armPruneBoundary, estimatePromptTokens,
-  injectSteers, MAX_STEPS, type PlacedSteer } from "@/lib/chat/context/step-control";
+  injectSteers, MAX_STEPS, BYTES_PER_TOKEN, type PlacedSteer } from "@/lib/chat/context/step-control";
 import { compactConversation, compactionInput, compactionReply } from "@/lib/chat/context/compactor";
 import { recordAuxSpend } from "@/lib/tasks/aux-spend";
 import { resolveAuxTarget } from "@/lib/providers/resolve";
@@ -437,6 +437,36 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
   // `cacheWrite1h` is the part of `cacheWrite` written with a 1-hour TTL: priced
   // higher (computeCost), never stored as a token bucket of its own.
   const liveUsage = { input: 0, output: 0, cached: 0, cacheWrite: 0, cacheWrite1h: 0, reasoning: 0 };
+  // The step a stream is inside. Its usage comes only with `finish-step`, so a Stop
+  // mid-sentence (most Stops: one-step replies) left the turn billing nothing although
+  // the provider billed the prompt and every token sent. bankOpenStep adds what is
+  // known: the real input when Anthropic's message_start stated it, else the step's
+  // prompt estimated; the output always estimated from the bytes it streamed.
+  let openStep: { prompt: ModelMessage[]; bytes: number; input?: { fresh: number; cached: number; write: number; write1h: number } } | undefined;
+  let stepPrompt: ModelMessage[] = [];
+  // The last finished step's cache read + write: non-zero when the provider caches,
+  // so the next step reads that step's prompt back from the cache.
+  let lastStepCacheHit = 0;
+  let usageEstimated = false;
+  const bankOpenStep = () => {
+    const s = openStep;
+    openStep = undefined;
+    if (!s) return;
+    usageEstimated = true;
+    stepCount++;
+    if (s.input) {
+      liveUsage.input += s.input.fresh;
+      liveUsage.cached += s.input.cached;
+      liveUsage.cacheWrite += s.input.write;
+      liveUsage.cacheWrite1h += s.input.write1h;
+    } else {
+      const input = Math.max(estimatePromptTokens(s.prompt), lastStepContextTokens);
+      const cached = lastStepCacheHit ? Math.min(input, lastStepContextTokens) : 0;
+      liveUsage.input += input - cached;
+      liveUsage.cached += cached;
+    }
+    liveUsage.output += Math.ceil(s.bytes / BYTES_PER_TOKEN);
+  };
   // That accumulator as the message stores it; undefined while nothing was billed.
   const liveUsageMeta = (): MessageMeta["usage"] => liveUsage.input || liveUsage.output || liveUsage.cached || liveUsage.cacheWrite
     ? {
@@ -444,6 +474,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
         // Display-only splits — omitted when zero so old/simple turns stay clean.
         ...(liveUsage.cacheWrite > 0 ? { cacheWrite: liveUsage.cacheWrite } : {}),
         ...(liveUsage.reasoning > 0 ? { reasoning: liveUsage.reasoning } : {}),
+        ...(usageEstimated ? { estimated: true } : {}),
       }
     : undefined;
   // What an approval continuation's FIRST half already billed. A continuation reuses
@@ -1216,6 +1247,8 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       // an empty window on a turn that died of a full one. armPruneBoundary's
       // `stepNumber === 0` guard is what keeps it from arming off that ghost.
       pruneBoundary = 0;
+      // The step a stalled attempt left open was billed; the new stream opens its own.
+      bankOpenStep();
       // Same invalidation, same reason: a steer's anchor is an index into the list
       // this stream is about to throw away. Dropping the indices (not the steers)
       // makes the next step re-place them at the new tail, so the instruction stays
@@ -1313,7 +1346,11 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
                   // A job's output or a branch's summary is text this turn did not author,
                   // exactly like the notice row dispatchChat marks untrusted.
                   await taint.mark("job_notice");
-                  steerAnchors = [...steerAnchors, { id: `job:${ended[0].jobId}`, text: jobNoticeText(ended), raw: true }];
+                  // Ahead of the user messages the prompt ends on, if it ends on any: a
+                  // notice landing on the turn a person's message started is background
+                  // to that message, and a model answers whatever comes last.
+                  steerAnchors = [...steerAnchors, { id: `job:${ended[0].jobId}`, text: jobNoticeText(ended), raw: true,
+                    index: base.findLastIndex((m) => m.role !== "user") + 1 }];
                   tlog.info("background job notice folded into the running turn", { stepNumber, jobs: ended.length });
                 }
                 const steered = injectSteers(base, steerAnchors);
@@ -1411,6 +1448,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
                 // A steer, the view-file bridge or the wrap-up right after another user
                 // message (the turn context at step 0, a steer, a resume request) is a run.
                 msgs = mergeUserRuns(msgs, provider);
+                stepPrompt = msgs;
                 return {
                   ...(wrapUpStep ? { toolChoice: "none" as const } : {}),
                   ...(msgs !== messages ? { messages: msgs } : {}),
@@ -1419,8 +1457,11 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
               },
             }
           : {}),
-        messages: mergeUserRuns([...systemMessages, ...withTurnContext(modelMessages), ...resumeMessages], provider),
+        messages: stepPrompt = mergeUserRuns([...systemMessages, ...withTurnContext(modelMessages), ...resumeMessages], provider),
         ...(providerOptions ? { providerOptions: providerOptions as never } : {}),
+        // Anthropic states a step's input in message_start, long before the usage
+        // `finish-step` carries; only the raw chunk passes it on (see openStep).
+        ...(provider === "anthropic" ? { includeRawChunks: true } : {}),
         // Either signal aborts the stream; only `attemptAc` aborts are retryable.
         abortSignal: AbortSignal.any([ac.signal, attemptAc.signal]),
         // Emits ai.streamText / ai.toolCall under the active turn span. Built by
@@ -1514,6 +1555,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // Roll the current visible-answer usage into `discarded` when a retry wipes
     // `parts`. Stall/transient resumes KEEP their output, so they don't fold.
     const foldDiscarded = () => {
+      bankOpenStep();
       if (liveUsage.input || liveUsage.output || liveUsage.cached || liveUsage.cacheWrite) hadDiscard = true;
       discarded.input += liveUsage.input;
       discarded.output += liveUsage.output;
@@ -1822,8 +1864,22 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
         // A stall (or any abort) ends the stream via an "abort" event — stop
         // pulling at once so the retry path can take over.
         if (attemptAc.signal.aborted) break;
+        // Ahead of the idle timer: a raw chunk can be a keep-alive ping, which is no
+        // sign of progress.
+        if (event.type === "raw") {
+          const start = event.rawValue as { type?: string; message?: { usage?: { input_tokens?: number;
+            cache_read_input_tokens?: number; cache_creation_input_tokens?: number; cache_creation?: { ephemeral_1h_input_tokens?: number } } } };
+          const u = start?.type === "message_start" ? start.message?.usage : undefined;
+          if (u && openStep) openStep.input = { fresh: u.input_tokens ?? 0, cached: u.cache_read_input_tokens ?? 0,
+            write: u.cache_creation_input_tokens ?? 0, write1h: u.cache_creation?.ephemeral_1h_input_tokens ?? 0 };
+          continue;
+        }
         // Any event means the provider is alive — reset the idle timer.
         watchdog.activity();
+        if (event.type === "start-step") openStep = { prompt: stepPrompt, bytes: 0 };
+        else if (openStep && (event.type === "text-delta" || event.type === "reasoning-delta" || event.type === "tool-input-delta")) {
+          openStep.bytes += Buffer.byteLength(event.type === "tool-input-delta" ? event.delta : event.text);
+        }
         switch (event.type) {
           case "reasoning-delta": {
             // Strip NUL at the single point model output enters `parts` (mirrors
@@ -2060,11 +2116,15 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
           case "error":
             streamError = errMsg(event.error);
             streamErrorRaw = event.error;
+            // A step refused before it streamed anything was not served.
+            if (openStep && !openStep.bytes) openStep = undefined;
             break;
           case "finish-step": {
             // Accumulate this step's usage live, so a later abort/cancel still
             // reports the tokens already billed (see liveUsage).
+            openStep = undefined;
             const cached = event.usage.inputTokenDetails?.cacheReadTokens ?? 0;
+            lastStepCacheHit = cached + (event.usage.inputTokenDetails?.cacheWriteTokens ?? 0);
             liveUsage.input += event.usage.inputTokenDetails?.noCacheTokens ?? Math.max(0, (event.usage.inputTokens ?? 0) - cached);
             liveUsage.output += event.usage.outputTokens ?? 0;
             liveUsage.cached += cached;
@@ -2509,6 +2569,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // is the TOTAL input incl. cached reads, so split it — non-cached at the
     // input rate, cached reads at the discounted rate (avoids double-counting).
     // Usage from the live accumulator (robust to cancel/abort), not result.totalUsage.
+    bankOpenStep();
     const usageMeta = liveUsageMeta();
     // Cost, resolved universally with a clear source of truth:
     //   • the provider's REAL charge wins whenever the provider reported one
@@ -2518,7 +2579,9 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     //   • otherwise fall back to the catalog price book (every other provider).
     // `costSource` is persisted so the UI can mark an estimate as approximate
     // rather than presenting it as the billed amount.
-    const orServed = orLive.generationId != null || orLive.upstreamProvider != null;
+    // Not when a step was cut short: the gateway's charge covers only the finished
+    // steps, so the whole turn is priced from the catalog over the tokens instead.
+    const orServed = !usageEstimated && (orLive.generationId != null || orLive.upstreamProvider != null);
     let costMeta: number | null = null;
     let costSource: "provider" | "catalog" | undefined;
     if (orServed) {
@@ -2550,7 +2613,8 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     // standalone call either way.
     // A main conversation compacts at a working-set cap, not near its window (see
     // MAIN_COMPACT_AT); the history estimate is what keeps a heavy prefix from tripping it.
-    const budget = usageMeta
+    // Not from a step cut short: its prompt size was never measured (see bankOpenStep).
+    const budget = usageMeta && lastStepContextTokens
       ? contextBudget({ usedTokens: lastStepContextTokens, modelContextLength: contextLength, adminCap: adminCap || null,
           main: isMain, ...(isMain ? { historyTokens: estimatePromptTokens(modelMessages) } : {}) })
       : undefined;
@@ -3304,9 +3368,10 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     for (const k of ["usage", "costUsd", "costSource", "durationMs", "llmCalls", "upstreamProvider", "generationId", "configId", "contextWindow", "contextTokens"] as const) delete kept[k];
     const reasoningMs = (firstTextAt ?? Date.now()) - startedAt;
     let figures: MessageMeta = { reasoningMs: foldTurnHalves({ reasoningMs }, firstHalf ?? {}).reasoningMs };
+    bankOpenStep();
     if (status === "cancelled") {
       const usage = liveUsageMeta();
-      const served = orLive.generationId != null || orLive.upstreamProvider != null;
+      const served = !usageEstimated && (orLive.generationId != null || orLive.upstreamProvider != null);
       const cost = served ? orLive.cost : usage && runModelId
         ? (await costUsd(runModelId, { inputTokens: usage.input, outputTokens: usage.output, cachedInputTokens: usage.cached, cacheWriteTokens: usage.cacheWrite, cacheWrite1hTokens: liveUsage.cacheWrite1h }).catch(() => null)) ?? undefined
         : undefined;
@@ -3348,7 +3413,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
       // (this attempt's orLive, plus any discarded attempts'); else let
       // reconcileUsage recompute from the catalog over the combined tokens.
       const orServed = orLive.generationId != null || orLive.upstreamProvider != null;
-      const realCost = orServed || discardedOrServed ? orLive.cost + discarded.cost : undefined;
+      const realCost = !usageEstimated && (orServed || discardedOrServed) ? orLive.cost + discarded.cost : undefined;
       await reconcileUsage({
         taskId, messageId: msgId, userId, provider: runProvider ?? "shared", configId: runConfigId, model: runModelId, onSharedKey: runShared,
         usage: {

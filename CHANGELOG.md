@@ -84,6 +84,9 @@ All notable changes to Capka are documented here. Format follows
 - "Remember this" in a chat that earlier read outside content now saves the person's own words to personal memory instead of saying it cannot be saved.
 - A client disconnecting mid-request no longer logs `uncaughtException: Error: aborted`; such requests answer 499.
 - File chips in replies no longer show the internal `/workspace/…` path.
+- A turn stopped mid-reply now records its spend in the usage ledger and budgets (estimated for the cut-off step, real input tokens on direct Anthropic); a Stop finished by the reaper keeps its reserved estimate as spend.
+- A message sent as a background branch report arrives is what the turn answers; the report goes first as background.
+- Keyboard focus no longer enters the closed navigation; a second tab shows a message sent from the first as the reply starts; Back after a full page load returns to the reading position.
 
 ### Security
 - HTML file previews can no longer open network connections, submit forms, frame other pages or open popups.

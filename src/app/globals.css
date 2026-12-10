@@ -659,10 +659,13 @@
     transform: scale(0.96);
   }
   /* A small control's touch target: on a coarse pointer an invisible ::after grows
-     it to 44px tall, centred, without moving a pixel of layout (as switch.tsx's). */
+     it to 44px tall, centred, without moving a pixel of layout (as switch.tsx's).
+     Lifted one layer, so content right after it (an open plan's card) does not
+     paint over the overhang and take the tap. */
   @media (pointer: coarse) {
     .hit {
       position: relative;
+      z-index: 1;
     }
     .hit::after {
       content: "";

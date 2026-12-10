@@ -216,7 +216,9 @@ export type MessageMeta = {
   // (the SDK's noCacheTokens excludes it) and priced at its own higher rate.
   // Both are present only when non-zero, and are captured generically from the AI
   // SDK's normalized usage, so they work for every provider, not just OpenRouter.
-  usage?: { input: number; output: number; cached: number; cacheWrite?: number; reasoning?: number };
+  // `estimated`: a step was cut short (a Stop mid-stream) before the provider
+  // reported its usage, so part of these figures, and the cost, are estimates.
+  usage?: { input: number; output: number; cached: number; cacheWrite?: number; reasoning?: number; estimated?: boolean };
   // The BACKGROUND calls this turn spawned after its reply was already delivered:
   // the chat title, the memory sweep, the compaction summary. One entry per call
   // that actually ran, so "your message cost three requests" is answerable from the

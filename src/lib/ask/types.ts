@@ -23,5 +23,8 @@ export type AskForm = z.infer<typeof askFormSchema>;
 export const askAnswerSchema = z.object({
   action: z.enum(["submit", "skip"]),
   values: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
+  /** Not answered because the person sent a new message instead (settleMovedPast),
+   *  which is not their Skip: the card says so, and so does the model's result. */
+  movedPast: z.literal(true).optional(),
 });
 export type AskAnswer = z.infer<typeof askAnswerSchema>;

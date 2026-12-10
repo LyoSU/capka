@@ -413,6 +413,7 @@
       "skip": "Skip",
       "answered": "Answered",
       "skipped": "Skipped",
+      "notAnswered": "No answer — the conversation moved on",
       "expired": "That question is no longer active — your answer wasn't saved.",
       "busy": "This conversation is still finishing another message — please answer again in a moment.",
       "stopped": "Saved, but the assistant couldn't continue.",
@@ -624,7 +625,8 @@
       "purposeMemory": "Remembering",
       "purposeCompaction": "Conversation summary",
       "auxTokens": "{input} / {output} tok.",
-      "adminOnly": "Only an administrator sees this"
+      "adminOnly": "Only an administrator sees this",
+      "estimated": "Stopped before the provider reported usage — figures are estimates"
     },
     "reply": {
       "docTitle": "Full reply",
@@ -683,7 +685,6 @@
       "activity": "Activity",
       "stepCount": "{count, plural, one {# action} other {# actions}}",
       "memoryCount": "{count, plural, one {# item in memory} other {# items in memory}}",
-      "inMemory": "in memory",
       "fork": "Continue in a separate branch",
       "actions": "Message actions",
       "viaTelegram": "Sent via Telegram",

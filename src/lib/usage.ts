@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "./db";
 import { usage } from "./db/schema";
@@ -91,7 +91,9 @@ export async function reconcileUsage(input: RecordUsageInput): Promise<void> {
         purpose: settled.purpose,
         pending: false,
       })
-      .where(and(eq(usage.taskId, settled.taskId), eq(usage.pending, true)))
+      // Or the estimate reconcileZombies settled a reaped Stop's hold to (NULL tokens):
+      // this run finished after all, and its real figures replace that estimate.
+      .where(and(eq(usage.taskId, settled.taskId), or(eq(usage.pending, true), isNull(usage.inputTokens))))
       .returning({ id: usage.id });
     // No hold to settle (own-key, or it was released) — record the spend fresh.
     if (updated.length === 0) await recordUsage(settled);

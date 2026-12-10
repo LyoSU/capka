@@ -174,7 +174,7 @@ export function AskCard({
               )}
             </div>
           ))}
-          {value?.action === "skip" && <p className="text-meta text-muted-foreground">{t("skipped")}</p>}
+          {value?.action === "skip" && <p className="text-meta text-muted-foreground">{t(value.movedPast ? "notAnswered" : "skipped")}</p>}
           {(stopped || note === "stopped") && <p role="alert" className="text-caption text-state-err">{t("stopped")}</p>}
         </div>
       )}

@@ -487,6 +487,14 @@ export function useBackgroundChat({
               prevSeq === undefined ? baseline : Math.max(prevSeq, baseline),
             );
           }
+          // A new reply whose message this tab never drew (sent from another tab,
+          // or a placed "next" now answered) — read it in, as a page opened
+          // mid-turn does; the reply's row comes with it, never ahead of the
+          // message it answers (deltas meanwhile wait for that read).
+          if (!msgRef.current.some((m) => m.id === data.messageId) && msgRef.current.at(-1)?.role !== "user") {
+            void loadHistory();
+            break;
+          }
           // Idempotent: if history already loaded this assistant row
           // (reconnect / cross-channel), don't append a duplicate.
           setMessages((prev) =>

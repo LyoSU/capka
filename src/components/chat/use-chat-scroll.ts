@@ -131,9 +131,19 @@ interface Options {
  * Where the person was reading each conversation, so switching away and back within
  * the session returns them there: the message on the reading line and its offset.
  * Only a position away from the end is kept — at the end, the end is where it
- * reopens. In memory, so a reload opens fresh; bounded to the 50 most recent.
+ * reopens. Bounded to the 50 most recent. Left in the tab's sessionStorage as the
+ * page goes, and taken back only by a Back/Forward that reloaded the document, so a
+ * reload still opens fresh.
  */
-const positions = new Map<string, { id: string; offset: number }>();
+const READING_KEY = "capka.reading";
+const positions = new Map<string, { id: string; offset: number }>(
+  typeof window !== "undefined" && (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "back_forward"
+    ? (() => { try { return JSON.parse(sessionStorage.getItem(READING_KEY) ?? "[]"); } catch { return []; } })()
+    : [],
+);
+if (typeof window !== "undefined") {
+  addEventListener("pagehide", () => { try { sessionStorage.setItem(READING_KEY, JSON.stringify([...positions])); } catch { /* not kept */ } });
+}
 
 /** Where an anchor sits in the layout, without its own transform. A text block
  *  enters with a 4px settle (`animate-message-in`): an offset recorded mid-entrance

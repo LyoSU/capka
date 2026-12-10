@@ -44,10 +44,10 @@ run("settleMovedPast", () => {
     });
   });
 
-  it("skips an unanswered ask with the result an explicit Skip stores", async () => {
+  it("skips an unanswered ask, marked as moved past rather than the person's Skip", async () => {
     await seed({ status: "awaiting_answer", parts: [unanswered] });
     await settleMovedPast("smp-a1");
-    const skip = { action: "skip", values: {} };
+    const skip = { action: "skip", values: {}, movedPast: true };
     expect(await stored()).toEqual({
       status: "completed",
       parts: [{ ...unanswered, answer: { form, value: skip } }, { type: "tool-result", id: "q1", name: "ask", output: skip }],

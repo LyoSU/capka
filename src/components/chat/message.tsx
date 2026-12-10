@@ -677,13 +677,11 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
             duration into an ellipsis — while the sentence stays for a screen reader. */}
         {shown.length > 0 && (
           <span className={`${mounted.writes ? "" : "animate-step-in "}inline-flex shrink-0 items-center gap-1 tabular-nums`}>
-            <span className="sr-only">{t("memoryCount", { count: shown.length })}</span>
             {label && <span aria-hidden className="text-muted-foreground/70">·</span>}
             <BookMarked aria-hidden className="size-3.5 text-state-work" />
-            <span aria-hidden>
-              {shown.length}
-              <span className="hidden sm:inline"> {t("inMemory")}</span>
-            </span>
+            {/* One phrase, said once: the number alone on a phone, the sentence beside it. */}
+            <span aria-hidden className="sm:hidden">{shown.length}</span>
+            <span className="sr-only sm:not-sr-only">{t("memoryCount", { count: shown.length })}</span>
           </span>
         )}
         <ChevronDown className="chevron size-4 shrink-0 opacity-60 transition-[opacity,transform] duration-200 group-hover/act:opacity-100" />
@@ -1055,9 +1053,10 @@ function ReplyQuote({ replyTo }: { replyTo: ReplyTo }) {
       onClick={go}
       data-reply-to={replyTo.messageId}
       aria-label={t("replyQuoteGo", { quote: replyTo.quote.slice(0, 80) })}
-      className="mb-1.5 block w-full rounded-sm border-l-2 border-bubble-foreground/40 pl-2 text-left text-caption text-bubble-foreground/80 line-clamp-2 [overflow-wrap:anywhere]"
+      className="hit mb-1.5 block w-full rounded-sm border-l-2 border-bubble-foreground/40 pl-2 text-left text-caption text-bubble-foreground/80"
     >
-      {replyTo.quote}
+      {/* Clamped inside, not on the button: the clamp's overflow would clip `hit`'s 44px. */}
+      <span className="line-clamp-2 [overflow-wrap:anywhere]">{replyTo.quote}</span>
     </button>
   );
 }
@@ -1326,7 +1325,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
   const tDetails = useTranslations("chat.details");
   const isUser = message.role === "user";
   const metadata = message.metadata as
-    | { createdAt?: string | null; platform?: string | null; taskStatus?: string | null; error?: string | null; errorDetail?: string | null; errorCategory?: string | null; errorOwned?: boolean | null; siblingIndex?: number; siblingCount?: number; regenerable?: boolean; attachedFiles?: { name: string; type: string }[]; durationMs?: number; reasoningMs?: number; runningMs?: number; model?: string; usage?: { input: number; output: number; cached: number; cacheWrite?: number; reasoning?: number }; aux?: AuxRecord[]; llmCalls?: number; costUsd?: number; costSource?: "provider" | "catalog"; upstreamProvider?: string; hasGeneration?: boolean; touchedFiles?: string[]; citedSources?: { n: number; title: string; url: string }[]; compaction?: { summary: string; summarizedUpTo: string; tokensSaved?: number }; memoryWrites?: TurnWrite[]; steers?: { id: string; text: string; afterToolCallId: string | null; replyTo?: ReplyTo }[]; inbox?: { id: string; text: string; replyTo?: ReplyTo }[]; replyTo?: ReplyTo; wrapUp?: WrapUpReason }
+    | { createdAt?: string | null; platform?: string | null; taskStatus?: string | null; error?: string | null; errorDetail?: string | null; errorCategory?: string | null; errorOwned?: boolean | null; siblingIndex?: number; siblingCount?: number; regenerable?: boolean; attachedFiles?: { name: string; type: string }[]; durationMs?: number; reasoningMs?: number; runningMs?: number; model?: string; usage?: { input: number; output: number; cached: number; cacheWrite?: number; reasoning?: number; estimated?: boolean }; aux?: AuxRecord[]; llmCalls?: number; costUsd?: number; costSource?: "provider" | "catalog"; upstreamProvider?: string; hasGeneration?: boolean; touchedFiles?: string[]; citedSources?: { n: number; title: string; url: string }[]; compaction?: { summary: string; summarizedUpTo: string; tokensSaved?: number }; memoryWrites?: TurnWrite[]; steers?: { id: string; text: string; afterToolCallId: string | null; replyTo?: ReplyTo }[]; inbox?: { id: string; text: string; replyTo?: ReplyTo }[]; replyTo?: ReplyTo; wrapUp?: WrapUpReason }
     | undefined;
 
   const [createdAt] = useState(() => metadata?.createdAt ?? new Date().toISOString());

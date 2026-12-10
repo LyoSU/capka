@@ -114,7 +114,7 @@ export function toUIMessages(rows: {
           // unanswered one still last only reaches the model feed on a fork, where
           // sealing it as unanswered is the correct behavior.)
           if (p.answer) {
-            const skipped = !tr && !p.answer.value && movedPast ? { action: "skip", values: {} } : undefined;
+            const skipped = !tr && !p.answer.value && movedPast ? { action: "skip", values: {}, movedPast: true } : undefined;
             parts.push({
               type: "dynamic-tool", toolCallId: p.id, toolName: p.name, input: p.input,
               state: tr || skipped ? "output-available" : "input-available",

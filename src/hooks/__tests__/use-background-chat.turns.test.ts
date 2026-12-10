@@ -111,8 +111,11 @@ describe("a finished turn is spliced in, not reloaded", () => {
   it("keeps a reply that already started behind the turn, in place", async () => {
     branch = [msg("u1", "user"), msg("a1", "assistant", "partial")];
     await mount();
-    // The next turn's task:start beat the finished turn's read-back.
+    // The next turn's task:start beat the finished turn's read-back. This tab never
+    // drew what it answers, so it reads the branch once, which by then holds the row.
+    branch = [...branch, msg("a-next", "assistant", "", { taskStatus: "running" })];
     await emit({ type: "task:start", messageId: "a-next" });
+    fullLoads = 0;
     turn = [msg("u1", "user"), msg("a1", "assistant", "final")];
 
     await emit({ type: "task:finish", messageId: "a1", status: "completed" });
@@ -269,5 +272,30 @@ describe("a reply whose reasoning comes first", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
     const parts = api.messages.at(-1)!.parts as { type: string; text: string }[];
     expect(parts.filter((p) => p.type === "text").map((p) => p.text).join("")).toBe("Hello there. ");
+  });
+});
+
+// Sent from another tab: this one never drew the message, so the reply must not
+// stream in under the previous answer until task:finish brings the message along.
+describe("a turn another tab started", () => {
+  it("reads the new message in when the reply starts", async () => {
+    branch = [msg("u1", "user"), msg("a1", "assistant")];
+    await mount();
+    branch = [msg("u1", "user"), msg("a1", "assistant"), msg("u2", "user"), msg("a2", "assistant", "", { taskStatus: "running", streamSeq: 0 })];
+
+    await emit({ type: "task:start", messageId: "a2" });
+
+    expect(ids()).toEqual(["u1", "a1", "u2", "a2"]);
+    expect(fullLoads).toBe(1);
+  });
+
+  it("does not reload for this tab's own send", async () => {
+    branch = [msg("u1", "user"), msg("a1", "assistant"), msg("u2", "user")];
+    await mount();
+
+    await emit({ type: "task:start", messageId: "a2" });
+
+    expect(ids()).toEqual(["u1", "a1", "u2", "a2"]);
+    expect(fullLoads).toBe(0);
   });
 });

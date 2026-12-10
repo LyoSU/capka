@@ -30,10 +30,13 @@ export function PhoneBar({ projectId, projectName, view }: {
 }) {
   const t = useTranslations("conversation.header");
   const tNav = useTranslations("nav");
+  const tStatus = useTranslations("branches.status");
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
-  // The dot on "Branches": this channel's branches waiting on the person.
-  const waiting = (useBranchListIfAny()?.chats ?? []).filter((c) => (!projectId || c.projectId === projectId) && branchState(c) === "needs_you").length;
+  // The marks on "Branches", as the nav's: the dot for this channel's branches waiting
+  // on the person, else the working glyph while one runs.
+  const states = (useBranchListIfAny()?.chats ?? []).filter((c) => !projectId || c.projectId === projectId).map(branchState);
+  const waiting = states.filter((s) => s === "needs_you").length;
   return (
     <div className="pointer-events-auto flex w-full items-center gap-2 md:hidden max-[340px]:gap-1.5">
       {/* The pill takes what the tabs leave; only its name truncates, never below its
@@ -56,7 +59,7 @@ export function PhoneBar({ projectId, projectName, view }: {
         }}
         options={[
           { key: "conv", label: t("conversation") },
-          { key: "branches", label: t("branches"), mark: waiting > 0 && <NavMark need label={tNav("branchesNeedYou", { count: waiting })} /> },
+          { key: "branches", label: t("branches"), mark: <NavMark need={waiting > 0} work={states.includes("working")} label={waiting > 0 ? tNav("branchesNeedYou", { count: waiting }) : tStatus("working")} /> },
         ]}
       />
     </div>

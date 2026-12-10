@@ -24,7 +24,19 @@ import type { NumberedSource } from "@/lib/mcp/search-normalize";
 // every variant, including the plain one, because it is the other half of the
 // single-dollar math enabled below — a message with neither chat nor citations
 // still quotes prices.
-const REMARK_BASE = [...Object.values(defaultRemarkPlugins), remarkDollarMathGuard];
+const REMARK_BASE = [...Object.values(defaultRemarkPlugins), remarkDollarMathGuard, remarkNumberSign];
+
+/** "12 %" never breaks between the number and its sign: the space becomes a no-break
+ *  one, in prose only (a code span is its own node and keeps its bytes). Named, as
+ *  Streamdown caches its processor by plugin name. */
+function remarkNumberSign() {
+  type Node = { type: string; value?: string; children?: Node[] };
+  const walk = (n: Node): void => {
+    if (n.type === "text" && n.value) n.value = n.value.replace(/(\d) (?=[%‰])/g, "$1\u00a0");
+    n.children?.forEach(walk);
+  };
+  return walk;
+}
 const REMARK_WITH_PATHS = [...REMARK_BASE, remarkWorkspacePaths];
 
 // Keep relative /workspace links intact (the chip handles them); defer all other

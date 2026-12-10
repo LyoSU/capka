@@ -305,6 +305,8 @@ function Sidebar({
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
           className
         )}
+        // Offcanvas and closed, the panel is off-screen: keep Tab out of it.
+        inert={state === "collapsed" && collapsible === "offcanvas"}
         {...props}
       >
         <div

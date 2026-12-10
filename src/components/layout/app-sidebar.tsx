@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { File, LogOut, Monitor, Moon, MoreHorizontal, MessageCircle, PanelLeftIcon, Rows2, Search, Settings, ShieldCheck, Sun } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
@@ -154,6 +154,17 @@ export function AppSidebar() {
   // On a phone the nav is a sheet: navigating, or Back, puts it away.
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
   useBackDismiss(isMobile && openMobile, () => setOpenMobile(false));
+  // Closed from inside, the panel goes inert and focus would fall to the page:
+  // hand it to the way back; opened from that button (which leaves), to the
+  // panel's own toggle. Focus that was elsewhere (⌘B from the composer) stays.
+  const shownState = useRef(state);
+  useEffect(() => {
+    if (shownState.current === state) return;
+    shownState.current = state;
+    const active = document.activeElement;
+    if (isMobile || (active !== document.body && !active?.closest("[data-slot=sidebar-container]"))) return;
+    document.querySelector<HTMLElement>(state === "collapsed" ? "[data-slot=sidebar-expand]" : "[data-slot=sidebar-container] [data-sidebar=trigger]")?.focus();
+  }, [state, isMobile]);
 
   return (
     <>
@@ -165,6 +176,7 @@ export function AppSidebar() {
           variant="glass"
           label={t("expandSidebar")}
           hint={false}
+          data-slot="sidebar-expand"
           onClick={toggleSidebar}
           className="fixed top-4 left-3 z-20 max-md:hidden"
         >

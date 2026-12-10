@@ -95,7 +95,7 @@ function ToggleGroup({ className, ...props }: ToggleGroupPrimitive.Props) {
 function ToggleGroupItem({ className, size = "default", ...props }: Toggle.Props & { size?: "default" | "dense" }) {
   return (
     <Toggle
-      className={cn(segment.fill, height[size].fill, "min-w-9.5 px-2.5 data-pressed:bg-card data-pressed:text-foreground data-pressed:shadow-knob", className)}
+      className={cn(segment.fill, height[size].fill, "min-w-9.5 pointer-coarse:min-w-control px-2.5 data-pressed:bg-card data-pressed:text-foreground data-pressed:shadow-knob", className)}
       {...props}
     />
   )

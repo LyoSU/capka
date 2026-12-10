@@ -191,7 +191,7 @@ export default function GeneralSection() {
   const link = (href: string) =>
     function ExternalLink(chunks: React.ReactNode) {
       return (
-        <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-foreground">
+        <a href={href} target="_blank" rel="noreferrer" className="hit inline-block underline underline-offset-4 hover:text-foreground">
           {chunks}
         </a>
       );

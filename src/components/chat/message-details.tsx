@@ -20,7 +20,7 @@ const PURPOSE_LABEL: Record<AuxRecord["purpose"], "purposeTitle" | "purposeMemor
 export type TurnDetails = {
   durationMs?: number;
   model?: string;
-  usage?: { input: number; output: number; cached: number; cacheWrite?: number; reasoning?: number };
+  usage?: { input: number; output: number; cached: number; cacheWrite?: number; reasoning?: number; estimated?: boolean };
   /** The background calls the turn spawned after its reply (title, memory, compaction). */
   aux?: AuxRecord[];
   llmCalls?: number;
@@ -121,6 +121,7 @@ export function MessageDetails({
         {isAdmin && (
           <div className="mt-4 border-t border-border pt-3">
             <p className="text-caption text-faint">{t("adminOnly")}</p>
+            {usage?.estimated && <p className="mt-1 text-caption text-muted-foreground">{t("estimated")}</p>}
             <div className="divide-y divide-border">
               {costUsd != null && <Row label={t("cost")} value={`${costSource === "catalog" ? "≈ " : ""}${usd(costUsd)}`} />}
               {upstreamProvider && <Row label={t("provider")} value={upstreamProvider} />}
