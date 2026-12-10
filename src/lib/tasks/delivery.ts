@@ -10,7 +10,9 @@
  * streaming uses `sendRichMessageDraft` (an ephemeral, animated 30s preview);
  * the final answer is persisted with `sendRichMessage`.
  */
-import { withoutReplies } from "@/lib/chat/quick-replies";
+import { splitReplies, withoutReplies } from "@/lib/chat/quick-replies";
+import { replyTextFrom } from "@/lib/chat/steps";
+import { describeCall, hasReadable, toolVerb, type ReadableCall, type Verb } from "@/lib/governance/describe";
 import { createHash } from "node:crypto";
 import { InputFile, InlineKeyboard, GrammyError } from "grammy";
 import { log } from "@/lib/log";
@@ -30,7 +32,12 @@ import { planLines, type PlanStep } from "@/lib/chat/plan";
 /** A `settings` key prefix (+ user id): its row means the person turned off copying
  *  their questions and approvals to Telegram. Absent = on, so no row is the default. */
 export const TELEGRAM_PROMPTS_OFF = "telegram_prompts_off:";
-export type TaskOrigin = { platform: "telegram"; telegramChatId: number; locale?: string; promptsOnly?: boolean; branchTitle?: string };
+// `automation`: an automation's run — its messages open with the line the web's run
+// header shows ("<name> · on schedule").
+export type TaskOrigin = {
+  platform: "telegram"; telegramChatId: number; locale?: string; promptsOnly?: boolean; branchTitle?: string;
+  automation?: { title: string; via: "schedule" | "manual" | "webhook" };
+};
 
 export interface TaskResult {
   status: "completed" | "failed" | "cancelled";
@@ -74,7 +81,9 @@ export interface TaskResult {
    *  pins the tap to the exact suspended call (a step can hold several);
    *  `truncated` means the arguments did not fit the preview — the buttons are
    *  then withheld, because a cut argument list cannot be consented to. */
-  approval?: { messageId: string; toolCallId?: string; title: string; tool?: string; before: string; after: string; impact?: string; body?: string; items?: string[]; truncated?: boolean };
+  approval?: ApprovalPreview & { messageId: string; toolCallId?: string };
+  /** The assistant message this result is — what a quick-reply button points back to. */
+  messageId?: string;
   /** The turn was an automation run that found nothing worth the owner's
    *  attention (it called `nothing_to_report`). Set only on a completed run.
    *  This channel delivers NOTHING for it — no message, no notification — which
@@ -84,6 +93,59 @@ export interface TaskResult {
    *  starts a sequential field-by-field collection (see ask-collect); `userId` owns
    *  the answer submission, `messageId` is the suspended assistant message. */
   ask?: { messageId: string; form: AskForm; userId: string };
+}
+
+/** What an approval shows. A connector call also carries `app`, `verb` and the
+ *  readable `call`, so the preview says it in the web card's words (see `gatedApproval`). */
+export type ApprovalPreview = {
+  title: string; tool?: string; before: string; after: string; impact?: string; body?: string; items?: string[]; truncated?: boolean;
+  app?: string; verb?: Verb; call?: ReadableCall;
+};
+
+/** One plain line from an untrusted name (an MCP server's, a tool's): no newlines,
+ *  links, backticks or emphasis survive onto a Markdown surface. */
+const plainLabel = (s: string) => s.replace(/\s+/g, " ").replace(/[^\p{L}\p{N} ._:/-]/gu, "").slice(0, 120).trim();
+
+/**
+ * The approval payload for a gated call (a connector's tool or a skill under a
+ * governance "ask"): what would run, in the web card's terms, and its arguments
+ * behind Details. A connector call is said by its verb and app ("wants to send this
+ * through “gmail”") with recipients/subject lifted out — never its raw tool name.
+ * Arguments past 1500 characters are cut and flagged `truncated`: a cut call cannot
+ * be consented to, so the delivery withholds the buttons and points at the web card.
+ */
+export function gatedApproval(toolName: string, input: unknown): ApprovalPreview {
+  const mcp = /^mcp__(.+?)__(.+)$/.exec(toolName);
+  const raw = mcp ? `${mcp[1]}: ${mcp[2]}`
+    : toolName === "skill" && input && typeof input === "object" && typeof (input as { name?: unknown }).name === "string"
+      ? (input as { name: string }).name
+      : toolName;
+  const call = mcp ? describeCall(toolName, input) : null;
+  // A readable call shows its fields; only what is left over goes behind Details.
+  const shown = call && hasReadable(call) ? call.rest : input;
+  let args = "";
+  try { args = JSON.stringify(input, null, 2) ?? ""; } catch { /* unserializable input — approve on the label alone */ }
+  const truncated = args.length > 1500;
+  let details = "";
+  try { details = shown === input ? args : JSON.stringify(shown, null, 2) ?? ""; } catch { /* as above */ }
+  if (details.length > 1500) details = `${details.slice(0, 1500)} …`;
+  return {
+    title: "", tool: plainLabel(raw) || "tool", before: "", after: "",
+    ...(mcp ? { app: plainLabel(mcp[1]) || "app", verb: toolVerb(toolName), call: call! } : {}),
+    ...(details && details !== "{}" ? { body: details } : {}),
+    ...(truncated ? { truncated: true } : {}),
+  };
+}
+
+/**
+ * The reply text a channel sends: the words the web draws for this message — after
+ * the turn's last step, not the sentences it said on its way (`replyTextFrom`), and
+ * without a quick-replies line. A stopped turn keeps every word: on Telegram the
+ * partial was on screen as the draft, which the stop takes away.
+ */
+export function channelText(parts: readonly { type: string; text?: string }[], status: string): string {
+  const from = status === "cancelled" ? 0 : replyTextFrom(parts, status, false);
+  return withoutReplies(parts.slice(from).filter((p) => p.type === "text").map((p) => p.text?.trim() ?? "").filter(Boolean).join("\n\n"));
 }
 
 /** The transient activity shown while the answer streams in. The live reasoning
@@ -157,7 +219,7 @@ export function mayStreamDraft(notifyMode: string | undefined): boolean {
 
 export function makeDeliverySink(origin: TaskOrigin | undefined, taskId?: string, notifyMode?: string): DeliverySink {
   if (origin?.platform === "telegram")
-    return new TelegramSink(origin.telegramChatId, origin.locale, taskId, mayStreamDraft(notifyMode) && !origin.promptsOnly, origin.promptsOnly, origin.branchTitle);
+    return new TelegramSink(origin.telegramChatId, origin.locale, taskId, mayStreamDraft(notifyMode) && !origin.promptsOnly, origin.promptsOnly, origin.branchTitle, origin.automation);
   return NOOP_SINK;
 }
 
@@ -189,10 +251,34 @@ const MIN_DRAFT_INTERVAL_MS = 800;
 // inside that window to keep the thinking block from vanishing mid-work.
 const DRAFT_KEEPALIVE_MS = 20_000;
 
-function chunk(text: string, size: number): string[] {
+/**
+ * Pieces of at most `size` characters, cut where a reader would pause: at a blank
+ * line outside a code block, else a line break, else a space; a run with none of
+ * those (one huge word) is the only thing cut hard. Never mid-word otherwise.
+ */
+export function chunk(text: string, size: number): string[] {
   const out: string[] = [];
-  for (let i = 0; i < text.length; i += size) out.push(text.slice(i, i + size));
-  return out.length ? out : [""];
+  let rest = text;
+  while (rest.length > size) {
+    const window = rest.slice(0, size + 1);
+    let cut = -1;
+    let fenced = false;
+    // Blank lines outside a ``` block, the last one that fits.
+    for (let i = 0; i < window.length; ) {
+      const nl = window.indexOf("\n", i);
+      if (nl === -1) break;
+      if (/^\s*(```|~~~)/.test(window.slice(i, nl))) fenced = !fenced;
+      if (!fenced && window[nl + 1] === "\n" && nl > 0) cut = nl;
+      i = nl + 1;
+    }
+    if (cut <= 0) cut = window.lastIndexOf("\n");
+    if (cut <= 0) cut = window.lastIndexOf(" ");
+    if (cut <= 0) cut = size;
+    out.push(rest.slice(0, cut).trimEnd());
+    rest = rest.slice(cut).replace(/^\s+/, "");
+  }
+  if (rest || !out.length) out.push(rest);
+  return out;
 }
 
 /**
@@ -352,12 +438,19 @@ export function composeSources(
  *  rendered into BOTH the rich markdown and the plain-text fallback, so a Markdown
  *  rejection can never silently strip the impact line or the body the web card shows. */
 export function composeConfirmPreview(
-  c: { title: string; tool?: string; before: string; after: string; impact?: string; body?: string; items?: string[]; truncated?: boolean },
+  c: ApprovalPreview,
   t: Translator,
+  /** `chat.approval` — the web card's own sentences, for a gated call. */
+  ta?: Translator,
 ): { markdown: string; plain: string } {
   // A gated tool call (governance "ask") arrives with only a `tool` label — the
-  // localized question is composed here, where the channel's translator lives.
-  const title = c.title || (c.tool ? t("approveTool", { tool: c.tool }) : "");
+  // localized sentence is composed here, where the channel's translator lives: a
+  // connector call by its verb and app, as the web card says it; anything else as
+  // "wants to use <name>". Never the raw tool name for a connector.
+  const title = c.title
+    || (ta && c.app && c.verb ? ta(`act.${c.verb}`, { app: c.app })
+      : ta && c.tool ? ta("prompt", { tool: c.tool })
+      : c.tool ? t("approveTool", { tool: c.tool }) : "");
   // With a body the new value is read whole there, so the diff line only names the
   // change — never three copies of one long text. By code point: no split emoji.
   const clamp = (v: string) => (c.body && [...v].length > 120 ? `${[...v].slice(0, 119).join("")}…` : v);
@@ -368,6 +461,28 @@ export function composeConfirmPreview(
   if (c.impact) {
     quote.push(`> ⚠️ ${escapeHtml(c.impact)}`);
     plain.push(`⚠️ ${c.impact}`);
+  }
+  // What a connector call carries, in a person's terms: who it goes to, where, the
+  // subject, when, attachments — one flat line each — then the text itself.
+  if (ta && c.call) {
+    const f = c.call;
+    const one = (v: string) => flatTitle(v) || v.replace(/\s+/g, " ").slice(0, 120);
+    const rows: [string, string | null][] = [
+      ["to", f.to.length ? f.to.map(one).join(", ") : null],
+      ["cc", f.cc.length ? f.cc.map(one).join(", ") : null],
+      ["bcc", f.bcc.length ? f.bcc.map(one).join(", ") : null],
+      ["where", f.where && one(f.where)],
+      ["subject", f.subject && one(f.subject)],
+      ["when", f.start ? [f.start, f.end].filter(Boolean).map((x) => one(x!)).join(" – ") : null],
+      ["attachments", f.attachments.length ? f.attachments.map(one).join(", ") : null],
+    ];
+    const lines = rows.filter(([, v]) => v).map(([k, v]) => `${ta(`field.${k}`)}: ${v}`);
+    for (const l of lines) quote.push(`> ${escapeHtml(l)}`);
+    if (lines.length) plain.push(lines.join("\n"));
+    if (f.body) {
+      for (const l of f.body.trim().split("\n")) quote.push(`> ${escapeHtml(l)}`);
+      plain.push(f.body.trim());
+    }
   }
   // The full SET being approved (e.g. every skill a repo installs) — listed on
   // every channel so a bulk install is never confirmed as an opaque "add repo".
@@ -418,6 +533,11 @@ class TelegramSink implements DeliverySink {
   private readonly tErr: Translator;
   /** The admin wording of the same categories, where one exists — as the web shows it. */
   private readonly tErrAdmin: Translator & { has(key: string): boolean };
+  /** The web card's approval sentences (`chat.approval`). */
+  private readonly ta: Translator;
+  /** An automation run's opening line, as the web's run header says it; the turn's
+   *  first message (and its live draft) start with it. */
+  private header: { markdown: string; plain: string } | null = null;
   private pending: { answer: string; reasoning: string; status: StreamStatus } | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private inflight = false;
@@ -449,10 +569,17 @@ class TelegramSink implements DeliverySink {
     private readonly streamDrafts = true,
     private readonly promptsOnly = false,
     private readonly branchTitle?: string,
+    private readonly automation?: TaskOrigin["automation"],
   ) {
     this.draftId = draftIdFrom(`tg:${chatId}:${Date.now()}`);
     if (taskId) registerDraft(chatId, this.draftId, taskId);
     this.t = getTranslator(locale, "telegram");
+    this.ta = getTranslator(locale, "chat.approval");
+    if (automation) {
+      const via = getTranslator(locale, "settings.automations")(`run.${automation.via}`);
+      const name = flatTitle(automation.title);
+      this.header = name ? { markdown: `**${name}** · ${via}`, plain: `${name} · ${via}` } : null;
+    }
     this.tErr = getTranslator(locale, "errors.llm");
     this.tErrAdmin = getTranslator(locale, "errors.llmAdmin") as Translator & { has(key: string): boolean };
   }
@@ -499,7 +626,9 @@ class TelegramSink implements DeliverySink {
       // tap arrives as a stopped_message_generation update (bot.ts) and flips the
       // same cooperative-cancel flag as the web stop button. `keep_on_stop` keeps
       // the partial visible until finish() persists it as a real message.
-      const draft = composeDraft(answer, reasoning, status, this.t);
+      const composed = composeDraft(answer, reasoning, status, this.t);
+      // The header leads the draft too: clients adopt the draft into the final by prefix.
+      const draft = this.header && "markdown" in composed ? { markdown: `${this.header.markdown}\n\n${composed.markdown}` } : composed;
       const send = bot.api.sendRichMessageDraft(this.chatId, this.draftId, draft, { can_stop: true, keep_on_stop: true });
       this.sending = send;
       this.streamed = true;
@@ -559,6 +688,11 @@ class TelegramSink implements DeliverySink {
   private async sendRich(markdown: string, plain: string, silent: boolean, keyboard?: InlineKeyboard): Promise<void> {
     const bot = await this.getBot();
     if (!bot) return;
+    if (this.header) {
+      markdown = `${this.header.markdown}\n\n${markdown}`;
+      plain = `${this.header.plain}\n\n${plain}`;
+      this.header = null; // once per turn: the run's first message carries it
+    }
     const other = silent || keyboard
       ? { ...(silent ? { disable_notification: true } : {}), ...(keyboard ? { reply_markup: keyboard } : {}) }
       : undefined;
@@ -643,7 +777,7 @@ class TelegramSink implements DeliverySink {
       // channel now does too: the draft dies with the stop, so a non-empty
       // partial is re-sent as a real message with a quiet "stopped" footer.
       // Silent — the user just acted; a notification would echo their own tap.
-      const partial = result.text.trim();
+      const partial = withoutReplies(result.text).trim();
       if (partial) {
         // A stopped partial can already carry [N] markers — weave its citations
         // exactly like a completed reply, so the markers stay resolvable.
@@ -675,8 +809,10 @@ class TelegramSink implements DeliverySink {
       return;
     }
 
-    // A quick-replies line (quick-replies.ts) is for the web's buttons, never read out here.
-    const body = withoutReplies(result.text).trim();
+    // A quick-replies line (quick-replies.ts) is not read out here: its answers become
+    // buttons under the reply (`qr:<messageId>:<n>` — an index; bot.ts re-reads the text).
+    const split = splitReplies(result.text);
+    const body = split.text.trim();
     // Citations ride native footnotes ([^N] refs + definitions, see
     // weaveCitations); the plain fallback carries the literal [N] body plus the
     // flat source lines, so a Markdown rejection never strips where the markers
@@ -728,7 +864,7 @@ class TelegramSink implements DeliverySink {
     // message has one pending call at a time), which fits the 64-byte callback.
     if (result.approval) {
       const c = result.approval;
-      const { markdown: previewMd, plain: previewPlain } = composeConfirmPreview(c, this.t);
+      const { markdown: previewMd, plain: previewPlain } = composeConfirmPreview(c, this.t, this.ta);
       markdown = markdown ? `${markdown}\n\n${previewMd}` : previewMd;
       // The plain-text fallback carries the SAME preview (diff + impact + body), so
       // a Markdown rejection never drops what the user needs to approve safely.
@@ -749,14 +885,26 @@ class TelegramSink implements DeliverySink {
       // pins the call in 13 ASCII bytes, so the pin always fits (see the
       // matching digest branch in approveManageForUser).
       const pin = c.toolCallId ? `:#${createHash("sha256").update(c.toolCallId).digest("hex").slice(0, 12)}` : "";
+      // The web card's buttons: Send / Don't send for a call that sends something,
+      // Allow / Don't allow for another gated call, Confirm / Cancel for a staged change.
+      const [yes, no] = c.call?.outgoing ? [this.ta("send"), this.ta("dontSend")]
+        : c.tool ? [this.ta("allow"), this.ta("decline")]
+        : [this.t("confirmApply"), this.t("confirmCancel")];
       const keyboard = new InlineKeyboard()
-        .text(this.t("confirmApply"), `ma:${c.messageId}${pin}`)
-        .text(this.t("confirmCancel"), `mr:${c.messageId}${pin}`);
+        .text(yes, `ma:${c.messageId}${pin}`)
+        .text(no, `mr:${c.messageId}${pin}`);
       await this.sendRich(markdown, plain, false, keyboard);
       return;
     }
 
-    if (markdown) await this.sendRich(markdown, notice ? `${notice}\n\n${plainBody}` : plainBody || this.t("noText"), false);
+    let replies: InlineKeyboard | undefined;
+    // Not on an automation's run: its reply lives in the automation's own thread, and a
+    // tap is a message to the person's main conversation — the answer would land elsewhere.
+    if (body && result.messageId && split.replies.length && !this.automation) {
+      // One answer per row, as the web stacks them.
+      replies = new InlineKeyboard(split.replies.map((r, i) => [InlineKeyboard.text(r, `qr:${result.messageId}:${i}`)]));
+    }
+    if (markdown) await this.sendRich(markdown, notice ? `${notice}\n\n${plainBody}` : plainBody || this.t("noText"), false, replies);
   }
 
   async sendFiles(files: OutFile[]): Promise<void> {

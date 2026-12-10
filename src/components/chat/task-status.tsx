@@ -7,7 +7,7 @@ import { gatePhase } from "@/lib/chat/phase-gate";
 import { activityLine } from "@/lib/chat/activity-line";
 import { plainSnippet } from "@/lib/plain-snippet";
 import { withoutReplies } from "@/lib/chat/quick-replies";
-import type { PlanStep } from "@/lib/chat/plan";
+import { PLAN_TOOL, type PlanStep } from "@/lib/chat/plan";
 
 type Phase = "queued" | "preparing" | "sandbox";
 
@@ -100,8 +100,14 @@ export function TaskStatus({
   // stall is a stronger, rarer signal that has earned the slot immediately —
   // delaying those would withhold the most useful thing we know in order to
   // suppress a jitter they do not cause.
-  const label = activityLine(t, tSteps, { retrying: !!retrying, tool, phase: gated.shown, plan });
-  const time = formatLiveElapsed(elapsed, tDuration);
+  // How far along, honestly: the plan's own count when there is a plan, else how long
+  // it has been running once that is long enough to wonder (10s). Never an estimate.
+  const at = plan?.findIndex((s) => s.status === "current") ?? -1;
+  const progress = plan && at >= 0 ? t("progress", { n: at + 1, total: plan.length }) : null;
+  // The plan's step as the label carries its title alone: the count is said once, after.
+  const onStep = !!progress && !retrying && !(tool && tool.name !== PLAN_TOOL) && !gated.shown;
+  const label = onStep ? plan![at].title : activityLine(t, tSteps, { retrying: !!retrying, tool, phase: gated.shown, plan });
+  const time = progress ?? (elapsed >= 10_000 ? formatLiveElapsed(elapsed, tDuration) : "");
 
   const line = words != null && !retrying ? plainSnippet(withoutReplies(words).split("\n").filter((l) => l.trim()).at(-1) ?? "") : "";
 
@@ -125,9 +131,8 @@ export function TaskStatus({
       ) : (
         <span key={label} className="min-w-0 truncate animate-in fade-in duration-200">{label}</span>
       )}
-      {/* Withheld for the first 5s by `formatLiveElapsed`: a number on a fast step
-          makes it feel slow. Hidden from the live region, which would re-announce
-          it every second. */}
+      {/* The time is withheld for the first 10s: a number on a fast step makes it feel
+          slow. Hidden from the live region, which would re-announce it every second. */}
       {time ? <span aria-hidden="true" className="shrink-0 text-caption tabular-nums">· {time}</span> : null}
     </div>
   );

@@ -26,15 +26,22 @@ All notable changes to Capka are documented here. Format follows
 - Approval cards can remember "don't ask again" for one read-only connector tool (user-scope `connector_tool` allow, audited as `policy.set`); people revoke it in Settings → Connectors, and a connector deny still wins.
 - Pin messages in a conversation; a bar under the header jumps to them (up to 20 per chat). Migration 0088 adds `messages.pinned_at` and applies at boot.
 - Optional desktop notification and soft chime when a reply is ready, fails, or needs an answer or approval while Capka is in a background tab (Settings → Notifications; per browser, off by default).
-- A reply that ends with a simple question can offer two or three quick-reply buttons (the model writes a trailing `<replies>` line, never shown; Telegram gets the text only); the conversation header names the conversation and says when it is working or waiting on the person; a branch card shows the step a running branch is on.
+- A reply that ends with a simple question can offer two or three quick-reply buttons (the model writes a trailing `<replies>` line, never shown; Telegram shows them as buttons under the reply, `qr:` callbacks); the conversation header names the conversation and says when it is working or waiting on the person; a branch card shows the step a running branch is on.
 - The navigation shows a status line under each project and the main conversation (waiting for approval or an answer, working, failed, or the start of the last reply); `GET /api/chats?attention=true&mains=all` returns every main conversation with a `lastReply` excerpt.
 - The branches page shows each finished branch's outcome (start of its last reply, or a failed one's reason; `GET /api/chats` now returns `lastReply` on branch rows) and a "Mark all as reviewed" action with Undo (`POST /api/chats/read`); archiving a branch offers Undo; an unsent reply-to quote is kept with the draft, and drafts on a device are capped at the 30 most recent (200k characters).
 - The branches page and panel group branches by what they need from the person, with counts: waiting for an answer, ready to review (not opened yet), working, failed, stopped, seen.
 - Asking in a conversation for something on a schedule shows a card (what, when, where, first run) the person must confirm; it settles to a "Scheduled · View" line, and a scheduled run's chat opens with "<name> · on schedule · time" instead of the instruction as the person's message. Same per-person cap and minimum interval as the editor.
 - An approval card for a connector call that sends content (email, post, invite) shows the recipients, subject, text and attachment names instead of raw arguments, offers Send / Change / Don't send, and settles to a "Sent · to · subject" line that keeps its place.
 - Settings › Connectors lists, per connected app, what the agent may do in plain verbs (read, draft, send, change, delete, other) — allowed, asks every time, or turned off by the admin — read from the existing policies (`GET /api/me/abilities`); a person can only take back their own "don't ask again".
+- An automation run delivered to Telegram opens with the same "<name> · on schedule" line as its web chat.
+- Reply to a message by swiping its bubble left on a phone, or by double-clicking its empty space with a mouse (a double-click on a word still selects it).
+- A reply can link one of the conversation's own branches inline (`/chat/<branchId>`), with the branch mark and a "needs you" dot; a link to an unknown id stays plain text.
+- The typing line shows "step 2 of 5" when the agent has a plan, otherwise the elapsed time after 10 seconds.
 
 ### Changed
+- An empty conversation offers three office tasks (summarise a document, a table from notes, a draft reply) as quiet chips just above the composer; a tap fills the composer without sending.
+- Quick-reply buttons are offered only when the reply ends in a question.
+- Telegram replies, desktop notification text and pinned-message snippets carry only the reply's words after its last step, as the web draws it; Telegram approvals use the web card's sentence and buttons (Send / Don't send, Allow / Don't allow) instead of the raw tool name.
 - Calmer look: replies capped at about 60 characters a line (`--container-measure` in `globals.css`) in a borderless grey bubble, four text sizes and four corner radii, dialog titles at 20px, a started branch shown as one light line, and the conversation and `/branches` no longer jump while loading.
 - A reply's text appears whole when the turn ends; while it runs, the words show in the one-line status above the composer, and the sentences a model writes between tool calls are no longer kept in the reply.
 - File names a reply mentions become clickable file chips when they match a file that turn created or changed.
@@ -73,6 +80,9 @@ All notable changes to Capka are documented here. Format follows
 - A person's "show thinking" switch set to the same value as the admin default follows that default again (`user.show_reasoning` returns to null).
 
 ### Fixed
+- A question card that ends a long turn scrolls its buttons into view instead of leaving them under the composer.
+- Settings › Automations shows an automation's run condition ("only when: …") and today's daily-limit skips again.
+- Telegram's plain-text fallback splits a long reply at paragraph breaks instead of every 4000 characters mid-word.
 - Back, reload and the jump button land at the very end of a conversation instead of a short way above it.
 - Deleting a connector also removes its access rules and people's remembered "don't ask again" allows, so a connector re-added under the same name starts clean.
 - Stop ends a running reply within a fraction of a second (Postgres `NOTIFY task_cancel`) instead of on the 5 s heartbeat; the stopped reply no longer keeps growing or shows Stop again.

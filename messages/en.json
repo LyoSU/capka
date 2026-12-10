@@ -299,7 +299,8 @@
       "writing": "Creating “{name}”…",
       "editing": "Editing “{name}”…",
       "branch": "Working in a branch…",
-      "planStep": "Step {n} of {total}: {title}"
+      "planStep": "Step {n} of {total}: {title}",
+      "progress": "step {n} of {total}"
     },
     "model": {
       "search": "Search models…",
@@ -926,12 +927,12 @@
     "empty": {
       "title": "What shall we do?",
       "project": "Files, branches and notes of “{name}” gather here.",
-      "doc": "Draft a document",
-      "docPrompt": "Draft a document: ",
-      "table": "Go through a spreadsheet",
-      "tablePrompt": "Go through the spreadsheet I'll attach and sum up what matters.",
-      "web": "Search the web",
-      "webPrompt": "Search the web for: "
+      "summary": "Summarise a document",
+      "summaryPrompt": "Summarise the document I'll attach: the main points, the numbers and what follows from them.",
+      "notes": "Table from my notes",
+      "notesPrompt": "Turn my notes into a tidy table: ",
+      "reply": "Draft a reply",
+      "replyPrompt": "Help me reply to this email, briefly and politely: "
     },
     "digest": {
       "title": "While you were away",
@@ -1905,7 +1906,8 @@
         "monthly": "Every month on day {day}, around {time}",
         "once": "Once, {date}, around {time}",
         "webhook": "Whenever its web address is called",
-        "custom": "On a custom schedule"
+        "custom": "On a custom schedule",
+        "onlyWhen": "only when: {condition}"
       },
       "day": {
         "today": "today",
@@ -1921,7 +1923,8 @@
         "next": "Next run {when}",
         "first": "First run {when}",
         "last": "Last ran {when}",
-        "never": "Not run yet"
+        "never": "Not run yet",
+        "dailyLimit": "Skipped today: {skipped} — daily limit {max}"
       },
       "pause": "Pause",
       "resume": "Resume",
@@ -2706,6 +2709,7 @@
     "confirmApplied": "✓ Done.",
     "confirmCancelled": "Cancelled.",
     "confirmExpired": "This confirmation expired — just ask again.",
+    "replyGone": "That answer is no longer current — just write what you want.",
     "confirmBusy": "I'm still finishing the previous reply — tap again in a moment.",
     "confirmStopped": "Your choice was saved, but the assistant couldn't continue.",
     "confirmDetails": "Details",

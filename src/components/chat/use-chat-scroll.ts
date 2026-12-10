@@ -648,9 +648,20 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
   useIsoLayoutEffect(() => {
     s.current.streaming = isStreaming;
     s.current.openAtId = openAtId ?? null;
+    const arrived = !!needsYou && !s.current.needsYou;
     s.current.needsYou = !!needsYou;
     if (enabled) settle();
-  }, [isStreaming, openAtId, needsYou, enabled, settle]);
+    // A card waiting on the person landed under the turn being followed, and the turn
+    // ran past the room under its question: its buttons come up out from under the
+    // composer. Not if the reader has taken the scroll elsewhere.
+    if (enabled && arrived && (s.current.owner === "pin" || s.current.owner === "tail")) {
+      const m = measure();
+      if (m && m.snap.scrollTop < m.snap.scrollMax - 1) {
+        setOwner("reader", "needs-you");
+        animateTo(m.snap.scrollMax);
+      }
+    }
+  }, [isStreaming, openAtId, needsYou, enabled, settle, measure, setOwner, animateTo]);
 
   // ── Height changes ─────────────────────────────────────────────────────────
   // One observer for the content AND the container. Content covers every streamed

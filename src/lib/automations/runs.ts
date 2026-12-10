@@ -425,7 +425,11 @@ export async function fireAutomation(
         replyParentId: inserted.id,
         automationId: a.id,
         notifyMode: a.notifyMode,
-        ...(link ? { origin: { platform: "telegram" as const, telegramChatId: link.telegramUserId, locale } } : {}),
+        // `automation`: the delivered reply opens with the run header the web draws.
+        ...(link ? { origin: {
+          platform: "telegram" as const, telegramChatId: link.telegramUserId, locale,
+          automation: { title: a.title, via: opts.manual ? "manual" as const : event !== null ? "webhook" as const : "schedule" as const },
+        } } : {}),
       };
       // A created turn OWNS the hold and reconciles it to the real cost at finalize;
       // a folded one (created=false) does not, and the release below cancels ours. In

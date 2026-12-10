@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { chats, messages, settings, telegramLinks, users } from "@/lib/db/schema";
 import { publishTaskEvent } from "./events";
 import { stripNul } from "./sanitize";
-import { makeDeliverySink, TELEGRAM_PROMPTS_OFF, type TaskOrigin, type StreamStatus } from "./delivery";
+import { channelText, gatedApproval, makeDeliverySink, TELEGRAM_PROMPTS_OFF, type TaskOrigin, type StreamStatus } from "./delivery";
 import { getTranslator } from "@/lib/i18n/translator";
 import { describeStep } from "@/lib/chat/steps";
 import { loadActivePath, replyText } from "@/lib/chat/tree";
@@ -2966,7 +2966,7 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     });
     // Build the Telegram approval payload (buttons + preview) only on an origin
     // channel — the web card fetches its own preview, so this query is skipped there.
-    let telegramApproval: { messageId: string; toolCallId: string; title: string; tool?: string; before: string; after: string; impact?: string; body?: string; items?: string[]; truncated?: boolean } | undefined;
+    let telegramApproval: (ReturnType<typeof gatedApproval> & { messageId: string; toolCallId: string }) | undefined;
     if (awaitingApproval && origin) {
       // The preview must describe the SAME call the tap will decide. A step can
       // suspend several gated calls at once, and a decision that arrives without a
@@ -2989,30 +2989,10 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
         const pv = await previewManageForUser(userId, input, { sessionKey, toolCallId: callPart.id }).catch(() => null);
         if (pv) telegramApproval = { messageId: msgId, toolCallId: callPart.id, title: pv.title, before: pv.before, after: pv.after, impact: pv.impact, body: pv.body, items: pv.items };
       } else if (callPart && toolName) {
-        // A governance-"ask" tool (a connector's tool, or a skill): there is no
-        // staged change to diff — show WHAT would run (`tool`, localized into a
-        // title by the delivery layer) and the raw arguments behind "Details".
-        // The label is the consent headline and tool names come from untrusted MCP
-        // servers, so it is flattened to one plain line before it can reach a
-        // Markdown surface — no newlines, links, or backticks survive.
-        const mcp = /^mcp__(.+?)__(.+)$/.exec(toolName);
-        const rawLabel = mcp ? `${mcp[1]}: ${mcp[2]}`
-          : toolName === "skill" && input && typeof input === "object" && typeof (input as { name?: unknown }).name === "string"
-            ? (input as { name: string }).name
-            : toolName;
-        const label = rawLabel.replace(/\s+/g, " ").replace(/[^\p{L}\p{N} ._:/-]/gu, "").slice(0, 120).trim() || "tool";
-        let args = "";
-        try { args = JSON.stringify(input, null, 2) ?? ""; } catch { /* unserializable input — approve on the label alone */ }
-        // A truncated argument list cannot be consented to — a benign prefix could
-        // hide a destructive tail. The flag makes the delivery layer withhold the
-        // buttons and point at the web card, which always shows the full call.
-        const truncated = args.length > 1500;
-        if (truncated) args = `${args.slice(0, 1500)} …`;
-        telegramApproval = {
-          messageId: msgId, toolCallId: callPart.id, title: "", tool: label, before: "", after: "",
-          ...(args && args !== "{}" ? { body: args } : {}),
-          ...(truncated ? { truncated: true } : {}),
-        };
+        // A governance-"ask" tool (a connector's tool, or a skill): no staged change to
+        // diff — what would run, in the web card's words, and the arguments behind
+        // "Details" (gatedApproval; a cut argument list withholds the buttons).
+        telegramApproval = { messageId: msgId, toolCallId: callPart.id, ...gatedApproval(toolName, input) };
       }
     }
     // A suspended `ask` on an origin channel starts a sequential field-by-field
@@ -3026,7 +3006,10 @@ export async function runAgentTask(task: ClaimedTask, workerId: string): Promise
     try {
       await sink.finish({
         // The whole answer, persisted as one rich message (no bubble fragmentation).
-        status: finalStatus, text: getFullText(), reasoning: getReasoning(),
+        // The words the web draws for this message (after the last step), not every
+        // sentence the turn said on its way; `messageId` anchors quick-reply buttons.
+        status: finalStatus, messageId: msgId, reasoning: getReasoning(),
+        text: channelText(parts, awaitingApproval ? "awaiting_approval" : awaitingAnswer ? "awaiting_answer" : finalStatus),
         error: failure?.userMessage, errorDetail: failure?.adminDetail, errorCategory: failure?.category,
         isAdmin: failure ? await resolveIsAdmin() : false,
         toolCount, elapsedMs: Date.now() - startedAt, reasoningMs,

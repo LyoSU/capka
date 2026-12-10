@@ -14,7 +14,7 @@ import { StateGlyph } from "@/components/ui/status-pill";
 import { SettingsError, SettingsSkeleton } from "@/components/settings/shell";
 import { AutomationEditor } from "@/components/settings/automations/editor";
 import { statusOf, useAutomations, type Automation } from "@/components/settings/automations/use-automations";
-import { describeState, describeWhen } from "@/lib/automations/describe";
+import { describeState, describeWhenLine } from "@/lib/automations/describe";
 
 /** Saved instructions the assistant runs by itself, on a schedule or a web address.
  *  The list, and an automation opened in place of it. */
@@ -79,15 +79,14 @@ export default function AutomationsSection() {
   }
 
   // Three lines per automation, always: its name, when it runs in plain words, and
-  // the one thing worth knowing now. The rest (conditions, today's tallies) is in the editor.
+  // the one thing worth knowing now. A run condition rides on the "when" line and the
+  // daily-limit tally on the state line; both wrap rather than clip.
   const now = new Date();
   const hint = (a: Automation) => {
-    let when: string;
-    try { when = describeWhen(a.trigger, t, locale); } catch { when = t("when.custom"); }
     return (
       <>
-        <span className="block">{when}</span>
-        <span className="block">{describeState(a, now, t, locale)}</span>
+        <span className="block break-words">{describeWhenLine(a, t, locale)}</span>
+        <span className="block break-words">{describeState(a, now, t, locale)}</span>
       </>
     );
   };

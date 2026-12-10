@@ -18,6 +18,7 @@ import { workspaceSessionKey } from "@/lib/sandbox/workspace";
 import { uploadFile } from "@/lib/sandbox/client";
 import { modelChoices } from "@/lib/telegram/model-menu";
 import { createBurstCollector } from "@/lib/telegram/burst";
+import { pickQuickReply } from "@/lib/telegram/quick-replies";
 import { provisionTelegramUser } from "@/lib/auth";
 import { ensureMainConversation } from "@/lib/conversations/main";
 import type { FileRef } from "@/lib/constants";
@@ -593,6 +594,30 @@ async function buildBot(): Promise<Bot | null> {
       if (outcome !== "busy") await ctx.editMessageReplyMarkup().catch(() => {});
     });
   }
+
+  // A quick reply was tapped under a reply (`qr:<messageId>:<n>`, see delivery.ts): its
+  // text is sent as the person's own next message, exactly as if typed. The text is
+  // re-read from the stored reply, never taken from the button (pickQuickReply).
+  bot.callbackQuery(/^qr:([^:]+):(\d)$/, async (ctx) => {
+    const link = await findLink(ctx.from!.id);
+    if (!link) { await ctx.answerCallbackQuery(); return; }
+    if (link.status !== "active") { await ctx.answerCallbackQuery({ text: tFor(ctx)("accountNotActive") }); return; }
+    const chat = await resolveActiveChat(link);
+    const [row] = await db
+      .select({ id: messages.id, role: messages.role, content: messages.content, chatId: messages.chatId })
+      .from(messages)
+      .where(and(eq(messages.id, ctx.match![1]), eq(messages.chatId, chat.id)))
+      .limit(1);
+    const text = pickQuickReply(row, chat, link.userId, Number(ctx.match![2]));
+    if (!text) {
+      await ctx.answerCallbackQuery({ text: tFor(ctx)("replyGone") });
+      await ctx.editMessageReplyMarkup().catch(() => {});
+      return;
+    }
+    await ctx.answerCallbackQuery({ text });
+    await ctx.editMessageReplyMarkup().catch(() => {}); // one answer per question
+    await ingest(ctx, text, []);
+  });
 
   // "Don't send" was tapped on a queued-behind notice: drop the turn that has not
   // started rather than making the user wait for a reply they no longer want. The

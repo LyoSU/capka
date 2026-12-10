@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { GrammyError, HttpError } from "grammy";
-import { composeConfirmPreview, composeDraft, composeError, composeFinal, composeSources, draftIdFrom, makeDeliverySink, mayStreamDraft, refusedDelivery, taskForDraft, weaveCitations } from "../delivery";
+import { channelText, chunk, composeConfirmPreview, composeDraft, composeError, composeFinal, composeSources, draftIdFrom, gatedApproval, makeDeliverySink, mayStreamDraft, refusedDelivery, taskForDraft, weaveCitations } from "../delivery";
 import { getTranslator } from "@/lib/i18n/translator";
 
 const uk = getTranslator("uk", "telegram");
@@ -733,5 +733,124 @@ describe("TelegramSink failure wording", () => {
   it("falls back to the regular wording for a category with no admin text", async () => {
     await fail(true, "rate_limited");
     expect(sent()).toBe(`⚠️ ${getTranslator("en", "errors.llm")("rate_limited")}`);
+  });
+});
+
+// ── What a person reads on Telegram matches the web ───────────────────────────
+
+describe("channelText — the reply the web draws, not the words on the way", () => {
+  const parts = [
+    { type: "text", text: "Створюю файл…" },
+    { type: "tool-call", name: "write_file" },
+    { type: "text", text: "Ось звіт.\n<replies>Так|Ні</replies>" },
+  ];
+  it("a finished reply: only after the last step, without the replies line", () => {
+    // Before: "Створюю файл…\n\nОсь звіт.\n<replies>Так|Ні</replies>" went to the sink.
+    expect(channelText(parts, "completed")).toBe("Ось звіт.");
+  });
+  it("a finished reply with no words after its last step keeps its last words", () => {
+    expect(channelText(parts.slice(0, 2), "completed")).toBe("Створюю файл…");
+  });
+  it("a turn waiting on an approval sends no preamble — the web shows only the card", () => {
+    expect(channelText(parts.slice(0, 2), "awaiting_approval")).toBe("");
+  });
+  it("a stopped turn keeps every word (its draft is gone with the stop)", () => {
+    expect(channelText(parts, "cancelled")).toBe("Створюю файл…\n\nОсь звіт.");
+  });
+});
+
+describe("gatedApproval + composeConfirmPreview — the web card's words, never the raw tool name", () => {
+  const ta = (l: "en" | "uk") => getTranslator(l, "chat.approval");
+  const mail = gatedApproval("mcp__gmail__send_email", { to: ["ann@example.com", "bo@example.com"], subject: "Q4 [report](https://x.example)", body: "Hi,\nattached." });
+  it("a sending call reads as the web card does, with who and what", () => {
+    const { markdown, plain } = composeConfirmPreview(mail, uk, ta("uk"));
+    expect(markdown).toContain("Помічник хоче надіслати це через «gmail».");
+    expect(markdown).not.toContain("send_email");
+    expect(plain).not.toContain("send_email");
+    expect(plain).toContain("Кому: ann@example.com, bo@example.com");
+    // A link in an untrusted subject cannot become a link.
+    expect(markdown).not.toMatch(/\]\(/);
+    expect(plain).toContain("Hi,\nattached.");
+    const en1 = composeConfirmPreview(mail, en, ta("en"));
+    expect(en1.markdown).toContain("The assistant wants to send this through “gmail”.");
+    expect(en1.plain).toContain("Subject: Q4 report");
+  });
+  it("a reading call says its verb and app; a skill says its name", () => {
+    expect(composeConfirmPreview(gatedApproval("mcp__drive__list_files", { q: "x" }), en, ta("en")).plain)
+      .toMatch(/^The assistant wants to read data in “drive”\./);
+    expect(composeConfirmPreview(gatedApproval("skill", { name: "pdf-tools" }), en, ta("en")).plain)
+      .toMatch(/^The assistant wants to use pdf-tools\./);
+  });
+  it("still withholds a cut argument list", () => {
+    expect(gatedApproval("mcp__crm__bulk_update", { ids: "x".repeat(2000) }).truncated).toBe(true);
+  });
+  it("the buttons say Send / Don't send for a sending call, Allow / Don't allow otherwise", async () => {
+    api.sendRichMessage.mockClear();
+    await makeDeliverySink({ platform: "telegram", telegramChatId: 61, locale: "uk" }).finish({
+      status: "completed", text: "", toolCount: 1, elapsedMs: 10, approval: { messageId: "m1", toolCallId: "c1", ...mail },
+    });
+    await makeDeliverySink({ platform: "telegram", telegramChatId: 62, locale: "en" }).finish({
+      status: "completed", text: "", toolCount: 1, elapsedMs: 10, approval: { messageId: "m2", toolCallId: "c2", ...gatedApproval("mcp__drive__list_files", {}) },
+    });
+    const labels = api.sendRichMessage.mock.calls.map((c) => c[2].reply_markup.inline_keyboard[0].map((b: { text: string }) => b.text));
+    expect(labels).toEqual([["Надіслати", "Не надсилати"], ["Allow", "Don't allow"]]);
+  });
+});
+
+describe("TelegramSink — quick replies, a stopped partial, an automation's header", () => {
+  beforeEach(() => { api.sendRichMessage.mockClear(); api.sendMessage.mockClear(); api.sendRichMessageDraft.mockClear(); });
+
+  it("a reply's options become buttons that carry an index, never the text", async () => {
+    await makeDeliverySink({ platform: "telegram", telegramChatId: 70, locale: "uk" }).finish({
+      status: "completed", messageId: "abcdefghijklmnopqrstu", text: "Надіслати звіт?\n<replies>Так, надішли|Ні</replies>", toolCount: 0, elapsedMs: 10,
+    });
+    const [, { markdown }, opts] = api.sendRichMessage.mock.calls[0];
+    expect(markdown).toBe("Надіслати звіт?");
+    const rows = opts.reply_markup.inline_keyboard;
+    expect(rows.map((r: { text: string; callback_data: string }[]) => [r[0].text, r[0].callback_data]))
+      .toEqual([["Так, надішли", "qr:abcdefghijklmnopqrstu:0"], ["Ні", "qr:abcdefghijklmnopqrstu:1"]]);
+    for (const r of rows) expect(Buffer.byteLength(r[0].callback_data)).toBeLessThanOrEqual(64);
+  });
+
+  it("a stopped partial never carries the replies line", async () => {
+    await makeDeliverySink({ platform: "telegram", telegramChatId: 71, locale: "en" }).finish({
+      status: "cancelled", text: "Half an answer <replies>A|B</replies>", toolCount: 0, elapsedMs: 10,
+    });
+    expect(api.sendRichMessage.mock.calls[0][1].markdown).toBe("Half an answer\n\n> ⏹ Stopped at your request.");
+  });
+
+  it("an automation's run opens with its header, once, and offers no quick replies", async () => {
+    const origin = { platform: "telegram" as const, telegramChatId: 72, locale: "uk", automation: { title: "Ранковий *звіт*", via: "schedule" as const } };
+    const sink = makeDeliverySink(origin, "task-a", "always");
+    sink.push("Ось", "", undefined);
+    await new Promise((r) => setTimeout(r, 900));
+    await sink.finish({ status: "completed", messageId: "m-auto", text: "Ось звіт.\n<replies>Так|Ні</replies>", toolCount: 0, elapsedMs: 10 });
+    expect(api.sendRichMessageDraft.mock.calls[0][2].markdown).toBe("**Ранковий звіт** · за розкладом\n\nОсь");
+    const [, { markdown }, opts] = api.sendRichMessage.mock.calls[0];
+    expect(markdown).toBe("**Ранковий звіт** · за розкладом\n\nОсь звіт.");
+    expect(opts).toBeUndefined();
+  });
+});
+
+describe("chunk — a long plain fallback splits where a reader pauses", () => {
+  it("at paragraph breaks, never mid-word", () => {
+    const para = (c: string) => `${c.repeat(30)} ${c.repeat(30)}`;
+    const text = [para("a"), para("b"), para("c")].join("\n\n");
+    expect(chunk(text, 130)).toEqual([`${para("a")}\n\n${para("b")}`, para("c")]);
+  });
+  it("not at a blank line inside a code block", () => {
+    const text = `intro\n\n\`\`\`\nline1\n\nline2\n\`\`\`\ntail`;
+    const parts = chunk(text, text.length - 3);
+    expect(parts[0]).toBe("intro");
+  });
+  it("falls back to a line break, then a space, and cuts hard only a word longer than the limit", () => {
+    expect(chunk("one two three", 8)).toEqual(["one two", "three"]);
+    expect(chunk("x".repeat(10), 4)).toEqual(["xxxx", "xxxx", "xx"]);
+    expect(chunk("short", 4000)).toEqual(["short"]);
+    expect(chunk("", 4000)).toEqual([""]);
+    // Nothing lost but the whitespace at a cut.
+    const long = Array.from({ length: 400 }, (_, i) => `word${i}`).join(" ");
+    expect(chunk(long, 100).join(" ")).toBe(long);
+    for (const p of chunk(long, 100)) expect(p.length).toBeLessThanOrEqual(100);
   });
 });

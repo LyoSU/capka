@@ -52,6 +52,7 @@ import { formatValue, ToolDetails, Invocation } from "./tool-details";
 import { MessageDetails, hasDetails, type TurnDetails } from "./message-details";
 import { replyLayout } from "./conversation/reply-doc";
 import { ReplyDocCard } from "./conversation/reply-doc-card";
+import { SwipeReply } from "./swipe-reply";
 import { plainSnippet } from "@/lib/plain-snippet";
 import { describeCall } from "@/lib/governance/describe";
 import { ScheduleCard, RunHeader, isScheduleProposal } from "./automation-cards";
@@ -1169,7 +1170,7 @@ function UserBubble({
     // in place instead of replaying an entrance from opacity 0.
     <div ref={rowRef} data-own-msg="" className={`group/msg flex flex-col items-end px-4 pt-3 pb-1.5 md:px-6 pointer-coarse:select-none ${enter === false ? "" : "animate-message-in"}`} {...longPress}>
       <TurnActions items={items} label={tMsg("actions")} title={text ? text.slice(0, 120) : undefined} open={menuOpen} onOpenChange={setMenuOpen} side="end">
-        <div className="flex max-w-full flex-col items-end">
+        <SwipeReply className="flex max-w-full flex-col items-end" disabled={!onReply || !text} onReply={() => onReply?.({ messageId, quote: clampQuote(text), from: "user" })}>
           {hasFiles && <MessageAttachments chatId={chatId!} files={attachedFiles!} />}
           {(text || !hasFiles) && (
             <div className="flex max-w-full">
@@ -1204,7 +1205,7 @@ function UserBubble({
             </Bubble>
             </div>
           )}
-        </div>
+        </SwipeReply>
       </TurnActions>
       {onSwitchBranch && <BranchSwitcher index={siblingIndex} count={siblingCount} messageId={messageId} onSwitch={onSwitchBranch} disabled={actionsDisabled} />}
     </div>
@@ -1585,6 +1586,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
               className={`animate-message-in ${gi > 0 ? "mt-1.5" : ""}`}
             >
               {/* `touchedFiles` belongs to the whole turn, so it hangs off the LAST text. */}
+              <SwipeReply disabled={!onReply || !!isStreaming} onReply={() => onReply?.({ messageId: message.id, part, quote: clampQuote(g.text), from: "assistant" })}>
               <TextContent
                 text={g.text}
                 isStreaming={isStreaming && gi === lastTextIdx}
@@ -1598,6 +1600,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
                 tail={gi === lastTextIdx}
                 sources={turnSources.length ? turnSources : undefined}
               />
+              </SwipeReply>
             </div>
           );
         }

@@ -2,7 +2,9 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { chats, messages } from "@/lib/db/schema";
 import { AppError, NotFoundError } from "@/lib/errors";
-import { activePath, loadSkeleton, messageText } from "./tree";
+import { activePath, loadSkeleton, messageText, replyText } from "./tree";
+import { replyTextFrom } from "./steps";
+import { withoutReplies } from "./quick-replies";
 import { PIN_LIMIT, pinSnippet, type Pin } from "./pin-snippet";
 import type { MessageMeta } from "./contracts";
 import en from "../../../messages/en.json";
@@ -31,7 +33,13 @@ export async function listPins(chatId: string, activeLeafId: string | null): Pro
   return rows
     .filter((r) => at.has(r.id))
     .sort((a, b) => at.get(a.id)! - at.get(b.id)!)
-    .map((r) => ({ id: r.id, ...pinSnippet(messageText(r), (r.metadata as MessageMeta | null)?.attachedFiles, AUTO) }));
+    // A reply pins as the web draws it: its words after the last step (replyTextFrom),
+    // not the sentences it said on its way; a row with none shown keeps its whole text.
+    .map((r) => {
+      const m = r.metadata as MessageMeta | null;
+      const shown = m?.parts && m.status !== "running" ? withoutReplies(replyText(m.parts.slice(replyTextFrom(m.parts, m.status, false)))) : "";
+      return { id: r.id, ...pinSnippet(shown || messageText(r), m?.attachedFiles, AUTO) };
+    });
 }
 
 /** Pin or unpin one message of a chat the caller has ALREADY checked is theirs. */

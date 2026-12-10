@@ -48,6 +48,15 @@ export function describeWhen(trigger: AutomationTrigger, t: Translate, locale: s
   }
 }
 
+/** The row's "when" line: the schedule, then its run condition if it has one
+ *  ("Every day around 9:00 · only when: …") — a condition that skips runs is part of WHEN. */
+export function describeWhenLine(a: { trigger: AutomationTrigger; runWhen: string | null }, t: Translate, locale: string): string {
+  let when: string;
+  try { when = describeWhen(a.trigger, t, locale); } catch { when = t("when.custom"); }
+  const condition = a.runWhen?.trim();
+  return condition ? `${when} · ${t("when.onlyWhen", { condition })}` : when;
+}
+
 /** First letter down, for "Scheduled · every day around 9:00". */
 export const lowerFirst = (s: string, locale: string) => s.charAt(0).toLocaleLowerCase(tag(locale)) + s.slice(1);
 
@@ -70,16 +79,28 @@ export interface StateInput {
   lastRunAt: string | null;
   consecutiveFailures: number;
   lastSkip: { reason: string; at: string } | null;
+  maxRunsPerDay?: number | null;
+  /** Runs the daily limit turned away today (owner's local day). */
+  skippedToday?: number;
 }
 
-/** The row's third line: the one thing worth knowing about it right now. */
+/** The row's third line: the one thing worth knowing about it right now, then today's
+ *  daily-limit tally if the limit turned runs away ("Next run … · Skipped today: 2 — daily limit 5"). */
 export function describeState(a: StateInput, now: Date, t: Translate, locale: string): string {
-  const tz = a.trigger.timezone;
-  const moment = (iso: string) => describeMoment(iso, tz, now, t, locale);
   if (!a.enabled) return t("state.paused");
+  const limited = a.maxRunsPerDay != null && (a.skippedToday ?? 0) > 0
+    ? t("state.dailyLimit", { skipped: a.skippedToday ?? 0, max: a.maxRunsPerDay })
+    : null;
+  const primary = stateOf(a, now, t, locale, limited !== null);
+  return limited ? `${primary} · ${limited}` : primary;
+}
+
+function stateOf(a: StateInput, now: Date, t: Translate, locale: string, tallied: boolean): string {
+  const moment = (iso: string) => describeMoment(iso, a.trigger.timezone, now, t, locale);
   if (a.consecutiveFailures > 0 && a.lastRunAt) return t("state.failed", { when: moment(a.lastRunAt) });
   // A skip newer than the last run is why it has been quiet — say so before the next time.
-  if (a.lastSkip && (!a.lastRunAt || a.lastSkip.at > a.lastRunAt)) {
+  // A daily-limit skip the tally already states is not said twice.
+  if (a.lastSkip && (!a.lastRunAt || a.lastSkip.at > a.lastRunAt) && !(tallied && a.lastSkip.reason === "daily_limit")) {
     return t("state.skipped", { when: moment(a.lastSkip.at), reason: t(`skipReason.${a.lastSkip.reason}`) });
   }
   if (a.nextRunAt) return a.lastRunAt ? t("state.next", { when: moment(a.nextRunAt) }) : t("state.first", { when: moment(a.nextRunAt) });

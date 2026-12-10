@@ -179,6 +179,13 @@ describe("what triggers", () => {
     expect(FakeNotification.shown).toHaveLength(0);
   });
 
+  it("the body is the reply the transcript draws: after the last step, without the replies line", () => {
+    const parts = [{ type: "text", text: "Створюю файл…" }, { type: "dynamic-tool" }, { type: "text", text: "Готово: звіт у файлі.\n<replies>Дякую|Ще</replies>" }];
+    // Before: "Створюю файл…\nГотово: звіт у файлі." — the interim sentence led the notification.
+    expect(mod.readTurn([{ id: "u", role: "user", metadata: { platform: "web" } }, { id: "m", role: "assistant", parts, metadata: { taskStatus: "completed" } }], "m").text)
+      .toBe("Готово: звіт у файлі.");
+  });
+
   it("an agent-started branch finishing is announced", () => {
     expect(mod.readTurn([{ id: "u", role: "user", metadata: { platform: "branch" } }, { id: "m", role: "assistant", parts: [{ type: "text", text: "Зроблено" }] }], "m"))
       .toEqual({ skip: false, text: "Зроблено" });

@@ -7,7 +7,7 @@
  * into the worker/instrumentation graph stays cheap and safe.
  */
 
-/** A minimal translator shape (next-intl's `useTranslations("steps")`). */
+/** A minimal translator shape (next-intl's translator for the "steps" namespace). */
 export type StepTranslator = (key: string, values?: Record<string, string | number>) => string;
 
 /** What kind of action a step is, so the UI can group/colour by *intent*. */

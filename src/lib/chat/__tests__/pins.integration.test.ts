@@ -62,3 +62,29 @@ run("pin limit", () => {
     expect((await listPins(C, old)).map((p) => p.id)).toContain(old);
   });
 });
+
+run("pinned reply snippet", () => {
+  const C2 = "pins-shown-chat";
+  const clear = async () => {
+    await pool.query(`UPDATE chats SET active_leaf_id = NULL WHERE id = $1`, [C2]);
+    await pool.query(`DELETE FROM messages WHERE chat_id = $1`, [C2]);
+    await pool.query(`DELETE FROM chats WHERE id = $1`, [C2]);
+  };
+  beforeAll(async () => {
+    await clear();
+    await pool.query(`INSERT INTO "user" (id, name, email) VALUES ($1,'T','pins@test.local') ON CONFLICT (id) DO NOTHING`, [U]);
+    await pool.query(`INSERT INTO chats (id, user_id, kind) VALUES ($1,$2,'main')`, [C2, U]);
+    const parts = [{ type: "text", text: "Створюю файл…" }, { type: "tool-call", id: "t1", name: "write_file", input: {} }, { type: "text", text: "Звіт готовий.\n<replies>Дякую|Ще</replies>" }];
+    await pool.query(
+      `INSERT INTO messages (id, chat_id, parent_id, role, content, metadata, pinned_at) VALUES ($1,$2,NULL,'assistant',$3,$4,now())`,
+      ["pins-shown-a", C2, "Створюю файл…\n\nЗвіт готовий.\n<replies>Дякую|Ще</replies>", JSON.stringify({ status: "completed", parts })],
+    );
+    await pool.query(`UPDATE chats SET active_leaf_id = 'pins-shown-a' WHERE id = $1`, [C2]);
+  });
+  afterAll(clear);
+
+  it("is the reply the web draws: the words after the last step, no replies line", async () => {
+    // Before: "Створюю файл… Звіт готовий." — the sentence on the way led the pin.
+    expect((await listPins(C2, "pins-shown-a")).map((p) => p.text)).toEqual(["Звіт готовий."]);
+  });
+});

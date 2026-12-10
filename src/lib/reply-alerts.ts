@@ -1,4 +1,5 @@
 import { withoutReplies } from "@/lib/chat/quick-replies";
+import { replyTextFrom } from "@/lib/chat/steps";
 
 /**
  * A desktop notification and a soft chime when something the person waits on lands
@@ -164,7 +165,11 @@ export function readTurn(rows: Row[], messageId: string): { skip: boolean; text:
     // Stopped on a card: the ask/approval event already said so.
     || meta?.taskStatus === "awaiting_approval" || meta?.taskStatus === "awaiting_answer"
     || !WAITED_ON.has(asked?.metadata?.platform ?? "web");
-  const text = withoutReplies((reply?.parts ?? []).filter((p) => p.type === "text").map((p) => p.text ?? "").join("\n"));
+  // The reply as the transcript draws it: the words after its last step, not the
+  // sentences it said on its way there (replyTextFrom), without a quick-replies line.
+  const parts = reply?.parts ?? [];
+  const shown = parts.slice(replyTextFrom(parts, meta?.taskStatus, false));
+  const text = withoutReplies(shown.filter((p) => p.type === "text").map((p) => p.text ?? "").join("\n"));
   return { skip, text };
 }
 

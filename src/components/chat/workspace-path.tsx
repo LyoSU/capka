@@ -16,6 +16,8 @@ import { Hint } from "@/components/ui/tooltip";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { linkNeedsConfirm } from "@/lib/link-safety";
 import { cn } from "@/lib/utils";
+import { Rows2 } from "lucide-react";
+import { BranchLinks } from "./branch-links";
 
 /** An mdast link to a workspace file, captioned with just the file name. */
 function fileLink(rel: string): RootContent {
@@ -193,6 +195,33 @@ function ReplyLink({ href, children, ...rest }: ComponentPropsWithoutRef<"a">) {
   );
 }
 
+/** A branch's in-app path, the one shape a reply may link a branch by. */
+const BRANCH_HREF = /^\/chat\/([A-Za-z0-9_-]{8,64})$/;
+
+/** A reply's words linking one of this conversation's own branches (the prompt lets the
+ *  model point the person at one): opened in place, with the branch mark and, when it
+ *  waits on the person, the attention dot. Only a branch the open main conversation
+ *  started; any other id — a guess, another person's chat, a branch view with no such
+ *  list — stays plain text. The marks are inline and smaller than the line, so the
+ *  line keeps its height. */
+function BranchLink({ id, children }: { id: string; children: React.ReactNode }) {
+  const links = useContext(BranchLinks);
+  const needs = links?.needs(id) ?? null;
+  if (needs === null) return <>{children}</>;
+  return (
+    <Link href={`/chat/${id}`} data-branch-link={id} className="font-medium text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground">
+      <Rows2 aria-hidden className="mr-1 inline-block size-[0.9em] align-[-0.1em] text-muted-foreground" />
+      {children}
+      {needs && (
+        <>
+          <span aria-hidden className="ml-1 inline-block size-[0.45em] rounded-full bg-state-need align-[0.12em]" />
+          <span className="sr-only"> · {links!.needsLabel}</span>
+        </>
+      )}
+    </Link>
+  );
+}
+
 /**
  * Markdown `components` for the chat transcript: render links the remark plugin
  * produced for `/workspace/` files as file chips, and the numbered links the
@@ -234,6 +263,8 @@ export function makeWorkspaceComponents(chatId?: string, sources?: NumberedSourc
       // The person's own memory page (the prompt asks for it when they ask what is
       // remembered): a page of this app, opened in place, no "leaving" check.
       if (href === "/settings/memory") return <Link href={href} className={rest.className}>{children}</Link>;
+      const branch = typeof href === "string" ? BRANCH_HREF.exec(href)?.[1] : undefined;
+      if (branch) return <BranchLink id={branch}>{children}</BranchLink>;
       return <ReplyLink href={href} {...rest}>{children}</ReplyLink>;
     },
   };

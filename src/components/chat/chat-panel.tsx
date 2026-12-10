@@ -14,6 +14,8 @@ import { TaskStatus } from "@/components/chat/task-status";
 import { latestPlan } from "@/lib/chat/plan";
 import { ChatInput, type ComposerModel } from "@/components/chat/chat-input";
 import { useBranchList } from "@/hooks/use-branch-list";
+import { branchGroup } from "@/components/branches/state";
+import { BranchLinks } from "./branch-links";
 import { useFolderSync } from "@/components/chat/use-folder-sync";
 import { deriveContextFill } from "@/lib/chat/context/fill";
 import { useAttachments, DRAFT_FILES_PREFIX } from "@/components/chat/use-attachments";
@@ -201,6 +203,12 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   const { messages, error, historyLoaded, regenerate, editMessage, switchBranch, hasEarlier, loadEarlier, seekMessage, forkChat, stop, ensureChat, reload, awaitingInput, taskInfo } = chat;
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const { setOpenMain, started } = useBranchList();
+  // The branches a reply may link inline: this main's own, and whether each waits on the person.
+  const tBranches = useTranslations("branches");
+  const branchLinks = useMemo(() => started && main ? {
+    needs: (id: string) => { const row = started.rows.find((c) => c.id === id); return row ? branchGroup(row) === "needs_you" : null; },
+    needsLabel: tBranches("status.needsYou"),
+  } : null, [started, main, tBranches]);
   useEffect(() => {
     if (!main) return;
     setOpenMain({ id: chatId, running: isLoading });
@@ -477,6 +485,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   ));
 
   return (
+    <BranchLinks.Provider value={branchLinks}>
     <ChatScrollProvider value={scrollActions}>
     <PreviewProvider>
     <FileDropZone onFiles={attachments.add} />
@@ -662,29 +671,6 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
             {pins && <PinnedBar pins={pins} onJump={jumpTo} onUnpin={(id) => togglePin({ id, text: "" }, false)} />}
           </div>
 
-          {/* An empty channel (States "Перший запуск"): one calm question and three
-              ways in that fill the composer, above it, with the header still on top. */}
-          {empty && (
-            <div className="absolute inset-x-0 top-0 flex items-center" style={{ bottom: `calc(${scroll.bottomReserve}px + var(--kb, 0px))` }}>
-              {/* The entrance sits on each child, never on a parent of the glass buttons:
-                  an ancestor's opacity/filter cuts their backdrop blur for the whole 0.5s. */}
-              <section className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-6 md:px-8">
-                <h1 className="animate-blur-rise text-page font-semibold text-foreground">{tConv("empty.title")}</h1>
-                {projectName && <p className="animate-blur-rise text-ui text-muted-foreground">{tConv("empty.project", { name: projectName })}</p>}
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {[
-                    [tConv("empty.doc"), tConv("empty.docPrompt")],
-                    [tConv("empty.table"), tConv("empty.tablePrompt")],
-                    [tConv("empty.web"), tConv("empty.webPrompt")],
-                  ].map(([label, prompt]) => (
-                    <Button key={label} variant="glass" className="animate-blur-rise" onClick={() => fillFromStarter(prompt)}>
-                      {label}
-                    </Button>
-                  ))}
-                </div>
-              </section>
-            </div>
-          )}
 
           {/* Click-through except for the real controls; lifted above the keyboard. */}
           <div
@@ -709,6 +695,27 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               )}
               {/* Highlight a passage of a reply → quote it into the composer. */}
               <SelectionActions onPrompt={fillFromStarter} />
+              {/* An empty channel (States "Перший запуск"): a quiet question and three
+                  everyday office tasks just above the composer, each filling it (never
+                  sending). Gone with the first message; a chat with history never has it. */}
+              {empty && (
+                <section className="mx-auto flex max-w-3xl flex-col gap-2 px-4 pb-3 md:px-6 lg:max-w-4xl">
+                  <h1 className="animate-blur-rise text-ui text-muted-foreground">
+                    {projectName ? tConv("empty.project", { name: projectName }) : tConv("empty.title")}
+                  </h1>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      [tConv("empty.summary"), tConv("empty.summaryPrompt")],
+                      [tConv("empty.notes"), tConv("empty.notesPrompt")],
+                      [tConv("empty.reply"), tConv("empty.replyPrompt")],
+                    ].map(([label, prompt]) => (
+                      <Button key={label} variant="fill" size="dense" className="animate-blur-rise" onClick={() => fillFromStarter(prompt)}>
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                </section>
+              )}
               {importCardEl}
               {inputEl}
             </div>
@@ -774,5 +781,6 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     </div>
     </PreviewProvider>
     </ChatScrollProvider>
+    </BranchLinks.Provider>
   );
 }
