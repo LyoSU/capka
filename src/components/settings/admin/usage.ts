@@ -26,3 +26,8 @@ export interface UsageData {
   attention: AttentionTrigger[];
   options: { members: { id: string; name: string | null }[] };
 }
+
+/** Every token the period used: the ledger stores fresh input NET of cache reads
+ *  (`recordUsage`), so the cached part is added back — it is a share of this total,
+ *  never a second total beside it. */
+export const totalTokens = (t: UsageData["totals"]) => Number(t.inputTokens) + Number(t.cachedInputTokens) + Number(t.outputTokens);

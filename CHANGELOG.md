@@ -53,6 +53,7 @@ All notable changes to Capka are documented here. Format follows
 - Branch reports passed to the main conversation are up to 4000 characters, cut at a sentence boundary; memory extraction sends only the first and last 6000 characters of a very long message.
 - Enter always sends: a message sent while a reply runs is taken into that reply at its next step or becomes the next turn; the send queue and `POST /api/tasks/[id]/steer` are gone.
 - The model's thinking is hidden in chat and Telegram by default and a typing line says what the assistant is doing; the admin default `reasoning_visible_default` is under Admin → Rules and each person can override it in Settings → General.
+- A person's "show thinking" switch set to the same value as the admin default follows that default again (`user.show_reasoning` returns to null).
 
 ### Fixed
 - Stop ends a running reply within a fraction of a second (Postgres `NOTIFY task_cancel`) instead of on the 5 s heartbeat; the stopped reply no longer keeps growing or shows Stop again.
@@ -87,6 +88,7 @@ All notable changes to Capka are documented here. Format follows
 - A turn stopped mid-reply now records its spend in the usage ledger and budgets (estimated for the cut-off step, real input tokens on direct Anthropic); a Stop finished by the reaper keeps its reserved estimate as spend.
 - A message sent as a background branch report arrives is what the turn answers; the report goes first as background.
 - Keyboard focus no longer enters the closed navigation; a second tab shows a message sent from the first as the reply starts; Back after a full page load returns to the reading position.
+- Admin spending page: clearer cached-token and failed-turn wording; a branch stopped by the person reads as stopped, not done, in the main conversation and the digest.
 
 ### Security
 - HTML file previews can no longer open network connections, submit forms, frame other pages or open popups.

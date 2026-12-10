@@ -121,6 +121,7 @@ export interface ScrollSnapshot {
    * streaming, so we keep re-landing until something else takes the position — the
    * reader first of all. Not until the layout goes quiet: a card that arrives after
    * a quiet spell under load is as late as any other, and it left the view short.
+   * Under `reader` it means the same for a chat reopened at its very top.
    */
   restoring: boolean;
   /** Previous value, for the hysteresis in `endVisible`. */
@@ -252,7 +253,10 @@ export function planScroll(s: ScrollSnapshot): ScrollPlan {
     // footer's reserve and late content landed after the first paint.
     if (s.streaming && target != null && Math.abs(target - s.scrollTop) > s.height * EASE_ABOVE_FRACTION) motion = "ease";
   } else {
-    target = anchorCorrection(s);
+    // A chat reopened where it was left — at its very top — is still assembling, and
+    // the top is the place to keep: late content landing above the row on the reading
+    // line (the "while you were away" digest) is not drift to pay back by scrolling.
+    target = s.restoring && s.scrollTop <= 0 ? null : anchorCorrection(s);
   }
 
   // The reader physically driving outranks every owner, including `interaction`.

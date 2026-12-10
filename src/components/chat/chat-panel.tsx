@@ -453,7 +453,7 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
   const loose = outbox.filter((x) => !(x.anchor === "" ? tailReply : x.anchor) || (x.anchor !== "" && !messages.some((m) => m.id === x.anchor)));
   const outboxEl = loose.map((x) => (
     <div key={x.id} data-own-msg="" className="flex flex-col items-end px-4 pt-3 pb-1.5 md:px-6">
-      <OwnBubble text={x.text} replyTo={x.replyTo} delivery={x.state} onRetry={() => send.onRetry(x.id)} />
+      <OwnBubble text={x.text} replyTo={x.replyTo} files={x.refs} chatId={chatId} delivery={x.state} onRetry={() => send.onRetry(x.id)} />
     </div>
   ));
 
@@ -474,7 +474,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
               scroll-padding and the line the engine measures against. */}
           <div
             ref={scroll.scrollRef}
-            className="flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
+            // The ring drawn inside: the pane fills the viewport, so an outside one is clipped.
+            className="flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:-outline-offset-2"
             role="log"
             aria-label={t("panel.conversation")}
             // Focusable, so PageUp/PageDown/Home/End scroll it (WCAG 2.1.1). Typing

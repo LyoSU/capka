@@ -23,7 +23,7 @@ import { editStatsFromParts, type EditStat } from "@/lib/chat/edit-stats";
 import { cleanReasoning, hasVisibleReasoning } from "@/lib/chat/reasoning";
 import { stripPseudoToolCalls, isKnownToolName } from "@/lib/chat/pseudo-tool-call";
 import { useDisclosureAnchor, useScrollActions } from "@/components/chat/use-chat-scroll";
-import { formatShortDuration } from "@/lib/chat/duration";
+import { activityHeader } from "@/lib/chat/duration";
 import { CONNECTOR_SIGNIN_RE, failedExitCode } from "@/lib/chat/tool-results";
 import { LLM_ERROR_CATEGORIES, type LLMErrorCategory } from "@/lib/errors/friendly";
 import { SandboxFileTile, FileThumb, usePreview, useFileStatus, type PreviewFile } from "./file-preview";
@@ -557,9 +557,10 @@ function ActivityRail({ items, writes = [], onUndone, isStreaming, chatId, isAdm
 }
 
 /** Wraps a run of reasoning + tool calls in a single quiet spoiler whose header
- *  reads, Grok-style, how long the run took — "Reasoned for 58s ›". Opens while
- *  live and stays open in that view (see the effect below), with a manual click
- *  taking over.
+ *  reads, Grok-style, how long the run took — "Reasoned for 58s ›". Folded from
+ *  its first frame, live or loaded, and opened only by a press: a run that opened
+ *  itself live and mounted folded after a reload was one reply in two shapes, and
+ *  folding it on screen would take height back from under the reader.
  *
  *  `timing` is present on the ONE group that owns the turn's measured span (see
  *  the call site); every other group shows its action count and no duration,
@@ -576,21 +577,11 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
   const shown = (writes ?? []).filter((w) => !gone.includes(w.id));
   const timed = timing != null;
   const { measuredMs, startedMsAgo } = timing ?? {};
-  const [open, setOpen] = useState(streaming);
+  const [open, setOpen] = useState(false);
   // True only for the rail mounted by this group's own first render (see
   // ActivityRail's `quiet`); a rail mounted by a later open is the reader's.
   const firstRender = useRef(true);
   useEffect(() => { firstRender.current = false; }, []);
-  // A ref, not state: once the reader has touched this spoiler the app stops
-  // deciding for them, and that fact never needs to trigger a render.
-  const userToggled = useRef(false);
-  // Opens for a live run and then stays open for the rest of this view. Folding it
-  // when the answer began, or when the turn ended, took its height back from under
-  // the reply being read — and a streaming reply never gets shorter. A run loaded
-  // from history mounts folded; after that, only a press opens or closes it.
-  useIsomorphicLayoutEffect(() => {
-    if (streaming && !userToggled.current) setOpen(true);
-  }, [streaming]);
 
   // Live stopwatch for the turn in flight. It ticks from the run's REAL start,
   // not from this component's first paint: `startedMsAgo` says how long the turn
@@ -615,24 +606,12 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
   // duration sitting in the transcript for good.
   const ms = timed ? (streaming ? elapsed : measuredMs ?? elapsed) : null;
   const hasReasoning = items.some((it) => it.kind === "reasoning");
-  const label = !items.length
-    ? null
-    : ms != null
-      // One verb whatever the run held: switching "Reasoned" / "Worked" on whether a
-      // thought was streamed told the reader about the model, not about their task.
-      ? t(streaming ? "workingFor" : "workedFor", { duration: formatShortDuration(ms, tDuration) })
-      : streaming && hasReasoning
-        ? t("thinking")
-        : t(hasReasoning ? "reasoning" : "activity");
-  // A bounded count is what makes a collapsed run understandable without opening
-  // it: a duration alone says how long you waited, never how much happened. "6s ·
-  // 4 actions" reads as complete and finite — the reassurance a user actually
-  // needs before deciding NOT to expand. Suppressed while live (the number would
-  // climb under the cursor), for pure-reasoning runs (nothing to count), and at
-  // exactly one: "11s · 1 action" is two numerals fighting over one row to say
-  // that there is nothing to enumerate. A count earns its place from two up.
+  // One verb whatever the run held, and one rule for duration and count — see
+  // `activityHeader`.
   const toolCount = items.reduce((n, it) => (it.kind === "tool" ? n + 1 : n), 0);
-  const countLabel = !streaming && toolCount > 1 ? t("stepCount", { count: toolCount }) : null;
+  const header = items.length ? activityHeader(t, tDuration, { ms, streaming, toolCount, hasReasoning }) : null;
+  const label = header?.label ?? null;
+  const countLabel = header?.count ?? null;
   // The label changes KIND once per turn — the live stopwatch or "Thinking…"
   // becomes "Reasoned for 58s" — and that swap fades in, the way the status row's
   // label already does, instead of snapping. Keyed on the phase and never on the
@@ -656,7 +635,6 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
       // the reader's behalf are told apart by the library, not guessed at.
       onOpenChange={(v, details) => {
         anchorDisclosure(details);
-        if (details.reason === "trigger-press") userToggled.current = true;
         setOpen(v);
       }}
     >
@@ -667,7 +645,7 @@ function ActivityGroup({ items, writes, isStreaming, timing, chatId, isAdmin, sa
       <CollapsibleTrigger className="group/act hit inline-flex max-w-full items-center gap-1.5 py-1 text-left text-meta text-muted-foreground transition-micro hover:text-foreground active:text-foreground [&[data-panel-open]_.chevron]:rotate-180">
         {label && <span key={labelPhase} className={`${swap}min-w-0 truncate tabular-nums`}>{label}</span>}
         {countLabel && (
-          <span className={`${swap}shrink-0 text-muted-foreground tabular-nums`}>· {countLabel}</span>
+          <span className={`${swap}shrink-0 text-muted-foreground tabular-nums`}>{label ? "· " : ""}{countLabel}</span>
         )}
         {/* The visible half of "additive, visible, undoable": a turn that wrote memory
             says so in its own header, collapsed or not. The glyph is the same bookmark
@@ -1062,16 +1040,21 @@ function ReplyQuote({ replyTo }: { replyTo: ReplyTo }) {
 }
 
 /** The person's own bubble inside a reply: what they wrote while it ran. */
-export function OwnBubble({ text, replyTo, delivery, onRetry }: { text: string; replyTo?: ReplyTo; delivery: Delivery; onRetry?: () => void }) {
+export function OwnBubble({ text, replyTo, delivery, onRetry, chatId, files }: { text: string; replyTo?: ReplyTo; delivery: Delivery; onRetry?: () => void; chatId?: string; files?: { name: string; type: string }[] }) {
+  // Drawn as its own row will be (UserBubble): the file tiles above the words.
+  const hasFiles = !!chatId && !!files?.length;
   return (
     <>
-      <div className="flex max-w-full items-end gap-1.5">
-        {delivery !== "failed" && <Ticks delivery={delivery} />}
-        <Bubble from="me" data-edge="" className="chat-prose min-w-0 max-w-full break-words text-left">
-          {replyTo && <ReplyQuote replyTo={replyTo} />}
-          <div className="chat-prose-flush"><Markdown>{withHardBreaks(text || "…")}</Markdown></div>
-        </Bubble>
-      </div>
+      {hasFiles && <MessageAttachments chatId={chatId!} files={files!} />}
+      {(text || !hasFiles) && (
+        <div className="flex max-w-full items-end gap-1.5">
+          {delivery !== "failed" && <Ticks delivery={delivery} />}
+          <Bubble from="me" data-edge="" className="chat-prose min-w-0 max-w-full break-words text-left">
+            {replyTo && <ReplyQuote replyTo={replyTo} />}
+            <div className="chat-prose-flush"><Markdown>{withHardBreaks(text || "…")}</Markdown></div>
+          </Bubble>
+        </div>
+      )}
       {delivery === "failed" && <Ticks delivery="failed" onRetry={onRetry} />}
     </>
   );
@@ -1248,7 +1231,7 @@ interface ChatMessageProps {
   /** Only on the latest reply: "continue" after a part-way stop. */
   onContinue?: (text: string) => void | Promise<boolean | void>;
   /** Messages sent INTO this reply that the server has not shown back yet. */
-  pendingSteers?: { id: string; text: string; replyTo?: ReplyTo; state: Delivery }[];
+  pendingSteers?: { id: string; text: string; replyTo?: ReplyTo; refs?: FileRef[]; state: Delivery }[];
   /** A user row's delivery state (its ticks). */
   delivery?: Delivery;
   /** Starts a reply to this bubble in the composer. */
@@ -1380,12 +1363,12 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     | { kind: "branch"; branchId: string; title: string }
     | { kind: "approval"; part: ToolPart }
     | { kind: "ask"; part: ToolPart }
-    | { kind: "steer"; id: string; text: string; replyTo?: ReplyTo; state: Delivery };
+    | { kind: "steer"; id: string; text: string; replyTo?: ReplyTo; files?: FileRef[]; state: Delivery };
   const groups: Group[] = [];
   // What the person said WHILE this ran: their own bubble, in its place in the reply.
   // Read once the turn took it in; until then it waits at the tail.
-  const pushSteer = (s: { id: string; text: string; replyTo?: ReplyTo }, state: Delivery = "read") => {
-    groups.push({ kind: "steer", id: s.id, text: s.text, replyTo: s.replyTo, state });
+  const pushSteer = (s: { id: string; text: string; replyTo?: ReplyTo; attachedFiles?: FileRef[]; refs?: FileRef[] }, state: Delivery = "read") => {
+    groups.push({ kind: "steer", id: s.id, text: s.text, replyTo: s.replyTo, files: s.attachedFiles ?? s.refs, state });
   };
   // Where each steer landed, keyed by the part it goes AFTER (`-1`: before anything).
   // An anchor not on screen yet falls to the tail with the pending ones.
@@ -1549,7 +1532,7 @@ function ChatMessageImpl({ message, isStreaming, sandboxPending, chatId, isAdmin
     // The row's width (cqw: its content box), not the reply's column: the person's side is the right edge.
     // Gaps as between rows: after the reply's words 12 + 12, after a bubble of theirs 6 + 12.
     <div key={g.id} data-steer-id={g.id} className={`flex w-[100cqw] flex-col items-end ${gi === 0 ? "mt-1.5" : groups[gi - 1].kind === "steer" ? "mt-3" : "mt-6"} ${gi === lastIdx ? "-mb-1.5" : "mb-1.5"}`}>
-      <OwnBubble text={g.text} replyTo={g.replyTo} delivery={g.state} onRetry={onRetrySend ? () => onRetrySend(g.id) : undefined} />
+      <OwnBubble text={g.text} replyTo={g.replyTo} files={g.files} chatId={chatId} delivery={g.state} onRetry={onRetrySend ? () => onRetrySend(g.id) : undefined} />
     </div>
   );
   const body = (

@@ -33,10 +33,25 @@ describe("PUT /api/settings/reasoning", () => {
     expect(h.set).toBeNull();
   });
 
-  it.each([true, false])("saves the person's own choice (%s)", async (show) => {
+  it.each([
+    [true, null, true],
+    [false, "true", false],
+  ] as const)("saves a choice that differs from the admin default (%s, default %s)", async (show, def, stored) => {
+    h.orgDefault = def;
     const res = await put(JSON.stringify({ show }));
     expect(res.status).toBe(200);
-    expect(h.set).toEqual({ showReasoning: show });
+    expect(h.set).toEqual({ showReasoning: stored });
+  });
+
+  it.each([
+    [false, null],
+    [false, "false"],
+    [true, "true"],
+  ] as const)("a choice equal to the admin default goes back to following it (%s, default %s)", async (show, def) => {
+    h.orgDefault = def;
+    const res = await put(JSON.stringify({ show }));
+    expect(res.status).toBe(200);
+    expect(h.set).toEqual({ showReasoning: null });
   });
 });
 

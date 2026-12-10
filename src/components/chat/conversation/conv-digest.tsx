@@ -18,7 +18,7 @@ export function useDigestRows(): DigestRow[] {
   return (useBranchListIfAny()?.started?.rows ?? [])
     .filter((c) => !c.archived)
     .map((c) => ({ c, g: branchGroup(c) }))
-    .filter(({ c, g }) => g === "needs_you" || (c.unread && (g === "done" || g === "failed")))
+    .filter(({ c, g }) => g === "needs_you" || (c.unread && (g === "done" || g === "failed" || g === "stopped")))
     .sort((a, b) => Number(b.g === "needs_you") - Number(a.g === "needs_you"))
     .slice(0, 4);
 }
@@ -54,7 +54,7 @@ export function ConvDigest({ rows }: { rows: DigestRow[] }) {
         <ul>
           {rows.map(({ c, g }) => {
             const need = g === "needs_you";
-            const state = need ? "need" : g === "failed" ? "err" : "done";
+            const state = need ? "need" : g === "failed" ? "err" : g === "stopped" ? "stop" : "done";
             const name = c.title || t("untitled");
             return (
               <li key={c.id}>
@@ -65,8 +65,8 @@ export function ConvDigest({ rows }: { rows: DigestRow[] }) {
                     need ? "bg-state-need-surface" : "hover:bg-fill",
                   )}
                 >
-                  <StateGlyph state={state} className={cn("size-3.5", need ? "text-state-need" : g === "failed" ? "text-state-err" : "text-state-done")} />
-                  <span className="min-w-0 flex-1 truncate">{t(need ? "waiting" : g === "failed" ? "stopped" : "done", { name })}</span>
+                  <StateGlyph state={state} className={cn("size-3.5", need ? "text-state-need" : g === "failed" ? "text-state-err" : g === "stopped" ? "text-muted-foreground" : "text-state-done")} />
+                  <span className="min-w-0 flex-1 truncate">{t(need ? "waiting" : g === "failed" ? "failed" : g === "stopped" ? "stopped" : "done", { name })}</span>
                   <ChevronRight aria-hidden className={cn("size-5 shrink-0", need ? "text-state-need" : "text-muted-foreground")} />
                 </Link>
               </li>

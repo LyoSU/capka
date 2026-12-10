@@ -23,6 +23,25 @@ export function formatShortDuration(ms: number, t: Translator): string {
   return render(Math.max(0, Math.round(ms / 1000)), t);
 }
 
+/** The header of a run of steps, as `{ label, count }` (`t` is `chat.message`). One rule
+ *  for every run: a duration only once it rounds to a whole second ("Worked 0 s" measures
+ *  nothing), the action count whenever the finished run took one, and a bare noun
+ *  ("Activity") only when neither number exists — never "Activity · 12 actions", which
+ *  names the same thing twice. The count waits for the run to end: live it would climb
+ *  under the reader's eye. */
+export function activityHeader(
+  t: Translator,
+  tDuration: Translator,
+  { ms, streaming, toolCount, hasReasoning }: { ms: number | null | undefined; streaming: boolean; toolCount: number; hasReasoning: boolean },
+): { label: string | null; count: string | null } {
+  const count = !streaming && toolCount > 0 ? t("stepCount", { count: toolCount }) : null;
+  const label = ms != null && Math.round(ms / 1000) >= 1
+    ? t(streaming ? "workingFor" : "workedFor", { duration: formatShortDuration(ms, tDuration) })
+    : count ? null
+      : streaming && hasReasoning ? t("thinking") : t(hasReasoning ? "reasoning" : "activity");
+  return { label, count };
+}
+
 /** The live stopwatch on the running-turn status row. Floors instead of
  *  rounding — a clock that shows a second which has not elapsed yet is wrong in
  *  the one direction users notice — and returns "" for the first five seconds:

@@ -416,3 +416,22 @@ describe("easing", () => {
     expect(easeStep(126, -300, 70)).toBe(0);
   });
 });
+
+describe("reopening at the very top", () => {
+  // Back to a conversation left at its top: the row on the reading line sat 486px
+  // down, under the "while you were away" digest. The digest lands a beat after the
+  // first paint; holding the row against it scrolled the view 236px down.
+  const back = { scrollTop: 0, scrollMax: 7652, anchorNow: 486, anchorWas: 250, wasEndVisible: false };
+
+  it("stays at the top while the reopened chat assembles", () => {
+    expect(planScroll(snap({ ...back, restoring: true })).target).toBeNull();
+  });
+
+  it("once the reader has taken the position, the row is held as before", () => {
+    expect(planScroll(snap(back)).target).toBe(236);
+  });
+
+  it("a reopened position below the top is held while assembling, too", () => {
+    expect(planScroll(snap({ ...back, scrollTop: 300, restoring: true })).target).toBe(536);
+  });
+});

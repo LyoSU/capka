@@ -320,12 +320,13 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
 
   const setOwner = useCallback((next: ScrollOwner, source: string) => {
     s.current.source = source;
+    // Content arriving late — history, the "while you were away" card, a decoding
+    // image — keeps an untouched view at the end (or at the top it was reopened at),
+    // however late it lands. No quiet window: a timer lost to a slow load, landing the
+    // view short of the end. Anything else taking the position ends it.
+    if (next !== "tail" && source !== "reopen") s.current.restoring = false;
     if (s.current.owner === next) return;
     s.current.owner = next;
-    // Content arriving late — history, the "while you were away" card, a decoding
-    // image — keeps an untouched view at the end, however late it lands. No quiet
-    // window: a timer lost to a slow load, landing the view short of the end.
-    if (next !== "tail") s.current.restoring = false;
     if (next === "tail") setHasUnseen(false);
   }, []);
 
@@ -926,6 +927,8 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
         // highlighter landing above keep it where it was put.
         st.anchorEl = row!;
         setOwner("reader", "reopen");
+        // Left at its very top: kept at the top while the chat assembles (see `restoring`).
+        st.restoring = top <= 0;
         write(at.el, top);
         settle();
         return;

@@ -217,7 +217,8 @@ export default function GeneralSection() {
       {/* About, as a quiet foot rather than a setting: nothing here is changed. */}
       <footer className="flex flex-col gap-0.5 px-4 pt-2 text-caption text-muted-foreground">
         <p>{version ? `Capka · ${t("version", { version })}` : "Capka"}</p>
-        <p>
+        {/* A 44px line on touch: wrapped, the links' 44px targets would overlap. */}
+        <p className="pointer-coarse:leading-[2.75rem]">
           {t.rich("openSource", { license: link(`${REPO_URL}/blob/master/LICENSE`) })} {link(REPO_URL)(t("sourceCode"))} ·{" "}
           {t.rich("author", { author: link("https://github.com/LyoSU") })}
         </p>

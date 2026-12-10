@@ -18,7 +18,7 @@ import { Table, TableCell, TableHead } from "@/components/ui/table";
 import { SettingsError, SettingsSkeleton } from "@/components/settings/shell";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useJson, useMoney } from "@/components/settings/admin/use-json";
-import type { UsageData } from "@/components/settings/admin/usage";
+import { totalTokens, type UsageData } from "@/components/settings/admin/usage";
 
 /** Spending: whose key pays, how much each person may spend, and what was spent. */
 export default function Spending() {
@@ -251,7 +251,8 @@ function Report() {
   const budget = data.budget.monthly;
   const change = data.prev?.cost ? (total - data.prev.cost) / data.prev.cost : 0;
   const concluded = turns.completed + turns.failed;
-  const tokens = Number(data.totals.inputTokens) + Number(data.totals.cachedInputTokens) + Number(data.totals.outputTokens);
+  const tokens = totalTokens(data.totals);
+  const cached = Number(data.totals.cachedInputTokens);
 
   const attention = data.attention.map((a) =>
     a.type === "budget-overrun-projected"
@@ -338,7 +339,7 @@ function Report() {
         />
         <SettingRow
           title={t("completedTurns")}
-          hint={t("completedTurnsSub", { rate: pct(concluded ? turns.failed / concluded : 0) })}
+          hint={turns.failed ? t("completedTurnsSub", { failed: count(turns.failed), rate: pct(turns.failed / concluded) }) : undefined}
           control={<Value>{count(turns.completed)}</Value>}
         />
         <SettingRow
@@ -353,7 +354,7 @@ function Report() {
         />
         <SettingRow
           title={t("totalTokens")}
-          hint={t("cachedTokens", { tokens: compact(Number(data.totals.cachedInputTokens)) })}
+          hint={cached ? t("cachedTokens", { tokens: compact(cached) }) : undefined}
           control={<Value>{compact(tokens)}</Value>}
         />
       </Group>

@@ -20,7 +20,7 @@ export const BRANCH_MAX_OPEN = posInt(process.env.BRANCH_MAX_OPEN, 3);
 /** The main conversation's paragraph about the tool. Emitted only when the tool is on
  *  the turn, like QUIET_PROMPT. */
 export const BRANCH_PROMPT = `## Branches
-With \`start_branch\` you can hand a separate, self-contained piece of work to a branch: it runs on its own, in its own conversation, while you keep talking here. Use it when the person asks for something to be done in a branch or in parallel, or when a long task would otherwise block this conversation. The branch cannot see this conversation, so the brief must hold everything it needs. After starting one, tell the person in a sentence and carry on; do not wait for it or check on it. A notice with its result arrives here when it finishes.`;
+With \`start_branch\` you can hand a separate, self-contained piece of work to a branch: it runs on its own, in its own conversation, while you keep talking here. Use it when the person asks for something to be done in a branch or in parallel, or when a long task would otherwise block this conversation. The branch cannot see this conversation, so the brief must hold everything it needs. The person reads the brief as the branch's first message: write it in their language and in plain words about what they want, name files by their names alone, and leave out paths, encodings and other technical detail the branch can work out itself. After starting one, tell the person in a sentence and carry on; do not wait for it or check on it. A notice with its result arrives here when it finishes.`;
 
 /** A branch's own paragraph: its opening message is a brief, not the person. */
 export const BRANCH_SELF_PROMPT = `## Working as a branch
@@ -61,7 +61,7 @@ export function makeBranchTool(ctx: Ctx) {
       description: DESCRIPTION,
       inputSchema: z.object({
         title: z.string().min(1).max(80).describe("A short name for the branch, in the person's language."),
-        brief: z.string().min(1).max(4000).describe("Everything the branch needs: goal, inputs, expected result. It cannot see this conversation."),
+        brief: z.string().min(1).max(4000).describe("Everything the branch needs: goal, inputs, expected result. It cannot see this conversation. Shown to the person as the branch's first message: in their language, plain words, file names without paths."),
       }),
       execute: async ({ title, brief }, { toolCallId }): Promise<(Started & { status: "started"; note: string }) | { error: string }> => {
         if (!take(`chat:${userId}`).ok) return { error: "Too many turns were started just now; no branch was started. Tell the person and offer to try again in a minute." };

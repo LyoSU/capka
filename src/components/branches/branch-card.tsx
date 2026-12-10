@@ -44,14 +44,18 @@ export function BranchCard({ branchId, title, live, state }: { branchId?: string
   // not a failure still waiting: said quietly. Archived in any other state — a failure
   // nobody has seen yet included — reads as itself.
   const cancelled = !!row?.archived && branchState(row) === "done" && !!row.failed;
-  const tone = cancelled ? null : chat ? GROUP_TONE[branchGroup(chat)] : chat === undefined && state ? REPORTED[state] : null;
+  const group = chat ? branchGroup(chat) : null;
+  const tone = cancelled ? null : group ? GROUP_TONE[group] : chat === undefined && state ? REPORTED[state] : null;
+  // Stopped by the person is said in words too: the glyph alone, beside a reply whose
+  // first line says the work is written, read as finished.
+  const note = cancelled ? tc("branchCancelled") : group === "stopped" ? tc("branchStopped") : null;
   const body = (
     <>
       {tone && <StateGlyph state={tone.state} className="size-3.5" />}
       <span className="min-w-0 truncate">{name}</span>
-      {cancelled && <span className="shrink-0 font-normal">· {tc("branchCancelled")}</span>}
+      {note && <span className="shrink-0 font-normal">· {note}</span>}
       {/* The glyph says the state by shape and colour; this says it in words. */}
-      {list && chat !== undefined && !cancelled && <span className="sr-only"> — {t(branchCardStatus(chat))}</span>}
+      {list && chat !== undefined && !note && <span className="sr-only"> — {t(branchCardStatus(chat))}</span>}
     </>
   );
   const shape = cn("my-1 flex min-h-11 max-w-full items-center gap-1.5 text-meta font-semibold transition-opacity duration-200", list && !list.loaded && !tone && "opacity-0");

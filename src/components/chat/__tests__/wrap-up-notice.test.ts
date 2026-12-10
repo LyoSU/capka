@@ -53,7 +53,7 @@ describe("wrap-up notice", () => {
 });
 
 describe("raw reasoning text", () => {
-  const html = (showReasoning: boolean, isAdmin = false) => {
+  const html = (showReasoning: boolean, isAdmin = false, main = false) => {
     const [message] = toUIMessages([{
       id: "m2", role: "assistant", content: "Done.", createdAt: null, platform: null,
       metadata: { status: "completed", parts: [
@@ -66,7 +66,7 @@ describe("raw reasoning text", () => {
     // eslint-disable-next-line react/no-children-prop
     return renderToStaticMarkup(createElement(NextIntlClientProvider, {
       locale: "en", messages: en,
-      children: createElement(ChatMessage, { message, isAdmin, showReasoning } as never),
+      children: createElement(ChatMessage, { message, isAdmin, showReasoning, main } as never),
     }));
   };
   it("is not rendered unless the person turned it on, admin or not; the answer still is", () => {
@@ -75,10 +75,10 @@ describe("raw reasoning text", () => {
     expect(out).not.toContain("The user is asking me");
     expect(out).toContain("Done.");
   });
-  // The spoiler is collapsed in static markup, so shown reasoning reads as the header
-  // label ("Reasoning"); hidden, the run is a plain activity run.
+  // In the main conversation the run's folded header is there only when the thinking
+  // is shown (collapsed in static markup, it reads as its count).
   it("is on the rail when shown", () => {
-    expect(html(true)).toContain(`>${en.chat.message.reasoning}<`);
-    expect(html(false)).not.toContain(`>${en.chat.message.reasoning}<`);
+    expect(html(true, false, true)).toContain('data-slot="collapsible-trigger"');
+    expect(html(false, false, true)).not.toContain('data-slot="collapsible-trigger"');
   });
 });

@@ -157,6 +157,8 @@ function ArtifactRow({ file, viewable, live }: { file: PreviewFile; viewable: Pr
 export function FilesCard({ paths, chatId, viewable, live }: { paths: string[]; chatId: string; viewable: PreviewFile[]; live?: boolean }) {
   const t = useTranslations("chat.artifact");
   const [all, setAll] = useState(false);
+  // Four files are shown as four: a "1 more" row takes the room of the one name it hides.
+  const folded = !all && paths.length > 4;
   const list = useRef<HTMLDivElement>(null);
   // The button that expanded the list is gone, so focus lands on the first row it revealed.
   useEffect(() => {
@@ -165,11 +167,11 @@ export function FilesCard({ paths, chatId, viewable, live }: { paths: string[]; 
   return (
     <Card data-edge="" className="animate-pop-in flex w-full max-w-md flex-col p-1.5">
       <div ref={list} role="list" className="flex flex-col">
-        {(all ? paths : paths.slice(0, 3)).map((p) => (
+        {(folded ? paths.slice(0, 3) : paths).map((p) => (
           <ArtifactRow key={p} file={{ path: p, name: p.split("/").pop() || p, chatId }} viewable={viewable} live={live} />
         ))}
       </div>
-      {!all && paths.length > 3 && (
+      {folded && (
         <Row className="text-muted-foreground" onClick={() => setAll(true)}>
           {t("more", { count: paths.length - 3 })}
         </Row>
