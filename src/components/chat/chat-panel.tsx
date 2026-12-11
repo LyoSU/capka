@@ -292,6 +292,8 @@ export function ChatPanel({ chatId, defaultModel, initialThinkAmount, projectId,
     // and the reading-line observer must be built over the rows, or no place is kept.
     turnKey: holdForList ? undefined : lastUserId, isStreaming: isLoading, messageCount: holdForList ? 0 : messages.length, enabled: !empty,
     chatKey: chatId, openAtId: unreadId, needsYou: awaitingInput,
+    // Read once, at open: a reply still being written, or a question with none yet.
+    openLive: initialMessages?.at(-1)?.role === "user" || !!initialMessages?.some((m) => (m.metadata as { taskStatus?: string } | undefined)?.taskStatus === "running"),
   });
   const scrollActions = scroll.actions;
   scrollBox.current = scrollActions;

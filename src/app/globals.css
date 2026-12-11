@@ -1012,6 +1012,11 @@
      mounting mid-stream paints one frame at the placeholder's height, then snaps. */
   content-visibility: visible !important;
 }
+/* A hairline on Capka's grey bubble, so it shares an edge with the outlined cards
+   beside it. Inset: the bubble keeps its size. Dark's step above the ground already
+   draws the edge. */
+[data-from="agent"] { box-shadow: inset 0 0 0 1px rgb(20 20 30 / 0.06); }
+.dark [data-from="agent"] { box-shadow: none; }
 /* In Capka's grey bubble a code block is the paper inside it, not a deeper grey. */
 [data-from="agent"] [data-streamdown="code-block"] { background: var(--card); }
 /* Like the number tiles of Dense: the caption at the well's top, the code right under it. */

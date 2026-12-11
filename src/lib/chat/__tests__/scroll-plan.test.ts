@@ -32,6 +32,7 @@ function snap(over: Partial<ScrollSnapshot> = {}): ScrollSnapshot {
     animating: false,
     streaming: false,
     restoring: false,
+    room: true,
     wasEndVisible: true,
     ...over,
     // At the bottom of the scroll range unless a case says otherwise.
@@ -301,6 +302,23 @@ describe("Show earlier — rows put in front of the first one", () => {
     const p = planScroll(snap({ owner: "reader", ...prepended }));
     expect(p.target).toBe(2400);
     expect(p.motion).toBe("instant");
+  });
+});
+
+describe("room — an idle chat opens end-aligned", () => {
+  // The same short last turn as below: with its room the question lands on the
+  // reading line over an empty screen; without it the last rows end at the footer.
+  const shortTurn = { owner: "tail" as const, restoring: true, scrollTop: 100, pinTop: 300, contentEndTop: 420, contentEndBottom: 420 };
+
+  it("sizes no spacer without the room, and lands with the content end on the footer", () => {
+    const p = planScroll(snap({ ...shortTurn, room: false, spacerH: 0 }));
+    expect(spacerHeight(snap({ ...shortTurn, room: false }))).toBe(0);
+    expect(p.spacerH).toBeNull();
+    expect(p.target).toBe(100 + 420 - 624);
+  });
+
+  it("takes the room back the moment it is kept again", () => {
+    expect(planScroll(snap({ ...shortTurn, room: true, spacerH: 0 })).spacerH).toBe(440);
   });
 });
 

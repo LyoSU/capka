@@ -124,6 +124,10 @@ export interface ScrollSnapshot {
    * Under `reader` it means the same for a chat reopened at its very top.
    */
   restoring: boolean;
+  /** Whether the room under the newest question is kept (see `spacerHeight`). Kept
+   *  while a turn runs, or once one starts while the chat is open; an idle chat opens
+   *  without it, end-aligned like a messenger, so its history fills the screen. */
+  room: boolean;
   /** Previous value, for the hysteresis in `endVisible`. */
   wasEndVisible: boolean;
 }
@@ -173,6 +177,7 @@ export function endVisible(s: ScrollSnapshot): boolean {
  *  the top. Floored, which is what guarantees it never crosses the overflow
  *  boundary: the principled version of the 2px undershoot this used to carry. */
 export function spacerHeight(s: ScrollSnapshot): number | null {
+  if (!s.room) return 0;
   if (s.pinTop == null || s.contentEndTop == null) return null;
   const below = s.contentEndTop - s.pinTop;
   return Math.max(0, Math.floor(s.height - s.reserveNoKb - below - s.line));

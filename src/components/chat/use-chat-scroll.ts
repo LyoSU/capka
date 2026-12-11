@@ -127,6 +127,9 @@ interface Options {
   /** The conversation is waiting on the person (a question, an approval): it opens
    *  at the end, where that is, whatever was saved. */
   needsYou?: boolean;
+  /** A turn was running or queued when the page drew it. Only then does an opened
+   *  chat keep the room under its newest question (see `room`). */
+  openLive?: boolean;
 }
 
 /**
@@ -241,7 +244,7 @@ interface DebugState {
   writes: number;
 }
 
-export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, chatKey, openAtId, needsYou }: Options): ChatScrollApi {
+export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, chatKey, openAtId, needsYou, openLive }: Options): ChatScrollApi {
   const scrollRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const contentEndRef = useRef<HTMLDivElement>(null);
@@ -321,6 +324,11 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
      *  as `tail` does, so the first thing that takes the position from the end — the
      *  reader scrolling, a send, a disclosure, a jump — ends it (`setOwner`). */
     restoring: false,
+    /** The room under the newest question that lets a short reply stream without
+     *  moving anything. An idle chat opens without it, end-aligned, so its history
+     *  fills the screen; a turn starting takes it, and it stays for the rest of the
+     *  visit — dropped only by the next open, never under a settled screen. */
+    room: !!openLive,
     chatKey,
     openAtId: null as string | null,
     needsYou: false,
@@ -433,6 +441,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
         animating: s.current.animTo != null,
         streaming: s.current.streaming,
         restoring: s.current.restoring,
+        room: s.current.room,
         wasEndVisible: s.current.endVisible,
       } satisfies ScrollSnapshot,
     };
@@ -921,6 +930,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
     if (s.current.expectSend) {
       s.current.expectSend = false;
       s.current.settled = true;
+      s.current.room = true;
       setOwner("pin", "send");
       settle();
       const m = measure();
@@ -933,6 +943,9 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
     // a turn resumed mid-stream is then followed for free.
     if (!s.current.settled) {
       s.current.settled = true;
+      // A turn already live by the first positioning (history fetched, not drawn by
+      // the page) is opened as one: with its room, as it streams.
+      if (s.current.streaming) s.current.room = true;
       // A live reply or something waiting on the person wins: those are at the end.
       // Otherwise the first message new since they last read it, on the reading line,
       // and failing that wherever they left it this session.
@@ -970,6 +983,9 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
     // our last send would follow the newest user row to it (a branch's report) and
     // jump the view: the pin was for that send, so it ends here.
     if (s.current.owner === "pin") setOwner("reader", "arrival");
+    // A turn started from elsewhere gets its room as one sent from here does — sized
+    // by the pass the new row's height change runs, below what the reader holds.
+    s.current.room = true;
     if (s.current.owner !== "tail" && !s.current.endVisible) setUnseenFrom((v) => v ?? messageCount - 1);
   }, [enabled, turnKey, measure, animateTo, setOwner, settle]);
 
@@ -1025,6 +1041,7 @@ export function useChatScroll({ turnKey, isStreaming, messageCount, enabled, cha
   const actions = useMemo<ChatScrollActions>(() => ({
     armForSend: () => { s.current.expectSend = true; },
     pinLatest: () => {
+      s.current.room = true;
       setOwner("pin", "regenerate");
       settle();
       const m = measure();

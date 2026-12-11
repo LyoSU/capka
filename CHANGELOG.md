@@ -39,6 +39,7 @@ All notable changes to Capka are documented here. Format follows
 - The typing line shows "step 2 of 5" when the agent has a plan, otherwise the elapsed time after 10 seconds.
 
 ### Changed
+- A conversation opened while no reply is running ends its last messages at the composer, filling the screen with its history, instead of keeping empty room under the last question; Capka's reply bubble has a faint edge in the light theme.
 - An empty conversation offers three office tasks (summarise a document, a table from notes, a draft reply) as quiet chips just above the composer; a tap fills the composer without sending.
 - Quick-reply buttons are offered only when the reply ends in a question.
 - Telegram replies, desktop notification text and pinned-message snippets carry only the reply's words after its last step, as the web draws it; Telegram approvals use the web card's sentence and buttons (Send / Don't send, Allow / Don't allow) instead of the raw tool name.
